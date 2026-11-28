@@ -184,3 +184,13 @@ export { TaskListView } from "./tasks/TaskListView";
 export { TaskSelectionForm } from "./tasks/TaskSelectionForm";
 export { TaskTable } from "./tasks/TaskTable";
 export { PlannedDates } from "./schedule/PlannedDates";
+
+export { WorkEffortStats } from "./components/work/WorkEffortStats";
+export { WorkFact } from "./components/work/WorkFact";
+export { WorkHeader } from "./components/work/WorkHeader";
+export { WorkStat } from "./components/work/WorkStat";
+export { WorkStatusPill } from "./components/work/WorkStatusPill";
+export { agentWorkStatus, executionWorkStatus, pbiWorkStatus, reviewWorkStatus, runWorkStatus, taskWorkStatus } from "./lib/workStatus";
+export type { WorkStatus } from "./models/WorkStatus";
+export type { WorkTone } from "./models/WorkTone";
+export type { WorkTotals } from "./models/WorkTotals";

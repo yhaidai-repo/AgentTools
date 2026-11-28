@@ -37,7 +37,7 @@ function step(nodeId: string, status: StepView["status"], itemId: string | null 
 }
 
 function execution(status: ExecutionView["status"], steps: StepView[]): ExecutionView {
-  return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "CT-1", url: "" }, definition, steps, runs: [], loops: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } };
+  return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "CT-1", url: "" }, definition, steps, runs: [], loops: [], progress: { done: 0, total: 0 }, usage: { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } };
 }
 
 const running = execution("running", [step("build", "skipped"), step("review", "skipped"), step("audit", "skipped"), step("coordinate", "in-progress", "CT-1")]);

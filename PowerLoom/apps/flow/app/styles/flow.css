@@ -365,7 +365,7 @@ div.problems {
   gap: 12px;
 }
 
-/* Under the title: version and times, separated by dots. */
+/* The bugs an execution found: one line, separated by dots. */
 .exec-facts {
   display: flex;
   flex-wrap: wrap;
@@ -378,11 +378,6 @@ div.problems {
 .exec-facts > span + span::before {
   content: "·";
   margin-right: 8px;
-}
-
-.exec-live {
-  color: var(--accent);
-  animation: breathe-opacity calc(var(--motion-ambient) / 3) var(--motion-ease) infinite;
 }
 
 /* The ↗ beside the selected run tab sits close to it. */

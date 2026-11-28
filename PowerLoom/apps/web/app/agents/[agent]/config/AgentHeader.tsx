@@ -1,8 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
-import { agentHexOf, colorsOfOthers } from "@powerloom/ui";
+import { WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
 import Link from "next/link";
-import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { HeroStat } from "@/components/HeroStat";
 import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -11,12 +9,16 @@ import { agentsUrl } from "@/lib/agentsUrl";
 import { budgetFill, isNearBudget } from "@/lib/budget";
 import { cronText } from "@/lib/cronText";
 import { itemPath } from "@/lib/items";
-import { average, formatEstimatedRuns, formatUsd } from "@/lib/format";
+import { formatEstimatedRuns, formatUsd } from "@/lib/format";
 import { outcomeDot } from "@/lib/runOutcomes";
 import type { AgentTotals } from "@/models/AgentTotals";
 import type { RunCounts } from "@/models/RunCounts";
 import { RunNowButton } from "../../AgentControls";
 import { AgentColorPicker } from "./AgentColorPicker";
+
+const ESTIMATED_RUNS_COST_HINT = "Includes estimated runs: an interrupted run counted at its token cost, or a run stopped at its budget with the sub-agents still running.";
+
+const NO_TOTALS: AgentTotals = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
 
 interface AgentHeaderProps {
   agent: AgentDefinition;
@@ -32,54 +34,69 @@ interface AgentHeaderProps {
   running: { id: number; stage: string; itemId: string | null; pbiId: number | null; startedAt: Date }[];
 }
 
-// An agent's header, like the PBI page's (user decision 2026-10-18): where it sits, its colour, name and state, what it
-// does, Run now, its facts, and four numbers of the last 30 days with today's spend against its daily budget. While it
-// works, the PBI and task pages' running strip, one per run in progress (user, 2026-10-21).
-export function AgentHeader({ agent, agents, totals, counts, spentTodayUsd, estimatedRuns = 0, budgetReservedUsd = 0, paused, running }: AgentHeaderProps) {
+// An agent's header, on the shared work header (headers standard, user decision 2026-11-28): the last 30 days' numbers
+// with today's spend against its daily budget, and while it works, one running strip per run in progress (user,
+// 2026-10-21). No track: an agent has no lifecycle.
+export function AgentHeader(props: AgentHeaderProps) {
+  const { agent, agents, counts, paused, running } = props;
+
+  return (
+    <WorkHeader
+      crumbs={[{ label: "Agents", href: agentsUrl({ tab: "overview" }) }, { label: agent.label }]}
+      watch={<RunWatch />}
+      id={agent.id}
+      kind={<span className="agent-tag">Agent</span>}
+      status={agentWorkStatus(agent.enabled, paused)}
+      titleLead={<AgentColorPicker agentId={agent.id} chosen={agent.color} shown={agentHexOf(agents, agent.id)} taken={colorsOfOthers(agents, agent.id)} />}
+      title={agent.label}
+      description={agent.description}
+      actions={<RunNowButton agentId={agent.id} disabled={paused || !agent.enabled} isPrimary />}
+      facts={{ own: <OwnFacts agent={agent} />, time: <TimeFacts agentId={agent.id} counts={counts} /> }}
+      stats={<Stats {...props} />}
+      live={running.map((run) => <RunningStrip key={run.id} run={run} itemHref={run.itemId ? itemPath({ id: run.itemId, pbiId: run.pbiId }) : null} />)}
+      style={{ "--c": agentColorOf(agents, agent.id) } as React.CSSProperties}
+    />
+  );
+}
+
+function OwnFacts({ agent }: { agent: AgentDefinition }) {
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Agents", href: agentsUrl({ tab: "overview" }) }, { label: agent.label }]} />
-      <section className="pbi-hero" style={{ "--c": agentColorOf(agents, agent.id) } as React.CSSProperties}>
-        <RunWatch />
-        <div className="hero-top">
-          <div className="hero-title">
-            <div className="hero-id"><span className="agent-tag">{agent.id}</span><span className={agent.enabled ? "task-pill task-done" : "task-pill task-off"}>{agent.enabled ? "on" : "off"}</span></div>
-            <h1 className="item-title-head"><AgentColorPicker agentId={agent.id} chosen={agent.color} shown={agentHexOf(agents, agent.id)} taken={colorsOfOthers(agents, agent.id)} />{agent.label}</h1>
-            <p className="hero-description">{agent.description}</p>
-          </div>
-          <div className="hero-actions"><RunNowButton agentId={agent.id} disabled={paused || !agent.enabled} /></div>
-        </div>
-        <Facts agent={agent} counts={counts} />
-        <Stats agent={agent} totals={totals} counts={counts} spentTodayUsd={spentTodayUsd} estimatedRuns={estimatedRuns} budgetReservedUsd={budgetReservedUsd} />
-        {running.map((run) => <RunningStrip key={run.id} run={run} itemHref={run.itemId ? itemPath({ id: run.itemId, pbiId: run.pbiId }) : null} />)}
-      </section>
+      <WorkFact label="Model"><span className="mono">{agent.model.model} · {agent.model.effort ?? "default"} effort</span></WorkFact>
+      <WorkFact label="Schedule">{agent.schedule ? cronText(agent.schedule) : "on demand"}</WorkFact>
     </>
   );
 }
 
-function Facts({ agent, counts }: { agent: AgentDefinition; counts?: RunCounts }) {
+function TimeFacts({ agentId, counts }: { agentId: string; counts?: RunCounts }) {
   return (
-    <div className="hero-facts">
-      <span className="fact"><b>Model</b><span className="mono">{agent.model.model} · {agent.model.effort ?? "default"} effort</span></span>
-      <span className="fact"><b>Schedule</b>{agent.schedule ? cronText(agent.schedule) : "on demand"}</span>
-      {counts?.lastStartedAt && <span className="fact"><b>Last run</b><span className={`dot ${outcomeDot(counts.lastOutcome)}`} /> <span className="mono"><TimeAgo date={counts.lastStartedAt} /></span></span>}
-      <span className="fact-link"><Link href={agentsUrl({ tab: "runs", agent: agent.id })}>All its runs</Link></span>
-    </div>
+    <>
+      {counts?.lastStartedAt && <WorkFact label="Last run"><span className={`dot ${outcomeDot(counts.lastOutcome)}`} /> <span className="mono"><TimeAgo date={counts.lastStartedAt} /></span></WorkFact>}
+      <span className="fact-link"><Link href={agentsUrl({ tab: "runs", agent: agentId })}>All its runs</Link></span>
+    </>
   );
 }
 
-function Stats({ agent, totals, counts, spentTodayUsd, estimatedRuns, budgetReservedUsd }: { agent: AgentDefinition; totals?: AgentTotals; counts?: RunCounts; spentTodayUsd: number; estimatedRuns: number; budgetReservedUsd: number }) {
-  const cost = totals?.costUsd ?? 0;
+function Stats({ agent, totals = NO_TOTALS, counts, spentTodayUsd, estimatedRuns = 0, budgetReservedUsd = 0 }: AgentHeaderProps) {
   const failures = counts?.failures ?? 0;
+  // The run table's count includes runs still going; usage is recorded only when a run ends.
+  const periodTotals: WorkTotals = { ...totals, runs: counts?.runs ?? 0 };
 
   return (
-    <div className="hero-stats item-stats">
-      <HeroStat label="Runs · 30 days" value={String(counts?.runs ?? 0)} />
-      <HeroStat label="Failed" value={String(failures)} tone={failures > 0 ? "error" : undefined} />
-      <HeroStat label="Cost · 30 days" value={formatUsd(cost, totals?.accountingComplete)} note={totals?.accountingComplete === false ? "Includes estimated runs: an interrupted run counted at its token cost, or a run stopped at its budget with the sub-agents still running." : totals?.runs ? `${formatUsd(average(cost, totals.runs))} a run` : undefined} />
-      <HeroStat label="Budget · today" value={formatUsd(spentTodayUsd)} note={`of ${formatUsd(agent.budgets.dailyUsd)}${estimatedRuns > 0 ? ` (${formatEstimatedRuns(estimatedRuns)})` : ""}${budgetReservedUsd > 0 ? ` · Includes ${formatUsd(budgetReservedUsd)} reserved on top of the token cost of incomplete runs.` : ""}`} tone={isNearBudget(spentTodayUsd, agent.budgets.dailyUsd) ? "warn" : undefined}>
+    <>
+      <WorkStat label="Failed · 30 days" value={String(failures)} tone={failures > 0 ? "error" : undefined} />
+      <WorkStat label="Budget · today" value={formatUsd(spentTodayUsd)} note={`of ${formatUsd(agent.budgets.dailyUsd)}`} hint={budgetHint(estimatedRuns, budgetReservedUsd)} tone={isNearBudget(spentTodayUsd, agent.budgets.dailyUsd) ? "warn" : undefined}>
         <div className="budget-meter"><b style={{ width: `${budgetFill(spentTodayUsd, agent.budgets.dailyUsd) * 100}%` }} /></div>
-      </HeroStat>
-    </div>
+      </WorkStat>
+      <WorkEffortStats totals={periodTotals} period="30 days" costHint={totals.accountingComplete === false ? ESTIMATED_RUNS_COST_HINT : undefined} />
+    </>
   );
+}
+
+// What the Budget tile's "of $X" leaves out: today's estimated runs and the amount reserved for incomplete ones.
+function budgetHint(estimatedRuns: number, reservedUsd: number): string | undefined {
+  const estimated = estimatedRuns > 0 ? formatEstimatedRuns(estimatedRuns) : null;
+  const reserved = reservedUsd > 0 ? `Includes ${formatUsd(reservedUsd)} reserved on top of the token cost of incomplete runs.` : null;
+
+  return [estimated, reserved].filter(Boolean).join(" · ") || undefined;
 }

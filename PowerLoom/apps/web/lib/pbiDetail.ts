@@ -3,6 +3,7 @@ import { ATTACHMENT_SUMMARY_COLUMNS, flowExecutionIds, latestPbiEstimate, latest
 import { and, desc, eq, getTableColumns, ne } from "drizzle-orm";
 import { loadRunTotals } from "./agentTotals";
 import { getDb } from "./db";
+import { pbiCreatedBy } from "./pbiCreatedBy";
 
 // Everything the PBI page shows.
 export async function loadPbiDetail(adoId: number) {
@@ -26,8 +27,9 @@ export async function loadPbiDetail(adoId: number) {
   const repos = await pbiRepoEntries(db, adoId);
   const relations = await loadRelations(adoId, pbi.parentId);
   const usage = await loadRunTotals(runs);
+  const createdBy = await pbiCreatedBy(db, adoId);
 
-  return { pbi, items, attachments, runs, usage, drafts, repos, refinement: latestRefinement ?? null, plan, design: latestDesign ?? null, estimate, planned, ...relations };
+  return { pbi, items, attachments, runs, usage, drafts, repos, refinement: latestRefinement ?? null, plan, design: latestDesign ?? null, estimate, planned, createdBy, ...relations };
 }
 
 // Where the PBI sits (user decision 2026-10-09): its parent and bug record when it is a child, its child items.

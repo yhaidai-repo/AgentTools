@@ -91,10 +91,6 @@
   color: var(--muted);
 }
 
-.hero-stat.good .hero-stat-value {
-  color: var(--ok);
-}
-
 .hero-stat.warn .hero-stat-value {
   color: var(--warn);
 }

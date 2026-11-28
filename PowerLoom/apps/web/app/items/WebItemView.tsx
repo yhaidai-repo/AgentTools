@@ -3,6 +3,7 @@ import type { ItemPage, TaskRunRecordings } from "@powerloom/core";
 import { ItemView, TaskRecordings, type ItemActions, type ItemParts } from "@powerloom/ui";
 import { RunWatch } from "@/components/RunWatch";
 import { getAgentConfig } from "@/lib/agentConfig";
+import { loadRunTotals } from "@/lib/agentTotals";
 import { loadResult } from "@/lib/resultContent";
 import { listRunRecordings } from "@/lib/runRecordings";
 import { taskHrefs } from "@/lib/taskHrefs";
@@ -30,7 +31,9 @@ export async function WebItemView({ page, chosen }: { page: ItemPage; chosen: st
     recordings: <TaskRecordings runs={await taskRunRecordings(page)} hrefs={taskHrefs} />,
   };
 
-  return <ItemView page={{ ...page, runningLabel: await runningLabelOf(page) }} chosen={chosen} hrefs={taskHrefs} actions={ACTIONS} parts={parts} loadResult={loadResult} />;
+  const usage = await loadRunTotals(page.detail.runs);
+
+  return <ItemView page={{ ...page, runningLabel: await runningLabelOf(page), usage }} chosen={chosen} hrefs={taskHrefs} actions={ACTIONS} parts={parts} loadResult={loadResult} />;
 }
 
 // The browser recordings each run of the task left in the recordings volume.

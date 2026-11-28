@@ -14,6 +14,7 @@ import "@powerloom/ui/station-line.css";
 import "@powerloom/ui/chrome-controls.css";
 import "@powerloom/ui/chrome-panels.css";
 import "@powerloom/ui/chrome-lists.css";
+import "@powerloom/ui/work-header.css";
 import "@powerloom/ui/chrome-text.css";
 import "@powerloom/ui/vault-switch.css";
 import "@powerloom/ui/runs.css";

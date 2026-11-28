@@ -4,6 +4,7 @@ import type { FlowExecutionBug } from "@powerloom/core/src/models/FlowExecutionB
 import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
 import type { FlowLoopRounds } from "@powerloom/core/src/models/FlowLoopRounds";
+import type { WorkTotals } from "@powerloom/ui";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import { startedByLabel } from "./flowSettings";
 import { executionProgress } from "./stepLooks";
@@ -59,6 +60,8 @@ export interface ExecutionView {
   /** Every run of the execution's tasks, oldest first. */
   runs: RunView[];
   progress: { done: number; total: number };
+  /** What the runs of its tasks spent in all; a run in progress is not counted yet. */
+  usage: WorkTotals;
   /** "New bug 12345" (the sync event that started it) or "Start over of FX-1"; null for a run by hand. */
   startedBy: string | null;
   /** The execution that started this one over; null while none did. */
@@ -73,7 +76,7 @@ export interface ExecutionView {
   coordinationSignature?: string | null;
 }
 
-export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {
+export function executionViewOf(execution: FlowExecution, flowName: string, usage: WorkTotals, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {
   return {
     id: execution.id,
     flowId: execution.flowId,
@@ -89,6 +92,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     loops: execution.loops,
     runs: runs.map((run) => runViewOf(run, execution)),
     progress: executionProgress(execution.steps),
+    usage,
     startedBy: startedByLabel(execution.startedBy, execution.startedOverFrom),
     startedOverAs: execution.startedOverAs,
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),

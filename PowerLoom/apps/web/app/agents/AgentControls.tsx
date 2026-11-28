@@ -43,7 +43,7 @@ export function ClearLimitButton({ provider }: { provider: string }) {
   return <ActionButton label="Clear" pendingLabel="Clearing…" title="Lets this provider's agents start again now; if the limit is still on, the next run that hits it holds them again" run={() => clearProviderLimit(provider)} />;
 }
 
-export function RunNowButton({ agentId, disabled }: { agentId: string; disabled: boolean }) {
+export function RunNowButton({ agentId, disabled, isPrimary = false }: { agentId: string; disabled: boolean; isPrimary?: boolean }) {
   const report = useRunNowReport();
   const [result, action, isPending] = useActionState<ActionResult | null>(async () => {
     const answer = await runAgentNow(agentId);
@@ -55,7 +55,7 @@ export function RunNowButton({ agentId, disabled }: { agentId: string; disabled:
 
   return (
     <form action={action} className="actions">
-      <button type="submit" className="secondary small" disabled={disabled || isPending}>{isPending ? "Starting…" : "Run now"}</button>
+      <button type="submit" className={isPrimary ? undefined : "secondary small"} disabled={disabled || isPending}>{isPending ? "Starting…" : "Run now"}</button>
       {report ? <ResultMark result={result} /> : <ResultLine result={result} />}
     </form>
   );

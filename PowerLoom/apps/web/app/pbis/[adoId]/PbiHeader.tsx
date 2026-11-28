@@ -1,22 +1,22 @@
 import { readAdoSettings, workItemUrl } from "@powerloom/core";
-import { InFlowTags, PbiFact, PlannedDates } from "@powerloom/ui";
+import { InFlowTags, PlannedDates, WorkEffortStats, WorkFact, WorkHeader, WorkStat, pbiWorkStatus } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
 import { ContinueChat } from "@/components/ContinueChat";
 import { NoteLink } from "@/components/NoteLink";
-import { PipelinePill } from "@/components/PipelinePill";
 import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
 import { TypeTag } from "@/components/TypeTag";
 import { getDb } from "@/lib/db";
 import { flowExecutionUrl } from "@/lib/flowUrl";
-import { formatDuration, formatTokens, formatUsd } from "@/lib/format";
 import { isOpen } from "@/lib/items";
 import type { PbiDetail } from "@/lib/pbiDetail";
 import { personName } from "@/lib/personName";
+import { runHrefs } from "@/lib/runHrefs";
 import { sprintName } from "@/lib/sprintProgress";
 import type { MetroStation } from "@/models/MetroStation";
+import type { PbiStarter } from "@/models/PbiStarter";
 import { ContextSize } from "./ContextSize";
 import { MoreActions } from "./MoreActions";
 import { PipelineMetro } from "./PipelineMetro";
@@ -30,25 +30,36 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
   const adoUrl = workItemUrl(await readAdoSettings(getDb(), pbi.vault), pbi);
 
   return (
-    <section className="pbi-hero">
-      <RunWatch />
-      <div className="hero-top">
-        <div className="hero-title">
-          <div className="hero-id"><span className="id">{pbi.adoId}</span><AdoTag url={adoUrl} /><TypeTag type={pbi.type} bugSource={detail.bug?.source ?? null} /><PipelinePill status={pbi.pipelineStatus} /><InFlowTags executionIds={pbi.flowExecutions} executionHref={flowExecutionUrl} /></div>
-          <h1>{pbi.title}</h1>
-        </div>
-        <div className="hero-actions">
-          <Continue detail={detail} />
-          <PreparePbiButton adoId={pbi.adoId} />
-          <MoreActions adoId={pbi.adoId} closedByUser={pbi.closedByUser} isClosed={pbi.pipelineStatus === "closed"} />
-        </div>
-      </div>
-      <Facts detail={detail} changedAt={changedAt} />
-      <PlannedDates plan={detail.planned} />
-      <Stats detail={detail} />
-      {running && <RunningStrip run={running} itemHref={`/pbis/${pbi.adoId}/items/${running.itemId}`} />}
-      <PipelineMetro stations={stations} status={pbi.pipelineStatus} running={running !== null} />
-    </section>
+    <WorkHeader
+      watch={<RunWatch />}
+      id={pbi.adoId}
+      kind={<TypeTag type={pbi.type} bugSource={detail.bug?.source ?? null} />}
+      status={pbiWorkStatus(pbi.pipelineStatus)}
+      marks={<><AdoTag url={adoUrl} /><InFlowTags executionIds={pbi.flowExecutions} executionHref={flowExecutionUrl} /></>}
+      title={pbi.title}
+      actions={<Actions detail={detail} />}
+      facts={{
+        context: detail.createdBy && <StartedBy starter={detail.createdBy} />,
+        own: <OwnFacts detail={detail} />,
+        time: <TimeFacts pbi={pbi} changedAt={changedAt} />,
+      }}
+      stats={<Stats detail={detail} />}
+      notes={<PlannedDates plan={detail.planned} />}
+      live={running && <RunningStrip run={running} itemHref={`/pbis/${pbi.adoId}/items/${running.itemId}`} />}
+      track={<PipelineMetro stations={stations} status={pbi.pipelineStatus} running={running !== null} />}
+    />
+  );
+}
+
+function Actions({ detail }: { detail: PbiDetail }) {
+  const { pbi } = detail;
+
+  return (
+    <>
+      <Continue detail={detail} />
+      <PreparePbiButton adoId={pbi.adoId} />
+      <MoreActions adoId={pbi.adoId} closedByUser={pbi.closedByUser} isClosed={pbi.pipelineStatus === "closed"} />
+    </>
   );
 }
 
@@ -60,22 +71,37 @@ function Continue({ detail }: { detail: PbiDetail }) {
   return detail.plan || detail.design || isReadyForDev ? <ContinueChat target={{ kind: "pbi", adoId: detail.pbi.adoId }} /> : null;
 }
 
+function StartedBy({ starter }: { starter: PbiStarter }) {
+  return (
+    <WorkFact label="Started by">
+      {starter.runId === null ? starter.label : <Link href={runHrefs.run(starter.runId)}>{starter.label}</Link>}
+    </WorkFact>
+  );
+}
+
 // The PBI's facts on one line: links are the dotted ones.
-function Facts({ detail, changedAt }: { detail: PbiDetail; changedAt: Date }) {
+function OwnFacts({ detail }: { detail: PbiDetail }) {
   const { pbi } = detail;
 
   return (
-    <div className="hero-facts">
-      {pbi.source === "ado" && <PbiFact label="ADO">{pbi.adoState}</PbiFact>}
-      {pbi.iterationPath && <PbiFact label="Sprint"><span className="mono">{sprintName(pbi.iterationPath)}</span></PbiFact>}
-      {pbi.priority !== null && <PbiFact label="Priority"><span className="mono">P{pbi.priority}</span></PbiFact>}
-      {pbi.assignedTo && <PbiFact label="Assigned"><span title={pbi.assignedTo}>{personName(pbi.assignedTo)}</span></PbiFact>}
-      {detail.repos.length > 0 && <PbiFact label="Repo">{detail.repos.map((repo) => repo.name).join(", ")}</PbiFact>}
-      {detail.parent && <PbiFact label="Child of"><Link href={`/pbis/${detail.parent.adoId}`}>PBI-{detail.parent.adoId}</Link></PbiFact>}
-      <PbiFact label="Updated"><span className="mono"><TimeAgo date={changedAt} /></span></PbiFact>
-      {pbi.vaultPath ? <span className="fact-link"><NoteLink vault={pbi.vault} path={pbi.vaultPath} label="Vault note" /></span> : <span className="text-faint">no note yet: Start writes it</span>}
+    <>
+      {pbi.source === "ado" && <WorkFact label="ADO">{pbi.adoState}</WorkFact>}
+      {pbi.iterationPath && <WorkFact label="Sprint"><span className="mono">{sprintName(pbi.iterationPath)}</span></WorkFact>}
+      {pbi.priority !== null && <WorkFact label="Priority"><span className="mono">P{pbi.priority}</span></WorkFact>}
+      {pbi.assignedTo && <WorkFact label="Assigned"><span title={pbi.assignedTo}>{personName(pbi.assignedTo)}</span></WorkFact>}
+      {detail.repos.length > 0 && <WorkFact label="Repo">{detail.repos.map((repo) => repo.name).join(", ")}</WorkFact>}
+      {detail.parent && <WorkFact label="Child of"><Link href={`/pbis/${detail.parent.adoId}`}>PBI-{detail.parent.adoId}</Link></WorkFact>}
       <ContextSize pbi={pbi} />
-    </div>
+    </>
+  );
+}
+
+function TimeFacts({ pbi, changedAt }: { pbi: PbiDetail["pbi"]; changedAt: Date }) {
+  return (
+    <>
+      <WorkFact label="Updated"><span className="mono"><TimeAgo date={changedAt} /></span></WorkFact>
+      {pbi.vaultPath ? <span className="fact-link"><NoteLink vault={pbi.vault} path={pbi.vaultPath} label="Vault note" /></span> : <span className="text-faint">no note yet: Start writes it</span>}
+    </>
   );
 }
 
@@ -87,23 +113,20 @@ function Stats({ detail }: { detail: PbiDetail }) {
   const estimate = estimateOf(detail);
 
   return (
-    <div className="hero-stats">
-      <Stat label="Waiting on you" value={String(forYou)} tone={forYou > 0 ? "warn" : undefined} />
-      <Stat label="Blockers" value={blockers === 0 ? "None" : String(blockers)} tone={blockers === 0 ? "good" : undefined} />
-      <Stat label="Estimate" value={estimate ? `~${estimate.hours} h` : "–"} note={estimate ? `human${estimate.agentHours === null ? "" : ` · ~${estimate.agentHours} h agent`}` : undefined} />
-      <Stat label="Agent time" value={formatDuration(detail.usage.durationMs)} note={`${detail.runs.length} runs`} />
-      <Stat label="Agent cost" value={formatUsd(detail.usage.costUsd, detail.usage.accountingComplete)} note={`${formatTokens(detail.usage.tokens)} tokens`} />
-    </div>
+    <>
+      <WorkStat label="Waiting on you" value={String(forYou)} note={blockersNote(blockers)} tone={forYou > 0 ? "warn" : undefined} />
+      <WorkStat label="Estimate" value={estimate ? `~${estimate.hours} h` : "–"} note={estimate ? `human${estimate.agentHours === null ? "" : ` · ~${estimate.agentHours} h agent`}` : undefined} />
+      <WorkEffortStats totals={{ ...detail.usage, runs: detail.runs.length }} />
+    </>
   );
 }
 
-function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "warn" | "good" }) {
-  return (
-    <div className={`hero-stat${tone ? ` ${tone}` : ""}`}>
-      <div className="hero-stat-label">{label}</div>
-      <div className="hero-stat-value">{value}{note && <small>{note}</small>}</div>
-    </div>
-  );
+function blockersNote(blockers: number): string {
+  if (blockers === 0) {
+    return "no blockers";
+  }
+
+  return blockers === 1 ? "1 blocker" : `${blockers} blockers`;
 }
 
 // The agents' latest estimate (record_estimate, any agent), split into human and agent time (user request 2026-10-18).

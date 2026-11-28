@@ -4,17 +4,21 @@ import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import { isRerunnableTask } from "@powerloom/core/src/rerunTask";
 import { taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
 import { ExternalLink } from "../components/ExternalLink";
-import { Breadcrumbs } from "../components/Breadcrumbs";
 import { Dropdown } from "../components/Dropdown";
-import { HeroStat } from "../components/HeroStat";
-import { PbiLinkedText } from "../components/PbiLinkedText";
 import { RunningStrip } from "../components/RunningStrip";
-import { FlowTag, TaskKindTag, TaskStatePill } from "../components/TaskTags";
+import { FlowTag, TaskKindTag } from "../components/TaskTags";
 import { TimeAgo } from "../components/TimeAgo";
+import { WorkEffortStats } from "../components/work/WorkEffortStats";
+import { WorkFact } from "../components/work/WorkFact";
+import { WorkHeader } from "../components/work/WorkHeader";
+import { WorkStat } from "../components/work/WorkStat";
 import { formatAge } from "../lib/format";
 import { GRID_REFRESH_MS } from "../lib/gridRefresh";
+import { outcomeDot } from "../lib/runOutcomes";
+import { taskWorkStatus } from "../lib/workStatus";
 import type { ItemPageData } from "../models/ItemPageData";
 import type { ItemParts } from "../models/ItemParts";
 import type { TaskHrefs } from "../models/TaskHrefs";
@@ -28,6 +32,14 @@ interface ItemHeaderProps {
 }
 
 type Detail = ItemPageData["detail"];
+type Item = Detail["item"];
+
+const STARTER_LABELS: Record<string, string> = {
+  user: "You",
+  schedule: "Schedule",
+  agent: "Agent",
+  "audio-capture": "Meeting capture",
+};
 
 // A task's header, like the PBI page's (user request 2026-10-18): where it sits, what it is and its state, one primary
 // action, its facts, a few numbers and its way from created to done. While a run works on the task, the same strip as
@@ -36,88 +48,140 @@ type Detail = ItemPageData["detail"];
 export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
   const { detail } = page;
   const { item } = detail;
-  const waitsForYou = taskBucket(item) === "you";
   const running = detail.runs.find((run) => run.outcome === "running") ?? null;
   const isRunning = running !== null;
 
   return (
+    <WorkHeader
+      crumbs={hrefs.crumbs(item)}
+      watch={<><AutoRefresh active={isRunning} intervalMs={GRID_REFRESH_MS} />{parts.watch}</>}
+      id={item.id}
+      kind={<TaskKindTag kind={item.kind} />}
+      status={taskWorkStatus(item)}
+      marks={<FlowTag item={item} executionHref={hrefs.execution} />}
+      title={item.title}
+      actions={<Actions item={item} parts={parts} />}
+      facts={{
+        context: <ContextFacts item={item} pbi={page.pbi} hrefs={hrefs} />,
+        own: <WorkFact label="Assigned">{assigneeLabel(item.assignee)}</WorkFact>,
+        time: <TimeFacts item={item} hrefs={hrefs} />,
+      }}
+      stats={<Stats detail={detail} usage={page.usage} />}
+      notes={<Notes detail={detail} />}
+      live={running && <RunningStrip run={running} agentLabel={page.runningLabel ?? running.stage} itemHref={null} runHref={hrefs.run(running.id)} />}
+      track={<ItemProgress item={item} running={isRunning} />}
+    />
+  );
+}
+
+function Actions({ item, parts }: { item: Item; parts: ItemParts }) {
+  const waitsForYou = taskBucket(item) === "you";
+
+  return (
     <>
-      <Breadcrumbs crumbs={hrefs.crumbs(item)} />
-      <AutoRefresh active={isRunning} intervalMs={GRID_REFRESH_MS} />
-      {parts.watch}
-      <section className="pbi-hero">
-        <div className="hero-top">
-          <div className="hero-title">
-            <div className="hero-id"><span className="id">{item.id}</span><TaskKindTag kind={item.kind} /><FlowTag item={item} executionHref={hrefs.execution} /><TaskStatePill task={item} /></div>
-            <h1 className="item-title-head"><PbiLinkedText text={item.title} hrefs={hrefs} /></h1>
-          </div>
-          <div className="hero-actions">
-            {waitsForYou && <a className="button" href="#answer">{item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : "Close the task"}</a>}
-            {parts.continueAction}
-            {(isRerunnableTask(item) || isCancellableTask(item) || isDeletableItem(item)) && (
-              <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
-                {isRerunnableTask(item) && <parts.RerunButton adoId={item.pbiId} itemId={item.id} inMenu />}
-                {isCancellableTask(item) && <parts.CancelButton adoId={item.pbiId} itemId={item.id} />}
-                {isDeletableItem(item) && <parts.DeleteButton adoId={item.pbiId} itemId={item.id} />}
-              </Dropdown>
-            )}
-          </div>
-        </div>
-        <Facts detail={detail} pbi={page.pbi} hrefs={hrefs} />
-        <Stats detail={detail} />
-        {running && <RunningStrip run={running} agentLabel={page.runningLabel ?? running.stage} itemHref={null} runHref={hrefs.run(running.id)} />}
-        <ItemProgress item={item} running={isRunning} />
-      </section>
+      {waitsForYou && <a className="button" href="#answer">{item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : "Close the task"}</a>}
+      {parts.continueAction}
+      {(isRerunnableTask(item) || isCancellableTask(item) || isDeletableItem(item)) && (
+        <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
+          {isRerunnableTask(item) && <parts.RerunButton adoId={item.pbiId} itemId={item.id} inMenu />}
+          {isCancellableTask(item) && <parts.CancelButton adoId={item.pbiId} itemId={item.id} />}
+          {isDeletableItem(item) && <parts.DeleteButton adoId={item.pbiId} itemId={item.id} />}
+        </Dropdown>
+      )}
     </>
   );
 }
 
-function Facts({ detail, pbi, hrefs }: { detail: Detail; pbi: ItemPageData["pbi"]; hrefs: TaskHrefs }) {
-  const { item } = detail;
+function ContextFacts({ item, pbi, hrefs }: { item: Item; pbi: ItemPageData["pbi"]; hrefs: TaskHrefs }) {
+  return (
+    <>
+      {item.pbiId !== null && <PbiFact pbiId={item.pbiId} pbi={pbi} hrefs={hrefs} />}
+      {item.parentId && <WorkFact label="From"><Link href={hrefs.task({ id: item.parentId, pbiId: item.pbiId })}>{item.parentId}</Link></WorkFact>}
+      <StartedByFact item={item} hrefs={hrefs} />
+    </>
+  );
+}
+
+function StartedByFact({ item, hrefs }: { item: Item; hrefs: TaskHrefs }) {
+  const starter = starterOf(item, hrefs);
+
+  return starter ? <WorkFact label="Started by">{starter}</WorkFact> : null;
+}
+
+// The run that made a task says more than the stored kind of starter; a task with neither stored shows nothing.
+function starterOf(item: Item, hrefs: TaskHrefs): ReactNode {
+  if (item.createdByRun) {
+    return <Link href={hrefs.run(item.createdByRun)}>RUN-{item.createdByRun}</Link>;
+  }
+
+  const createdBy = createdByOf(item.data);
+
+  if (createdBy === "flow") {
+    return executionLinkOf(item.flowExecutionId, hrefs);
+  }
+
+  return STARTER_LABELS[createdBy] ?? null;
+}
+
+function createdByOf(data: unknown): string {
+  return (data as { createdBy?: string } | null)?.createdBy ?? "";
+}
+
+// Nothing when there is no Flow app to link to.
+function executionLinkOf(executionId: string | null, hrefs: TaskHrefs): ReactNode {
+  const href = executionId ? hrefs.execution(executionId) : "";
+
+  return href ? <HrefLink plain href={href}>{executionId}</HrefLink> : null;
+}
+
+function TimeFacts({ item, hrefs }: { item: Item; hrefs: TaskHrefs }) {
   const noteHref = item.vaultPath ? hrefs.note(item.vault, item.vaultPath) : null;
 
   return (
-    <div className="hero-facts">
-      {item.pbiId !== null && <PbiFact pbiId={item.pbiId} pbi={pbi} hrefs={hrefs} />}
-      {item.parentId && <Fact label="From"><Link href={hrefs.task({ id: item.parentId, pbiId: item.pbiId })}>{item.parentId}</Link></Fact>}
-      {item.createdByRun && <Fact label="Created by"><Link href={hrefs.run(item.createdByRun)}>RUN-{item.createdByRun}</Link></Fact>}
-      <Fact label="Updated"><span className="mono"><TimeAgo date={item.updatedAt} /></span></Fact>
+    <>
+      <WorkFact label="Updated"><span className="mono"><TimeAgo date={item.updatedAt} /></span></WorkFact>
       {item.vaultPath && <span className="fact-link">{noteHref ? <a href={noteHref}>Vault note</a> : <span>Vault note ({item.vaultPath})</span>}</span>}
-    </div>
+    </>
   );
 }
 
 // The PBI the task belongs to: its number linked to its page, the ADO mark linking to Azure DevOps when it has a page there, and its title.
 export function PbiFact({ pbiId, pbi, hrefs }: { pbiId: number; pbi: ItemPageData["pbi"]; hrefs: TaskHrefs }) {
   return (
-    <Fact label="PBI">
+    <WorkFact label="PBI">
       <HrefLink href={hrefs.pbi(pbiId)}>PBI-{pbiId}</HrefLink>
       {pbi?.adoUrl && <ExternalLink className="ado-tag" href={pbi.adoUrl} title="Open in Azure DevOps">ADO ↗</ExternalLink>}
       {pbi && <span className="fact-note" title={pbi.title}>{pbi.title}</span>}
-    </Fact>
+    </WorkFact>
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return <span className="fact"><b>{label}</b>{children}</span>;
-}
-
-// Steps to report breathes amber while the task waits for you; held shows why the dispatcher hasn't started it, blocked
-// why the agents stopped trying.
-function Stats({ detail }: { detail: Detail }) {
+// Steps to report breathes amber while the task waits for you.
+function Stats({ detail, usage }: { detail: Detail; usage: ItemPageData["usage"] }) {
   const { item } = detail;
   const steps = isHumanTaskData(item.data) ? item.data.steps.length : null;
   const bucket = taskBucket(item);
+  const failedRuns = detail.runs.filter((run) => outcomeDot(run.outcome) === "error").length;
 
   return (
-    <div className="hero-stats item-stats">
-      {steps !== null && <HeroStat label="Steps to report" value={String(steps)} tone={bucket === "you" ? "warn" : undefined} />}
-      <HeroStat label={isClosed(bucket) ? "Took" : "Open for"} value={formatAge(ageOf(item, isClosed(bucket)))} />
-      <HeroStat label="Runs" value={String(detail.runs.length)} />
-      <HeroStat label="Assigned" value={assigneeLabel(item.assignee)} />
-      {bucket === "held" && <p className="held-note">Held by the dispatcher: {[...new Set(item.heldBy)].join("; ")}</p>}
+    <>
+      {steps !== null && <WorkStat label="Steps to report" value={String(steps)} tone={bucket === "you" ? "warn" : undefined} />}
+      <WorkStat label={isClosed(bucket) ? "Took" : "Open for"} value={formatAge(ageOf(item, isClosed(bucket)))} />
+      {/* The totals count only runs with a usage record, which a run in progress has not got yet. */}
+      <WorkEffortStats totals={{ ...usage, runs: detail.runs.length }} failed={failedRuns} />
+    </>
+  );
+}
+
+// Held shows why the dispatcher hasn't started the task, blocked why the agents stopped trying.
+function Notes({ detail }: { detail: Detail }) {
+  const { item } = detail;
+
+  return (
+    <>
+      {taskBucket(item) === "held" && <p className="held-note">Held by the dispatcher: {[...new Set(item.heldBy)].join("; ")}</p>}
       {item.status === "blocked" && <p className="held-note">Blocked: {blockReason(detail)}</p>}
-    </div>
+    </>
   );
 }
 
