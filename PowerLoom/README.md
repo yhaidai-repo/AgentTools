@@ -316,7 +316,7 @@ same folder. The optional `metadata:` → `category:` groups it in the Agents pa
   anything): run events by the Artefact cleanup's Run events days (a vault's successful runs, 90), Events of failed runs days (its
   failed, blocked, aborted or unfinished runs, 180, 0 keeps them) and Configuration → Sync → Log retention's Run events of no vault
   (a vault job or chat, a deleted task or vault; 90); the runs' tool call log, the outside reads log and
-  the failure reports by Configuration → Sync → Log retention (`TOOL_CALL_RETENTION_DAYS`, `DATA_ACCESS_RETENTION_DAYS` are the defaults
+  the failure reports and the dead letters (30) by Configuration → Sync → Log retention (`TOOL_CALL_RETENTION_DAYS`, `DATA_ACCESS_RETENTION_DAYS` are the defaults
   the API reads while nothing is saved there; the tool calls never outlive the outside reads). The cleanup is a dry run until its switch is turned off.
 
 ## Updates
@@ -494,7 +494,7 @@ runs `dotnet add package`); `run_command` refuses `dotnet add package`, having n
 
 ## Mail sync
 Connected mailboxes (Gmail, Microsoft 365 / Outlook, IMAP; read only; per vault) are read on the vault's import schedule (Settings,
-default every 5 min, or **Import now** on the Backlog; `src/PowerLoom.MailIntegration`). Each mail is handled once: ADO work item
+default every 5 min, or the `pbi_importNow` tool; `src/PowerLoom.MailIntegration`). Each mail is handled once: ADO work item
 links in it sync those PBIs and raise New PBI, and each New mail flow whose sender/subject filter matches gets an event and runs on a
 new task with the mail attached (the link job reads one chosen mailbox of the vault, only mails with one of its subjects:
 Configuration → Sync → PBIs from meeting mails). Each mailbox keeps the provider's own cursor; its first run marks the mail already there as seen. Setting up the Google and Entra

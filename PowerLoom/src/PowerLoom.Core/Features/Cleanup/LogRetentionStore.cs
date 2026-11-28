@@ -13,6 +13,7 @@ public sealed class LogRetentionStore(PowerLoomDbContext db, IConfiguration conf
     private const int ToolCallDefaultDays = 90;
     private const int DataAccessDefaultDays = 365;
     private const int UnattributedRunEventDefaultDays = 90;
+    private const int DeadLetterDefaultDays = 30;
 
     public async Task<LogRetention> ReadAsync(CancellationToken cancellation)
     {
@@ -21,7 +22,8 @@ public sealed class LogRetentionStore(PowerLoomDbContext db, IConfiguration conf
         return new LogRetention(
             saved.ToolCallRetentionDays ?? DaysOf(configuration["TOOL_CALL_RETENTION_DAYS"], ToolCallDefaultDays),
             saved.DataAccessRetentionDays ?? DaysOf(configuration["DATA_ACCESS_RETENTION_DAYS"], DataAccessDefaultDays),
-            saved.UnattributedRunEventDays ?? UnattributedRunEventDefaultDays);
+            saved.UnattributedRunEventDays ?? UnattributedRunEventDefaultDays,
+            saved.DeadLetterRetentionDays ?? DeadLetterDefaultDays);
     }
 
     // An environment value that is not a whole number of at least 1 is the built-in default.

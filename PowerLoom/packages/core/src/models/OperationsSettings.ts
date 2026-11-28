@@ -12,6 +12,8 @@ export interface OperationsSettings {
   dataAccessRetentionDays: number | null;
   /** Days the per-tool trace of a run no vault owns (a vault job, a chat, a deleted task or vault) is kept; no env default. */
   unattributedRunEventDays: number | null;
+  /** Days a dead letter (a message PowerLoom gave up on) is kept before the cleanup removes it; no env default. */
+  deadLetterRetentionDays: number | null;
   /** Memory limit of a Local SQL Server container, in MB (SQL_LOCAL_MEMORY_MB). */
   sqlLocalMemoryMb: number | null;
   /** Minutes without a call after which a chat's MCP session is closed (MCP_IDLE_MINUTES). */

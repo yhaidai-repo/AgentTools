@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CLEANUP_AREAS, areaLabelOf, areaSizeOf, shareText } from "./cleanupAreas";
 
-// Every store PowerLoom measures; `unattributed-run-events` is no vault's storage.
+// Every store PowerLoom measures; `unattributed-run-events` and `dead-letters` are no vault's storage.
 const MEASURED_STORES = ["closed-pbis", "trash", "run-events", "failed-run-events", "tool-call-log", "outside-reads-log", "failure-reports", "run-tool-calls", "browser-artefacts", "sql-snapshots", "sql-backups"];
 
 const traces = CLEANUP_AREAS.find((area) => area.id === "run-traces")!;
@@ -23,9 +23,9 @@ describe("CLEANUP_AREAS", () => {
     const logs = CLEANUP_AREAS.find((area) => area.id === "activity-logs")!;
 
     assert.deepEqual(logs.periods, []);
-    assert.deepEqual(logs.logPeriods?.map((period) => period.field), ["toolCallRetentionDays", "dataAccessRetentionDays"]);
+    assert.deepEqual(logs.logPeriods?.map((period) => period.field), ["toolCallRetentionDays", "dataAccessRetentionDays", "deadLetterRetentionDays"]);
     assert.deepEqual(traces.logPeriods?.map((period) => period.field), ["unattributedRunEventDays"]);
-    assert.deepEqual(CLEANUP_AREAS.flatMap((area) => area.logPeriods ?? []).map((period) => period.field).sort(), ["dataAccessRetentionDays", "toolCallRetentionDays", "unattributedRunEventDays"]);
+    assert.deepEqual(CLEANUP_AREAS.flatMap((area) => area.logPeriods ?? []).map((period) => period.field).sort(), ["dataAccessRetentionDays", "deadLetterRetentionDays", "toolCallRetentionDays", "unattributedRunEventDays"]);
   });
 
   it("gives each area its own colour", () => {

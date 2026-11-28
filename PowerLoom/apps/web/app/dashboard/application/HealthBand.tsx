@@ -18,7 +18,7 @@ export function HealthBand({ status }: { status: SystemStatus }) {
   );
 }
 
-// "All OK" lights up; otherwise the issues, each a link to its part in the scheme.
+// "All OK" lights up; otherwise the issues, each one a line of the list.
 function SystemTile({ status }: { status: SystemStatus }) {
   const issues = status.attention.length;
   const tone: Tone = issues === 0 ? "good" : worstTone(status.attention.map((item) => toneOfState(item.severity)));

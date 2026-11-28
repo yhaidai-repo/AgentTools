@@ -198,6 +198,7 @@ export { deleteTrashAction } from "./actions/deleteTrashAction";
 export { runCleanupAction } from "./actions/runCleanupAction";
 export { replayDeadLetterAction } from "./actions/replayDeadLetterAction";
 export { discardDeadLetterAction } from "./actions/discardDeadLetterAction";
+export { discardAllDeadLettersAction } from "./actions/discardAllDeadLettersAction";
 export { getSettingsAction } from "./actions/getSettingsAction";
 export { captureDraftAction, captureFields } from "./actions/captureDraftAction";
 export { addRegisterRecordAction } from "./actions/addRegisterRecordAction";

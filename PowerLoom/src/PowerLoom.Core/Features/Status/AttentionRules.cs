@@ -5,7 +5,7 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Features.Status;
 
 // What the dashboard asks the user to look at: the rules planned as alerts (the monitoring design), computed from the
-// status instead. Each names the scheme component it highlights.
+// status instead. Each names the component it concerns.
 public static class AttentionRules
 {
     public const string DatabaseComponent = "database";

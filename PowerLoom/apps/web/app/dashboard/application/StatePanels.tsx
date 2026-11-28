@@ -7,7 +7,7 @@ import { toneOfState } from "@/lib/tone";
 import type { ObservabilityState } from "@/models/ObservabilityState";
 import type { Tone } from "@/models/Tone";
 import { CleanupPanel } from "./CleanupPanel";
-import { nodeById } from "./schemeLayout";
+import { outsideLabel } from "./outsideLabel";
 
 type VaultStatus = SystemStatus["vaults"][number];
 
@@ -79,7 +79,7 @@ function IntegrationsPanel({ status, vault }: { status: SystemStatus; vault: Vau
       <StatusRow name="Confluence" value={status.confluenceConfigured ? "configured" : "off"} tone={status.confluenceConfigured ? "good" : "plain"} />
       {status.outside.length > 0 && <p className="panel-subhead">Agents read</p>}
       {status.outside.map((entry) => (
-        <StatusRow key={`${entry.component}-${entry.tool}`} name={nodeById(entry.component)?.label ?? entry.component} value={readValue(entry.detail)} tone={toneOfState(entry.state)} />
+        <StatusRow key={`${entry.component}-${entry.tool}`} name={outsideLabel(entry.component)} value={readValue(entry.detail)} tone={toneOfState(entry.state)} />
       ))}
     </Panel>
   );

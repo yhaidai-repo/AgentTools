@@ -2,7 +2,7 @@ using PowerLoom.Features.Status.Models;
 
 namespace PowerLoom.Features.Status;
 
-// Which scheme nodes the data access kinds belong to (the web's architecture scheme spells the same ids).
+// Which outside systems the data access kinds belong to (the web names the same ids).
 public static class OutsideComponents
 {
     public static readonly IReadOnlyList<OutsideComponent> All =
