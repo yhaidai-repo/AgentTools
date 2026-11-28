@@ -9,7 +9,7 @@ namespace PowerLoom.MailIntegration.Features.Inbox.Review;
 public sealed class ReportReplies(MailSenders senders, TrustedSends sends)
 {
     // Why the reply didn't go out; null once it is sent.
-    public async Task<string?> SendAsync(ReportToApprove report, string text, CancellationToken cancellation)
+    public async Task<string?> SendAsync(ReplyTarget report, string text, CancellationToken cancellation)
     {
         var mailbox = await senders.DefaultMailboxAsync(cancellation);
 
@@ -24,7 +24,7 @@ public sealed class ReportReplies(MailSenders senders, TrustedSends sends)
         return sent.Value.Ok ? null : sent.Value.Detail;
     }
 
-    private static OutgoingMail ReplyOf(ReportToApprove report, string text)
+    private static OutgoingMail ReplyOf(ReplyTarget report, string text)
     {
         // A mail that came without a Message-Id is stored under a made-up key: there is nothing to thread under.
         var hasMessageId = !report.MessageId.StartsWith(ReceivedReportRecords.NoMessageIdPrefix, StringComparison.Ordinal);

@@ -6,12 +6,16 @@ using Microsoft.Net.Http.Headers;
 namespace PowerLoom.Infrastructure.ServiceToken;
 
 // Writes (any method but GET, HEAD and OPTIONS) are accepted only from PowerLoom's own callers, which send the service token as
-// `Authorization: Bearer <token>`. Reads, /health and the OAuth return pages (GET) stay open.
+// `Authorization: Bearer <token>`. Reads, /health and the OAuth return pages (GET) stay open, except the reads of private data
+// (TokenOnlyReads).
 public sealed class ServiceTokenMiddleware
 {
     private const string Scheme = "Bearer ";
 
     private static readonly string[] SafeMethods = [HttpMethods.Get, HttpMethods.Head, HttpMethods.Options];
+
+    // Other people's mail: the received problem reports and their files.
+    private static readonly PathString[] TokenOnlyReads = ["/api/problem-reports/received"];
 
     private readonly RequestDelegate _next;
     private readonly bool _enforce;
@@ -35,7 +39,23 @@ public sealed class ServiceTokenMiddleware
 
     private bool IsAllowed(HttpRequest request)
     {
-        return !_enforce || SafeMethods.Contains(request.Method, StringComparer.OrdinalIgnoreCase) || HasExpectedToken(request);
+        return !_enforce || IsOpen(request) || HasExpectedToken(request);
+    }
+
+    // A preflight (OPTIONS) carries no Authorization and reads nothing.
+    private static bool IsOpen(HttpRequest request)
+    {
+        if (HttpMethods.IsOptions(request.Method))
+        {
+            return true;
+        }
+
+        return SafeMethods.Contains(request.Method, StringComparer.OrdinalIgnoreCase) && !IsTokenOnlyRead(request.Path);
+    }
+
+    private static bool IsTokenOnlyRead(PathString path)
+    {
+        return TokenOnlyReads.Any(prefix => path.StartsWithSegments(prefix));
     }
 
     private bool HasExpectedToken(HttpRequest request)
@@ -64,7 +84,7 @@ public sealed class ServiceTokenMiddleware
         return Results.Problem(
             statusCode: StatusCodes.Status401Unauthorized,
             title: "Service token required",
-            detail: "Writes need PowerLoom's service token as 'Authorization: Bearer <token>' (POWERLOOM_SERVICE_TOKEN in .env).").ExecuteAsync(context);
+            detail: "This request needs PowerLoom's service token as 'Authorization: Bearer <token>' (POWERLOOM_SERVICE_TOKEN in .env).").ExecuteAsync(context);
     }
 
     private static void WarnAboutState(ServiceTokenOptions options, ILogger logger)

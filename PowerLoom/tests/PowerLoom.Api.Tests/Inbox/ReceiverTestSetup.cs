@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PowerLoom.Api.Tests.Mail;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Contracts;
@@ -27,6 +28,9 @@ internal sealed class ReceiverTestSetup(PowerLoomHost host)
     public FakeMailSender Servers => host.Host.Services.GetRequiredService<FakeMailSender>();
 
     public FakeVaultCapture Capture => host.Host.Services.GetRequiredService<FakeVaultCapture>();
+
+    // The app's own options object: a test that changes it puts it back.
+    public ReportReceivingOptions ReceivingOptions => host.Host.Services.GetRequiredService<IOptions<ReportReceivingOptions>>().Value;
 
     public FakeMailbox Mailbox { get; private set; } = null!;
 
@@ -104,6 +108,7 @@ internal sealed class ReceiverTestSetup(PowerLoomHost host)
     {
         Servers.Reset();
         Capture.Added.Clear();
+        Capture.AddGate = Task.CompletedTask;
         await Kit.CleanAsync();
         await WithDbAsync(db => db.Set<ReceivedProblemReport>().ExecuteDeleteAsync());
         await WithDbAsync(db => db.Configs.Where(row => row.Key == ProblemReportRecordsSetting.Key || row.Key == MailDefaultSetting.Key).ExecuteDeleteAsync());

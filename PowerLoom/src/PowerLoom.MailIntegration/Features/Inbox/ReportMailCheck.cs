@@ -6,10 +6,11 @@ using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.MailIntegration.Features.Inbox;
 
-// Whether a mail a flow's report desk node received is a report PowerLoom may act on, in this order: marked as a report, a valid
-// report.json, acceptable files, a report not received before. The first failure is the refusal's reason. That the sender is trusted
-// and verified is not checked here: the mail trigger fires for no other mail (MailHandling).
-public sealed class ReportMailCheck(ReceivedReportRecords records)
+// Whether a mail a flow's report desk node received is a report PowerLoom may act on. Checked in this order: marked as a
+// report, a valid report.json, acceptable files, a report not received before, room under the sender's daily cap. The first
+// failure is the refusal's reason. That the sender is trusted and verified is not checked here: the mail trigger fires for no
+// other mail (MailHandling).
+public sealed class ReportMailCheck(ReceivedReportRecords records, ReportSenderCap senderCap)
 {
     public async Task<Outcome<AcceptedReport>> CheckAsync(MimeMessage message, string sender, CancellationToken cancellation)
     {
@@ -43,6 +44,11 @@ public sealed class ReportMailCheck(ReceivedReportRecords records)
 
         if (await records.IsReceivedAsync(document.Value.ReportId, cancellation))
             return Refused($"Duplicate: report {document.Value.ReportId} was received before.");
+
+        var capProblem = await senderCap.ProblemAsync(sender, cancellation);
+
+        if (capProblem is not null)
+            return Refused(capProblem);
 
         return Outcome<AcceptedReport>.Success(new AcceptedReport(sender, document.Value, files.Value.Select(ReceivedFileOf).ToList()));
     }

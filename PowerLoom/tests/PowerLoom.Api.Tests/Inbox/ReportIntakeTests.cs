@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using PowerLoom.Features.Flows.Mail;
 using PowerLoom.MailIntegration.Features.Inbox;
 using PowerLoom.Persistence.Entities;
@@ -49,7 +50,7 @@ public sealed class ReportIntakeTests(PowerLoomHost host) : IAsyncLifetime
         var boundary = Regex.Match(task.Body!, "<<external id=([0-9a-f]{16}) source=problem-report>>").Groups[1].Value;
 
         Assert.NotEmpty(boundary);
-        Assert.StartsWith("A problem report from reporter@sender.example (trusted, verified), received ", task.Body);
+        Assert.StartsWith("A problem report from a trusted, verified sender, received ", task.Body);
         Assert.EndsWith($"\n<<end {boundary}>>", task.Body);
         Assert.Equal(1, Regex.Count(task.Body!, "<<end "));
         Assert.DoesNotContain(MailTaskText.ExternalContent, task.Body);
@@ -93,18 +94,127 @@ public sealed class ReportIntakeTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_task_keeps_flows_attachments_the_mail_and_its_files()
+    public async Task The_task_gets_neither_the_mail_nor_the_reporters_files()
     {
         await _setup.ReceiveReportAsync(("screen.png", "image/png", ReportMails.Png));
 
-        var files = await _setup.FilesOfAsync((await _setup.ReceivedAsync()).Single().TaskId!);
+        var row = Assert.Single(await _setup.ReceivedAsync());
 
-        Assert.Equal([MailFileName.Eml(Subject), "screen.png", "report.json"], files.Select(file => file.FileName));
+        Assert.Empty(await _setup.FilesOfAsync(row.TaskId!));
+        Assert.Single(row.Files);
+    }
+
+    [Fact]
+    public async Task Reports_over_the_senders_daily_cap_are_refused_with_the_reason()
+    {
+        var cap = _setup.ReceivingOptions.MaxReceivedPerSenderPerDay;
+
+        try
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = 2;
+
+            await _setup.ReceiveReportAsync();
+            await _setup.ReceiveReportAsync();
+            await _setup.ReceiveReportAsync();
+
+            var rows = await _setup.ReceivedAsync();
+            var refused = rows.Single(row => row.Status == ReceivedProblemReport.RefusedStatus);
+
+            Assert.Equal(2, rows.Count(row => row.Status == ReceivedProblemReport.ReceivedStatus));
+            Assert.Contains("This sender already sent 2 reports today (UTC): at most 2 are taken from one sender.", refused.Reason);
+            Assert.Equal(ItemStatus.Cancelled, (await _setup.TaskAsync(refused.TaskId!)).Status);
+        }
+        finally
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = cap;
+        }
+    }
+
+    [Fact]
+    public async Task No_task_of_an_accepted_or_refused_mail_names_the_sender()
+    {
+        var cap = _setup.ReceivingOptions.MaxReceivedPerSenderPerDay;
+
+        try
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = 1;
+
+            await _setup.ReceiveReportAsync();
+            await _setup.ReceiveReportAsync();
+            await _setup.ReceiveAsync(new MailParts(null));
+
+            var rows = await _setup.ReceivedAsync();
+
+            Assert.Equal(3, rows.Count);
+
+            foreach (var row in rows)
+            {
+                var task = await _setup.TaskAsync(row.TaskId!);
+                var taskText = string.Join('\n', task.Title, task.Body, task.Data, task.Resolution, task.HeldBy);
+
+                Assert.DoesNotContain(ReportMails.Sender, taskText, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        finally
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = cap;
+        }
+    }
+
+    [Fact]
+    public async Task The_cap_counts_a_sender_address_in_any_case_as_the_same_sender()
+    {
+        var cap = _setup.ReceivingOptions.MaxReceivedPerSenderPerDay;
+
+        try
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = 1;
+
+            var first = Guid.CreateVersion7();
+
+            await _setup.ReceiveAsync(new MailParts(ReportMails.Json(ReportMails.Document(first))), "Reporter@Sender.Example");
+            await _setup.ReceiveReportAsync();
+            await _setup.ReceiveAsync(new MailParts(ReportMails.Json(ReportMails.Document(Guid.CreateVersion7()))), "REPORTER@SENDER.EXAMPLE");
+
+            var rows = await _setup.ReceivedAsync();
+
+            Assert.Equal(3, rows.Count);
+            Assert.All(rows, row => Assert.Equal(ReportMails.Sender, row.Sender));
+            Assert.Equal(first, Assert.Single(rows, row => row.Status == ReceivedProblemReport.ReceivedStatus).Id);
+            Assert.All(rows.Where(row => row.Id != first), row => Assert.Contains("already sent 1 reports today", row.Reason));
+        }
+        finally
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = cap;
+        }
+    }
+
+    [Fact]
+    public async Task Yesterdays_reports_dont_count_against_the_cap()
+    {
+        var cap = _setup.ReceivingOptions.MaxReceivedPerSenderPerDay;
+
+        try
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = 1;
+
+            var first = await _setup.ReceiveReportAsync();
+
+            await _setup.WithDbAsync(db => db.Set<ReceivedProblemReport>().Where(row => row.Id == first).ExecuteUpdateAsync(set => set.SetProperty(row => row.CreatedAt, DateTime.UtcNow.AddDays(-1))));
+
+            var second = await _setup.ReceiveReportAsync();
+
+            Assert.Equal(ReceivedProblemReport.ReceivedStatus, (await _setup.RowAsync(second)).Status);
+        }
+        finally
+        {
+            _setup.ReceivingOptions.MaxReceivedPerSenderPerDay = cap;
+        }
     }
 
     [Theory]
     [MemberData(nameof(BrokenMails))]
-    public async Task A_mail_that_fails_a_check_is_stored_as_refused_and_its_task_is_blocked_with_the_reason(MailParts parts, string reason)
+    public async Task A_mail_that_fails_a_check_is_stored_as_refused_and_its_task_is_cancelled_with_the_reason(MailParts parts, string reason)
     {
         await _setup.ReceiveAsync(parts);
 
@@ -116,10 +226,11 @@ public sealed class ReportIntakeTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains(reason, row.Reason);
         Assert.Null(row.ReportJson);
         Assert.Empty(row.Files);
-        Assert.Equal((ItemStatus.Blocked, ReportDeskTaskText.RefusedTitle), (task.Status, task.Title));
-        Assert.Contains(reason, JsonSerializer.Deserialize<string[]>(task.HeldBy)!.Single());
+        Assert.Equal((ItemStatus.Cancelled, ReportDeskTaskText.RefusedTitle), (task.Status, task.Title));
+        Assert.Contains(reason, task.Resolution);
         Assert.DoesNotContain("Nothing shows.", task.Body);
-        Assert.Equal("running", execution.Status);
+        Assert.Empty(await _setup.FilesOfAsync(task.Id));
+        Assert.Equal("cancelled", execution.Status);
     }
 
     [Fact]
@@ -137,7 +248,7 @@ public sealed class ReportIntakeTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(ReceivedProblemReport.ReceivedStatus, rows.Single(row => row.Id == reportId).Status);
         Assert.Equal(ReceivedProblemReport.RefusedStatus, duplicate.Status);
         Assert.Contains($"Duplicate: report {reportId} was received before.", duplicate.Reason);
-        Assert.Equal(ItemStatus.Blocked, (await _setup.TaskAsync(duplicate.TaskId!)).Status);
+        Assert.Equal(ItemStatus.Cancelled, (await _setup.TaskAsync(duplicate.TaskId!)).Status);
     }
 
     [Fact]
@@ -154,8 +265,8 @@ public sealed class ReportIntakeTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(("same@sender.example", ReceivedProblemReport.ReceivedStatus), (row.MessageId, row.Status));
         Assert.Equal(2, executions.Count);
-        Assert.Equal(ItemStatus.Blocked, refused.Status);
-        Assert.Contains("received before", JsonSerializer.Deserialize<string[]>(refused.HeldBy)!.Single());
+        Assert.Equal(ItemStatus.Cancelled, refused.Status);
+        Assert.Contains("received before", refused.Resolution);
     }
 
     [Fact]

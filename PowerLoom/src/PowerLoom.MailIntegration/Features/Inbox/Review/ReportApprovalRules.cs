@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using PowerLoom.Contracts;
 using PowerLoom.MailIntegration.Features.Inbox.Review.Models;
 
@@ -6,6 +7,8 @@ namespace PowerLoom.MailIntegration.Features.Inbox.Review;
 // What each record type needs before anything is written. The record services check the rest (e.g. the fault).
 public static class ReportApprovalRules
 {
+    private static readonly Regex RecordId = new(@"^(KI|OQ|WWW)-[0-9]+\z");
+
     public static Problem? ProblemOf(ReportProposal? record)
     {
         if (record is null || !ReportRecordTypes.All.Contains(record.Type))
@@ -39,7 +42,9 @@ public static class ReportApprovalRules
 
     private static string? DuplicateProblem(ReportProposal record)
     {
-        return IsOneLine(record.DuplicateOf) ? null : "A duplicate needs duplicateOf: the id of the record it repeats, e.g. KI-012.";
+        var isRecordId = RecordId.IsMatch(record.DuplicateOf?.Trim() ?? "");
+
+        return isRecordId ? null : "A duplicate needs duplicateOf: the id of the record it repeats (KI-n, OQ-n or WWW-n), e.g. KI-012.";
     }
 
     private static bool IsOneLine(string? value)

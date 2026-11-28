@@ -1719,11 +1719,19 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("ApprovingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approving_at");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("DismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dismissed_at");
 
                     b.Property<string>("MessageId")
                         .IsRequired()
@@ -1749,6 +1757,14 @@ namespace PowerLoom.Persistence.Migrations
                     b.Property<DateTime?>("RepliedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("replied_at");
+
+                    b.Property<DateTime?>("ReplySendingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reply_sending_at");
+
+                    b.Property<DateTime?>("ReplySkippedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reply_skipped_at");
 
                     b.Property<string>("ReplyText")
                         .HasColumnType("text")
@@ -1783,6 +1799,13 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasIndex("MessageId")
                         .IsUnique()
                         .HasDatabaseName("received_problem_report_message_id_key");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("received_problem_report_status_idx");
+
+                    b.HasIndex("Sender", "CreatedAt")
+                        .HasDatabaseName("received_problem_report_sender_created_at_idx")
+                        .HasFilter("report_json is not null");
 
                     b.ToTable("received_problem_report", (string)null);
                 });

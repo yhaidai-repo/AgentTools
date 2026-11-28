@@ -58,7 +58,7 @@ public sealed class ReportRecordWriting(ChatRecords registers, WwwRecords wwwRec
     private async Task<Outcome<WrittenRecord>> WriteRegisterAsync(RecordTarget target, ReportToApprove report, ReportProposal record, CancellationToken cancellation)
     {
         var kind = record.Type == ReportRecordTypes.Issue ? MaintenanceRecords.Issues : MaintenanceRecords.Questions;
-        var text = $"{record.Text!.Trim()} (From problem report {ProblemReportMail.ReferenceOf(report.Id)} by {report.Sender}.)";
+        var text = $"{record.Text!.Trim()} (From problem report {ProblemReportMail.ReferenceOf(report.Id)}.)";
         var request = new AddRegisterRecordRequest(target.Project, kind, record.Title!.Trim(), text, record.Default, record.Options, null, null, null);
         var added = await registers.AddRegisterRecordAsync(target.Vault, request, cancellation);
 

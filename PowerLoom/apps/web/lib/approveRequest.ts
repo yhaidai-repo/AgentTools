@@ -4,6 +4,9 @@ export type ApproveReportRequest = components["schemas"]["ApproveReportRequest"]
 
 const RECORD_TYPES = ["issue", "question", "www", "duplicate", "none"];
 
+// What `duplicateOf` may hold (ReportApprovalRules), as an input's pattern; the spaces around it are trimmed before sending.
+export const RECORD_ID_PATTERN = "\\s*(KI|OQ|WWW)-[0-9]+\\s*";
+
 // The approve call's body from the proposal form: only the fields of the chosen type go in, so a field filled in for
 // another type before switching doesn't leak into the record. The reply is left out when the author approves without one.
 export function buildApproveRequest(form: FormData, withReply: boolean): ApproveReportRequest {
@@ -11,6 +14,10 @@ export function buildApproveRequest(form: FormData, withReply: boolean): Approve
   const reply = withReply ? text(form, "reply") : "";
 
   return { record: { type, title: text(form, "title"), text: text(form, "text"), ...typeFields(type, form) }, reply: reply === "" ? null : reply };
+}
+
+export function buildReplyRequest(form: FormData): { reply: string } {
+  return { reply: text(form, "reply") };
 }
 
 function typeFields(type: string, form: FormData): Record<string, unknown> {

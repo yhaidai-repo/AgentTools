@@ -1,4 +1,5 @@
 import type { components } from "@powerloom/client";
+import { RECORD_ID_PATTERN } from "@/lib/approveRequest";
 
 type Proposal = components["schemas"]["ReportProposal"];
 
@@ -58,8 +59,9 @@ export function ProposalFields({ proposal, fallbackTitle, type, onTypeChange }: 
       </div>
       <div hidden={type !== "duplicate"}>
         <label className="field">
-          <span>Duplicate of<small>a record reference</small></span>
-          <input type="text" name="duplicateOf" defaultValue={proposal?.duplicateOf ?? ""} />
+          <span>Duplicate of<small>KI-n, OQ-n or WWW-n</small></span>
+          {/* Checked only while shown: the browser can't point at a hidden field, and would block the submit without a word. */}
+          <input type="text" name="duplicateOf" defaultValue={proposal?.duplicateOf ?? ""} required={type === "duplicate"} pattern={type === "duplicate" ? RECORD_ID_PATTERN : undefined} title="A record id: KI-n, OQ-n or WWW-n" />
         </label>
       </div>
     </>

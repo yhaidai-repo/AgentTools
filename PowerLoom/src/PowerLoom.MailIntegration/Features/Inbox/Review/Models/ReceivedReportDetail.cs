@@ -15,4 +15,5 @@ public sealed record ReceivedReportDetail(
     string? ReplyText,
     string? TaskId,
     string? RecordRef,
-    DateTime? RepliedAt);
+    DateTime? RepliedAt,
+    DateTime? ReplySkippedAt);

@@ -7746,6 +7746,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -7789,11 +7796,68 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/problem-reports/received/{id}/reply": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+        ],
+        "summary": "POST_api_problem_reports_received_id_reply",
+        "description": "POST_api_problem_reports_received_id_reply",
+        "operationId": "POST_api_problem_reports_received_id_reply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendReportReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentReportReply"
+                }
+              }
+            }
           }
         }
       }
@@ -9337,6 +9401,10 @@
             "format": "int32"
           },
           "sqlAutoBackupDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "receivedReportDays": {
             "type": "integer",
             "format": "int32"
           },
@@ -12554,7 +12622,8 @@
           "replyText",
           "taskId",
           "recordRef",
-          "repliedAt"
+          "repliedAt",
+          "replySkippedAt"
         ],
         "type": "object",
         "properties": {
@@ -12629,6 +12698,13 @@
             ]
           },
           "repliedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "replySkippedAt": {
             "type": [
               "null",
               "string"
@@ -13682,6 +13758,11 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "receivedReportDays": {
+            "type": "integer",
+            "format": "int32",
+            "default": 90
           }
         }
       },
@@ -14678,6 +14759,38 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "SendReportReplyRequest": {
+        "required": [
+          "reply"
+        ],
+        "type": "object",
+        "properties": {
+          "reply": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SentReportReply": {
+        "required": [
+          "replied",
+          "replyError"
+        ],
+        "type": "object",
+        "properties": {
+          "replied": {
+            "type": "boolean"
+          },
+          "replyError": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

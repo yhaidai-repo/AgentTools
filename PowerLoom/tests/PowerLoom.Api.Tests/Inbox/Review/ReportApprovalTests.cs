@@ -24,7 +24,7 @@ public sealed class ReportApprovalTests(PowerLoomHost host) : IAsyncLifetime
     public Task DisposeAsync() => Receiver.ResetAsync();
 
     [Fact]
-    public async Task An_approved_issue_is_added_to_the_register_of_the_tasks_vault_and_the_settings_project_naming_the_report_and_its_sender()
+    public async Task An_approved_issue_is_added_to_the_register_of_the_tasks_vault_and_the_settings_project_naming_the_report_but_not_its_sender()
     {
         var id = await _setup.ReceiveAsync();
 
@@ -34,9 +34,10 @@ public sealed class ReportApprovalTests(PowerLoomHost host) : IAsyncLifetime
         var row = await Receiver.RowAsync(id);
 
         Assert.Equal((PowerLoomHost.Vault, "powerloom", "issues", "The board stays empty"), (vault, record.Project, record.Kind, record.Title));
-        Assert.Equal($"The board shows no tasks. (From problem report PR-{id.ToString("N")[..8]} by {ReportMails.Sender}.)", record.Text);
+        Assert.Equal($"The board shows no tasks. (From problem report PR-{id.ToString("N")[..8]}.)", record.Text);
         Assert.Equal(new ApprovedReport("OQ-007", false, null), approved);
         Assert.Equal(("approved", "OQ-007", (DateTime?)null), (row.Status, row.RecordRef, row.RepliedAt));
+        Assert.NotNull(row.ReplySkippedAt);
         Assert.Empty(Receiver.Servers.Sent);
     }
 
@@ -98,11 +99,15 @@ public sealed class ReportApprovalTests(PowerLoomHost host) : IAsyncLifetime
     [InlineData("question", "A title", " ")]
     [InlineData("www", "A title", "A text")]
     [InlineData("duplicate", "A title", "A text")]
-    public async Task An_incomplete_record_is_refused_and_the_report_stays(string type, string title, string text)
+    [InlineData("duplicate", "A title", "A text", "see KI-012")]
+    [InlineData("duplicate", "A title", "A text", "PR-1")]
+    [InlineData("duplicate", "A title", "A text", "ki-012")]
+    [InlineData("duplicate", "A title", "A text", "KI-")]
+    public async Task An_incomplete_record_is_refused_and_the_report_stays(string type, string title, string text, string? duplicateOf = null)
     {
         var id = await _setup.ReceiveAsync();
 
-        await _setup.ApproveRefusedAsync(id, new ReportProposal(type, title, text), HttpStatusCode.BadRequest);
+        await _setup.ApproveRefusedAsync(id, new ReportProposal(type, title, text, DuplicateOf: duplicateOf), HttpStatusCode.BadRequest);
 
         Assert.Equal("received", (await Receiver.RowAsync(id)).Status);
         Assert.Empty(Receiver.Capture.Added);
@@ -134,11 +139,11 @@ public sealed class ReportApprovalTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_report_is_approved_once_and_then_cant_be_dismissed()
+    public async Task A_report_is_approved_once_and_once_answered_cant_be_dismissed()
     {
         var id = await _setup.ReceiveAsync();
 
-        await _setup.ApproveAsync(id, ReviewTestSetup.Issue());
+        await _setup.ApproveAsync(id, ReviewTestSetup.Issue(), "Thanks.");
 
         await _setup.ApproveRefusedAsync(id, ReviewTestSetup.Issue(), HttpStatusCode.Conflict);
         await _setup.DismissAsync(id, HttpStatusCode.Conflict);
