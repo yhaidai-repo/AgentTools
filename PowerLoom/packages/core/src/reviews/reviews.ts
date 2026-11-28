@@ -1,5 +1,5 @@
 import type { UsageStore } from "@agenttools/usage";
-import { agentRun, codeReview, localItem, pullRequest, reviewComment, type PowerLoomDb } from "@powerloom/db";
+import { agentRun, BLOCKING_SEVERITIES, codeReview, isBlockingSeverity, localItem, pullRequest, reviewComment, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { ReviewDetail } from "../models/ReviewDetail";
 import type { ReviewRow } from "../models/ReviewRow";
@@ -38,7 +38,8 @@ export async function loadReviewDetail(db: PowerLoomDb, usage: UsageStore, prId:
   const allComments = await db.select().from(reviewComment).where(eq(reviewComment.prId, prId)).orderBy(reviewComment.filePath, reviewComment.startLine, reviewComment.id);
 
   // The detail's gate and its displayed comments use the same read; don't retain counts from the earlier row query.
-  const counts = { open: allComments.filter(comment => comment.status === "open").length, answered: allComments.filter(comment => comment.status === "answered").length, total: allComments.filter(comment => comment.status !== "withdrawn").length };
+  const unresolved = allComments.filter(comment => comment.status === "open" || comment.status === "answered");
+  const counts = { open: allComments.filter(comment => comment.status === "open").length, answered: allComments.filter(comment => comment.status === "answered").length, blocking: unresolved.filter(comment => isBlockingSeverity(comment.severity)).length, total: allComments.filter(comment => comment.status !== "withdrawn").length };
   return { ...toReviewRow({ ...row, ...counts }), allComments, linkedWorkItems: await loadFixableWorkItems(db, vault, prId), tasks, runs: await withUsage(usage, runs) };
 }
 
@@ -57,10 +58,11 @@ async function withUsage(usage: UsageStore, runs: (typeof agentRun.$inferSelect)
   return runs.map((run) => ({ run, usage: byRun.get(String(run.id)) ?? null }));
 }
 
-function countColumns(): { open: SQL<number>; answered: SQL<number>; total: SQL<number> } {
+function countColumns(): { open: SQL<number>; answered: SQL<number>; blocking: SQL<number>; total: SQL<number> } {
   return {
     open: sql<number>`(SELECT count(*)::int FROM review_comment c WHERE c.pr_id = ${pullRequest.id} AND c.status = 'open')`,
     answered: sql<number>`(SELECT count(*)::int FROM review_comment c WHERE c.pr_id = ${pullRequest.id} AND c.status = 'answered')`,
+    blocking: sql<number>`(SELECT count(*)::int FROM review_comment c WHERE c.pr_id = ${pullRequest.id} AND c.status IN ('open', 'answered') AND c.severity IN (${sql.join(BLOCKING_SEVERITIES.map(severity => sql`${severity}`), sql`, `)}))`,
     total: sql<number>`(SELECT count(*)::int FROM review_comment c WHERE c.pr_id = ${pullRequest.id} AND c.status <> 'withdrawn')`,
   };
 }
@@ -80,7 +82,7 @@ export function reviewTaskPrId(data: unknown): number | null {
   return typeof prId === "number" ? prId : null;
 }
 
-function toReviewRow(row: { pr: ReviewRow["pr"]; review: ReviewRow["review"]; open: number; answered: number; total: number; taskStatus: string | null }): ReviewRow {
+function toReviewRow(row: { pr: ReviewRow["pr"]; review: ReviewRow["review"]; open: number; answered: number; blocking: number; total: number; taskStatus: string | null }): ReviewRow {
   const { pr, review } = row;
   const hasNewCommits = review.reviewedCommit !== null && review.reviewedCommit !== pr.sourceCommit;
 
@@ -88,7 +90,7 @@ function toReviewRow(row: { pr: ReviewRow["pr"]; review: ReviewRow["review"]; op
     pr,
     review,
     state: STATE_BY_TASK_STATUS[row.taskStatus ?? ""] ?? "not reviewed",
-    comments: { open: row.open, answered: row.answered, total: row.total },
+    comments: { open: row.open, answered: row.answered, blocking: row.blocking, total: row.total },
     newPushes: review.reviewedIteration === null ? null : Math.max(0, pr.iteration - review.reviewedIteration),
     hasNewCommits,
   };

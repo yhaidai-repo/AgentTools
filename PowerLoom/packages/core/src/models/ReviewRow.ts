@@ -6,7 +6,8 @@ export interface ReviewRow {
   pr: typeof pullRequest.$inferSelect;
   review: typeof codeReview.$inferSelect;
   state: ReviewState;
-  comments: { open: number; answered: number; total: number };
+  /** Unresolved = open + answered; blocking = the unresolved blocker and major comments, the ones that block merge approval. */
+  comments: { open: number; answered: number; blocking: number; total: number };
   /** Pushes since the reviewed commit; 0 when it's the PR's latest; null when unknown (never reviewed, or counted from a newer commit). */
   newPushes: number | null;
   /** True when the PR's latest commit isn't the reviewed one. */

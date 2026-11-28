@@ -18,7 +18,8 @@ export interface ReviewSummary {
   reviewedCommit: string | null;
   reviewedIteration: number | null;
   reviewedAt: Date | null;
-  comments: { open: number; answered: number; total: number };
+  /** Unresolved = open + answered; blocking = the unresolved blocker and major comments, the ones that block merge approval. */
+  comments: { open: number; answered: number; blocking: number; total: number };
   newPushes: number | null;
   hasNewCommits: boolean;
   needsYou: boolean;

@@ -1,5 +1,5 @@
 import type { AdoPrThread } from "@powerloom/ado";
-import { reviewSeverity, type reviewComment } from "@powerloom/db";
+import { isBlockingSeverity, reviewSeverity, type reviewComment } from "@powerloom/db";
 import { defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import { z } from "zod";
 import { changedFile, commentProblem, describe, readLines, readSnippet } from "../review/commentChecks";
@@ -68,7 +68,7 @@ function addCommentTool(run: BetterReviewRun) {
       path: z.string().describe("The changed file, as get_pr_diff lists it"),
       start_line: z.number().int().min(1),
       end_line: z.number().int().min(1),
-      severity: z.enum(reviewSeverity.enumValues).describe("blocker: critical; major: a real bug or risk; minor: smaller issue; nit: polish. Every unresolved comment, including a nit, blocks approval."),
+      severity: z.enum(reviewSeverity.enumValues).describe("blocker: critical; major: a real bug or risk; minor: smaller issue; nit: polish. Only blocker and major comments block approval; minor and nit are suggestions."),
       category: z.enum(COMMENT_CATEGORIES).describe("business-logic: the change does something the PBI or the domain doesn't want; correctness: a bug in what it does; style: the repo's own conventions; data, performance, security, tests, design"),
       body: z.string().min(1).describe("The problem, why it matters (the PBI rule, the convention with an example of it in the repo, the failing case), and what to do instead"),
     },
@@ -291,7 +291,7 @@ function summaryTool(run: BetterReviewRun, readLog: ReadLog) {
     },
     handler: async (input) => {
       const problems = [...evidenceProblems(input.acceptance_criteria.flatMap((item) => item.evidence), readLog), ...criteriaProblems(input.acceptance_criteria), ...openWork(run)];
-      if (input.verdict === "ready" && effectiveUnresolved(run) > 0) problems.push("ready requires zero unresolved comments, including nits; fix or explicitly withdraw them first");
+      if (input.verdict === "ready" && effectiveBlocking(run) > 0) problems.push("ready requires zero unresolved blocker or major comments; fix or explicitly withdraw them first (minor and nit comments do not block)");
 
       if (problems.length > 0) {
         return { text: `Not saved, fix and retry: ${problems.join("; ")}.`, isError: true };
@@ -318,16 +318,27 @@ function summaryTool(run: BetterReviewRun, readLog: ReadLog) {
   });
 }
 
-export function effectiveUnresolved(run: BetterReviewRun): number {
+// The comments that would block merge approval once this run's decisions apply: minor and nit are suggestions.
+export function effectiveBlocking(run: BetterReviewRun): number {
+  return [...stillUnresolved(run), ...run.draft.comments].filter(comment => isBlockingSeverity(comment.severity)).length;
+}
+
+function stillUnresolved(run: BetterReviewRun): CommentRow[] {
   const updates = new Map(run.draft.updates.map(update => [update.id, update.action]));
-  const unresolved = run.context!.earlierComments.filter(comment => {
+
+  return run.context!.earlierComments.filter(comment => {
     const action = updates.get(comment.id);
-    if (action === "fixed" || action === "withdraw") return false;
-    if (action === "keep" || action === "refine") return true;
-    if (run.outdatedIds.includes(comment.id)) return false;
-    return comment.status === "open" || comment.status === "answered";
+
+    if (action === "fixed" || action === "withdraw") {
+      return false;
+    }
+
+    if (action === "keep" || action === "refine") {
+      return true;
+    }
+
+    return !run.outdatedIds.includes(comment.id) && (comment.status === "open" || comment.status === "answered");
   });
-  return unresolved.length + run.draft.comments.length;
 }
 
 function criteriaProblems(criteria: z.infer<typeof criterionInput>[]): string[] {

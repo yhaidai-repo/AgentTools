@@ -23,7 +23,8 @@ const DETAILS_VERSION = 1;
 // details (the threads' verdicts, carried ones included, and the newest comment it saw in each) and the comments it saw,
 // so the PR sync doesn't queue a follow-up for them; the commit, summary and details are also this run's version.
 // PowerLoom writes the comments and the record in one step, under the review's lock, and counts the comments still
-// unresolved then: while any are, the record is the one with the approval gate, and the review stays active.
+// unresolved then: while any blocker or major one is, the record is the one with the approval gate; while any comment is,
+// the review stays active.
 // Published rules carry stable identities: a later failure can be retried without appending them again.
 export async function commitBetterReview(deps: AgentDeps, task: ItemRow, run: BetterReviewRun, step: RunStep & { runId: number }, taskIds: string[], fetcher?: typeof fetch): Promise<string[]> {
   await requireOpenReview(deps.db, run.context!.pr.id);
@@ -66,9 +67,9 @@ function reviewOutputs(run: BetterReviewRun, rules: Awaited<ReturnType<typeof sa
   ];
 }
 
-// The approval the comments still unresolved block; PowerLoom puts their count where `{unresolved}` stands.
+// The approval the unresolved blocker and major comments block; PowerLoom puts their count where `{blocking}` stands.
 function gatedResult(result: BetterReviewSummary): BetterReviewSummary {
-  return { ...result, verdict: "not_ready", assessment: `${commentGate("{unresolved}")} ${result.assessment}` };
+  return { ...result, verdict: "not_ready", assessment: `${commentGate("{blocking}")} ${result.assessment}` };
 }
 
 function detailsOf(run: BetterReviewRun, rules: Awaited<ReturnType<typeof saveRules>>, taskIds: string[], result: BetterReviewSummary, notes: ReviewerNote[], threads: Parameters<typeof lastCommentIds>[0] | null) {

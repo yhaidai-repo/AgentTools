@@ -3,7 +3,7 @@ import type { ReviewDetail } from "../models/ReviewDetail";
 import type { ReviewRead } from "../models/ReviewRead";
 import type { ReviewRow } from "../models/ReviewRow";
 import type { ReviewSummary } from "../models/ReviewSummary";
-import { branchName, isReviewClosed, reviewNeedsYou, unresolvedReviewComments } from "./reviewLooks";
+import { blockingReviewComments, branchName, isReviewClosed, reviewNeedsYou } from "./reviewLooks";
 
 // A comment's text is enough for a chat to understand it; the whole thread is on the review page.
 const COMMENT_CHARS = 2000;
@@ -41,7 +41,7 @@ export function toReviewSummary(row: ReviewRow): ReviewSummary {
 export function toReviewRead(detail: ReviewDetail): ReviewRead {
   return {
     ...toReviewSummary(detail),
-    summaryMd: unresolvedReviewComments(detail) ? `Merge approval blocked: ${unresolvedReviewComments(detail)} unresolved review comments, including nits. Historical summary follows.\n\n${detail.review.summaryMd ?? ""}` : detail.review.summaryMd,
+    summaryMd: blockingReviewComments(detail) ? `Merge approval blocked: ${blockingReviewComments(detail)} unresolved blocker or major review comments. Historical summary follows.\n\n${detail.review.summaryMd ?? ""}` : detail.review.summaryMd,
     allComments: detail.allComments.map(toCommentRead),
     linkedWorkItems: detail.linkedWorkItems,
     tasks: detail.tasks.map((task) => ({ id: task.id, status: task.status, title: task.title, createdAt: task.createdAt })),

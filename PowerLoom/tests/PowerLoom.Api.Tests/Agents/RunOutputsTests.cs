@@ -192,29 +192,23 @@ public sealed class RunOutputsTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_review_step_stores_the_gated_summary_while_comments_are_unresolved_and_the_ready_one_after()
+    public async Task A_review_step_stores_the_gated_summary_while_blocking_comments_are_unresolved_and_the_ready_one_after()
     {
         const int prId = 770012;
         var runId = await SeedRunAsync(770013);
 
         await SeedReviewAsync(prId, ReviewStatus.Active);
 
-        var comments = Output("review-comments", new { prId, commit = "c2", outdatedIds = Array.Empty<string>(), updates = Array.Empty<object>(), comments = new[] { new { path = "a.cs", startLine = 1, endLine = 1, severity = "nit", body = "n", snippet = "x", snippetStartLine = 1 } } });
-        var summary = Output("review-summary", new
-        {
-            prId, reviewedCommit = "c2", reviewedIteration = 1,
-            ready = new { summaryMd = "Ready.", details = new { verdict = "ready", coveredBy = "new:1" } },
-            gated = new { summaryMd = "Blocked by {unresolved}, see new:1.", details = new { verdict = "not_ready", coveredBy = "new:1", assessment = "{unresolved} left" } },
-            seenCommentKeys = (string[]?)null,
-        });
+        var comments = Output("review-comments", new { prId, commit = "c2", outdatedIds = Array.Empty<string>(), updates = Array.Empty<object>(), comments = new[] { new { path = "a.cs", startLine = 1, endLine = 1, severity = "major", body = "n", snippet = "x", snippetStartLine = 1 } } });
+        var summary = GatedSummary(prId);
 
         await PostAsync(runId, Step(runId, "review", comments, summary));
 
         var gated = await DbAsync(db => db.CodeReviews.AsNoTracking().SingleAsync(row => row.PrId == prId));
 
-        Assert.Equal("Blocked by 2, see RC-770012-002.", gated.SummaryMd);
+        Assert.Equal("Blocked by 1, see RC-770012-002.", gated.SummaryMd);
         Assert.Contains("\"coveredBy\":\"RC-770012-002\"", gated.Details!.Replace(" ", ""));
-        Assert.Contains("2 left", gated.Details);
+        Assert.Contains("1 left", gated.Details);
 
         await DbAsync(async db =>
         {
@@ -231,6 +225,26 @@ public sealed class RunOutputsTests(PowerLoomHost host)
         await PostAsync(next, Step(next, "review", Output("review-comments", new { prId, commit = "c3", outdatedIds = Array.Empty<string>(), updates = Array.Empty<object>(), comments = Array.Empty<object>() }), summary));
 
         Assert.Equal("Ready.", (await DbAsync(db => db.CodeReviews.AsNoTracking().SingleAsync(row => row.PrId == prId))).SummaryMd);
+    }
+
+    [Fact]
+    public async Task A_review_step_stores_the_ready_summary_while_only_minor_and_nit_comments_are_unresolved()
+    {
+        const int prId = 770023;
+        var runId = await SeedRunAsync(770024);
+
+        await SeedReviewAsync(prId, ReviewStatus.Active);
+
+        var comments = Output("review-comments", new { prId, commit = "c2", outdatedIds = Array.Empty<string>(), updates = Array.Empty<object>(), comments = new[] { new { path = "a.cs", startLine = 1, endLine = 1, severity = "nit", body = "n", snippet = "x", snippetStartLine = 1 } } });
+
+        var applied = await PostAsync(runId, Step(runId, "review", comments, GatedSummary(prId)));
+
+        var review = await DbAsync(db => db.CodeReviews.AsNoTracking().SingleAsync(row => row.PrId == prId));
+
+        Assert.Equal("Ready.", review.SummaryMd);
+        Assert.Equal(ReviewStatus.Active, review.Status);
+        Assert.Equal(2, applied.Results[1].GetProperty("unresolved").GetInt32());
+        Assert.False(applied.Results[1].GetProperty("gated").GetBoolean());
     }
 
     [Fact]
@@ -372,6 +386,17 @@ public sealed class RunOutputsTests(PowerLoomHost host)
             await db.SaveChangesAsync();
 
             return run.Id;
+        });
+    }
+
+    private static RunOutput GatedSummary(int prId)
+    {
+        return Output("review-summary", new
+        {
+            prId, reviewedCommit = "c2", reviewedIteration = 1,
+            ready = new { summaryMd = "Ready.", details = new { verdict = "ready", coveredBy = "new:1" } },
+            gated = new { summaryMd = "Blocked by {blocking}, see new:1.", details = new { verdict = "not_ready", coveredBy = "new:1", assessment = "{blocking} left" } },
+            seenCommentKeys = (string[]?)null,
         });
     }
 
