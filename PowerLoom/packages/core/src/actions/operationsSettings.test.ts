@@ -19,13 +19,13 @@ describe("effectiveOperations", () => {
   it("is the built-in defaults when nothing is saved and .env sets nothing", () => {
     const values = effectiveOperations(NO_OPERATIONS_SAVED, {});
 
-    assert.deepEqual(values, { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30, providerLimitFallbackMinutes: 60, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
+    assert.deepEqual(values, { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
   });
 
   it("takes the .env values as the defaults, an empty or invalid one as unset", () => {
     const values = effectiveOperations(NO_OPERATIONS_SAVED, { RUNNER_MAX_PARALLEL_RUNS: "6", TOOL_CALL_RETENTION_DAYS: "", DATA_ACCESS_RETENTION_DAYS: "soon", MCP_IDLE_MINUTES: "5", SQL_LOCAL_MEMORY_MB: "8192" });
 
-    assert.deepEqual(values, { maxParallelRuns: 6, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, sqlLocalMemoryMb: 8192, mcpIdleMinutes: 5, providerLimitFallbackMinutes: 60, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
+    assert.deepEqual(values, { maxParallelRuns: 6, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, sqlLocalMemoryMb: 8192, mcpIdleMinutes: 5, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
   });
 
   it("lets a saved value win over .env", () => {
@@ -43,18 +43,6 @@ describe("operations.saveSettings", () => {
 
     assert.equal(result.ok, true);
     assert.deepEqual(store.get("operations"), { ...NO_OPERATIONS_SAVED, mcpIdleMinutes: 10, maxParallelRuns: 2 });
-  });
-
-  it("saves the usage limit wait, within 1 minute and a week, and takes its .env default", async () => {
-    const store = new Map<string, unknown>();
-
-    const saved = await runAction(saveOperationsSettingsAction, contextOf(store), { providerLimitFallbackMinutes: 30 });
-    const tooLong = await runAction(saveOperationsSettingsAction, contextOf(store), { providerLimitFallbackMinutes: 10081 });
-
-    assert.equal(saved.ok && saved.value.effective.providerLimitFallbackMinutes, 30);
-    assert.deepEqual(store.get("operations"), { ...NO_OPERATIONS_SAVED, providerLimitFallbackMinutes: 30 });
-    assert.equal(tooLong.ok, false);
-    assert.equal(effectiveOperations(NO_OPERATIONS_SAVED, { PROVIDER_LIMIT_FALLBACK_MINUTES: "15" }).providerLimitFallbackMinutes, 15);
   });
 
   it("puts the .env default back for a field given as null", async () => {

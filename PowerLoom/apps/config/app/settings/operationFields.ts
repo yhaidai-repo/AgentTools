@@ -1,4 +1,4 @@
-import { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_PROVIDER_LIMIT_FALLBACK_MINUTES, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, type OperationsView } from "@powerloom/core";
+import { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, type OperationsView } from "@powerloom/core";
 import type { OperationField } from "@/models/OperationField";
 
 // The fields of the cards for the global operational settings: the saved value (empty = never saved) and what applies
@@ -13,10 +13,6 @@ export function capacityFields({ saved, defaults }: OperationsView): OperationFi
     {
       name: "mcpIdleMinutes", label: "Chat session idle minutes", kind: "number", min: 1, max: MAX_MCP_IDLE_MINUTES, value: saved.mcpIdleMinutes, fallback: defaults.mcpIdleMinutes,
       hint: "a chat's MCP session nobody called for this long is closed; the chat opens a new one with its next call",
-    },
-    {
-      name: "providerLimitFallbackMinutes", label: "Usage limit wait minutes", kind: "number", min: 1, max: MAX_PROVIDER_LIMIT_FALLBACK_MINUTES, value: saved.providerLimitFallbackMinutes, fallback: defaults.providerLimitFallbackMinutes,
-      hint: "how long a provider's agents wait after a usage limit when neither the error nor the subscription's windows say when it resets; only that provider's agents wait",
     },
   ];
 }

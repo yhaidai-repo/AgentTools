@@ -18,20 +18,20 @@ describe("the global setting fields", () => {
   });
 
   it("never make a saved value the fallback: clearing the field goes back to the .env default", () => {
-    const saved = { maxParallelRuns: 2, mcpIdleMinutes: 5, providerLimitFallbackMinutes: 20, sqlLocalMemoryMb: 8192 };
-    const env = { RUNNER_MAX_PARALLEL_RUNS: "3", MCP_IDLE_MINUTES: "10", PROVIDER_LIMIT_FALLBACK_MINUTES: "90", SQL_LOCAL_MEMORY_MB: "6144" };
+    const saved = { maxParallelRuns: 2, mcpIdleMinutes: 5, sqlLocalMemoryMb: 8192 };
+    const env = { RUNNER_MAX_PARALLEL_RUNS: "3", MCP_IDLE_MINUTES: "10", SQL_LOCAL_MEMORY_MB: "6144" };
     const view = viewOf(saved, env);
     const fields = [capacityFields(view), localSqlMemoryFields(view)].flat();
 
-    assert.deepEqual(fields.map((field) => field.fallback), [3, 10, 90, 6144]);
-    assert.deepEqual(fields.map((field) => field.value), [2, 5, 20, 8192]);
+    assert.deepEqual(fields.map((field) => field.fallback), [3, 10, 6144]);
+    assert.deepEqual(fields.map((field) => field.value), [2, 5, 8192]);
   });
 
   it("name the settings the command saves, one field each", () => {
     const view = viewOf({});
     const names = [capacityFields(view), localSqlMemoryFields(view)].flat().map((field) => field.name);
 
-    assert.deepEqual(names, ["maxParallelRuns", "mcpIdleMinutes", "providerLimitFallbackMinutes", "sqlLocalMemoryMb"]);
+    assert.deepEqual(names, ["maxParallelRuns", "mcpIdleMinutes", "sqlLocalMemoryMb"]);
   });
 
   it("say the parallel runs hint's limit and that running tasks are never stopped", () => {

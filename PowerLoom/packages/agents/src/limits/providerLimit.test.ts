@@ -11,11 +11,11 @@ const now = new Date("2026-11-10T10:00:00Z");
 const usedUp = (resetsAt: string) => ({ provider: "openai-codex", window: "5-hour", label: "5-hour", startUtilization: 0.4, endUtilization: 1, resetsAt });
 const reported = (resetsAt: string, utilization = 1) => ({ provider: "openai-codex", window: "5-hour", label: "5-hour", utilization, resetsAt: new Date(resetsAt) });
 
-function depsFor(parts: { runtime?: () => Promise<unknown>; stored?: { subscription: { provider: string }[] }[]; fallbackMinutes?: number }) {
+function depsFor(parts: { runtime?: () => Promise<unknown>; stored?: { subscription: { provider: string }[] }[] }) {
   const runtime = parts.runtime ?? (async () => ({ windows: [] }));
 
   return depsOf({
-    db: fakeDb(parts.fallbackMinutes ? [{ value: { providerLimitFallbackMinutes: parts.fallbackMinutes } }] : []).db,
+    db: fakeDb([]).db,
     runtimes: { get: () => ({ subscriptionUsage: runtime }) },
     usageStore: { latestSubscription: async (provider: string) => (parts.stored ?? []).flatMap((record) => record.subscription).filter((usage) => usage.provider === provider) },
     config: fakeConfig().config,
@@ -77,9 +77,9 @@ describe("when a limit ends", () => {
     assert.equal((await limitEnd(depsFor({ runtime: async () => ({ windows: [reported("2026-11-10T12:00:00Z", 0.9)] }), stored }), "openai-codex", null, [], now)).toISOString(), "2026-11-10T13:00:00.000Z");
   });
 
-  it("takes a named time that has passed for no time, and ends at the configured wait when nothing names a time", async () => {
+  it("takes a named time that has passed for no time, and ends an hour later when nothing names a time", async () => {
     assert.equal((await limitEnd(depsFor({}), "openai-codex", new Date("2026-11-10T09:00:00Z"), [], now)).toISOString(), "2026-11-10T11:00:00.000Z");
-    assert.equal((await limitEnd(depsFor({ fallbackMinutes: 15 }), "openai-codex", null, [], now)).toISOString(), "2026-11-10T10:15:00.000Z");
+    assert.equal((await limitEnd(depsFor({}), "openai-codex", null, [], now)).toISOString(), "2026-11-10T11:00:00.000Z");
   });
 });
 

@@ -48,8 +48,8 @@ describe("a usage limit ends the task", () => {
     assert.equal(saved.global.providerLimits?.["anthropic"], undefined);
   });
 
-  it("uses the configured fallback when nothing names a reset time", async () => {
-    const { db } = fakeDb([{ status: "in-progress", value: { providerLimitFallbackMinutes: 30 } }]);
+  it("holds for an hour when nothing names a reset time", async () => {
+    const { db } = fakeDb([{ status: "in-progress" }]);
     statusApi();
 
     const { config, saved } = fakeConfig();
@@ -59,7 +59,7 @@ describe("a usage limit ends the task", () => {
 
     const until = new Date(saved.global.providerLimits!["anthropic"].until).getTime();
 
-    assert.ok(until >= before + 30 * 60_000 && until <= Date.now() + 30 * 60_000);
+    assert.ok(until >= before + 60 * 60_000 && until <= Date.now() + 60 * 60_000);
   });
 });
 

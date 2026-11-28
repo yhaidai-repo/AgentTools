@@ -1,12 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { providerAccountName, type ProviderLimit } from "@agenttools/config";
-import { readEffectiveOperations } from "@powerloom/core";
 import { exhaustedUntil, type SubscriptionUsage } from "@agenttools/usage";
 import type { SubscriptionWindow } from "@agenttools/runtime";
 import type { AgentDeps } from "../models/AgentDeps";
 
 const STORED_STATUS_DAYS = 8;
+// Rare: neither the error nor any subscription window says when the limit resets (an API key's rate limit, a runtime that
+// can't tell). The provider's agents try again after an hour; resuming the agents ends the hold sooner (user decision
+// 2026-11-28: no setting for it).
+const UNKNOWN_RESET_WAIT_MS = 60 * 60_000;
 
 // What a held task and the stopped run say, e.g. "ChatGPT subscription limit reached, resets at 2026-11-10 15:00 UTC".
 export function limitReason(provider: string, until: Date, viaApiKey = false): string {
@@ -38,12 +41,12 @@ async function isCodexApiKeyLogin(authFile: string): Promise<boolean> {
 }
 
 // When a provider's limit ends: the time its error named, else the end of the subscription windows the run found used
-// up, else the windows its runtime reports now, else those of the latest stored runs, else the configured wait. A time
-// that has passed names nothing.
+// up, else the windows its runtime reports now, else those of the latest stored runs, else an hour from now. A time that
+// has passed names nothing.
 export async function limitEnd(deps: AgentDeps, provider: string, resetsAt: Date | null, windows: SubscriptionUsage[], now = new Date()): Promise<Date> {
   const named = resetsAt && resetsAt > now ? resetsAt : null;
 
-  return named ?? exhaustedUntil(windows, now) ?? await subscriptionEnd(deps, provider, now) ?? await afterFallback(deps, now);
+  return named ?? exhaustedUntil(windows, now) ?? await subscriptionEnd(deps, provider, now) ?? afterUnknownReset(now);
 }
 
 async function subscriptionEnd(deps: AgentDeps, provider: string, now: Date): Promise<Date | null> {
@@ -71,10 +74,8 @@ async function storedEnd(deps: AgentDeps, provider: string, now: Date): Promise<
   }
 }
 
-async function afterFallback(deps: AgentDeps, now: Date): Promise<Date> {
-  const { providerLimitFallbackMinutes } = await readEffectiveOperations(deps.db);
-
-  return new Date(now.getTime() + providerLimitFallbackMinutes * 60_000);
+function afterUnknownReset(now: Date): Date {
+  return new Date(now.getTime() + UNKNOWN_RESET_WAIT_MS);
 }
 
 function usageOfWindow(window: SubscriptionWindow): SubscriptionUsage {
