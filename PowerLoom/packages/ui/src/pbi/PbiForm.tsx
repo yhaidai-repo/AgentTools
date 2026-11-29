@@ -19,11 +19,10 @@ import { RepoPanel } from "./RepoPanel";
 // steps and results where a PBI says its description and acceptance criteria (user decision 2026-11-29). The fields keep
 // what you typed when creating fails (React clears a form's own fields after its action; the files go back into the
 // input), and an empty title is told inline.
-export function PbiForm({ action: createPbi, accept, cancelHref, note, repos, settingsHref, kind, onKind, text, onText, bug, onBug }: PbiFormProps) {
+export function PbiForm({ action: createPbi, accept, cancelHref, note, repos, settingsHref, searchParent, kind, onKind, text, onText, bug, onBug }: PbiFormProps) {
   const [outcome, action, isSaving] = useActionState<FormOutcome | null, FormData>(createAndKeepFiles, null);
   const result = outcome?.result ?? null;
   const [criteria, setCriteria] = useState("");
-  const [parent, setParent] = useState("");
   const [priority, setPriority] = useState(2);
   const [chosenRepos, setChosenRepos] = useState<string[]>([]);
   const [wasSentUntitled, setWasSentUntitled] = useState(false);
@@ -76,7 +75,7 @@ export function PbiForm({ action: createPbi, accept, cancelHref, note, repos, se
             <input type="hidden" name="type" value={kind} />
             <PriorityPills priority={priority} onPriority={setPriority} />
           </KindPanel>
-          <ParentPanel value={parent} onChange={setParent} />
+          <ParentPanel search={searchParent} />
           <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} settingsHref={settingsHref} />
           <div className="panel new-pbi-side">
             <span className="field-label">Attachments <small>documents useful for the {noun}</small></span>

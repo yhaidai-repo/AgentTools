@@ -1,0 +1,34 @@
+import { workItem, type PowerLoomDb } from "@powerloom/db";
+import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import type { PbiChoice } from "../models/PbiChoice";
+
+/** How many matches a picker lists. */
+export const PBI_CHOICE_LIMIT = 10;
+
+// The vault's PBIs whose title holds the text (any case) or whose id starts with it, newest change first, at most `limit`:
+// the database filters, sorts and cuts. Blank text lists the latest ones.
+export async function searchPbis(db: PowerLoomDb, vault: string, text: string, limit: number): Promise<PbiChoice[]> {
+  return db
+    .select({ id: workItem.adoId, title: workItem.title })
+    .from(workItem)
+    .where(and(eq(workItem.vault, vault), matchesText(text)))
+    .orderBy(desc(sql`coalesce(${workItem.adoChangedAt}, ${workItem.createdAt})`), desc(workItem.adoId))
+    .limit(limit);
+}
+
+/** The text as a LIKE pattern that holds it literally, without a leading #; null for blank text. */
+export function pbiSearchPattern(text: string): string | null {
+  const needle = text.trim().replace(/^#/, "");
+
+  return needle === "" ? null : `%${needle.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+function matchesText(text: string): SQL | undefined {
+  const pattern = pbiSearchPattern(text);
+
+  if (pattern === null) {
+    return undefined;
+  }
+
+  return or(ilike(workItem.title, pattern), sql`${workItem.adoId}::text like ${pattern.replace(/^%/, "")}`);
+}

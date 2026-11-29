@@ -4,7 +4,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
 import { newTaskFormProps } from "../../tasks/new/newTaskFormProps";
-import { createPbiServerAction } from "../actions";
+import { createPbiServerAction, searchParentPbisAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export default async function NewPbiPage() {
     <>
       <Breadcrumbs crumbs={[{ label: "Backlog", href: "/pbis" }, { label: "New PBI" }]} />
       <h1>New PBI</h1>
-      <NewPbiForm action={createPbiServerAction} accept={ACCEPT_ANY_FILE} cancelHref="/pbis" repos={task.repos} note={<>Creates a PowerLoom PBI in <b>{vault}</b> · no Azure DevOps item</>} task={task} />
+      <NewPbiForm action={createPbiServerAction} searchParent={searchParentPbisAction} accept={ACCEPT_ANY_FILE} cancelHref="/pbis" repos={task.repos} note={<>Creates a PowerLoom PBI in <b>{vault}</b> · no Azure DevOps item</>} task={task} />
     </>
   );
 }

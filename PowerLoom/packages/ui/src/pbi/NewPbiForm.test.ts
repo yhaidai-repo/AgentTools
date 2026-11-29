@@ -13,7 +13,7 @@ import { BUG_FIELDS, PBI_FIELDS } from "../testing/newPbiScreen";
 const TASK_FIELDS = ["title", "description", "type", "pbi", "pcCheckout", "repos", "file", "cron", "approval", "model"];
 
 const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, types: ["research", "planning"], repos: ["repo-one"], accept: ".txt", cancelHref: "/tasks", showSchedule: true, models: modelPickerOf({ research: "claude-opus-5-5" }) };
-const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), accept: ".txt", cancelHref: "/pbis", note: "Creates a PBI", repos: ["repo-one"], task };
+const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), searchParent: async () => [], accept: ".txt", cancelHref: "/pbis", note: "Creates a PBI", repos: ["repo-one"], task };
 
 async function newPbiForm() {
   const screen = componentScreen();
@@ -190,6 +190,16 @@ describe("the task form inside New PBI", () => {
 
     assert.equal(valueOf(form.nodes(), "title"), title);
     assert.deepEqual(problems(form.nodes()), ["A task's title takes at most 120 characters; this one has 130."]);
+  });
+});
+
+describe("the New PBI form's start", () => {
+  it("opens on Task when the app says so, with the task fields in view", async () => {
+    const screen = componentScreen();
+    const { NewPbiForm } = loadModule(new URL("./NewPbiForm.tsx", import.meta.url), { react: screen.reactPort, "next/link": linkPort });
+    const nodes = await screen.render(createElement(NewPbiForm, { ...props, startsAsTask: true }));
+
+    assert.deepEqual(fieldNames(nodes), TASK_FIELDS);
   });
 });
 

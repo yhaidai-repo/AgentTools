@@ -9,7 +9,7 @@ import { flowAgentOf, flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
 import type { NewTaskSetup } from "@/models/NewTaskSetup";
 import { createTaskServerAction, createTaskAndRunAction } from "./actions";
 
-// What Flow passes to the task form, on New item's Task and on its PBI form when Task is chosen. For a flow the type is
+// What Flow passes to the task form that New item's Task pill opens. For a flow the type is
 // fixed to the flow's first agent's and Create runs the flow; without one every type is open.
 export async function newTaskSetup(vault: string, flowId: string): Promise<NewTaskSetup> {
   const flows = flowsForNewTask(await listFlows(vault));
@@ -32,7 +32,7 @@ export async function newTaskSetup(vault: string, flowId: string): Promise<NewTa
       settingsHref: appHref("config", configUrl(), "/repos"),
       accept: ACCEPT_ANY_FILE,
       cancelHref: choice.kind === "flow" ? `/?flow=${encodeURIComponent(choice.flowId)}` : "/tasks",
-      showSchedule: false,
+      showSchedule: true,
       showApproval: false,
       models: modelPickerOf(agentModelByType(palette.agents, palette.agentModels, flowAgent)),
       submitLabel: choice.kind === "flow" ? "Create and run" : "Create",

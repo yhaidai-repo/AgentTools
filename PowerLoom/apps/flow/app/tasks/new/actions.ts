@@ -1,12 +1,13 @@
 "use server";
 
-import { createTaskAction, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
+import { createTaskAction, isScheduleForm, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
 import type { TaskActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
 import { runFlowServerAction } from "@/app/actions";
 import { flowActionContext, runFlowAction } from "@/lib/actionContext";
 import { createAndRun, createTaskWithFiles } from "@/lib/createAndRun";
 import { requireVault } from "@/lib/currentVault";
+import { saveFlowSchedule } from "@/lib/saveFlowSchedule";
 import { executionUrl, taskUrl } from "@/lib/webUrl";
 import type { NewTaskSteps } from "@/models/NewTaskSteps";
 import type { Upload } from "@/models/Upload";
@@ -15,6 +16,10 @@ import type { Upload } from "@/models/Upload";
 // blocked until the flow starts, with its files; then the flow runs for it and the execution's page opens (lib/createAndRun). A
 // refusal after the task exists links to it, still blocked for the flow, so it isn't created again and nothing runs it outside the flow.
 export async function createTaskAndRunAction(flowId: string, _previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
+  if (isScheduleForm(form)) {
+    return saveFlowSchedule(form);
+  }
+
   const result = await createAndRun(stepsOf(form, flowId), await readUploads(form, "file"));
 
   if (!result.ok) {
@@ -26,6 +31,10 @@ export async function createTaskAndRunAction(flowId: string, _previous: TaskActi
 
 // Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens.
 export async function createTaskServerAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
+  if (isScheduleForm(form)) {
+    return saveFlowSchedule(form);
+  }
+
   const created = await createTaskWithFiles(stepsOf(form, null), await readUploads(form, "file"));
 
   if (!created.ok) {
