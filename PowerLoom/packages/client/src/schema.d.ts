@@ -4695,6 +4695,7 @@ export interface components {
             id: string;
             dependsOn: string[];
             status: string;
+            heldBy: string[];
         };
         RemovedSkill: {
             name: string;

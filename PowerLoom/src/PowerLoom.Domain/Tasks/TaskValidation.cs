@@ -53,7 +53,7 @@ public static class TaskValidation
 
         return key switch
         {
-            HumanItems => OpenHumanItemsAsync(db, pbiId, waivedExecution, cancellation),
+            HumanItems => OpenHumanItemsAsync(db, pbiId, task, waivedExecution, cancellation),
             LinkedDocuments => DocumentsWithoutContentAsync(db, pbiId, webAccess, cancellation),
             Drafts => UnmergedDraftsAsync(db, agentId, task.Vault, pbiId, cancellation),
             _ => OtherAgentsOpenTasksAsync(db, agentId, task, cancellation),
@@ -92,10 +92,11 @@ public static class TaskValidation
     // Findings are vault upkeep for the user, not PBI work, so they hold no agent (user decision 2026-10-02). Neither do fact
     // proposals (vault upkeep too) nor questions marked `blocking: false` (user decision 2026-11-20); a question without the mark holds.
     // A time question (`data.timeSpent`) asks about finished work, so it holds none.
-    private static async Task<List<string>> OpenHumanItemsAsync(PowerLoomDbContext db, int pbiId, string? waivedExecution, CancellationToken cancellation)
+    private static async Task<List<string>> OpenHumanItemsAsync(PowerLoomDbContext db, int pbiId, LocalItem task, string? waivedExecution, CancellationToken cancellation)
     {
+        var waived = WaivedItemsOf(task).ToArray();
         var ids = await db.Database
-            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and data->'timeSpent' is null and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) and ({waivedExecution}::text is null or flow_execution_id is distinct from {waivedExecution}) order by id")
+            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and data->'timeSpent' is null and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) and ({waivedExecution}::text is null or flow_execution_id is distinct from {waivedExecution}) and id <> all({waived}) order by id")
             .ToListAsync(cancellation);
 
         return ids.Count > 0 ? [$"Waiting for you: {string.Join(", ", ids)}"] : [];
@@ -145,12 +146,16 @@ public static class TaskValidation
     private static async Task<List<string>> OtherAgentsOpenTasksAsync(PowerLoomDbContext db, string agentId, LocalItem task, CancellationToken cancellation)
     {
         var mine = AgentStages.AssigneeOf(agentId);
+        var waived = WaivedItemsOf(task);
         var others = await PipelineOf(db, task).AsNoTracking()
-            .Where(item => item.PbiId == task.PbiId && item.Assignee.StartsWith("agent:") && item.Assignee != mine && item.Kind != task.Kind && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress))
+            .Where(item => item.PbiId == task.PbiId && item.Assignee.StartsWith("agent:") && item.Assignee != mine && item.Kind != task.Kind && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress) && !waived.Contains(item.Id))
             .OrderBy(item => item.Id).ToListAsync(cancellation);
 
         return others.Select(other => $"Waiting for {AgentStages.WorkerOf(other)}: {other.Id}").ToList();
     }
+
+    // The items a person took off what this task waits for (Remove dependency): the PBI-wide checks leave them out from then on.
+    private static List<string> WaivedItemsOf(LocalItem task) => ItemData.StringsOf(task.Data, ItemData.WaivedItemsKey);
 
     private static IQueryable<LocalItem> PipelineOf(PowerLoomDbContext db, LocalItem task)
     {

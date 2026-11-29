@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Alba;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Domain.Tasks;
@@ -16,7 +17,7 @@ namespace PowerLoom.Api.Tests.Tasks;
 // never needed, and nothing took it off again): the item leaves data.dependsOn, the holds naming it go, and a blocked task with
 // no hold left is open again for the dispatcher.
 [Collection(PowerLoomCollection.Name)]
-public sealed class RemoveDependencyTests(PowerLoomHost host)
+public sealed class RemoveDependencyTests(PowerLoomHost host) : IAsyncLifetime
 {
     private const int AdoId = 63901;
     private const string TeamQuestion = "Q-63901-001";
@@ -29,6 +30,26 @@ public sealed class RemoveDependencyTests(PowerLoomHost host)
     private const string Predecessor = "XT-63901-005";
     private const string Step = "XT-63901-006";
     private const string Mixed = "XT-63901-007";
+    private const string PersonTask = "HT-63901-009";
+    private const string HeldForPerson = "XT-63901-010";
+    private const string Anchored = "XT-63901-011";
+    private const string BehindAgent = "XT-63901-012";
+    private const string OtherAgentTask = "AT-63901-013";
+    private const string CoordinatorHeld = "XT-63901-014";
+    private const string Failed = "XT-63901-015";
+    private const string Agent = "fr148-agent";
+    private const string FailureReason = $"Failed 3 times; the last error: {PersonTask} was not found";
+    private const string CoordinatorSentence = ". The Coordinator was started 3 times for each and no run finished with it.";
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Agent}");
+    }
 
     [Fact]
     public async Task Removing_an_unrelated_open_question_lets_the_task_start()
@@ -99,6 +120,136 @@ public sealed class RemoveDependencyTests(PowerLoomHost host)
         Assert.Equal([$"Waiting for {Predecessor}"], JsonSerializer.Deserialize<List<string>>(task.HeldBy));
     }
 
+    // FR-148: the dispatcher computes the "Waiting for you" hold from every open item for the person on the PBI, so leaving
+    // data.dependsOn alone freed nothing.
+    [Fact]
+    public async Task Removing_a_person_task_ends_its_hold_for_good()
+    {
+        await SeedHoldsAsync();
+
+        var first = await RemoveAsync(HeldForPerson, PersonTask);
+        var second = await RemoveAsync(HeldForPerson, TeamQuestion);
+        var task = await ItemAsync(HeldForPerson);
+
+        Assert.Equal([$"Waiting for you: {TeamQuestion}"], first.HeldBy);
+        Assert.Empty(second.HeldBy);
+        Assert.Empty(second.DependsOn);
+        Assert.Equal((ItemStatus.Open, "[]"), (task.Status, task.HeldBy));
+        Assert.Empty(await ReasonsOfAsync(HeldForPerson, TaskValidation.HumanItems));
+        Assert.Equal(ItemStatus.Open, (await ItemAsync(PersonTask)).Status);
+    }
+
+    [Fact]
+    public async Task A_removed_item_still_holds_the_other_tasks_of_the_PBI()
+    {
+        await SeedHoldsAsync();
+
+        await RemoveAsync(HeldForPerson, PersonTask);
+
+        Assert.Contains($"Waiting for you: {PersonTask}, {TeamQuestion}", await ReasonsOfAsync(Anchored, TaskValidation.HumanItems));
+    }
+
+    [Fact]
+    public async Task Removing_an_access_task_ends_the_wait_for_access()
+    {
+        await SeedHoldsAsync();
+
+        var removed = await RemoveAsync(Anchored, PersonTask);
+
+        Assert.Empty(removed.HeldBy);
+        Assert.Empty(ItemData.StringsOf((await ItemAsync(Anchored)).Data, "rerunAfter"));
+        Assert.Empty(await ReasonsOfAsync(Anchored));
+    }
+
+    [Fact]
+    public async Task Removing_another_agents_task_ends_the_wait_for_it()
+    {
+        await SeedHoldsAsync();
+
+        var removed = await RemoveAsync(BehindAgent, OtherAgentTask);
+        var reasons = await ReasonsOfAsync(BehindAgent, TaskValidation.OtherAgentTasks);
+
+        Assert.Empty(removed.HeldBy);
+        Assert.DoesNotContain(reasons, reason => reason.EndsWith(OtherAgentTask));
+    }
+
+    [Fact]
+    public async Task A_refusal_names_the_real_reason()
+    {
+        await SeedAsync();
+
+        var gate = await RefusalAsync(Gated, GateReview);
+        var flow = await RefusalAsync(Step, Predecessor);
+        var unrelated = await RefusalAsync(Waiting, "Q-63901-999");
+
+        Assert.Contains("hand-off gate", gate);
+        Assert.Contains("flow's order", flow);
+        Assert.Contains($"It is held by: Waiting for {TeamQuestion}", unrelated);
+    }
+
+    [Fact]
+    public async Task A_multi_item_hold_loses_only_the_item()
+    {
+        await SeedHoldsAsync();
+
+        var removed = await RemoveAsync(CoordinatorHeld, PersonTask);
+
+        Assert.Equal("blocked", removed.Status);
+        Assert.Equal([$"Waiting for you: {TeamQuestion}{CoordinatorSentence}"], removed.HeldBy);
+    }
+
+    [Fact]
+    public async Task A_failure_hold_that_names_the_item_stays_and_the_task_stays_blocked()
+    {
+        await SeedHoldsAsync();
+
+        var removed = await RemoveAsync(Failed, PersonTask);
+        var task = await ItemAsync(Failed);
+
+        Assert.Equal([FailureReason], removed.HeldBy);
+        Assert.Equal(ItemStatus.Blocked, task.Status);
+        Assert.Empty(removed.DependsOn);
+    }
+
+    [Fact]
+    public async Task The_answer_shows_what_still_holds_the_task()
+    {
+        await SeedHoldsAsync();
+
+        var removed = await RemoveAsync(Anchored, PersonTask);
+        var mixed = await RemoveAsync(Mixed, Predecessor);
+
+        Assert.Empty(removed.HeldBy);
+        Assert.Equal([$"Waiting for {TeamQuestion}"], mixed.HeldBy);
+        Assert.Equal(HeldBy($"Waiting for {TeamQuestion}"), (await ItemAsync(Mixed)).HeldBy);
+    }
+
+    [Fact]
+    public async Task A_rerun_forgets_the_removed_items()
+    {
+        await SeedHoldsAsync();
+        await RemoveAsync(HeldForPerson, PersonTask);
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var task = await db.LocalItems.SingleAsync(item => item.Id == HeldForPerson);
+
+        await TaskRerun.ReopenAsync(db, task, startOver: false, CancellationToken.None);
+
+        Assert.Empty(ItemData.StringsOf((await ItemAsync(HeldForPerson)).Data, ItemData.WaivedItemsKey));
+    }
+
+    private async Task<string> RefusalAsync(string taskId, string dependencyId)
+    {
+        var result = await host.Host.Scenario(scenario =>
+        {
+            scenario.Delete.Json(new RemoveDependencyRequest(AdoId)).ToUrl($"/api/tasks/{taskId}/dependencies/{dependencyId}");
+            scenario.StatusCodeShouldBe(HttpStatusCode.Conflict);
+        });
+
+        return (await result.ReadAsJsonAsync<ProblemDetails>())!.Detail!;
+    }
+
     private async Task<RemovedDependency> RemoveAsync(string taskId, string dependencyId)
     {
         var result = await host.Host.Scenario(scenario => scenario.Delete.Json(new RemoveDependencyRequest(AdoId)).ToUrl($"/api/tasks/{taskId}/dependencies/{dependencyId}"));
@@ -115,13 +266,13 @@ public sealed class RemoveDependencyTests(PowerLoomHost host)
         });
     }
 
-    private async Task<List<string>> ReasonsOfAsync(string taskId)
+    private async Task<List<string>> ReasonsOfAsync(string taskId, params string[] waitFor)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var task = await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == taskId);
 
-        return await TaskValidation.ValidateAsync(db, task, "implement", [], true, CancellationToken.None);
+        return await TaskValidation.ValidateAsync(db, task, "implement", waitFor, true, CancellationToken.None);
     }
 
     private async Task<LocalItem> ItemAsync(string id)
@@ -143,7 +294,7 @@ public sealed class RemoveDependencyTests(PowerLoomHost host)
         if (!await db.WorkItems.AnyAsync(row => row.AdoId == AdoId))
             db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Dependency removal PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
 
-        var blockedReason = $"The run ended blocked with nothing to wait for: waiting for {Review}. Settle what it names, then Re-run.";
+        var blockedReason = $"It lacks facts to go on: waiting for {Review}";
 
         db.LocalItems.Add(new LocalItem { Id = TeamQuestion, Kind = ItemKinds.Question, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Which team owns the job?", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = Review, Kind = ItemKinds.Human, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Review", Status = ItemStatus.Done, Assignee = "human", HeldBy = "[]" });
@@ -157,6 +308,31 @@ public sealed class RemoveDependencyTests(PowerLoomHost host)
         db.LocalItems.Add(new LocalItem { Id = Mixed, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Open, Assignee = "agent:implement", Data = $$$"""{"dependsOn":["{{{Predecessor}}}","{{{TeamQuestion}}}"]}""", HeldBy = HeldBy($"Waiting for {Predecessor}, {TeamQuestion}") });
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({Waiting}, 'planning', 'human', {GateReview}, 'review', 'approve', 'Review the plan.')");
+    }
+
+    // On top of the PBI's items, with the plan review done: an open person task, tasks it holds through a dependency and an access
+    // anchor, and a task behind another agent's open task.
+    private async Task SeedHoldsAsync()
+    {
+        await SeedAsync();
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.LocalItems.Where(item => item.Id == GateReview).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.Done));
+
+        db.LocalItems.Add(new LocalItem { Id = PersonTask, Kind = ItemKinds.Human, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Check by hand", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = HeldForPerson, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Open, Assignee = $"agent:{Agent}", Data = $$$"""{"dependsOn":["{{{PersonTask}}}"]}""", HeldBy = HeldBy($"Waiting for you: {PersonTask}, {TeamQuestion}") });
+        db.LocalItems.Add(new LocalItem { Id = Anchored, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Open, Assignee = "agent:implement", Data = $$$"""{"rerunAfter":["{{{PersonTask}}}"]}""", HeldBy = HeldBy($"Waiting for access: {PersonTask}") });
+        db.LocalItems.Add(new LocalItem { Id = OtherAgentTask, Kind = ItemKinds.Planning, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Plan", Status = ItemStatus.Open, Assignee = "agent:planning", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = BehindAgent, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Open, Assignee = "agent:implement", HeldBy = HeldBy($"Waiting for planning: {OtherAgentTask}") });
+        db.LocalItems.Add(new LocalItem { Id = CoordinatorHeld, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Blocked, Assignee = "agent:implement", HeldBy = HeldBy($"Waiting for you: {PersonTask}, {TeamQuestion}{CoordinatorSentence}") });
+        db.LocalItems.Add(new LocalItem { Id = Failed, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Blocked, Assignee = "agent:implement", Data = $$$"""{"dependsOn":["{{{PersonTask}}}"]}""", HeldBy = HeldBy(FailureReason) });
+        await db.SaveChangesAsync();
+
+        var definition = $$"""{"id":"{{Agent}}","label":"{{Agent}}","enabled":true,"waitFor":["humanItems"],"handles":["implement"]}""";
+
+        await db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({Agent}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
     }
 
     private static string HeldBy(string reason) => JsonSerializer.Serialize(new[] { reason });

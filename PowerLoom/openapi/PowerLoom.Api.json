@@ -12803,7 +12803,8 @@
         "required": [
           "id",
           "dependsOn",
-          "status"
+          "status",
+          "heldBy"
         ],
         "type": "object",
         "properties": {
@@ -12818,6 +12819,12 @@
           },
           "status": {
             "type": "string"
+          },
+          "heldBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

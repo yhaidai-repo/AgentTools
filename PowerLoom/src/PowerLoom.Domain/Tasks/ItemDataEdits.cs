@@ -21,6 +21,14 @@ public static class ItemDataEdits
         return node.ToJsonString(Json);
     }
 
+    // Data whose list lacks the value is returned as it is.
+    public static string? WithoutString(string? data, string key, string value)
+    {
+        var values = ItemData.StringsOf(data, key);
+
+        return values.Contains(value) ? With(data, key, values.Where(kept => kept != value).ToList()) : data;
+    }
+
     public static string With(string? data, string key, object value)
     {
         var node = JsonNode.Parse(data ?? "{}")?.AsObject() ?? new JsonObject();

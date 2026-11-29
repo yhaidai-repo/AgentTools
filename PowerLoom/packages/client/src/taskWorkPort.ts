@@ -47,7 +47,7 @@ export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
     async removeTaskDependency(adoId, itemId, dependencyId) {
       const { data, error, response } = await powerloom.DELETE("/api/tasks/{id}/dependencies/{dependencyId}", { params: { path: { id: itemId, dependencyId } }, body: { adoId } });
 
-      return data ? { ok: true, value: { itemId: data.id, dependsOn: data.dependsOn, status: data.status } } : powerloomFailure(error, response);
+      return data ? { ok: true, value: { itemId: data.id, dependsOn: data.dependsOn, status: data.status, heldBy: data.heldBy } } : powerloomFailure(error, response);
     },
     async attachToTask(itemId, files) {
       const { data, error, response } = await powerloom.POST("/api/tasks/{id}/attachments", { params: { path: { id: itemId } }, body: filesForm(files) as never, bodySerializer: (body) => body as unknown as FormData });
