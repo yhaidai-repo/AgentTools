@@ -77,9 +77,9 @@ COPY PowerLoom/templates PowerLoom/templates
 # The sandbox image catalog: Settings lists it, the sandbox service starts its images (SANDBOX_IMAGES).
 COPY PowerLoom/sandbox-images.json PowerLoom/
 COPY PowerLoom/tsconfig.base.json PowerLoom/
-# The Tools tab's writes/deletes badges read a catalog generated from the tool definitions (stand-ins only: no database or
+# The Tools tab's Capabilities lists a catalog of every tool, generated from the tool definitions (stand-ins only: no database or
 # network). Regenerate it before the builds, so an image never ships a stale one when a commit forgot to.
-RUN npm run tool-effects -w @powerloom/agents
+RUN npm run tool-catalog -w @powerloom/agents
 RUN npm run build -w @powerloom/web
 RUN npm run build -w @powerloom/flow
 RUN npm run build -w @powerloom/config

@@ -21,7 +21,7 @@ const FS_WRITERS: Record<string, string> = {
   "PowerLoom/packages/actions/src/loader/writeWorkspace.ts": "an action's temp build copy: no vault",
   "PowerLoom/packages/actions/src/testing/actionFixture.ts": "the action tests' temp script files: no vault",
   "PowerLoom/packages/actions/src/withScriptFolder.ts": "an action call's own empty temp folder (its cwd), removed after: no vault",
-  "PowerLoom/packages/agents/scripts/writeToolEffects.ts": "build script that writes a generated source file",
+  "PowerLoom/packages/agents/scripts/writeToolCatalog.ts": "build script that writes a generated source file",
   "PowerLoom/packages/agents/src/DocUsageLog.ts": "telemetry: the doc-usage log (.usage/usage.jsonl in a vault), accepted as direct in the plan",
   "PowerLoom/packages/agents/src/codex/": "the Codex home of a run (auth file): no vault",
   "PowerLoom/packages/agents/src/github/": "a GitHub workspace's repo checkout: no vault",

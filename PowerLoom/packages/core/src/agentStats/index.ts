@@ -8,6 +8,8 @@ export { ALL_ACCESS_AGENTS, configuredResources, dataAccessAgents, isResourceUse
 export { readKnownTools, readToolOffers, saveToolOffer } from "./toolOffers";
 export { CHAT_HOLDER, EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
 export { loadToolCallCounts, loadToolConnectionCounts } from "./toolCalls";
+export { AUTO_FLOW_GRANT, CAN_ASSIGN_GRANT, CAN_START_AGENTS_GRANT, holdersOf, JOINT_GRANT_SEPARATOR, NOT_ONLY_GRANTED_GRANT, ONLY_GRANTED_INTEGRATION, SKILLS_GRANT, WEB_ACCESS_GRANT } from "./toolGrants";
+export { toolSummaryOf } from "./toolSummary";
 export { CAPABILITY_GROUPS, capabilityOf } from "./capabilityGroups";
 export { actionOf, ownedActions } from "./ownedActions";
 export { CUSTOM_ACTIONS_SOURCE, POWERLOOM_ACTIONS_SOURCE, toolSourceLabel } from "./toolSourceNames";
@@ -20,6 +22,7 @@ export type { DataAccessCall } from "../models/DataAccessCall";
 export type { ConfiguredResource } from "../models/ConfiguredResource";
 export type { OfferedTool } from "../models/OfferedTool";
 export type { ToolOffer } from "../models/ToolOffer";
+export type { CatalogTool } from "../models/CatalogTool";
 export type { ToolCatalogRow } from "../models/ToolCatalogRow";
 export type { ToolParameter } from "../models/ToolParameter";
 export type { ToolHints } from "../models/ToolHints";
