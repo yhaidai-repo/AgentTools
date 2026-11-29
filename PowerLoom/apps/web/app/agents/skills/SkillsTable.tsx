@@ -7,7 +7,6 @@ import { TableBandRow, bandStyle } from "@/components/TableBandRow";
 import { TimeAgo } from "@/components/TimeAgo";
 import { categoryColorOf } from "@/lib/categoryColors";
 import { formatTokens } from "@/lib/format";
-import { countText } from "@/lib/tableBands";
 import type { SkillGroup } from "./models/SkillGroup";
 import type { SkillListRow } from "./models/SkillListRow";
 import { NO_CATEGORY } from "./skillList";
@@ -22,14 +21,15 @@ interface SkillsTableProps {
 }
 
 // A band per audience (user, 2026-11-29: agent playbooks, PowerLoom tools, external), each skill with its category as a
-// coloured tag and, outside PowerLoom's folder, the folder it comes from.
+// coloured tag and, outside PowerLoom's folder, the folder it comes from. "Skill" is said once, in the title: the first
+// column's head is for screen readers only and a band shows its bare count (user, 2026-11-29).
 export function SkillsTable({ groups, categories, palette }: SkillsTableProps) {
   return (
     <Panel title={<span>Skills <small>by who they are for; tokens are estimates</small></span>} table>
       <table className="data-table skills-table">
         <thead>
           <tr>
-            <th>Skill</th>
+            <th><span className="visually-hidden">Skill</span></th>
             <th className="col-agents">Agents</th>
             <th className="col-loads num" title="Loads by agents in the period, and the last one">Loads</th>
             <th className="col-tokens num" title="The description, always in an agent's context">Always</th>
@@ -39,7 +39,7 @@ export function SkillsTable({ groups, categories, palette }: SkillsTableProps) {
         <tbody>
           {groups.map((group) => (
             <Fragment key={group.audience}>
-              <TableBandRow name={group.label} count={countText(group.rows.length, "skill")} note={group.note} color={group.color} colSpan={COLUMNS} />
+              <TableBandRow name={group.label} count={String(group.rows.length)} note={group.note} color={group.color} colSpan={COLUMNS} />
               {group.rows.map((row) => <SkillRow key={row.name} row={row} color={group.color} categories={categories} palette={palette} />)}
             </Fragment>
           ))}
