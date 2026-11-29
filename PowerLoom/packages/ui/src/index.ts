@@ -122,6 +122,7 @@ export { OutcomePills } from "./runs/OutcomePills";
 export { RerunForm } from "./runs/RerunForm";
 export { RerunTaskButton } from "./runs/RerunTaskButton";
 export { RunAgentSessions } from "./runs/RunAgentSessions";
+export type { RunEventsLoader } from "./models/RunEventsLoader";
 export { RunDetail } from "./runs/RunDetail";
 export { TaskRecordings } from "./tasks/TaskRecordings";
 export { RunRerun } from "./runs/RunRerun";

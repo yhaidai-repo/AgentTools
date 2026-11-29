@@ -3,12 +3,14 @@ import type { RunSession } from "../models/RunSession";
 import type { RunSessionKind } from "../models/RunSessionKind";
 import type { RunSessionStatus } from "../models/RunSessionStatus";
 import type { RunSessionTrace } from "../models/RunSessionTrace";
+import { sessionAskOf } from "./sessionAsk";
 import { MAIN_SESSION_ID, sessionIdOf } from "./sessionIds";
 
 type Payload = Record<string, any>;
 
 const MAIN_STATUS_OF_REASON: Record<string, RunSessionStatus> = { success: "completed", aborted: "stopped" };
 const SUBAGENT_TOOL = "Agent";
+const SUBAGENT_TOOL_NAMES = [SUBAGENT_TOOL, "Task"];
 
 // Reads a run's trace event by event into its sessions. The runtime opens a sub-session from its first frame when that
 // frame came before the session's start message (`inferred`), and the complete start replaces it; an event of a session
@@ -20,6 +22,7 @@ export class RunSessionReader {
   private readonly ended = new Set<string>();
   private readonly toolCalls = new Map<string, number>();
   private readonly calls = new Map<string, { sessionId: string; name: string }>();
+  private readonly asks = new Map<string, string>();
 
   constructor() {
     this.add(newSession(MAIN_SESSION_ID, null, "main"));
@@ -38,6 +41,7 @@ export class RunSessionReader {
     const sessions = [...this.sessions.values()];
 
     sessions.forEach((session) => this.settle(session, runEnded));
+    sessions.forEach((session) => this.attachAsk(session));
 
     return { sessions: treeOrder(sessions), events: this.events };
   }
@@ -61,6 +65,7 @@ export class RunSessionReader {
       case "tool_call":
         this.toolCalls.set(session.id, (this.toolCalls.get(session.id) ?? 0) + 1);
         this.calls.set(String(event.payload.callId), { sessionId: session.id, name: String(event.payload.name) });
+        this.noteAsk(event.payload);
         return;
     }
   }
@@ -100,6 +105,18 @@ export class RunSessionReader {
     session.background = payload.background ?? session.background;
   }
 
+  private noteAsk(call: Payload): void {
+    const ask = SUBAGENT_TOOL_NAMES.includes(call.name) ? sessionAskOf(call) : null;
+
+    if (ask) {
+      this.asks.set(String(call.callId), ask);
+    }
+  }
+
+  private attachAsk(session: RunSession): void {
+    session.ask = session.callId ? this.asks.get(session.callId) ?? null : null;
+  }
+
   // Running totals; the end's totals are final.
   private progress(session: RunSession, payload: Payload): void {
     if (this.ended.has(session.id)) {
@@ -107,6 +124,7 @@ export class RunSessionReader {
     }
 
     session.usage = { totalTokens: payload.totalTokens ?? null, toolUses: payload.toolUses ?? null, durationMs: payload.durationMs ?? null };
+    session.model = payload.model ?? session.model;
   }
 
   private end(session: RunSession, at: Date, payload: Payload): void {
@@ -168,6 +186,10 @@ function newSession(id: string, parentId: string | null, kind: RunSessionKind): 
     kind,
     name: null,
     description: "",
+    ask: null,
+    model: null,
+    modelLabel: null,
+    costShare: null,
     background: null,
     depth: 0,
     startedAt: null,

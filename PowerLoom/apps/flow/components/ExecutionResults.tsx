@@ -1,9 +1,10 @@
-import { ResultBlock, agentColorOf, formatDuration, LocalTime, type AgentColorSource } from "@powerloom/ui";
+import { ResultBlock, agentColorOf, formatDuration, LocalTime, type AgentColorSource, type RunEventsLoader } from "@powerloom/ui";
 import type { CSSProperties } from "react";
 import type { ResultVersion, TaskCoordinationRecord } from "@powerloom/core";
 import { readExecutionCoordinationRecords, versionKey } from "@powerloom/core";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import Link from "next/link";
+import { loadRunEvents } from "@/app/runs/[id]/actions";
 import { getDb } from "@/lib/db";
 import { loadExecutionCoordination } from "@/lib/executionCoordination";
 import { loadExecutionResults, type TaskResults } from "@/lib/executionResults";
@@ -30,18 +31,18 @@ export async function ExecutionResults({ executionId, definition, runs, chosen, 
   const [tasks, coordination, records] = await Promise.all([loadExecutionResults(runs), loadExecutionCoordination(getDb(), getUsageStore(), runs), readExecutionCoordinationRecords(getDb(), executionId)]);
   const workers = await loadExecutionWorkers(getDb(), executionId, definition, coordination);
 
-  return <ExecutionResultsContent executionId={executionId} tasks={tasks} workers={workers} records={records} coordination={coordination} chosen={chosen} agentColors={agentColors} />;
+  return <ExecutionResultsContent executionId={executionId} tasks={tasks} workers={workers} records={records} coordination={coordination} chosen={chosen} agentColors={agentColors} loadRunEvents={loadRunEvents} />;
 }
 
 // What ExecutionResults draws once its tasks, workers, records and coordination are loaded: Results, then Coordination.
-export function ExecutionResultsContent({ executionId, tasks, workers, records, coordination, chosen, agentColors }: { executionId: string; tasks: TaskResults[]; workers: CoordinationWorker[]; records: TaskCoordinationRecord[]; coordination: ExecutionCoordinationGroup[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
+export function ExecutionResultsContent({ executionId, tasks, workers, records, coordination, chosen, agentColors, loadRunEvents }: { executionId: string; tasks: TaskResults[]; workers: CoordinationWorker[]; records: TaskCoordinationRecord[]; coordination: ExecutionCoordinationGroup[]; chosen: string | undefined; agentColors: readonly AgentColorSource[]; loadRunEvents?: RunEventsLoader }) {
   return (
     <>
       <section className="exec-section">
         <h2>Results</h2>
         {tasks.length === 0 ? <p className="faint">No run yet.</p> : tasks.map((task) => <TaskResultsCard key={task.taskId} task={task} executionId={executionId} chosen={chosen} agentColors={agentColors} />)}
       </section>
-      <ExecutionCoordination executionId={executionId} workers={workers} records={records} groups={coordination} agentColors={agentColors} />
+      <ExecutionCoordination executionId={executionId} workers={workers} records={records} groups={coordination} agentColors={agentColors} loadRunEvents={loadRunEvents} />
     </>
   );
 }

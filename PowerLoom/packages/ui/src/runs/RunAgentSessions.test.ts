@@ -37,13 +37,13 @@ function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
 
 // One row as the session query returns it: a worker's run under the run that asked, its result already written unless overridden.
 function sessionRow(id: number, parentRunId: number, overrides: Record<string, unknown> = {}) {
-  return { id, stage: "reviewer", parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
+  return { id, stage: "reviewer", model: null, startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: null, parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
 }
 
-async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage): Promise<string> {
+async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage, loadRunEvents?: () => Promise<[]>): Promise<string> {
   const agentSessions = await loadRunAgentSessions(dbReturning(rows), costs, callerRunIds);
 
-  return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS }));
+  return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS, loadRunEvents }));
 }
 
 function metasOf(html: string): string[] {
@@ -97,6 +97,31 @@ describe("RunAgentSessions on the run page", () => {
     assert.match(metas[1], /href="\/runs\/13"[\s\S]*next message[\s\S]*working…[\s\S]*cost unknown/);
     assert.match(metas[2], /href="\/runs\/12"[\s\S]*complete[\s\S]*\$0\.0000/);
     assert.doesNotMatch(disclosuresOf(html).join(""), /agent-turn-meta/);
+  });
+});
+
+describe("RunAgentSessions facts and trace", () => {
+  it("shows the worker's model, when it started and how long it worked beside its status", async () => {
+    const worked = sessionRow(11, 10, { model: "claude-opus-5-5", endedAt: new Date("2026-11-29T18:17:58Z") });
+    const [meta] = metasOf(await runPagePanel([worked]));
+
+    assert.match(meta, /complete[\s\S]*Claude Opus 5\.5[\s\S]*<time[\s\S]*18s[\s\S]*\$0\.0400/);
+  });
+
+  it("leaves out the duration while the worker still works and the model while it is unknown", async () => {
+    const [meta] = metasOf(await runPagePanel([sessionRow(31, 10, { outcome: "running", status: null, body: null })]));
+
+    assert.match(meta, /<time/);
+    assert.doesNotMatch(meta, /\d+s<\/span>|Claude/);
+  });
+
+  it("folds each message's trace under it only where the app loads a run's events", async () => {
+    const withTrace = await runPagePanel(TWO_WORKERS_AND_A_FOLLOW_UP, 10, usage, async () => []);
+    const without = await runPagePanel(TWO_WORKERS_AND_A_FOLLOW_UP);
+
+    assert.equal(withTrace.match(/agent-turn-label">Trace/g)?.length, 3);
+    assert.doesNotMatch(without, /agent-turn-label">Trace/);
+    assert.doesNotMatch(withTrace, /<details[^>]*\sopen/);
   });
 });
 

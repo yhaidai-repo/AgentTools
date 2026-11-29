@@ -3,7 +3,7 @@ import { MAIN_SESSION_ID, sessionDurationMs, sessionOfOutput } from "@powerloom/
 import type { RunSession } from "@powerloom/core/src/models/RunSession";
 import type { RunSessionStatus } from "@powerloom/core/src/models/RunSessionStatus";
 import type { RunSessionTrace } from "@powerloom/core/src/models/RunSessionTrace";
-import { formatDuration, formatTokens } from "./format";
+import { formatDuration, formatTokens, formatUsd } from "./format";
 
 // The dots of run outcomes (runOutcomes): pulsing while it runs, rose when it failed, amber when it ended early or its
 // end never reached the trace.
@@ -33,6 +33,16 @@ export function sessionFacts(session: RunSession): string {
   ];
 
   return facts.filter((fact) => fact !== null).join(" · ");
+}
+
+// A sub-agent's cost as far as it is known: its share of the run's recorded cost, split by the tokens each part used. The runtime books a
+// sub-agent's spend only into the run's total, so without a recorded run cost or the sub-agent's model it is only said to be part of it.
+export function sessionCostText(session: RunSession): string {
+  if (session.costShare === null) {
+    return "included in this run's cost";
+  }
+
+  return `≈ ${formatUsd(session.costShare.usd)} of this run's ${formatUsd(session.costShare.ofRunUsd)} (share by tokens)`;
 }
 
 // The sub-session that made each output, by its label; outputs of the main session are left out.

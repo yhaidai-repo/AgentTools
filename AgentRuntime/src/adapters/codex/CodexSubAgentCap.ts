@@ -40,6 +40,7 @@ export class CodexSubAgentCap {
     return this.subAgentCallOf(meta) ? SUB_AGENT_CONTEXT : undefined;
   }
 
+  // Codex sub-agent sessions (session_start, their messages, session_end) would be emitted from here, read from their rollouts (CodexRollouts.findSpawned); not built, no sample on this PC.
   /** The turns counted since the last call, for the run's events. */
   drain(): EventBody[] {
     const counted = this.counted;

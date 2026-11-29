@@ -113,6 +113,38 @@ describe("runSessionsOf", () => {
     assert.deepEqual(read.events[MAIN_SESSION_ID].map((stored) => stored.type), ["tool_call", "session_start", "tool_progress", "tool_result"]);
   });
 
+  it("gives a sub-agent what its Agent call asked, cut, and the model its replies named", () => {
+    const longPrompt = "Plan the export. ".repeat(40);
+    const trace = [
+      event("tool_call", { name: "Agent", callId: "call-3", input: { prompt: longPrompt, description: "Plan" } }, 1),
+      started("call-3"),
+      event("session_progress", { sessionId: "call-3", totalTokens: 10, toolUses: 0, durationMs: 100, model: null }),
+      event("session_progress", { sessionId: "call-3", totalTokens: 20, toolUses: 1, durationMs: 200, model: "claude-sonnet-5-5" }),
+      event("session_progress", { sessionId: "call-3", totalTokens: 30, toolUses: 2, durationMs: 300, model: null }),
+    ];
+
+    const sub = runSessionsOf(trace, false).sessions[1];
+
+    assert.equal(sub.ask?.length, 301);
+    assert.ok(sub.ask?.startsWith("Plan the export. Plan the export."));
+    assert.ok(sub.ask?.endsWith("\u2026"));
+    assert.equal(sub.model, "claude-sonnet-5-5");
+  });
+
+  it("leaves the ask empty for a background task, a call without a prompt and the main session", () => {
+    const trace = [
+      event("tool_call", { name: "Bash", callId: "call-4", input: { prompt: "not an agent's ask" } }, 1),
+      started("call-4", { kind: "background_task", name: null }),
+      event("tool_call", { name: "Agent", callId: "call-5", input: {} }),
+      started("call-5"),
+    ];
+
+    const read = runSessionsOf(trace, false);
+
+    assert.deepEqual(read.sessions.map((session) => session.ask), [null, null, null]);
+    assert.deepEqual(read.sessions.map((session) => session.model), [null, null, null]);
+  });
+
   it("marks the main session failed when the run failed before any result", () => {
     const read = runSessionsOf([event("phase", { name: "prepare" }), event("error", { message: "no repo" })], true);
 
