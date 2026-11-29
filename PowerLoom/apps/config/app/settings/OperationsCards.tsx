@@ -8,7 +8,7 @@ import { capacityFields, localSqlMemoryFields } from "./operationFields";
 // settings it belongs with. They are one value for the whole PowerLoom, and the services read them when they need them.
 
 export async function CapacityCard() {
-  return <OperationsFieldsForm title="Capacity" description="How many agent tasks run at once, how long a chat session may stay idle, and how long a provider's agents wait after a usage limit with no reset time. For the whole PowerLoom." fields={capacityFields(await readOperationsView(getDb()))} />;
+  return <OperationsFieldsForm title="Capacity" description="How many agent tasks run at once and how long a chat session may stay idle. For the whole PowerLoom." fields={capacityFields(await readOperationsView(getDb()))} />;
 }
 
 // A row inside the Local SQL card, not a card of its own: it is the one PowerLoom-wide setting of the vault's Local SQL.
