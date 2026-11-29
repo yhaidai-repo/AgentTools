@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +10,7 @@ using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Flows;
 
@@ -457,9 +457,9 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_cancelled_execution_with_no_stopped_step_resumes_and_the_advancer_carries_on()
+    public async Task A_cancel_stops_a_running_step_and_a_re_run_reopens_it_so_the_advancer_carries_on()
     {
-        var flow = await SaveFlowAsync("Rerun resume", Linear());
+        var flow = await SaveFlowAsync("Rerun after cancel", Linear());
         var execution = await RunAsync(flow.Id, PbiTarget());
         var plan = Assert.Single(await TasksOfAsync(execution.Id));
 
@@ -468,7 +468,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         var rerun = await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault));
 
-        Assert.Equal(("running", ItemStatus.InProgress), (rerun.Status, (await LoadTaskAsync(plan.Id)).Status));
+        Assert.Equal(("running", ItemStatus.Open), (rerun.Status, (await LoadTaskAsync(plan.Id)).Status));
 
         await EndTaskAsync(plan.Id, ItemStatus.Done);
 

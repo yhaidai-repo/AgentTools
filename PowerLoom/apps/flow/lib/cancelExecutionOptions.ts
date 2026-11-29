@@ -4,7 +4,7 @@ import type { ConfirmOptions } from "@powerloom/ui";
 export function cancelExecutionOptions(executionId: string): ConfirmOptions {
   return {
     title: `Cancel execution ${executionId}?`,
-    message: "Its waiting tasks are cancelled; a running one finishes its run.",
+    message: "Its waiting tasks are cancelled and its running ones are stopped.",
     confirmLabel: "Cancel execution",
     cancelLabel: "Keep",
     isDanger: true,

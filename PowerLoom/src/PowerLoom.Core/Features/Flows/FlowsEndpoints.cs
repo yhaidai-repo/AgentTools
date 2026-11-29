@@ -48,7 +48,7 @@ public static class FlowsEndpoints
     {
         var cancelled = await executions.CancelAsync(id, cancellation);
 
-        return cancelled.Ok ? TypedResults.Ok(await executions.ViewAsync(cancelled.Value!, cancellation)) : cancelled.Problem.ToProblemResult();
+        return cancelled.Ok ? TypedResults.Ok(await executions.ViewAsync(cancelled.Value.Execution, cancellation, cancelled.Value.Warnings)) : cancelled.Problem.ToProblemResult();
     }
 
     [WolverinePost("/api/flow-executions/{id}/rerun")]

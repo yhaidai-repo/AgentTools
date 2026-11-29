@@ -11,9 +11,11 @@ export function createFixTools(draft: FixDraft, entryIds: () => string[], askHan
   return [writeFixResultTool(draft, entryIds, askHandOverCommit)];
 }
 
+export const FIX_RESULT_TOOL = "write_fix_result";
+
 function writeFixResultTool(draft: FixDraft, entryIds: () => string[], askHandOverCommit: (summary: string) => string | null) {
   return defineTool({
-    name: "write_fix_result",
+    name: FIX_RESULT_TOOL,
     annotations: { readOnly: false },
     description: "Report what you did about each comment and linked work item of this fix task, once the fixes are committed on the branch (locally; never push): every comment and work item id the task lists exactly once, as fixed (say what you changed and where) or not_fixed (say why: the person's answer, a conflict, something you can't do). When the run ends, PowerLoom folds the run's commits into one commit `#<id> <commit_summary>`. Another call replaces the earlier one. Then write_result.",
     input: {

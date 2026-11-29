@@ -3,8 +3,7 @@
 import { chooseDialog, confirmDialog, noticeDialog } from "@powerloom/ui";
 import { useState } from "react";
 import { cancelExecutionAction, rerunExecutionAction, startOverExecutionAction } from "@/app/actions";
-import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
-import { rerunExecution, startExecutionOver } from "@/lib/executionActionRunner";
+import { cancelExecution, rerunExecution, startExecutionOver } from "@/lib/executionActionRunner";
 import type { ExecutionView } from "@/lib/views";
 import type { ExecutionActionDeps } from "@/models/ExecutionActionDeps";
 import type { ExecutionActionHandlers } from "@/models/ExecutionActionHandlers";
@@ -34,6 +33,7 @@ export function useExecutionActions(view: ExecutionView, labels: ReadonlyMap<str
     notify: noticeDialog,
     rerun: (id, nodeIds, startOver) => whileBusy(() => rerunExecutionAction(id, nodeIds, startOver)),
     startOver: (id, cancelRunning) => whileBusy(() => startOverExecutionAction(id, cancelRunning)),
+    cancel: (id) => whileBusy(() => cancelExecutionAction(id)),
   };
 
   const perform = async (action: () => Promise<ExecutionActionResult>) => {
@@ -45,25 +45,6 @@ export function useExecutionActions(view: ExecutionView, labels: ReadonlyMap<str
     problem,
     rerun: () => perform(() => rerunExecution(view, labels, deps, handlers)),
     startOver: () => perform(() => startExecutionOver(view, labels, deps, handlers)),
-    cancel: () => perform(() => cancelExecution(view, handlers, whileBusy)),
+    cancel: () => perform(() => cancelExecution(view, deps, handlers)),
   };
-}
-
-// The same question as the execution page's Cancel button; the refusal, if any, is the action's problem.
-async function cancelExecution(view: ExecutionView, handlers: ExecutionActionHandlers, whileBusy: <T>(action: () => Promise<T>) => Promise<T>): Promise<ExecutionActionResult> {
-  const isConfirmed = await confirmDialog(cancelExecutionOptions(view.id));
-
-  if (!isConfirmed) {
-    return { problem: null, executionId: null };
-  }
-
-  const outcome = await whileBusy(() => cancelExecutionAction(view.id));
-
-  if (!outcome.ok) {
-    return { problem: outcome.error, executionId: null };
-  }
-
-  await handlers.onCancelled?.();
-
-  return { problem: null, executionId: null };
 }

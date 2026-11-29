@@ -568,7 +568,19 @@ export class AgentToolset {
     return this.writers.find((writer) => writer.resultFormat)?.resultFormat ?? resultFormatOf(this.context.agent);
   }
 
+  // A run that asked something, awaits an approval or called a worker is settled as a wait (decideSettlement), whatever its writers lack:
+  // refusing complete for a missing output there would contradict the settlement.
+  private settlesAsWait(): boolean {
+    const hasAsked = this.tasks.some((task) => task.handoff?.intent === "ask");
+
+    return hasAsked || this.approvalWaits().length > 0 || this.actionApprovalWaits().length > 0 || (this.flowWorkers?.callsWorker(this.tasks) ?? false);
+  }
+
   private completionProblem(): string | null {
+    if (this.settlesAsWait()) {
+      return null;
+    }
+
     return this.writers.map((writer) => writer.completionProblem?.() ?? null).find((problem) => problem !== null) ?? null;
   }
 }

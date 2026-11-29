@@ -1,6 +1,6 @@
 using PowerLoom.Features.Flows.Coordinator;
-using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Features.Pbis.BugBatches;
 using PowerLoom.Infrastructure.Scheduling;
@@ -14,6 +14,7 @@ public static class FlowsFeature
         services.AddScoped<FlowCatalogue>();
         services.AddScoped<DocsFromDraftsFlow>();
         services.AddScoped<FlowExecutions>();
+        services.AddScoped<FlowRunStops>();
         services.AddScoped<FlowTriggerRuns>();
         services.AddScoped<SyncTriggerPublisher>();
         services.AddScoped<BugBatchStarter>();

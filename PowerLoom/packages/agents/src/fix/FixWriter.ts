@@ -12,7 +12,8 @@ import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { fixBlock } from "./fixBlock";
 import { loadFixComments } from "./fixComments";
 import { fixPlaceOf } from "./fixPlace";
-import { createFixTools } from "./fixTools";
+import { missingOutputProblem } from "../toolset/missingOutputProblem";
+import { createFixTools, FIX_RESULT_TOOL } from "./fixTools";
 import { loadFixWorkItems } from "./fixWorkItems";
 import { askHandOverCommit } from "../sandbox/handOverCommit";
 import { workOwnerOf } from "../work/loadWorkTarget";
@@ -20,6 +21,8 @@ import type { FixDraft } from "./models/FixDraft";
 import type { FixPlace } from "./models/FixPlace";
 
 type ItemRow = typeof localItem.$inferSelect;
+
+const FIX_GUIDANCE = "It takes every comment and work item of the task, each fixed or not fixed with why.";
 
 // The fix action of the implementation agent (user decision 2026-11-14): a task of type fix works through a review's open comments and the work
 // items they link on the PR's source branch, in a worktree of that branch (through the normal workspace lease and the sandbox), with no plan and no GSD. It
@@ -64,7 +67,7 @@ export class FixWriter implements RunWriter {
   }
 
   completionProblem(): string | null {
-    return this.draft.result ? null : "report the fix first with write_fix_result: every comment and work item of the task, fixed or not fixed with why";
+    return missingOutputProblem(this.settlement(), FIX_RESULT_TOOL, FIX_GUIDANCE);
   }
 
   // The answers are the run's outputs, one line per comment or work item.

@@ -1,9 +1,9 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
 
 namespace PowerLoom.Domain.Tasks;
 
@@ -22,10 +22,11 @@ public static class TaskClaims
     // The claim's actor when a person started the run (Run now), which the run itself doesn't record.
     public const string PersonStartActor = "run-now";
 
+    // A task of an execution that ended (a cancel included) is never handed out: a step a stopped run left open, or a re-run of it, would be a paid run nobody asked for.
     public static async Task<bool> ClaimAsync(PowerLoomDbContext db, string taskId, string actor, CancellationToken cancellation)
     {
         var now = DateTime.UtcNow;
-        var claimed = await db.LocalItems.Where(item => item.Id == taskId && item.Status == ItemStatus.Open)
+        var claimed = await db.LocalItems.Where(item => item.Id == taskId && item.Status == ItemStatus.Open && (item.FlowExecutionId == null || !db.FlowExecutions.Any(execution => execution.Id == item.FlowExecutionId && FlowTasks.FinishedExecutions.Contains(execution.Status))))
             .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.InProgress).SetProperty(item => item.HeldBy, "[]").SetProperty(item => item.UpdatedAt, now), cancellation);
 
         if (claimed == 0)

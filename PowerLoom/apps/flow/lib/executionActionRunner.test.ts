@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Chosen } from "@powerloom/ui";
 import type { ExecutionActionDeps } from "@/models/ExecutionActionDeps";
-import { rerunExecution, startExecutionOver } from "./executionActionRunner";
+import { cancelExecution, rerunExecution, startExecutionOver } from "./executionActionRunner";
 import type { ExecutionView, StepView } from "./views";
 
 const at = { x: 0, y: 0 };
@@ -19,7 +19,7 @@ function view(status: ExecutionView["status"], steps: StepView[]): ExecutionView
 }
 
 // The windows and server actions are faked: what the action asks and sends is recorded.
-function fakes(answers: { chosen?: Chosen | null; confirmed?: boolean; rerun?: { ok: false; error: string }; startOver?: { ok: false; error: string }; warnings?: string[] } = {}) {
+function fakes(answers: { chosen?: Chosen | null; confirmed?: boolean; rerun?: { ok: false; error: string }; startOver?: { ok: false; error: string }; cancel?: { ok: false; error: string }; warnings?: string[] } = {}) {
   const sent: unknown[][] = [];
   const asked: unknown[] = [];
   const told: string[] = [];
@@ -30,8 +30,9 @@ function fakes(answers: { chosen?: Chosen | null; confirmed?: boolean; rerun?: {
     notify: async (message: string) => void told.push(message),
     rerun: async (...args: unknown[]) => (sent.push(["rerun", ...args]), answers.rerun ?? { ok: true as const, value: { status: "running" } }),
     startOver: async (...args: unknown[]) => (sent.push(["startOver", ...args]), answers.startOver ?? { ok: true as const, value: { executionId: "FX-9", warnings: answers.warnings ?? [] } }),
+    cancel: async (...args: unknown[]) => (sent.push(["cancel", ...args]), answers.cancel ?? { ok: true as const, value: { status: "cancelled", warnings: answers.warnings ?? [] } }),
   } as unknown as ExecutionActionDeps;
-  const handlers = { onRerun: async () => void handled.push("rerun"), onStartedOver: async (id: string) => void handled.push(`started ${id}`) };
+  const handlers = { onRerun: async () => void handled.push("rerun"), onStartedOver: async (id: string) => void handled.push(`started ${id}`), onCancelled: async () => void handled.push("cancelled") };
 
   return { deps, handlers, sent, asked, told, handled };
 }
@@ -124,5 +125,42 @@ describe("Start over of an execution", () => {
     const result = await startExecutionOver(view("done", [step("plan", "done")]), labels, deps, handlers);
 
     assert.deepEqual([result.problem, handled, told], ["FX-3 was started over as FX-4; use FX-4.", [], []]);
+  });
+});
+
+describe("Cancel of an execution", () => {
+  it("asks first, then cancels and shows the execution as it is now", async () => {
+    const { deps, handlers, sent, asked, handled, told } = fakes();
+
+    const result = await cancelExecution(view("running", [step("plan", "in-progress")]), deps, handlers);
+
+    assert.deepEqual(sent, [["cancel", "FX-3"]]);
+    assert.equal((asked[0] as { title: string }).title, "Cancel execution FX-3?");
+    assert.deepEqual([result, handled, told], [{ problem: null, executionId: null }, ["cancelled"], []]);
+  });
+
+  it("sends nothing when the window is cancelled", async () => {
+    const { deps, handlers, sent, handled } = fakes({ confirmed: false });
+
+    await cancelExecution(view("running", [step("plan", "in-progress")]), deps, handlers);
+
+    assert.deepEqual([sent, handled], [[], []]);
+  });
+
+  it("tells a run that did not stop, one line each, since it still costs money", async () => {
+    const { deps, handlers, told, handled } = fakes({ warnings: ["XT-1 run was told to stop but is still working.", "XT-2 was not stopped."] });
+
+    await cancelExecution(view("running", [step("plan", "in-progress")]), deps, handlers);
+
+    assert.deepEqual(told, ["XT-1 run was told to stop but is still working.\nXT-2 was not stopped."]);
+    assert.deepEqual(handled, ["cancelled"]);
+  });
+
+  it("passes a refusal on as the problem", async () => {
+    const { deps, handlers, handled } = fakes({ cancel: { ok: false, error: "Execution FX-3 is already done." } });
+
+    const result = await cancelExecution(view("done", [step("plan", "done")]), deps, handlers);
+
+    assert.deepEqual([result.problem, handled], ["Execution FX-3 is already done.", []]);
   });
 });

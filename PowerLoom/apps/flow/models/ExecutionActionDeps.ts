@@ -8,4 +8,5 @@ export interface ExecutionActionDeps {
   notify: typeof noticeDialog;
   rerun(id: string, nodeIds: string[], startOver: boolean): Promise<Outcome<{ status: string }>>;
   startOver(id: string, cancelRunning: boolean): Promise<Outcome<{ executionId: string; warnings: string[] }>>;
+  cancel(id: string): Promise<Outcome<{ status: string; warnings: string[] }>>;
 }

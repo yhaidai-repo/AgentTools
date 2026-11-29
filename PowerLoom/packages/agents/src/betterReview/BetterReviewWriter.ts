@@ -17,7 +17,8 @@ import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { reviewChecksFor } from "../reviewChecks/reviewChecksPhase";
 import { buildBetterReviewMessage } from "./betterReviewMessage";
-import { createBetterReviewTools } from "./betterReviewTools";
+import { missingOutputProblem } from "../toolset/missingOutputProblem";
+import { createBetterReviewTools, SUMMARY_TOOL } from "./betterReviewTools";
 import { commitBetterReview } from "./commitBetterReview";
 import { loadBetterReviewContext } from "./loadBetterReviewContext";
 import { readLocalBranchesGranted } from "./readLocalBranchesGrant";
@@ -155,6 +156,10 @@ export class BetterReviewWriter implements RunWriter {
     await commitBetterReview(target.deps, target.task, this.run, { runId: target.runId, rootRunId: target.rootRunId, stepKey: "review" }, target.taskIds);
 
     return [];
+  }
+
+  completionProblem(): string | null {
+    return missingOutputProblem(this.settlement(), SUMMARY_TOOL);
   }
 
   // The review's result is the task's output.

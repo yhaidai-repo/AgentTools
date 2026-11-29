@@ -14,6 +14,7 @@ import type { FlowTarget } from "@powerloom/core/src/models/FlowTarget";
 import type { FlowWorkerTarget } from "@powerloom/core/src/models/FlowWorkerTarget";
 import { revalidatePath } from "next/cache";
 import { flowActionContext, runFlowAction } from "@/lib/actionContext";
+import { isAlreadyCancelled } from "@/lib/alreadyCancelled";
 import { requireVault } from "@/lib/currentVault";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import type { FlowSettings } from "@/models/FlowSettings";
@@ -78,16 +79,17 @@ export async function runFlowServerAction(id: string, target: FlowTarget): Promi
   return { ok: true, value: { executionId: outcome.value.id } };
 }
 
-export async function cancelExecutionAction(id: string): Promise<Outcome<{ status: string }>> {
+/** `warnings` say what the cancel could not do afterwards (a run that did not stop); a second Cancel of a cancelled execution is done, not a refusal. */
+export async function cancelExecutionAction(id: string): Promise<Outcome<{ status: string; warnings: string[] }>> {
   const outcome = await runFlowAction(cancelFlowExecutionAction, { id });
 
-  if (!outcome.ok) {
+  if (!outcome.ok && !isAlreadyCancelled(outcome.error)) {
     return outcome;
   }
 
   revalidatePath("/", "layout");
 
-  return { ok: true, value: { status: outcome.value.status } };
+  return { ok: true, value: outcome.ok ? { status: outcome.value.status, warnings: outcome.value.warnings } : { status: "cancelled", warnings: [] } };
 }
 
 /** Cancels one worker of the execution (stops an agent session's worker run, or closes a worker's task as cancelled), leaving the rest. */

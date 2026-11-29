@@ -74,7 +74,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   markers.
   Advance runs on the runner callback (`AgentRunSaga`), on a person's close (`CloseItemEndpoint`) and every minute
   (`FlowCronSource`), idempotent under an advisory lock. Status: `failed` on a cancelled node task, Blocked keeps the
-  execution running, `done` when every node task and inherited item is closed, cancel cancels the open flow tasks.
+  execution running, `done` when every node task and inherited item is closed, cancel cancels the open flow tasks and stops every run still working for the execution (`FlowRunStops` through `TaskStops`, the path of task_stop; it waits up to `Runner:StopSettleTimeout` for the runs to settle their tasks, which then end cancelled, and names a run that kept going in the answer's warnings).
   Re-run of a node task reopens that task only. **Re-run of an execution** (`FlowExecutions.RerunAsync`): a `failed` or `cancelled`
   one reopens its cancelled, dismissed, failed and blocked node tasks through `TaskRerun` (done steps stay done; a deleted task
   refuses it), a `done` one reopens the `nodeIds` named (none refused); one conditional update of the status inside the transaction

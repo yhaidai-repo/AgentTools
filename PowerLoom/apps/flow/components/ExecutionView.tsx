@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { LocalNote, confirmDialog, type AgentColorSource } from "@powerloom/ui";
+import { LocalNote, confirmDialog, noticeDialog, type AgentColorSource } from "@powerloom/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
 import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
+import { tellWarnings } from "@/lib/executionActionRunner";
 import { drawnSignature } from "@/lib/executionRuns";
 import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionView as View } from "@/lib/views";
@@ -65,6 +66,7 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
     const outcome = await cancelExecutionAction(execution.id);
 
     if (outcome.ok) {
+      await tellWarnings(outcome.value.warnings, noticeDialog);
       setError(null);
       const fresh = await fetchExecution(execution.id);
 

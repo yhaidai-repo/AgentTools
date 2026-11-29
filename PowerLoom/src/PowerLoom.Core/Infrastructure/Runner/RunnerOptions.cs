@@ -13,4 +13,13 @@ public sealed class RunnerOptions
 
     // On top of the agent's timeoutMinutes before a run without a callback is given up (the runner died).
     public TimeSpan TimeoutMargin { get; set; } = TimeSpan.FromMinutes(10);
+
+    // A flow's Cancel gives the runner this long to take each stop; the stops go out at once, so a slow runner costs one wait, not one per task.
+    public TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    // A flow's Cancel waits this long for the runs it stopped to settle their tasks (a stopped run ends its agent sessions and keeps
+    // what it has first), checking every StopPollInterval; a run still going after that is reported, not waited for.
+    public TimeSpan StopSettleTimeout { get; set; } = TimeSpan.FromSeconds(45);
+
+    public TimeSpan StopPollInterval { get; set; } = TimeSpan.FromMilliseconds(500);
 }

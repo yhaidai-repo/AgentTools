@@ -7,6 +7,7 @@ namespace PowerLoom.Api.Tests.Probes;
 public sealed class FakeRunnerClient : IRunnerClient
 {
     private readonly Lock _lock = new();
+    private int _stopsInFlight;
 
     public int BusyAnswers { get; set; }
 
@@ -20,6 +21,20 @@ public sealed class FakeRunnerClient : IRunnerClient
     // The task the runner says it runs, for Stop.
     public string? Running { get; set; }
 
+    // More tasks the runner runs at once (its slots), for Stop.
+    public HashSet<string> RunningTasks { get; } = [];
+
+    // What a run's end does to its task, called once the runner has accepted a Stop (a real run ends and blocks its task a moment later).
+    public Func<string, Task>? OnStopped { get; set; }
+
+    // Called when a Stop arrives, before the runner answers: a run that ended by itself just then.
+    public Func<string, Task>? BeforeStop { get; set; }
+
+    // How long the runner takes to answer a Stop, and the most Stops it had open at once.
+    public TimeSpan StopDelay { get; set; }
+
+    public int MaxConcurrentStops { get; set; }
+
     public List<string> Stops { get; } = [];
 
     // Thrown by Stop when set: a runner that times out or can't be reached.
@@ -27,16 +42,61 @@ public sealed class FakeRunnerClient : IRunnerClient
 
     public Task<RunnerHealth> HealthAsync(CancellationToken cancellation) => Task.FromResult(Health);
 
-    public Task<bool> StopAsync(string taskId, CancellationToken cancellation)
+    public async Task<bool> StopAsync(string taskId, CancellationToken cancellation)
+    {
+        if (BeforeStop is not null)
+        {
+            await BeforeStop(taskId);
+        }
+
+        var isRunning = await AnswerStopAsync(taskId, cancellation);
+
+        if (isRunning && OnStopped is not null)
+        {
+            await OnStopped(taskId);
+        }
+
+        return isRunning;
+    }
+
+    private async Task<bool> AnswerStopAsync(string taskId, CancellationToken cancellation)
+    {
+        NoteStopArrived();
+
+        try
+        {
+            await Task.Delay(StopDelay, cancellation);
+
+            return IsRunning(taskId);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _stopsInFlight);
+        }
+    }
+
+    private void NoteStopArrived()
+    {
+        var inFlight = Interlocked.Increment(ref _stopsInFlight);
+
+        lock (_lock)
+        {
+            MaxConcurrentStops = Math.Max(MaxConcurrentStops, inFlight);
+        }
+    }
+
+    private bool IsRunning(string taskId)
     {
         lock (_lock)
         {
             Stops.Add(taskId);
 
             if (StopError is not null)
+            {
                 throw StopError;
+            }
 
-            return Task.FromResult(Running == taskId);
+            return Running == taskId || RunningTasks.Contains(taskId);
         }
     }
 
