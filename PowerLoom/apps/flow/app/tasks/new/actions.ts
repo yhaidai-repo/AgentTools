@@ -16,10 +16,6 @@ import type { Upload } from "@/models/Upload";
 // blocked until the flow starts, with its files; then the flow runs for it and the execution's page opens (lib/createAndRun). A
 // refusal after the task exists links to it, still blocked for the flow, so it isn't created again and nothing runs it outside the flow.
 export async function createTaskAndRunAction(flowId: string, _previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
-  if (isScheduleForm(form)) {
-    return saveFlowSchedule(form);
-  }
-
   const result = await createAndRun(stepsOf(form, flowId), await readUploads(form, "file"));
 
   if (!result.ok) {
@@ -29,7 +25,8 @@ export async function createTaskAndRunAction(flowId: string, _previous: TaskActi
   redirect(executionUrl(result.executionId));
 }
 
-// Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens.
+// Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens. With a cron it saves a task schedule
+// instead; a flow has its own Schedule trigger, so the form with a flow has no cron.
 export async function createTaskServerAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
   if (isScheduleForm(form)) {
     return saveFlowSchedule(form);

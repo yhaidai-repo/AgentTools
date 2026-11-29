@@ -29,6 +29,7 @@ public static class FlowsFeature
         services.AddScoped<CoordinatorResolution>();
         services.AddSingleton<ICronSource, FlowCronSource>();
         services.AddSingleton<ICronSource, PendingTriggerCronSource>();
+        services.AddSingleton<ICronSource, FlowScheduleCronSource>();
 
         return services;
     }

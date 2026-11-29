@@ -22,11 +22,14 @@ public static class FlowTriggers
     // A draft in a vault's draft/ folder the draft scan has not seen before; one event per vault, draft name and capture id (plan AI).
     public const string NewDraft = "vault.newDraft";
 
+    // A timetable: the flow's own schedule (FlowSchedule) decides when; each tick runs it on a new task named after the flow and the date.
+    public const string Schedule = "schedule";
+
     public const string PrAssigned = "pr.assigned";
 
     public const string PrNewComment = "pr.newComment";
 
-    public static readonly IReadOnlyList<string> All = [NewBug, NewPbi, NewMail, NewDraft, PrAssigned, PrNewComment];
+    public static readonly IReadOnlyList<string> All = [NewBug, NewPbi, NewMail, NewDraft, PrAssigned, PrNewComment, Schedule];
 
     public static bool IsKnown(string? trigger) => trigger is not null && All.Contains(trigger);
 
@@ -35,4 +38,6 @@ public static class FlowTriggers
     public static bool IsMail(string trigger) => trigger == NewMail;
 
     public static bool IsDraft(string trigger) => trigger == NewDraft;
+
+    public static bool IsSchedule(string trigger) => trigger == Schedule;
 }

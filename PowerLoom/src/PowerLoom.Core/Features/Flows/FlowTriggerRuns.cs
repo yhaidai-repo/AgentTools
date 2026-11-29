@@ -145,9 +145,15 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         return started.Outcome.Ok ? new FlowTriggerRunResult(flowId, null, null) : Failed(Refused(raised, flowId, started));
     }
 
-    // Two flows on one New draft, or a hand-off that made the docs task first: the draft has one task (one draft per task), so the flow
-    // that finds an unfinished task for it is left out, and the event says why.
+    // A flow that would only repeat work that exists is left out, and the event says why.
     private async Task<FlowTriggerRunResult?> SkippedAsync(SyncTriggerRaised raised, string flowId, CancellationToken cancellation)
+    {
+        return await SkippedForDraftAsync(raised, flowId, cancellation) ?? await SkippedForScheduleAsync(raised, flowId, cancellation);
+    }
+
+    // Two flows on one New draft, or a hand-off that made the docs task first: the draft has one task (one draft per task), so the flow
+    // that finds an unfinished task for it is left out.
+    private async Task<FlowTriggerRunResult?> SkippedForDraftAsync(SyncTriggerRaised raised, string flowId, CancellationToken cancellation)
     {
         if (raised.Payload.Draft is not { } draft)
             return null;
@@ -160,6 +166,36 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         logger.LogInformation("flow trigger {Trigger} {Subject} in {Vault}: flow {Flow} skipped, draft {Draft} has an unfinished docs task", raised.Trigger, raised.SubjectKey, raised.Vault, flowId, draft.Name);
 
         return new FlowTriggerRunResult(flowId, $"Skipped, draft {draft.Name} already has an unfinished docs task.", null, Skipped: true);
+    }
+
+    // A tick finding the flow's previous scheduled execution still active is left out, so scheduled runs never pile up.
+    private async Task<FlowTriggerRunResult?> SkippedForScheduleAsync(SyncTriggerRaised raised, string flowId, CancellationToken cancellation)
+    {
+        if (!FlowTriggers.IsSchedule(raised.Trigger))
+        {
+            return null;
+        }
+
+        var active = await ActiveScheduledExecutionAsync(flowId, cancellation);
+
+        if (active is null)
+        {
+            return null;
+        }
+
+        logger.LogInformation("flow trigger {Trigger} {Subject} in {Vault}: flow {Flow} skipped, its scheduled execution {Execution} is still active", raised.Trigger, raised.SubjectKey, raised.Vault, flowId, active);
+
+        return new FlowTriggerRunResult(flowId, $"Skipped, the previous scheduled execution {active} is still active.", null, Skipped: true);
+    }
+
+    private Task<string?> ActiveScheduledExecutionAsync(string flowId, CancellationToken cancellation)
+    {
+        return db.FlowExecutions.AsNoTracking()
+            .Where(execution => execution.FlowId == flowId && !FlowStatuses.Finished.Contains(execution.Status))
+            .Where(execution => db.FlowTriggerEvents.Any(raised => raised.Id == execution.TriggerEventId && raised.Trigger == FlowTriggers.Schedule))
+            .OrderByDescending(execution => execution.StartedAt)
+            .Select(execution => execution.Id)
+            .FirstOrDefaultAsync(cancellation);
     }
 
     // Only the guard's busy refusal waits; any other refusal is dropped.
@@ -196,5 +232,5 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         return new FlowTargetInput(FlowTargetKinds.NewTask, HasNoPbi(raised.Trigger) ? null : raised.Payload.PbiId, null);
     }
 
-    private static bool HasNoPbi(string trigger) => FlowTriggers.IsPullRequest(trigger) || FlowTriggers.IsMail(trigger) || FlowTriggers.IsDraft(trigger);
+    private static bool HasNoPbi(string trigger) => FlowTriggers.IsPullRequest(trigger) || FlowTriggers.IsMail(trigger) || FlowTriggers.IsDraft(trigger) || FlowTriggers.IsSchedule(trigger);
 }

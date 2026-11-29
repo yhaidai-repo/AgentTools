@@ -18,6 +18,8 @@ export interface TaskFormProps {
   cancelHref: string;
   /** The Schedule panel: a cron makes the form save a schedule instead of one task. */
   showSchedule: boolean;
+  /** One line shown where the Schedule panel would be when `showSchedule` is off: where the schedule is set instead (Flow's New item with a flow points to the flow's Schedule trigger). */
+  scheduleNote?: { text: string; href: string };
   /** What the submit button says for one task, by what Create does there; "Create" when unset. */
   submitLabel?: string;
   /** The Approval panel (a task's own approval); false where the flow decides it (Flow's New task page). True when unset. */

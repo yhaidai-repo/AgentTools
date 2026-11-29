@@ -40,9 +40,10 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         var trigger = TriggerOf(input.Trigger, row);
         var approval = ApprovalOf(input.Approval, row);
         var filter = FilterOf(input.TriggerFilter, trigger, row);
+        var schedule = ScheduleOf(input.Schedule, trigger, row);
         var description = DescriptionOf(input.Description, row);
         var definition = DefinitionOf(input.Definition, row);
-        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? MailFilterJson.ProblemOf(trigger, filter) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
+        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? MailFilterJson.ProblemOf(trigger, filter) ?? FlowScheduleJson.ProblemOf(trigger, schedule) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
 
         if (description is not null && description.Length > MaxDescriptionLength)
             return Failure(Problem.Invalid($"A flow's description is at most {MaxDescriptionLength} characters."));
@@ -62,6 +63,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         row.Definition = FlowJson.Serialize(StoredDefinitionOf(definition));
         row.Trigger = trigger;
         row.TriggerFilter = MailFilterJson.Serialize(filter);
+        row.Schedule = FlowScheduleJson.Stamped(schedule, row.Schedule, DateTime.UtcNow);
         row.Approval = approval;
         row.Description = description;
         row.UpdatedAt = DateTime.UtcNow;
@@ -109,6 +111,18 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
             return null;
 
         return requested is null ? MailFilterJson.Parse(row?.TriggerFilter) : MailFilterJson.Normalised(requested);
+    }
+
+    // The schedule belongs to the Schedule trigger only: left out (null) the flow keeps its own while it stays on that trigger, any other
+    // trigger has none.
+    private static FlowSchedule? ScheduleOf(FlowSchedule? requested, string? trigger, Flow? row)
+    {
+        if (trigger != FlowTriggers.Schedule)
+        {
+            return null;
+        }
+
+        return requested is null ? FlowScheduleJson.Parse(row?.Schedule) : FlowScheduleJson.Normalised(requested);
     }
 
     // Left out (null), the flow keeps its description; blank takes it away.
@@ -166,7 +180,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         return Outcome<string>.Success(flow.Name);
     }
 
-    public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt, row.Trigger, row.Approval, MailFilterJson.Parse(row.TriggerFilter), row.Description);
+    public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt, row.Trigger, row.Approval, MailFilterJson.Parse(row.TriggerFilter), row.Description, FlowScheduleJson.Parse(row.Schedule));
 
     private static Outcome<Flow> Failure(Problem problem) => Outcome<Flow>.Failure(problem);
 }

@@ -223,7 +223,7 @@ describe("a pipeline's dirty state", () => {
   it("is dirty when only the trigger or the approval changed", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
-    const settings: FlowSettings = { trigger: "ado.newBug", approval: "ask", triggerFilter: null };
+    const settings: FlowSettings = { trigger: "ado.newBug", approval: "ask", triggerFilter: null, schedule: null };
     const snapshot = snapshotOf("Refine", definition, settings);
 
     assert.equal(isDirty(snapshot, "Refine", definition, settings), false);
@@ -234,12 +234,23 @@ describe("a pipeline's dirty state", () => {
   it("is dirty when a New mail filter changed, but not for a blank text or a filter left on another trigger", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
-    const mail: FlowSettings = { trigger: "mail.new", approval: "ask", triggerFilter: { sender: "vendor.test" } };
+    const mail: FlowSettings = { trigger: "mail.new", approval: "ask", triggerFilter: { sender: "vendor.test" }, schedule: null };
     const snapshot = snapshotOf("Refine", definition, mail);
 
     assert.equal(isDirty(snapshot, "Refine", definition, { ...mail, triggerFilter: { sender: " vendor.test ", subject: "" } }), false);
-    assert.equal(isDirty(snapshot, "Refine", definition, { ...mail, triggerFilter: { sender: "vendor.test", subject: "invoice" } }), true);
-    assert.equal(isDirty(snapshotOf("Refine", definition, { ...mail, trigger: "ado.newPbi" }), "Refine", definition, { ...mail, trigger: "ado.newPbi", triggerFilter: null }), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...mail, triggerFilter: { sender: "vendor.test", subject: "invoice" }, schedule: null }), true);
+    assert.equal(isDirty(snapshotOf("Refine", definition, { ...mail, trigger: "ado.newPbi" }), "Refine", definition, { ...mail, trigger: "ado.newPbi", triggerFilter: null, schedule: null }), false);
+  });
+
+  it("is dirty when the schedule changed, but not when it is only written differently", () => {
+    const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
+    const definition = definitionOf("FL-001");
+    const scheduled: FlowSettings = { trigger: "schedule", approval: "ask", triggerFilter: null, schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } };
+    const snapshot = snapshotOf("Refine", definition, scheduled);
+
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, schedule: { cron: " 0 9 * * 1-5", timeZone: "Europe/Kyiv" } }), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, schedule: { cron: "0 10 * * 1-5", timeZone: "Europe/Kyiv" } }), true);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, trigger: null, schedule: null }), true);
   });
 
   it("is per pipeline: a change in one leaves the other clean", () => {

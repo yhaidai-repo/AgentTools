@@ -24,6 +24,13 @@ describe("what started an execution", () => {
     assert.deepEqual(startedByOf({ ...mail, payload: {} }), { trigger: "mail.new", subject: "mbx-1:m1:FL-001" });
   });
 
+  it("names a scheduled run by its task's title, else by its key", () => {
+    const tick = { trigger: "schedule" as const, subjectKey: "FL-001:202612020000", payload: { title: " Daily report 2026-12-02 " } };
+
+    assert.deepEqual(startedByOf(tick), { trigger: "schedule", subject: "Daily report 2026-12-02" });
+    assert.deepEqual(startedByOf({ ...tick, payload: {} }), { trigger: "schedule", subject: "FL-001:202612020000" });
+  });
+
   it("names a draft by its name, else by its key", () => {
     const draft = { trigger: "vault.newDraft" as const, subjectKey: "pos-topic", payload: { draft: { name: " pos-topic-note " } } };
 

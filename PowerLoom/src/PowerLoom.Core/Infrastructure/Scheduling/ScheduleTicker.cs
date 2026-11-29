@@ -36,11 +36,11 @@ public sealed class ScheduleTicker(IEnumerable<ICronSource> sources, IServiceSco
 
     private async Task PublishDueAsync(ICronSource source, DateTimeOffset minute, IMessageBus bus, CancellationToken cancellation)
     {
-        var entries = await EntriesOrNoneAsync(source, cancellation);
+        var entries = await EntriesOrNoneAsync(source, minute, cancellation);
 
         WarnAboutInvalidCrons(entries);
 
-        foreach (var entry in entries.Where(entry => CronDue.IsDue(entry.Cron, minute)))
+        foreach (var entry in entries.Where(entry => CronDue.IsDue(entry.Cron, minute, entry.TimeZone)))
         {
             logger.LogInformation("schedule {Key}: {Message}", entry.Key, entry.Message.GetType().Name);
             await bus.PublishAsync(entry.Message);
@@ -48,11 +48,11 @@ public sealed class ScheduleTicker(IEnumerable<ICronSource> sources, IServiceSco
     }
 
     // A source that fails (a table missing, a bad row) must not stop the other sources' schedules.
-    private async Task<IReadOnlyList<CronEntry>> EntriesOrNoneAsync(ICronSource source, CancellationToken cancellation)
+    private async Task<IReadOnlyList<CronEntry>> EntriesOrNoneAsync(ICronSource source, DateTimeOffset minute, CancellationToken cancellation)
     {
         try
         {
-            return await source.EntriesAsync(cancellation);
+            return source is IMinuteCronSource timed ? await timed.EntriesAtAsync(minute, cancellation) : await source.EntriesAsync(cancellation);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -64,8 +64,10 @@ public sealed class ScheduleTicker(IEnumerable<ICronSource> sources, IServiceSco
 
     private void WarnAboutInvalidCrons(IReadOnlyList<CronEntry> entries)
     {
-        foreach (var entry in entries.Where(entry => !CronDue.IsValid(entry.Cron)))
-            logger.LogWarning("schedule {Key}: invalid cron \"{Cron}\", never due", entry.Key, entry.Cron);
+        foreach (var entry in entries.Where(entry => !CronDue.IsValid(entry.Cron, entry.TimeZone)))
+        {
+            logger.LogWarning("schedule {Key}: invalid cron \"{Cron}\" or time zone \"{TimeZone}\", never due", entry.Key, entry.Cron, entry.TimeZone);
+        }
     }
 
     private static async Task<DateTimeOffset> WaitForNextMinuteAsync(CancellationToken cancellation)

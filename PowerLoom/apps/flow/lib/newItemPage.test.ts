@@ -100,12 +100,15 @@ describe("Flow's New item PBI form", () => {
 });
 
 describe("Flow's task form", () => {
-  it("opens on Task for a flow, with the Schedule field of Management's form and no Approval, since the flow sets it", async () => {
+  it("opens on Task for a flow, with no Approval since the flow sets it, and no Schedule field: one line points to the flow's Schedule trigger instead", async () => {
     const screen = componentScreen();
-    const names = fieldNames(await screen.render(newItemPage(screen.reactPort, { flow: "FL-1" })()));
+    const nodes = await screen.render(newItemPage(screen.reactPort, { flow: "FL-1" })());
+    const names = fieldNames(nodes);
+    const note = find(nodes, "a", (link) => textOf(link) === "To run this flow on a timetable, set its Schedule trigger.");
 
-    assert.ok(names.includes("cron"));
+    assert.ok(!names.includes("cron"));
     assert.ok(!names.includes("approval"));
+    assert.equal(note.props.href, "/?flow=FL-1");
     assert.deepEqual(names.slice(0, 3), ["title", "description", "type"]);
   });
 
@@ -120,6 +123,7 @@ describe("Flow's task form", () => {
 
     assert.deepEqual(fieldNames(pbi), PBI_FIELDS);
     assert.ok(fieldNames(task).includes("cron"));
+    assert.equal(shown(task).some((node) => textOf(node).includes("Schedule trigger")), false);
   });
 
   it("has no second Task or PBI switch above the form: the Item pills alone choose", async () => {
@@ -161,16 +165,24 @@ describe("Flow's New task action", () => {
 
   const SAVED_SCHEDULE = { id: null, name: "Weekly plan", vault: "synthetic", cron: "0 7 * * 1", enabled: true, taskType: "planning", description: "Plan it", pbi: null, repos: [] };
 
-  it("saves the schedule as Management does, creating and running nothing, with or without a flow", async () => {
+  it("saves the schedule as Management does without a flow, creating and running nothing", async () => {
     const { actions, saved, created } = taskActions();
 
-    const forFlow = await actions.createTaskAndRunAction("FL-1", null, scheduleForm());
     const withoutFlow = await actions.createTaskServerAction(null, scheduleForm());
 
-    assert.deepEqual(JSON.parse(JSON.stringify(saved)), [SAVED_SCHEDULE, SAVED_SCHEDULE]);
-    assert.deepEqual([forFlow.ok, forFlow.message, withoutFlow.ok], [true, "Schedule Weekly plan saved (0 7 * * 1).", true]);
-    assert.equal(forFlow.values.cron, "0 7 * * 1");
+    assert.deepEqual(JSON.parse(JSON.stringify(saved)), [SAVED_SCHEDULE]);
+    assert.deepEqual([withoutFlow.ok, withoutFlow.message], [true, "Schedule Weekly plan saved (0 7 * * 1)."]);
+    assert.equal(withoutFlow.values.cron, "0 7 * * 1");
     assert.deepEqual(created, []);
+  });
+
+  it("saves no task schedule for a flow, even for a posted cron: the flow's own Schedule trigger is where that is set", async () => {
+    const { actions, saved, created } = taskActions();
+
+    await actions.createTaskAndRunAction("FL-1", null, scheduleForm());
+
+    assert.deepEqual(saved, []);
+    assert.deepEqual(created, ["run"]);
   });
 
   it("shows what the backend refused in the schedule, keeping what was typed", async () => {

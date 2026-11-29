@@ -10948,6 +10948,16 @@
               "null",
               "string"
             ]
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FlowSchedule"
+              }
+            ]
           }
         }
       },
@@ -11097,6 +11107,21 @@
           "y": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "FlowSchedule": {
+        "required": [
+          "cron",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
           }
         }
       },
@@ -14229,6 +14254,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FlowSchedule"
+              }
             ]
           }
         }
