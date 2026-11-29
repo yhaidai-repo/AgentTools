@@ -6,6 +6,8 @@ BeforeAll {
 
     . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.DevHub.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Install.NextSteps.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Install.Existing.ps1')
 
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {

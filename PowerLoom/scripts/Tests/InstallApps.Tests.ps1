@@ -1,6 +1,8 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
 
+    . (Join-Path $PSScriptRoot '..' 'Install.NextSteps.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Install.Existing.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -110,6 +112,7 @@ Describe 'The checklist' {
 
     It 'preselects every app for an .env from before the choice' {
         $script:AppsGiven = $false
+        $script:ExistingInstall = $false
         $script:EnvFile = Join-Path $TestDrive 'preselect.env'
         Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=sandbox`n" -NoNewline
         Mock Read-AppChecklist { param($Current) $Current }
@@ -117,9 +120,35 @@ Describe 'The checklist' {
         Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox')
     }
 
-    It 'takes -Apps without asking' {
+    It 'keeps an existing install''s saved choice without asking' {
+        $script:AppsGiven = $false
+        $script:ExistingInstall = $true
+        $script:EnvFile = Join-Path $TestDrive 'saved.env'
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow,mcp,sandbox`n" -NoNewline
+        Mock Read-AppChecklist {}
+        Mock Read-Host {}
+
+        Get-ChosenApps | Should -Be @('flow', 'mcp', 'sandbox')
+        Should -Invoke Read-AppChecklist -Times 0
+        Should -Invoke Read-Host -Times 0
+    }
+
+    It 'gives an existing install whose .env is from before the choice every app, without asking' -ForEach @(@{ Text = "COMPOSE_PROFILES=`n" }, @{ Text = "A=1`n" }) {
+        $script:AppsGiven = $false
+        $script:ExistingInstall = $true
+        $script:EnvFile = Join-Path $TestDrive 'before-choice.env'
+
+        Set-Content -Path $EnvFile -Value $Text -NoNewline
+        Mock Read-AppChecklist {}
+
+        Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp')
+        Should -Invoke Read-AppChecklist -Times 0
+    }
+
+    It 'takes -Apps without asking or reading .env' {
         $script:AppsGiven = $true
         $script:RequestedApps = @('flow')
+        $script:EnvFile = Join-Path $TestDrive 'not-there.env'
         Mock Read-AppChecklist {}
 
         Get-ChosenApps | Should -Be @('flow')
@@ -282,7 +311,26 @@ Describe 'The next steps' {
     BeforeEach {
         $script:EnvFile = Join-Path $TestDrive 'steps.env'
         Mock Write-Host { $script:said.Add([string]$Object) }
+        Mock Get-ProviderConnection { 'unknown' }
         $script:said = [Collections.Generic.List[string]]::new()
+    }
+
+    It 'says plainly that no AI provider is connected, <Case>' -ForEach @(@{ Case = 'with Configuration'; Profiles = 'config'; Where = '*set one in Configuration -> AI providers*' }, @{ Case = 'without it'; Profiles = 'mcp'; Where = '*set one with pwsh scripts/Set-AiProviders.ps1*' }) {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=$Profiles`n" -NoNewline
+
+        Show-NextSteps 'http://api'
+
+        ($said -join "`n") | Should -BeLike "*No AI provider is connected yet: $($Where.TrimStart('*'))"
+        ($said -join "`n") | Should -Not -BeLike '*what you skipped above*'
+    }
+
+    It 'leaves the AI providers out once one is connected' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=config,mcp`n" -NoNewline
+        Mock Get-ProviderConnection { 'connected' }
+
+        Show-NextSteps 'http://api'
+
+        ($said -join "`n") | Should -Not -BeLike '*AI provider*'
     }
 
     It 'names every installed app with its address and the Configuration steps' {
@@ -294,7 +342,7 @@ Describe 'The next steps' {
         $said | Should -Contain '  Flow: http://127.0.0.1:3170'
         $said | Should -Contain '  Configuration: http://127.0.0.1:3130/settings'
         $said | Should -Contain '  MCP server: http://127.0.0.1:3110/mcp'
-        ($said -join "`n") | Should -BeLike '*Configuration -> AI providers*Configure with Claude*Management*'
+        ($said -join "`n") | Should -BeLike '*Configuration -> per vault*Configure with Claude*Management*'
         ($said -join "`n") | Should -Not -BeLike '*isn''t installed*'
     }
 

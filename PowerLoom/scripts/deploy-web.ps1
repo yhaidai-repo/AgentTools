@@ -15,6 +15,8 @@
 # The self-update (Update-PowerLoom.ps1) adds: -WaitForRuns, which lets agent runs in progress finish (the maintenance
 # lease starts no new one) for up to -WaitMinutes instead of refusing; -BuildOnly, then -SkipBuild, to split the build
 # from the recreation; -RollbackOnFailure, which keeps the running images and goes back to them when a step fails.
+# No value binds by its position: a stray one fails instead of landing in another parameter.
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$WithApi,
     [switch]$WithRunner,
