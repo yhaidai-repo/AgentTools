@@ -1,11 +1,11 @@
 import { loadSprintChoices } from "@powerloom/ado";
 import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readOperationsView, readPullRequestSettings, readSyncSettings, readVault, readWorkHours, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
+import { timeZoneChoices } from "@powerloom/ui";
 import { loadCleanupLastRun } from "@/lib/cleanupLastRun";
 import { readCleanupUsage } from "@/lib/cleanupUsage";
 import { logRetentionDaysOf } from "@/lib/logRetention";
 import { loadLinkJob, loadMail, loadTrusted } from "@/lib/mailSettings";
-import { timeZoneChoices } from "@/lib/timeZones";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";

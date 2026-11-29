@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, sharedTriggerNote, startedByLabel, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
@@ -28,7 +28,14 @@ describe("a flow's trigger and approval", () => {
     assert.equal(triggerSummary(schedule("0 9 * * 1-5")), "Schedule · Weekdays at 09:00");
     assert.equal(triggerSummary(schedule("30 7 * * 3")), "Schedule · Every Wednesday at 07:30");
     assert.equal(triggerSummary(schedule("0 */6 * * *")), "Schedule · Every 6 hours");
-    assert.equal(triggerSummary(schedule("0 9 1 * *")), "Schedule · Cron 0 9 1 * *");
+    assert.equal(triggerSummary(schedule("0 9 1 * *")), "Schedule · Day 1 of each month at 09:00");
+    assert.equal(triggerSummary(schedule("* * * * *")), "Schedule · Custom schedule");
+    assert.equal(triggerCronNote(schedule("* * * * *")), "* * * * *");
+    assert.equal(triggerCronNote(schedule("0 9 * * *")), null);
+    assert.equal(triggerCronNote(NO_SETTINGS), null);
+    assert.equal(scheduleProblemOf(schedule("* * * * *")), "Runs must be at least 15 minutes apart: every run is a paid one.");
+    assert.equal(scheduleProblemOf(schedule("0 9 * * *")), null);
+    assert.equal(scheduleProblemOf({ ...schedule("* * * * *"), trigger: "ado.newPbi" }), null);
     assert.equal(triggerSummary({ ...NO_SETTINGS, trigger: "schedule" }), "Schedule");
     assert.equal(triggerSummary(schedule("0 9/6 * * *")), "Schedule · Every 6 hours from 09:00");
     assert.equal(sharedTriggerCount("schedule", [schedule("0 9 * * *"), schedule("0 7 * * *")]), 0);

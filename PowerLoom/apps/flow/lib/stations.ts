@@ -26,7 +26,7 @@ export function stepName(labels: ReadonlyMap<string, string>, agentId: string): 
   return labels.get(agentId) ?? agentId;
 }
 
-/** The station's state from its task's status; what an execution that is over left unfinished did not happen. */
+/** The station's state from its task's status; what an execution that is over left unfinished did not happen, and what its cancel stopped reads cancelled. */
 export function stationState(status: string, executionStatus: ExecutionView["status"]): StationState {
   const tone = stepTone(status);
 
@@ -39,7 +39,7 @@ export function stationState(status: string, executionStatus: ExecutionView["sta
   }
 
   if (tone === "cancelled") {
-    return executionStatus === "cancelled" ? "skipped" : "failed";
+    return executionStatus === "cancelled" ? "cancelled" : "failed";
   }
 
   if (executionStatus !== "running") {
@@ -105,8 +105,8 @@ function noteOf(step: StepView, executionStatus: ExecutionView["status"], isAgen
 }
 
 function detailOf(state: StationState, runs: RunView[]): string {
-  if (state === "skipped") {
-    return "skipped";
+  if (state === "skipped" || state === "cancelled") {
+    return state;
   }
 
   if (runs.length === 0) {

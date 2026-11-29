@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cronOf, defaultSchedule, formOf, isFiveFields, scheduleSummary, type ScheduleForm } from "./schedulePreset";
+import { cronOf, customCronNote, defaultSchedule, formOf, isFiveFields, scheduleProblem, scheduleSummary, type ScheduleForm } from "./schedulePreset";
 
 const form = (changes: Partial<ScheduleForm>): ScheduleForm => ({ repeat: "daily", time: "09:00", day: 1, hours: 6, cron: "", ...changes });
 
@@ -46,7 +46,33 @@ describe("a Schedule trigger's one line", () => {
     assert.equal(scheduleSummary("0 */6 * * *"), "Every 6 hours");
     assert.equal(scheduleSummary("30 9/6 * * *"), "Every 6 hours from 09:30");
     assert.equal(scheduleSummary("0 9/1 * * *"), "Every hour from 09:00");
-    assert.equal(scheduleSummary("*/10 * * * *"), "Cron */10 * * * *");
+  });
+
+  it("puts a custom cron in words where it can, else says Custom schedule and keeps the cron for a smaller line", () => {
+    assert.equal(scheduleSummary("*/30 * * * *"), "Every 30 minutes");
+    assert.equal(scheduleSummary("20 * * * *"), "Every hour at :20");
+    assert.equal(scheduleSummary("0 9 1 * *"), "Day 1 of each month at 09:00");
+    assert.equal(scheduleSummary("30 7 * * 1,4"), "Mon, Thu at 07:30");
+    assert.equal(scheduleSummary("30 7 * * 0,7"), "Sun at 07:30");
+    assert.equal(scheduleSummary("* * * * *"), "Custom schedule");
+    assert.equal(scheduleSummary("0 9 * 6 1-3"), "Custom schedule");
+    assert.equal(scheduleSummary("0 25 1 * *"), "Custom schedule");
+    assert.equal(customCronNote("* * * * *"), "* * * * *");
+    assert.equal(customCronNote("0 9 1 * *"), null);
+    assert.equal(customCronNote("0 9 * * *"), null);
+  });
+
+  it("says as it is typed what the server would refuse: not five fields, or runs closer than 15 minutes", () => {
+    const tooOften = "Runs must be at least 15 minutes apart: every run is a paid one.";
+
+    assert.equal(scheduleProblem("* * * * *"), tooOften);
+    assert.equal(scheduleProblem("*/10 * * * *"), tooOften);
+    assert.equal(scheduleProblem("0,5 9 * * *"), tooOften);
+    assert.equal(scheduleProblem("0 9 * *"), "Five fields: minute hour day month weekday.");
+    assert.equal(scheduleProblem("*/15 * * * *"), null);
+    assert.equal(scheduleProblem("0 9 * * 1-5"), null);
+    assert.equal(scheduleProblem("0 */6 * * *"), null);
+    assert.equal(scheduleProblem("30 9/6 * * *"), null);
   });
 
   it("starts a chosen Schedule every day at 09:00 in this browser's time zone, and counts five fields", () => {

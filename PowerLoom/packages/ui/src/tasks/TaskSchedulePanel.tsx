@@ -17,7 +17,7 @@ export function TaskSchedulePanel({ cron, onCron, isEditing, enabled }: TaskSche
     <div className="panel new-pbi-side">
       <span className="field-label">Schedule <small>{isEditing ? "creates this task on each tick" : "creates this task on each tick, none while the last one still waits"}</small></span>
       <input type="hidden" name="cron" value={cron} />
-      <CronPresetFields className="schedule-fields" cron={cron} onChange={onCron} offLabel={isEditing ? undefined : ONCE_NOW} clock="UTC" />
+      <CronPresetFields className="schedule-fields" cron={cron} onChange={onCron} offLabel={isEditing ? undefined : ONCE_NOW} />
       {hasCron && <span className="cron-words"><CronText cron={cron.trim()} zoneNote=" your time" /></span>}
       {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={enabled} />Enabled (off = only &quot;Run now&quot;)</label>}
     </div>

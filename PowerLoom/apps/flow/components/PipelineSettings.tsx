@@ -1,17 +1,16 @@
 "use client";
 
-import { Dropdown } from "@powerloom/ui";
+import { Dropdown, useBrowserTimeZone } from "@powerloom/ui";
 import { MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowSchedule, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 import { isMailboxRemoved } from "@/lib/mailFilter";
 import { defaultSchedule } from "@powerloom/core/src/schedulePreset";
-import { approvalToggleTitle, FLOW_TRIGGERS, sharedTriggerNote, triggerName, triggerSummary } from "@/lib/flowSettings";
+import { approvalToggleTitle, FLOW_TRIGGERS, sharedTriggerNote, triggerCronNote, triggerName, triggerSummary } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
 import { useMailboxes } from "./PipelineContext";
 import { ScheduleFields } from "./ScheduleFields";
 import { TriggerIcon } from "./TriggerIcon";
-import { useBrowserTimeZone } from "./useBrowserTimeZone";
 
 const TRIGGER_CHOICES: readonly (FlowTrigger | null)[] = [null, ...FLOW_TRIGGERS];
 
@@ -41,13 +40,15 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   const mailboxes = useMailboxes();
   const mailboxRemoved = trigger === MAIL_TRIGGER && isMailboxRemoved(view.settings.triggerFilter, mailboxes);
   const summary = triggerSummary(view.settings, mailboxRemoved, useBrowserTimeZone());
-  const title = note === null ? `Trigger: ${summary}` : `Trigger: ${summary}. ${note}`;
+  const cron = triggerCronNote(view.settings);
+  const named = cron === null ? summary : `${summary} (${cron})`;
+  const title = note === null ? `Trigger: ${named}` : `Trigger: ${named}. ${note}`;
   const changeFilter = (triggerFilter: MailTriggerFilter) => actions.setSettings(view.id, { triggerFilter });
   const changeSchedule = (schedule: FlowSchedule) => actions.setSettings(view.id, { schedule });
 
   return (
     <div className="trigger-menu nodrag ui-views" title={title}>
-      <Dropdown trigger={<><TriggerIcon on={trigger !== null} shared={note !== null} />{summary}</>} label={title} pill>
+      <Dropdown trigger={<><TriggerIcon on={trigger !== null} shared={note !== null} />{summary}{cron !== null && <small className="trigger-cron">{cron}</small>}</>} label={title} pill>
         {(close) => (
           <>
             {TRIGGER_CHOICES.map((choice) => <TriggerItem key={choice ?? "none"} choice={choice} current={trigger} disabled={view.busy} onChoose={(picked) => chooseTrigger(view, actions, picked, close)} />)}

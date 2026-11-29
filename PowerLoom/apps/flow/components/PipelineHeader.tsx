@@ -70,7 +70,7 @@ function SaveButton({ view, actions }: HeaderPartProps) {
   const label = saveLabel(view);
 
   return (
-    <button type="button" className="icon-button save nodrag" onClick={() => actions.save(view.id)} disabled={view.busy} title={label} aria-label={label}>
+    <button type="button" className="icon-button save nodrag" onClick={() => actions.save(view.id)} disabled={view.busy || view.scheduleProblem !== null} title={label} aria-label={label}>
       <SaveIcon />
     </button>
   );
@@ -80,6 +80,10 @@ function SaveButton({ view, actions }: HeaderPartProps) {
 function saveLabel(view: PipelineView): string {
   if (view.busy) {
     return "Saving…";
+  }
+
+  if (view.scheduleProblem !== null) {
+    return `Fix the schedule first: ${view.scheduleProblem}`;
   }
 
   return view.saved ? "Save the changes" : "Save the new flow";

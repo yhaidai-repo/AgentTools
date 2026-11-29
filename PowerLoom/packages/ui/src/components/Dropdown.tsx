@@ -1,13 +1,14 @@
 "use client";
 
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type DropdownAlign, fittingAlign } from "../lib/dropdownAlign";
 
 interface DropdownProps {
   /** What the button shows (the current choice). */
   trigger: ReactNode;
   /** The button's accessible name, when the trigger alone doesn't say what it picks. */
   label: string;
-  align?: "left" | "right";
+  align?: DropdownAlign;
   /** A framed pill button (a filter on a page) rather than the bare one of the top menu. */
   pill?: boolean;
   /** The chevron after the trigger; false for an icon-only menu (a card's ⋯). */
@@ -17,10 +18,12 @@ interface DropdownProps {
 }
 
 // One dropdown look for every picker (user, 2026-10-18: no unstyled system lists): an opaque menu under its button;
-// a click inside picks and closes it, a click outside or Escape closes it.
+// a click inside picks and closes it, a click outside or Escape closes it. The menu opens to the side that keeps it on screen.
 export function Dropdown({ trigger, label, align = "left", pill = false, chevron = true, children }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const shownAlign = useFittingAlign(open, align, root, menu);
   const triggerButton = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   // Picking an item closes the menu and keeps the focus on its button, so what the pick opens (a window) gives the focus back to it.
@@ -38,12 +41,25 @@ export function Dropdown({ trigger, label, align = "left", pill = false, chevron
         {chevron && <Chevron />}
       </button>
       {open && (
-        <div className={`dropdown-menu align-${align}`} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
+        <div ref={menu} className={`dropdown-menu align-${shownAlign}`} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
           {typeof children === "function" ? children(closeOnPick) : children}
         </div>
       )}
     </div>
   );
+}
+
+// The wanted side first; once the menu is drawn it is measured, and it moves to the other side when it would leave the screen.
+function useFittingAlign(open: boolean, wanted: DropdownAlign, root: RefObject<HTMLDivElement | null>, menu: RefObject<HTMLDivElement | null>): DropdownAlign {
+  const [fitted, setFitted] = useState<DropdownAlign>(wanted);
+
+  useLayoutEffect(() => {
+    if (open && root.current && menu.current) {
+      setFitted(fittingAlign(wanted, root.current.getBoundingClientRect(), menu.current.offsetWidth, document.documentElement.clientWidth));
+    }
+  }, [open, wanted, root, menu]);
+
+  return open ? fitted : wanted;
 }
 
 function useCloseOnOutside(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void): void {
