@@ -1,16 +1,16 @@
 "use client";
 
-import type { UpdateRequestAnswer, UpdateStatus } from "@powerloom/core";
+import type { UpdateRequestAnswer } from "@powerloom/core";
 import type { ReactNode } from "react";
+import { releaseNotesView } from "../lib/releaseNotes";
 import { noticeKey } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
+import { ReleaseNotesBody } from "./ReleaseNotesBody";
 import { TimeAgo } from "./TimeAgo";
 import { type NoticeFold, useNoticeFold } from "./useNoticeFold";
 import { type UpdateWatch, useUpdateWatch } from "./useUpdateWatch";
 
 type ShownKind = Exclude<UpdateNotice["kind"], "hidden">;
-
-const SHOWN_CHANGES = 5;
 
 const TITLES: Record<ShownKind, string> = {
   available: "Update available",
@@ -56,10 +56,17 @@ export function UpdatePopup({ requestUpdate }: { requestUpdate: () => Promise<Up
 
   return (
     <aside className={`update-popup tone-${TONES[notice.kind]}`} role="status" aria-live="polite">
-      <NoticeHead kind={notice.kind} fold={fold} />
+      <NoticeHead kind={notice.kind} title={noticeTitle(notice)} fold={fold} />
       <NoticeBody notice={notice} watch={watch} error={watch.error} />
     </aside>
   );
+}
+
+// An offered update with release notes is titled by the newest notes' date; the pill keeps the short title.
+function noticeTitle(notice: UpdateNotice & { kind: ShownKind }): string {
+  const view = notice.kind === "available" ? releaseNotesView(notice.releaseNotes) : null;
+
+  return view?.title ?? TITLES[notice.kind];
 }
 
 function FoldedNotice({ kind, onOpen }: { kind: ShownKind; onOpen: () => void }) {
@@ -70,10 +77,10 @@ function FoldedNotice({ kind, onOpen }: { kind: ShownKind; onOpen: () => void })
   );
 }
 
-function NoticeHead({ kind, fold }: { kind: ShownKind; fold: NoticeFold }) {
+function NoticeHead({ kind, title, fold }: { kind: ShownKind; title: string; fold: NoticeFold }) {
   return (
     <div className="update-head">
-      <h2 className="update-title"><NoticeTitleText kind={kind} /></h2>
+      <h2 className="update-title"><NoticeTitleText kind={kind} title={title} /></h2>
       <button type="button" className="update-window-button" onClick={fold.fold} title="Minimise" aria-label="Minimise the update notice">
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
       </button>
@@ -84,11 +91,11 @@ function NoticeHead({ kind, fold }: { kind: ShownKind; fold: NoticeFold }) {
   );
 }
 
-function NoticeTitleText({ kind }: { kind: ShownKind }) {
+function NoticeTitleText({ kind, title = TITLES[kind] }: { kind: ShownKind; title?: string }) {
   return (
     <>
       {BUSY_KINDS.has(kind) ? <span className="update-spinner" aria-hidden="true" /> : <span className="update-dot" aria-hidden="true" />}
-      {TITLES[kind]}
+      {title}
     </>
   );
 }
@@ -136,12 +143,7 @@ function noticeActions(notice: UpdateNotice, watch: UpdateWatch): ReactNode {
 function NoticeText({ notice }: { notice: UpdateNotice }) {
   switch (notice.kind) {
     case "available":
-      return (
-        <>
-          <p>{plural(notice.commitsBehind, "new change")} on the release branch.</p>
-          <ChangeList changes={notice.changes} total={notice.commitsBehind} />
-        </>
-      );
+      return <ReleaseNotesBody sections={notice.releaseNotes} />;
     case "requested":
       return (
         <>
@@ -174,24 +176,6 @@ function NoticeText({ notice }: { notice: UpdateNotice }) {
     default:
       return null;
   }
-}
-
-function ChangeList({ changes, total }: { changes: UpdateStatus["changes"]; total: number }) {
-  if (changes.length === 0) {
-    return null;
-  }
-
-  const hidden = total - Math.min(changes.length, SHOWN_CHANGES);
-
-  return (
-    <details className="update-changes">
-      <summary>What&apos;s new</summary>
-      <ul>
-        {changes.slice(0, SHOWN_CHANGES).map((change) => <li key={change.commit}>{change.subject}</li>)}
-      </ul>
-      {hidden > 0 ? <p>and {plural(hidden, "more change")}</p> : null}
-    </details>
-  );
 }
 
 function UpdateActions({ watch, label }: { watch: UpdateWatch; label: string }) {

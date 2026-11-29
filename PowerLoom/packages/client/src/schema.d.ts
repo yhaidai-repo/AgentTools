@@ -4716,6 +4716,10 @@ export interface components {
             commit: string;
             subject: string;
         };
+        ReleaseNoteSection: {
+            heading: string;
+            items: string[];
+        };
         RemoveDependencyRequest: {
             /** Format: int32 */
             adoId: null | number;
@@ -5439,8 +5443,9 @@ export interface components {
             latestCommit: null | string;
             /** Format: int32 */
             commitsBehind: number;
-            changes: null | components["schemas"]["ReleaseChange"][];
+            changes?: null | components["schemas"]["ReleaseChange"][];
             problem?: null | string;
+            releaseNotes?: null | components["schemas"]["ReleaseNoteSection"][];
         };
         UpdateCodeRuleRequest: {
             repo: null | string;
@@ -5467,7 +5472,7 @@ export interface components {
             latestCommit: null | string;
             /** Format: int32 */
             commitsBehind: number;
-            changes: components["schemas"]["ReleaseChange"][];
+            releaseNotes: components["schemas"]["ReleaseNoteSection"][];
             /** Format: date-time */
             checkedAt: null | string;
             checkProblem: null | string;

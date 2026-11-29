@@ -12878,6 +12878,24 @@
           }
         }
       },
+      "ReleaseNoteSection": {
+        "required": [
+          "heading",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "heading": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "RemoveDependencyRequest": {
         "required": [
           "adoId"
@@ -15845,8 +15863,7 @@
           "branch",
           "currentCommit",
           "latestCommit",
-          "commitsBehind",
-          "changes"
+          "commitsBehind"
         ],
         "type": "object",
         "properties": {
@@ -15886,6 +15903,15 @@
               "null",
               "string"
             ]
+          },
+          "releaseNotes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReleaseNoteSection"
+            }
           }
         }
       },
@@ -15987,7 +16013,7 @@
           "currentCommit",
           "latestCommit",
           "commitsBehind",
-          "changes",
+          "releaseNotes",
           "checkedAt",
           "checkProblem",
           "checkProblemSince",
@@ -16023,10 +16049,10 @@
             "type": "integer",
             "format": "int32"
           },
-          "changes": {
+          "releaseNotes": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ReleaseChange"
+              "$ref": "#/components/schemas/ReleaseNoteSection"
             }
           },
           "checkedAt": {

@@ -1,4 +1,4 @@
-import type { ReleaseChange } from "./ReleaseChange";
+import type { ReleaseNoteSection } from "./ReleaseNoteSection";
 import type { UpdatePhase } from "./UpdatePhase";
 
 // The API's GET /api/update, what the update popup shows. `checkedAt` is null until the host's updater has reported once;
@@ -9,7 +9,7 @@ export interface UpdateStatus {
   currentCommit: string | null;
   latestCommit: string | null;
   commitsBehind: number;
-  changes: ReleaseChange[];
+  releaseNotes: ReleaseNoteSection[];
   checkedAt: string | null;
   checkProblem: string | null;
   checkProblemSince: string | null;

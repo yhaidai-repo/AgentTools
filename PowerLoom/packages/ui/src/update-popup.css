@@ -101,17 +101,23 @@
   color: var(--faint);
 }
 
-.update-changes summary {
+.update-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.update-earlier summary {
   font-size: 12.5px;
   color: var(--accent);
   cursor: pointer;
 }
 
-.update-changes ul {
-  margin: 6px 0 2px;
-  padding-left: 18px;
+.update-earlier h3 {
+  margin: 8px 0 4px;
   font-size: 12.5px;
-  color: var(--muted);
+  color: var(--faint);
 }
 
 /* The foot as a settings card's: a rule, the request's error on the left, the actions on the right. */

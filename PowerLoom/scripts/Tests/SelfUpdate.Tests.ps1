@@ -16,6 +16,7 @@ BeforeAll {
     . (Join-Path $scripts 'Install.Updater.ps1')
     . (Join-Path $scripts 'Deployment.Maintenance.ps1')
     . (Join-Path $scripts 'Deployment.OptionServices.ps1')
+    . (Join-Path $scripts 'Deployment.ReleaseNotes.ps1')
 
     foreach ($script in @('deploy-web.ps1', 'Update-PowerLoom.ps1', 'install.ps1', 'Register-UpdateTask.ps1')) {
         foreach ($function in Get-ScriptFunctions (Join-Path $scripts $script)) {
@@ -512,7 +513,7 @@ Describe 'Updating a release checkout' {
     BeforeEach {
         $repos = New-ReleaseRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
         $script:PowerLoomRoot = $repos.Root
-        $script:Branch = 'release'; $script:MaxChanges = 20; $script:VerifySignatures = $false
+        $script:Branch = 'release'; $script:VerifySignatures = $false
         $script:LogFolder = Join-Path $repos.Root 'logs'
         $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
         $script:MaxPendingAge = New-TimeSpan -Hours 7
@@ -740,6 +741,27 @@ Describe 'Updating a release checkout' {
         $reports | Should -Contain '/api/update/progress failed'
         Should -Invoke Send-Report -ParameterFilter { $body.phase -eq 'failed' } -Times 5 -Exactly
     }
+    It 'reports the check after the update and logs what it found' {
+        $script:log = [Collections.Generic.List[string]]::new()
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        $short = $repos.Latest.Substring(0, 7)
+        $reports[-1] | Should -BeLike '/api/update/check*'
+        $log | Should -Contain "Final check reported: $short -> $short, 0 behind."
+    }
+    It 'logs the final check''s warning instead of a report when PowerLoom never takes it' {
+        $script:log = [Collections.Generic.List[string]]::new()
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+        Mock Send-Report { param($path) if ($path -eq '/api/update/check') { throw 'API restarting' } }
+        Mock Write-Warning {}
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Should -Invoke Write-Warning -ParameterFilter { $Message -like "*didn't take the report to /api/update/check*" } -Times 1 -Exactly
+        $log | Should -Not -BeLike 'Final check reported*'
+    }
     It 'refuses local changes outside skills/ before touching anything' {
         Set-TestFile $PowerLoomRoot 'app.txt' 'changed here'
 
@@ -836,7 +858,7 @@ Describe 'Updating a checkout on main' {
     BeforeEach {
         $repos = New-MainRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
         $script:PowerLoomRoot = $repos.Root
-        $script:Branch = 'release'; $script:MainBranch = 'main'; $script:MaxChanges = 20; $script:VerifySignatures = $false
+        $script:Branch = 'release'; $script:MainBranch = 'main'; $script:VerifySignatures = $false
         $script:LogFolder = Join-Path $repos.Root 'logs'
         $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
         $PreviousImagesFile = Join-Path $LogFolder 'previous-images.json'

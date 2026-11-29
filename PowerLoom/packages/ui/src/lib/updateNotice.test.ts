@@ -15,7 +15,7 @@ function status(overrides: Partial<UpdateStatus> = {}): UpdateStatus {
     currentCommit: "1111111111111111111111111111111111111111",
     latestCommit: LATEST,
     commitsBehind: 2,
-    changes: [{ commit: "2222222", subject: "Faster backlog" }],
+    releaseNotes: [{ heading: "2026-12-01", items: ["The backlog opens faster."] }],
     checkedAt: "2026-11-28T11:55:00Z",
     checkProblem: null,
     checkProblemSince: null,
@@ -33,7 +33,13 @@ function input(overrides: Partial<UpdateNoticeInput> = {}): UpdateNoticeInput {
 
 describe("updateNotice", () => {
   it("offers an update the release branch has", () => {
-    assert.deepEqual(updateNotice(input()), { kind: "available", latestCommit: LATEST, commitsBehind: 2, changes: [{ commit: "2222222", subject: "Faster backlog" }] });
+    assert.deepEqual(updateNotice(input()), { kind: "available", latestCommit: LATEST, releaseNotes: [{ heading: "2026-12-01", items: ["The backlog opens faster."] }] });
+  });
+
+  it("offers the update without notes when an older API sends no release notes", () => {
+    const older = { ...status(), releaseNotes: undefined } as unknown as UpdateStatus;
+
+    assert.deepEqual(updateNotice(input({ status: older })), { kind: "available", latestCommit: LATEST, releaseNotes: [] });
   });
 
   it("stays hidden while up to date, before any status, or after Later for the same release commit", () => {
@@ -89,10 +95,10 @@ describe("updateNotice", () => {
 
 describe("noticeKey", () => {
   it("tells a newer release, a new failure and a new failing check from the one closed", () => {
-    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, commitsBehind: 1, changes: [] });
+    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, releaseNotes: [] });
 
     assert.notEqual(release("2222222"), release("3333333"));
-    assert.equal(release("2222222"), noticeKey({ kind: "available", latestCommit: "2222222", commitsBehind: 4, changes: [] }));
+    assert.equal(release("2222222"), noticeKey({ kind: "available", latestCommit: "2222222", releaseNotes: [] }));
     assert.notEqual(noticeKey({ kind: "failed", message: "build failed" }), noticeKey({ kind: "failed", message: "disk full" }));
     assert.notEqual(noticeKey({ kind: "check-failing", problem: "offline", since: "2026-11-29T08:00:00Z" }), noticeKey({ kind: "check-failing", problem: "offline", since: "2026-11-29T10:00:00Z" }));
   });

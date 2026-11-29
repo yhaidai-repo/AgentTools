@@ -28,7 +28,6 @@ $PendingFile = Join-Path $LogFolder "update-pending.json"
 $MaxPendingAge = New-TimeSpan -Hours 7
 $MigrationsFolder = "src/PowerLoom.Persistence/Migrations"
 $DefaultApiPort = "5180"
-$MaxChanges = 20
 # After a failed update the API may still be starting (or going back to its previous image): a report is tried for two
 # minutes before the updater gives up, and the API then settles the update at the next check.
 $ReportAttempts = 12
@@ -40,6 +39,7 @@ $ReportRetrySeconds = 10
 . "$PSScriptRoot/Deployment.SkillEdits.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
+. "$PSScriptRoot/Deployment.ReleaseNotes.ps1"
 
 function Get-ApiUrl {
     $port = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_PORT"
@@ -56,6 +56,7 @@ function Send-Report([string]$path, [hashtable]$body) {
     return Invoke-RestMethod -Method Put -Uri "$Api$path" -Headers $headers -ContentType "application/json" -Body $json -TimeoutSec 30
 }
 
+# True when PowerLoom took the report.
 function Send-ReportReliably([string]$path, [hashtable]$body) {
     $attempt = 1
     $isSent = Test-ReportSent $path $body
@@ -69,6 +70,8 @@ function Send-ReportReliably([string]$path, [hashtable]$body) {
     if (-not $isSent) {
         Write-Warning "PowerLoom didn't take the report to $path after $ReportAttempts attempts; its next check settles the update."
     }
+
+    return $isSent
 }
 
 function Test-ReportSent([string]$path, [hashtable]$body) {
@@ -86,7 +89,7 @@ function Test-ReportSent([string]$path, [hashtable]$body) {
 
 function Send-Progress([string]$phase, [string]$message) {
     Write-Host "Update ${phase}: $message"
-    Send-ReportReliably "/api/update/progress" @{ phase = $phase; message = $message }
+    Send-ReportReliably "/api/update/progress" @{ phase = $phase; message = $message } | Out-Null
 }
 
 function Get-ReleaseCheck {
@@ -97,7 +100,7 @@ function Get-ReleaseCheck {
         currentCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
         latestCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "origin/$Branch") | Select-Object -First 1
         commitsBehind = [int](Invoke-GitIn $PowerLoomRoot @("rev-list", "--count", "HEAD..origin/$Branch") | Select-Object -First 1)
-        changes = @(Get-ReleaseChanges)
+        releaseNotes = @(Get-NewReleaseNotes $PowerLoomRoot $Branch)
     }
 }
 
@@ -109,20 +112,6 @@ function Get-CheckReport {
     catch {
         return @{ branch = $Branch; problem = $_.Exception.Message }
     }
-}
-
-# The commits this checkout doesn't have yet, newest first: what the popup lists as new.
-function Get-ReleaseChanges {
-    $lines = Invoke-GitIn $PowerLoomRoot @("log", "--max-count=$MaxChanges", "--format=%h%x09%s", "HEAD..origin/$Branch")
-
-    foreach ($line in @($lines | Where-Object { $_ })) {
-        $commit, $subject = $line -split "`t", 2
-        @{ commit = $commit; subject = $subject }
-    }
-}
-
-function Format-Changes([int]$count) {
-    return "$count new change$(if ($count -ne 1) { 's' })"
 }
 
 function Get-ShortCommit([string]$commit) {
@@ -463,7 +452,7 @@ function Invoke-Update([hashtable]$check) {
     $migrationWarning = Format-MigrationWarning (Get-UnsafeMigrations $check.latestCommit)
 
     Write-Host "Updating to $target."
-    Send-Report "/api/update/progress" @{ phase = "updating"; message = "Updating to $target ($(Format-Changes $check.commitsBehind))." } | Out-Null
+    Send-Report "/api/update/progress" @{ phase = "updating"; message = "Updating to $target." } | Out-Null
 
     try {
         Start-Update $check
@@ -477,7 +466,28 @@ function Invoke-Update([hashtable]$check) {
     Remove-PendingUpdate
     Remove-SavedImages
     Send-Progress "idle" "Updated to $target."
-    Send-ReportReliably "/api/update/check" (Get-CheckReport)
+    Send-FinalCheck
+}
+
+# The check after an update, so the popup stops offering what was just installed; the log says what it found and whether
+# PowerLoom took it, since nothing else shows a check that never arrived.
+function Send-FinalCheck {
+    Write-Host "Checking the release once more."
+    $check = Get-CheckReport
+
+    if (-not (Send-ReportReliably "/api/update/check" $check)) {
+        return
+    }
+
+    Write-Host "Final check reported: $(Format-FinalCheck $check)"
+}
+
+function Format-FinalCheck([hashtable]$check) {
+    if ($check.problem) {
+        return "the check failed ($($check.problem))."
+    }
+
+    return "$(Get-ShortCommit $check.currentCommit) -> $(Get-ShortCommit $check.latestCommit), $($check.commitsBehind) behind."
 }
 
 # Each update gets its own log in logs/ (git-ignored); a check alone writes none. An update someone asked for opens a window

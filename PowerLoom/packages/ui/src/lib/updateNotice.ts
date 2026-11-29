@@ -64,7 +64,7 @@ function idleNotice(status: UpdateStatus, input: UpdateNoticeInput): UpdateNotic
   }
 
   if (status.available && !isPutOff(status, input.laterCommit)) {
-    return { kind: "available", latestCommit: status.latestCommit, commitsBehind: status.commitsBehind, changes: status.changes };
+    return { kind: "available", latestCommit: status.latestCommit, releaseNotes: status.releaseNotes ?? [] };
   }
 
   return checkFailingNotice(status, input) ?? { kind: "hidden" };
