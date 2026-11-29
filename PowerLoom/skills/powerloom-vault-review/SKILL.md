@@ -3,7 +3,7 @@ name: powerloom-vault-review
 description: The PowerLoom vault reviewer's job - pull stale notes, unlinked notes, invalid links, open WWW/KI/OQ records and due facts with the review tools, decide each note (keep, remove, actualize) from evidence, fix links, close records the vault already settles or repeats, and re-check facts past their re-check date, following each vault's AGENTS.md. Use at the start of every vault-review run.
 metadata:
   audience: agent
-  category: review
+  category: docs
 ---
 # Reviewing the vaults
 
