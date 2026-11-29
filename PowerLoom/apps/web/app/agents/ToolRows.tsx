@@ -17,10 +17,10 @@ interface ToolRowsProps {
 }
 
 // The chosen group's tools: name, what it does, MCP when chats get it, calls in the period by outcome, and the agents
-// that called it; a row opens its parameters and the connections it reached.
+// whose Config grants it; a row opens its parameters and the connections it reached.
 export function ToolRows({ tools, owners, connections, palette }: ToolRowsProps) {
   if (tools.length === 0) {
-    return <p className="hint">No run or chat has been given a tool of this group yet.</p>;
+    return <p className="hint">No tool of this group for the agent chosen.</p>;
   }
 
   return (
@@ -45,7 +45,7 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
-        <span className="tool-agents"><AgentDots agents={tool.callers} palette={palette} /></span>
+        <span className="tool-agents"><AgentDots agents={tool.holders} palette={palette} /></span>
       </summary>
       <ToolDetail source={tool.source} parameters={tool.parameters} connections={connections} />
     </details>

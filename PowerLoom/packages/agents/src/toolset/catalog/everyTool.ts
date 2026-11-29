@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { SkillInfo, ToolDefinition } from "@agenttools/runtime";
-import type { ActionContext } from "@powerloom/core";
+import type { ActionContext, OfferedTool } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../../agentDefaults";
 import type { AgentRunSession } from "../../AgentRunSession";
@@ -8,6 +8,7 @@ import { RefinementWriter } from "../../betterRefinement/RefinementWriter";
 import { BROWSER_INTEGRATION } from "../../browser/browserToolset";
 import { chatSessionTools } from "../../chat/chatTools";
 import { CHAT_AGENT_ID } from "../../chat/models/ChatPrincipal";
+import type { ChatToolset } from "../../chat/models/ChatToolset";
 import { DEMONSTRATION_INTEGRATION } from "../../demonstration/DemonstrationWriter";
 import { DEVHUB_INTEGRATION } from "../../devHubTools";
 import { DuplicateGuard } from "../../DuplicateGuard";
@@ -48,9 +49,16 @@ export function fixRunTools(): Promise<ToolDefinition<any>[]> {
 }
 
 export function chatTools(): ToolDefinition<any>[] {
-  const agent = everyIntegrationOn(defaultAgent(CHAT_AGENT_ID));
+  return chatSessionOf(everyIntegrationOn(defaultAgent(CHAT_AGENT_ID))).tools;
+}
 
-  return chatSessionTools(depsOf(), agent, { vault: "work", client: "catalog", sessionId: "s1" }, {} as ActionContext).tools;
+/** What a chat session is given when the chat agent is `agent`, each with what gave it. */
+export function chatOffersOf(agent: AgentDefinition): OfferedTool[] {
+  return chatSessionOf(agent).offered;
+}
+
+function chatSessionOf(agent: AgentDefinition): ChatToolset {
+  return chatSessionTools(depsOf(), agent, { vault: "work", client: "catalog", sessionId: "s1" }, {} as ActionContext);
 }
 
 export function webDocumentTools(): ToolDefinition<any>[] {
@@ -59,7 +67,7 @@ export function webDocumentTools(): ToolDefinition<any>[] {
   return [...createFetchDocumentTools(run, new WebPageTexts()), ...createWebDocumentTools(dbAnswering([]), "http://powerloom-url-not-set", run)];
 }
 
-function defaultAgent(id: string): AgentDefinition {
+export function defaultAgent(id: string): AgentDefinition {
   return AGENT_DEFAULTS.find((agent) => agent.id === id)!;
 }
 

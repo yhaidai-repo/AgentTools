@@ -7,7 +7,7 @@ export interface ToolCatalogRow extends ToolCallOutcomes {
   name: string;
   summary: string;
   source: string;
-  /** The agents (and "chat") whose latest run or session had it. */
+  /** The agents (and "chat") whose Config grants it; for a tool only offered (a vault's own action), whose latest run or session had it. */
   holders: string[];
   /** Null while only offers recorded before parameters were have it. */
   parameters: ToolParameter[] | null;

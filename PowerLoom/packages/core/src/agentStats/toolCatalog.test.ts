@@ -1,67 +1,149 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { AgentDefinition } from "@agenttools/config";
+import type { CatalogTool } from "../models/CatalogTool";
 import type { ToolCallCount } from "../models/ToolCallCount";
+import { declarationOf } from "../userActions/declarationOf";
+import { CATALOG_TOOLS } from "./toolCatalog.generated";
 import { EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
 
 function count(tool: string, ok: number, failed: number, callers: string[]): ToolCallCount {
   return { tool, calls: ok + failed, ok, refused: 0, denied: 0, failed, callers };
 }
 
+function agent(id: string, integrations: Record<string, boolean> = {}, settings: Partial<AgentDefinition> = {}): AgentDefinition {
+  return { id, canAssign: [], skills: [], capabilities: { webAccess: false, integrations }, ...settings } as unknown as AgentDefinition;
+}
+
+function defined(name: string, source: string, grants: string[] | null, chatGrants: string[] | null, changes: Partial<CatalogTool> = {}): CatalogTool {
+  return { name, summary: `${name}.`, source, grants, chatGrants, ...changes };
+}
+
+const DEFINITIONS = [
+  defined("write_result", EVERY_AGENT, [], null),
+  defined("sql_query", "Read SQL (SQL Server)", ["readSql", "localSql"], ["readSql"], { annotations: { readOnly: true } }),
+  defined("sql_execute", "Local SQL (change)", ["localSql"], null, { annotations: { readOnly: false } }),
+  defined("ref_read", "PowerLoom commands", null, [], { annotations: { readOnly: true } }),
+  defined("mongo_seed", "Read Azure", null, ["readMongo+localMongo"]),
+  defined("task_create", "PowerLoom commands", ["canAssign"], []),
+];
+
+const AGENTS = [agent("planning", { readSql: true }, { canAssign: ["research"] }), agent("research", { localSql: true }), agent("chat", { readSql: true, readMongo: true })];
+
 describe("toolCatalog", () => {
+  it("lists every tool the definitions have, with no run, offer or call, every agent's tools first", () => {
+    const rows = toolCatalog([], [], [], AGENTS, DEFINITIONS);
+
+    assert.deepEqual(rows.map((row) => [row.name, row.calls]), [["write_result", 0], ["sql_execute", 0], ["ref_read", 0], ["task_create", 0], ["mongo_seed", 0], ["sql_query", 0]]);
+  });
+
+  it("lists the generated catalog when no definitions are given, each tool once, held by nobody while no agent is listed", () => {
+    const rows = toolCatalog([], [], []);
+
+    assert.equal(rows.length, CATALOG_TOOLS.length);
+    assert.equal(new Set(rows.map((row) => row.name)).size, rows.length);
+    assert.ok(rows.length > 250, `only ${rows.length} tools`);
+    assert.ok(rows.every((row) => row.holders.length === 0));
+  });
+
+  it("holds a tool for the agents whose Config grants it, the chat agent by what chats are given, and for none when no agent is", () => {
+    const rows = toolCatalog([], [], [], AGENTS, DEFINITIONS);
+
+    assert.deepEqual(rows.map((row) => [row.name, row.holders.join(",")]), [
+      ["write_result", "planning,research"],
+      ["sql_execute", "research"],
+      ["ref_read", "chat"],
+      ["task_create", "chat,planning"],
+      ["mongo_seed", ""],
+      ["sql_query", "chat,planning,research"],
+    ]);
+  });
+
+  it("offers a tool to chats when the chat agent holds it", () => {
+    const rows = new Map(toolCatalog([], [], [], AGENTS, DEFINITIONS).map((row) => [row.name, isOfferedToChats(row)]));
+
+    assert.deepEqual([rows.get("sql_query"), rows.get("sql_execute"), rows.get("ref_read"), rows.get("write_result")], [true, false, true, false]);
+  });
+
   it("takes whether a tool reads, writes or deletes from its definition, else from its offer", () => {
-    const offers = [{ holder: "planning", offeredAt: "", tools: [{ name: "write_note", summary: "Write a note.", source: EVERY_AGENT }, { name: "custom_mcp_tool", summary: "A tool from elsewhere.", source: "Skills", annotations: { readOnly: true } }] }];
+    const offers = [{ holder: "planning", offeredAt: "", tools: [{ name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)", annotations: { readOnly: false } }, { name: "custom_mcp_tool", summary: "A tool from elsewhere.", source: "Skills", annotations: { readOnly: true } }] }];
 
-    const rows = new Map(toolCatalog(offers, []).map((row) => [row.name, row.annotations]));
+    const rows = new Map(toolCatalog(offers, [], [], AGENTS, DEFINITIONS).map((row) => [row.name, row.annotations]));
 
-    assert.deepEqual(rows.get("write_note"), { readOnly: false });
+    assert.deepEqual(rows.get("sql_query"), { readOnly: true });
     assert.deepEqual(rows.get("custom_mcp_tool"), { readOnly: true });
+  });
+
+  it("adds a tool only offered (a vault's own action) with the holders of its offers, and leaves a defined tool to the Config", () => {
+    const offers = [
+      { holder: "planning", offeredAt: "", tools: [{ name: "custom_echo", summary: "Echo.", source: "Custom actions" }, { name: "write_result", summary: "Record the result.", source: EVERY_AGENT }] },
+      { holder: "chat", offeredAt: "", tools: [{ name: "custom_echo", summary: "Echo.", source: "Custom actions" }] },
+    ];
+
+    const rows = new Map(toolCatalog(offers, [], [], [], DEFINITIONS).map((row) => [row.name, row]));
+
+    assert.deepEqual([rows.get("custom_echo")?.holders, rows.get("write_result")?.holders], [["chat", "planning"], []]);
+    assert.equal(isOfferedToChats(rows.get("custom_echo")!), true);
+  });
+
+  it("lists the vault's own actions from their manifests, held by the agents granted them as they declare themselves now", () => {
+    const echo = { name: "echo", version: "1", description: "Echo a line back. Second sentence.", effect: "read" as const, declares: { reads: [], writes: [], hosts: [], secrets: [] }, needsPersonYes: false };
+    const listing = { vault: "work", loadedAt: "", actions: [echo, { ...echo, name: "changed" }], errors: [] };
+    const granted = (id: string, key: string, declaration: string) => agent(id, { [key]: true }, { capabilities: { webAccess: false, integrations: { [key]: true }, actionGrants: { [key]: declaration } } } as Partial<AgentDefinition>);
+    const agents = [granted("planning", "action:work/echo", declarationOf(echo)), granted("chat", "action:work/echo", declarationOf(echo)), granted("research", "action:work/changed", "an older declaration")];
+    const offers = [{ holder: "planning", offeredAt: "", tools: [{ name: "custom_echo", summary: "Echo.", source: "Custom actions", parameters: [{ name: "line", type: "string", required: true, description: "What to echo" }] }] }];
+
+    const rows = new Map(toolCatalog(offers, [], [], agents, [], listing).map((row) => [row.name, row]));
+
+    assert.deepEqual([...rows.keys()].sort(), ["custom_changed", "custom_echo"]);
+    assert.deepEqual([rows.get("custom_echo")?.holders, rows.get("custom_echo")?.summary, rows.get("custom_echo")?.annotations], [["chat", "planning"], "Echo a line back.", { readOnly: true }]);
+    assert.equal(rows.get("custom_echo")?.parameters?.[0].name, "line");
+    assert.deepEqual(rows.get("custom_changed")?.holders, []);
+  });
+
+  it("gives a tool its calls in the period, 0 for the others, and a tool only seen in calls last", () => {
+    const rows = toolCatalog([], [count("sql_query", 1, 1, ["planning", "chat"]), count("azure_storage_list", 1, 0, ["chat"])], [], AGENTS, DEFINITIONS);
+
+    assert.deepEqual(rows.map((row) => [row.name, row.source === SEEN_IN_CALLS_ONLY, row.calls, row.failed]), [
+      ["write_result", false, 0, 0],
+      ["sql_execute", false, 0, 0],
+      ["ref_read", false, 0, 0],
+      ["task_create", false, 0, 0],
+      ["mongo_seed", false, 0, 0],
+      ["sql_query", false, 2, 1],
+      ["azure_storage_list", true, 1, 0],
+    ]);
+    assert.deepEqual(rows.find((row) => row.name === "sql_query")?.callers, ["planning", "chat"]);
   });
 
   it("gives a tool only seen in calls its description and parameters from when it was last offered", () => {
     const parameters = [{ name: "url", type: "string", required: true, description: "The page" }];
     const known = [{ name: "save_document_notes", summary: "Save what a web page says.", source: EVERY_AGENT, parameters, annotations: { readOnly: false } }];
 
-    const [row] = toolCatalog([], [count("save_document_notes", 1, 0, ["better-research"])], known);
+    const [row] = toolCatalog([], [count("save_document_notes", 1, 0, ["better-research"])], known, [], []);
 
     assert.deepEqual([row.summary, row.source, row.holders, row.parameters, row.annotations], ["Save what a web page says.", SEEN_IN_CALLS_ONLY, [], parameters, { readOnly: false }]);
   });
 
-  it("lists every offered tool once with its holders, unused ones included, and tools only seen in calls last", () => {
+  it("takes each offered tool's source and summary from its newest offer and still merges the holders", () => {
     const offers = [
-      { holder: "better-research", offeredAt: "", tools: [{ name: "write_result", summary: "Record the result.", source: EVERY_AGENT }, { name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)" }] },
-      { holder: "chat", offeredAt: "", tools: [{ name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)" }, { name: "ref_read", summary: "Read a PBI.", source: "PowerLoom commands" }] },
+      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "custom_open", summary: "Open a page (old).", source: "DevHub (run services)" }] },
+      { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "custom_open", summary: "Open a page (new).", source: "Browser" }] },
     ];
 
-    const rows = toolCatalog(offers, [count("sql_query", 1, 1, ["better-research", "chat"]), count("azure_storage_list", 1, 0, ["chat"])]);
+    const rows = toolCatalog(offers, [], [], [], []);
 
-    assert.deepEqual(rows.map((row) => [row.name, row.source, row.holders.join(","), row.calls, row.failed, row.callers.join(",")]), [
-      ["write_result", EVERY_AGENT, "better-research", 0, 0, ""],
-      ["ref_read", "PowerLoom commands", "chat", 0, 0, ""],
-      ["sql_query", "Read SQL (SQL Server)", "better-research,chat", 2, 1, "better-research,chat"],
-      ["azure_storage_list", SEEN_IN_CALLS_ONLY, "", 1, 0, "chat"],
-    ]);
-    assert.deepEqual(rows.filter(isOfferedToChats).map((row) => row.name), ["ref_read", "sql_query"]);
+    assert.deepEqual(rows.map((row) => [row.name, row.source, row.summary, row.holders.join(",")]), [["custom_open", "Browser", "Open a page (new).", "implementation,planning"]]);
   });
 
-  it("takes each tool's source and summary from its newest offer and still merges the holders", () => {
-    const offers = [
-      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page (old).", source: "DevHub (run services)" }] },
-      { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page (new).", source: "Browser" }] },
-    ];
-
-    const rows = toolCatalog(offers, []);
-
-    assert.deepEqual(rows.map((row) => [row.name, row.source, row.summary, row.holders.join(",")]), [["browser_open", "Browser", "Open a page (new).", "implementation,planning"]]);
-  });
-
-  it("keeps the newest recorded parameters and annotations of a tool the catalog doesn't know when a newer offer was recorded without them, and null when none has them", () => {
+  it("keeps the newest recorded parameters and annotations of an offered tool when a newer offer was recorded without them, and null when none has them", () => {
     const parameters = [{ name: "url", type: "string", required: true, description: "The page." }];
     const offers = [
       { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "skill_open_page", summary: "Open a page.", source: "Browser", parameters, annotations: { readOnly: false } }] },
       { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "skill_open_page", summary: "Open a page.", source: "Browser" }, { name: "skill_hand_on", summary: "Hand on.", source: EVERY_AGENT }] },
     ];
 
-    const rows = toolCatalog(offers, []);
+    const rows = toolCatalog(offers, [], [], [], []);
 
     assert.deepEqual(rows.find((row) => row.name === "skill_open_page")?.parameters, parameters);
     assert.equal(rows.find((row) => row.name === "skill_hand_on")?.parameters, null);

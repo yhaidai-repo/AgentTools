@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "tool-effects": "tsx scripts/writeToolEffects.ts"
+    "tool-catalog": "tsx scripts/writeToolCatalog.ts"
   },
   "dependencies": {
     "@agenttools/config": "*",

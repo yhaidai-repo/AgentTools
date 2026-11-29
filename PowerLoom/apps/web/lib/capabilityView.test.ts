@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { capabilityTools, connectionsByTool, selectedGroup, toolOwners, toolSortOf } from "./capabilityView";
-import type { ToolCatalogRow } from "./toolUsage";
+import { toolCatalog, type ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, source: string, calls: number): ToolCatalogRow {
   return { name, summary: "", source, holders: [], parameters: null, annotations: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
@@ -45,6 +45,16 @@ describe("capabilityTools", () => {
 
     assert.deepEqual(groups.slice(-2).map((group) => [group.name, group.tools.map((tool) => tool.name).join(",")]), [["Custom actions", "custom_echo"], ["Other", "settings_get"]]);
     assert.equal(capabilityTools(ROWS, "most", []).some((group) => group.key === "custom"), false);
+  });
+
+  it("counts every tool PowerLoom has in its group, with nothing offered or called", () => {
+    const rows = toolCatalog([], [], []);
+
+    const groups = capabilityTools(rows, "name", []);
+    const counted = groups.filter((group) => group.key !== "other" && group.key !== "custom" && group.key !== "actions");
+
+    assert.equal(groups.reduce((sum, group) => sum + group.tools.length, 0), rows.length);
+    assert.deepEqual(counted.filter((group) => group.tools.length < 2).map((group) => group.name), []);
   });
 
   it("shows Other last when a tool fits no group", () => {
