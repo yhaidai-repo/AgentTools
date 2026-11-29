@@ -6,7 +6,8 @@ import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { commitResearchResult } from "./commitBetterResearch";
 import type { BetterResearchDraft } from "./models/BetterResearchDraft";
-import { createResultTool } from "./resultTool";
+import { missingOutputProblem } from "../toolset/missingOutputProblem";
+import { createResultTool, RESULT_TOOL } from "./resultTool";
 
 export const RESEARCH_RESULT_INTEGRATION = "researchResult";
 
@@ -30,6 +31,10 @@ export class ResearchResultWriter implements RunWriter {
     const extra = { commits: target.repos.commits, docsRead: await docsReadInRun(target.deps, target.runId), docsVault: target.deps.docsVaultName };
 
     return commitResearchResult(target.deps.powerloomUrl, { rootRunId: target.rootRunId, stepKey: "research-result" }, target.task, target.runId, target.agentId, { result: this.draft.result, pages: this.draft.pages }, target.taskIds, extra);
+  }
+
+  completionProblem(): string | null {
+    return missingOutputProblem(this.settlement(), RESULT_TOOL);
   }
 
   // The research result is the task's output.

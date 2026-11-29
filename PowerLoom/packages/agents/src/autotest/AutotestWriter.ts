@@ -10,7 +10,8 @@ import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { commitTestReport } from "./commitTestReport";
 import type { AutotestDraft } from "./models/AutotestDraft";
-import { createReportTool } from "./reportTool";
+import { missingOutputProblem } from "../toolset/missingOutputProblem";
+import { createReportTool, REPORT_TOOL } from "./reportTool";
 import { buildTaskTestMessage, buildTestMessage } from "./testMessage";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -57,6 +58,10 @@ export class AutotestWriter implements RunWriter {
     this.blocking = (await commitTestReport(deps, target.task, this.pbi, target.runId, { report: this.draft.report }, { tasks: target.tasks, taskIds: target.taskIds }, extra, { rootRunId: target.rootRunId, stepKey: "test-report" })).blocking;
 
     return [];
+  }
+
+  completionProblem(): string | null {
+    return missingOutputProblem(this.settlement(), REPORT_TOOL);
   }
 
   // The report is the task's output; one that isn't complete waits for the blocking items it created, when it has any.

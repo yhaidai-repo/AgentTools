@@ -6,6 +6,9 @@ import { readableResult } from "./commitBetterResearch";
 import type { BetterResearchDraft } from "./models/BetterResearchDraft";
 import type { BetterResearchResult } from "./models/BetterResearchResult";
 import { createResultTool } from "./resultTool";
+import { ResearchResultWriter } from "./ResearchResultWriter";
+import { createResultTool as createRunResultTool } from "../result/resultTool";
+import { RunResult } from "../result/RunResult";
 
 type ResultInput = Parameters<ReturnType<typeof createResultTool>["handler"]>[0];
 
@@ -97,5 +100,48 @@ describe("better-research prompt", () => {
     assert.equal(prompt.version, "v8+framework.v18");
     assert.match(prompt.text, /^## How you work/);
     assert.match(prompt.text, /You are Better Research of the Catalog team/);
+  });
+});
+
+describe("write_result of a research run", () => {
+  function runTools() {
+    const writer = new ResearchResultWriter();
+    const log = new ReadLog("PBI 34881");
+    const writeResearch = writer.tools(log)[0];
+    const writeResult = createRunResultTool(new RunResult(), log, [], () => writer.completionProblem());
+
+    return { writer, writeResearch, writeResult };
+  }
+
+  it("refuses complete while no research result is saved, and says which tool to call first", async () => {
+    const { writeResult } = runTools();
+
+    const refused = await writeResult.handler({ status: "complete", body: "Done", evidence: [] });
+
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /Call write_research_result first, then write_result\./);
+  });
+
+  it("accepts complete once the research result is saved, so the refusal and the hold agree", async () => {
+    const { writer, writeResearch, writeResult } = runTools();
+
+    await writeResearch.handler(resultInput());
+
+    const accepted = await writeResult.handler({ status: "complete", body: "Done", evidence: [] });
+
+    assert.equal(accepted.text, "Result recorded (complete).");
+    assert.equal(writer.completionProblem(), null);
+    assert.equal(writer.settlement(), null);
+  });
+
+  it("does not refuse blocked or partial, which the hold does not catch either", async () => {
+    const { writer, writeResult } = runTools();
+
+    const blocked = await writeResult.handler({ status: "blocked", body: "Needs access\n- the Stage login", evidence: [] });
+    const partial = await writeResult.handler({ status: "partial", body: "So far", evidence: [] });
+
+    assert.equal(blocked.isError, undefined);
+    assert.equal(partial.isError, undefined);
+    assert.equal(writer.settlement()?.kind, "missing");
   });
 });

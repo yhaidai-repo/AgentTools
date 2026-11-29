@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.Common.Extensions;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
@@ -17,12 +18,13 @@ namespace PowerLoom.Features.Flows;
 
 // A flow's executions: started here with the definition as it is now (the target task becomes the first agent's task in the
 // same transaction, a task made for a sync event on a PBI included; the engine creates the other first nodes' tasks at once and
-// the rest as their predecessors finish: FlowAdvancer), cancelled by the user (its waiting agent tasks with it; a running one finishes its run first, as a
-// person's cancel works today). A failed, cancelled or done execution is re-run (its stopped or chosen steps reopen and the
+// the rest as their predecessors finish: FlowAdvancer), cancelled by the user (its waiting agent tasks with it, and its running ones:
+// their runs are stopped as task_stop stops them, and once a run has kept what it has, its step ends cancelled; FlowRunStops).
+// A failed, cancelled or done execution is re-run (its stopped or chosen steps reopen and the
 // engine carries on), and any execution can be started over (user decision 2026-11-11): a new one on the same target that ends
 // the old one in the same transaction (the old one's waiting tasks are cancelled and its running step is stopped), so it does
 // no more paid work, and takes over the bugs the old one found.
-public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, FlowStartOverTargets startOvers, FlowTargetGuard guard, IRunnerClient runner, IMessageBus bus, ILogger<FlowExecutions> logger)
+public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, FlowStartOverTargets startOvers, FlowTargetGuard guard, FlowRunStops runStops, IRunnerClient runner, IMessageBus bus, ILogger<FlowExecutions> logger)
 {
     private const string IdPrefix = "FX";
 
@@ -115,15 +117,15 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return Outcome<StartOverResult>.Success(new StartOverResult(started.Value, await StopRunningStepsAsync(execution, cancellation)));
     }
 
-    public async Task<Outcome<FlowExecution>> CancelAsync(string id, CancellationToken cancellation)
+    public async Task<Outcome<CancelResult>> CancelAsync(string id, CancellationToken cancellation)
     {
         var execution = await db.FlowExecutions.SingleOrDefaultAsync(row => row.Id == id, cancellation);
 
         if (execution is null)
-            return Failure(Problem.NotFound($"Execution {id} doesn't exist."));
+            return Outcome<CancelResult>.Failure(Problem.NotFound($"Execution {id} doesn't exist."));
 
         if (execution.Status != FlowStatuses.Running)
-            return Failure(Problem.Conflict($"Execution {id} is already {execution.Status}."));
+            return Outcome<CancelResult>.Failure(Problem.Conflict($"Execution {id} is already {execution.Status}."));
 
         FlowExecutionHistory.Add(db, id, execution.Status, FlowStatuses.Cancelled, FlowExecutionHistory.HumanActor);
 
@@ -131,9 +133,15 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         execution.FinishedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellation);
         await CancelWaitingTasksAsync(id, cancellation);
-        await PbiChanges.PublishAsync(db, bus, await FlowAdvancer.TargetPbiIdAsync(db, execution, cancellation), FlowExecutionHistory.HumanActor, cancellation);
 
-        return Outcome<FlowExecution>.Success(execution);
+        // The cancel has committed: a caller that drops now must not leave a stopped run's step blocked, so the rest runs to its own limits.
+        var finishing = CancellationToken.None;
+        var stopped = await runStops.StopAsync(id, finishing);
+
+        await CancelSettledTasksAsync(id, finishing);
+        await PbiChanges.PublishAsync(db, bus, await FlowAdvancer.TargetPbiIdAsync(db, execution, finishing), FlowExecutionHistory.HumanActor, finishing);
+
+        return Outcome<CancelResult>.Success(new CancelResult(execution, stopped.Warnings));
     }
 
     public async Task<FlowExecutionView> ViewAsync(FlowExecution row, CancellationToken cancellation, IReadOnlyList<string>? warnings = null)
@@ -309,7 +317,15 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         var waiting = (await FlowExecutionTasks.LoadAllAsync(db, executionId, cancellation)).Where(IsWaitingAgentTask).ToList();
 
         foreach (var task in waiting)
-            await ItemStatusChange.SetAsync(db, task, ItemStatus.Cancelled, FlowExecutionHistory.HumanActor, null, cancellation);
+            await ItemStatusChange.CancelIfWaitingAsync(db, task, FlowExecutionHistory.HumanActor, cancellation);
+    }
+
+    // The stopped runs have kept what they have and blocked their tasks since the first pass read them, so the tasks are read again.
+    // Always, also when no stop was needed: a run that ended by itself meanwhile has left its task open or blocked all the same.
+    private async Task CancelSettledTasksAsync(string executionId, CancellationToken cancellation)
+    {
+        db.ChangeTracker.Clear();
+        await CancelWaitingTasksAsync(executionId, cancellation);
     }
 
     private static bool IsWaitingAgentTask(LocalItem task) => AgentStages.IsAgentTask(task.Assignee) && Waiting.Contains(task.Status) && task.Kind != ItemKinds.ResearchResult;
@@ -318,7 +334,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     // committed by now, so a runner that can't be reached, or times out, leaves the run to finish by itself and the answer says so.
     private async Task<List<string>> StopRunningStepsAsync(FlowExecution old, CancellationToken cancellation)
     {
-        var running = (await FlowExecutionTasks.LoadAllAsync(db, old.Id, cancellation)).Where(task => task.Status == ItemStatus.InProgress && AgentStages.IsAgentTask(task.Assignee)).ToList();
+        var running = (await FlowExecutionTasks.LoadAllAsync(db, old.Id, cancellation)).Where(FlowRunStops.IsRunning).ToList();
         var warnings = new List<string>();
 
         foreach (var task in running)
@@ -337,18 +353,12 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
             return [];
         }
-        catch (Exception error) when (IsRunnerFailure(error, cancellation))
+        catch (Exception error) when (error.IsRunnerFailure(cancellation))
         {
             logger.LogWarning(error, "start over: the runner didn't stop {Task}; its run finishes by itself", taskId);
 
             return [$"The runner didn't stop {taskId} ({error.Message}); its run finishes by itself, and the old execution places nothing more."];
         }
-    }
-
-    // An unreachable or slow runner (a timeout is a cancelled request); the caller's own cancellation is not one.
-    private static bool IsRunnerFailure(Exception error, CancellationToken cancellation)
-    {
-        return error is HttpRequestException or TimeoutException || (error is OperationCanceledException && !cancellation.IsCancellationRequested);
     }
 
     private static Outcome<StartOverResult> StartOverFailure(Problem problem) => Outcome<StartOverResult>.Failure(problem);

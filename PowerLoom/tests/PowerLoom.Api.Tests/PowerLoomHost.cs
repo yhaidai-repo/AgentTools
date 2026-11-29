@@ -100,6 +100,9 @@ public sealed class PowerLoomHost : IAsyncLifetime
         // The run saga's waits, short enough for a test.
         Environment.SetEnvironmentVariable("Runner__BusyRetry", "00:00:01");
         Environment.SetEnvironmentVariable("Runner__TimeoutMargin", "00:00:02");
+        Environment.SetEnvironmentVariable("Runner__StopTimeout", "00:00:01");
+        Environment.SetEnvironmentVariable("Runner__StopSettleTimeout", "00:00:02");
+        Environment.SetEnvironmentVariable("Runner__StopPollInterval", "00:00:00.05");
 
         // Schema first, as in production: Npgsql loads the type catalog (the enums) when the host first connects.
         await CreateAdoaTablesAsync();

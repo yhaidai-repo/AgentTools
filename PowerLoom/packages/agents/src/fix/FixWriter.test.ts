@@ -201,7 +201,7 @@ describe("write_fix_result", () => {
   it("takes each comment of the task once, fixed or not fixed with the reason, and the answers are the run's outputs", async () => {
     const { writer, tool } = await started();
 
-    assert.match(writer.completionProblem() ?? "", /write_fix_result/);
+    assert.match(writer.completionProblem() ?? "", /Call write_fix_result first, then write_result. It takes every comment and work item of the task, each fixed or not fixed with why./);
     assert.equal(writer.settlement()?.kind, "missing");
 
     const saved = await tool.handler({ summary: "Filters in SQL now.", comments: [{ comment_id: "RC-6322-001", status: "fixed", reason: "src/Archive.cs:12, commit abc" }, { comment_id: "RC-6322-002", status: "not_fixed", reason: "the person's answer: leave the name" }] });

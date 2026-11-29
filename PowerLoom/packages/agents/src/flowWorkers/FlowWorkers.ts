@@ -76,6 +76,11 @@ export class FlowWorkers implements WorkerCallGuard {
     return refusal === null ? null : `no task for "${rule.workerId}": ${refusal}`;
   }
 
+  /** Whether any of the tasks is for a worker of the flow: the run waits for it once it commits. */
+  callsWorker(tasks: readonly CreatedTask[]): boolean {
+    return tasks.some((task) => this.workerRuleFor(task.assignee) !== null);
+  }
+
   /** The tasks the run called a worker with, as its commit wrote them (`taskIds` in the order of `tasks`), each once. */
   workerTasksOf(tasks: readonly CreatedTask[], taskIds: readonly string[]): string[] {
     const called = tasks.flatMap((task, index) => (taskIds[index] && this.workerRuleFor(task.assignee) ? [taskIds[index]] : []));

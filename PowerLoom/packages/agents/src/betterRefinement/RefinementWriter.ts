@@ -18,7 +18,8 @@ import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import { idsOf } from "../taskCreation/commitCreatedTasks";
 import { refinementOutputs } from "./commitBetterRefinement";
 import type { BetterRefinementDraft } from "./models/BetterRefinementDraft";
-import { createRefinementTool } from "./refinementTool";
+import { missingOutputProblem } from "../toolset/missingOutputProblem";
+import { createRefinementTool, REFINEMENT_TOOL } from "./refinementTool";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -70,6 +71,10 @@ export class RefinementWriter implements RunWriter {
     target.taskStep?.committed(idsOf(committed));
 
     return committed.lines;
+  }
+
+  completionProblem(): string | null {
+    return missingOutputProblem(this.settlement(), REFINEMENT_TOOL);
   }
 
   // The refinement is the task's output; a follow-up refinement that waits for the user's answers carries it on with a
