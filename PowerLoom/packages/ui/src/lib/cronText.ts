@@ -18,16 +18,24 @@ const PATTERNS: { pattern: RegExp; text: (match: RegExpExecArray, read: ReadCron
   { pattern: timedPattern("([0-7](?:,[0-7])*)"), text: (match, read) => listedDaysText(match[3], readingOf(match, read)) },
 ];
 
+const UTC = "UTC";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAYS = "1,2,3,4,5";
 const DAYS_IN_WEEK = DAYS.length;
 
-export function cronText(cron: string, read: ReadCronTime = utcReading): string {
+export function cronText(cron: string, read: ReadCronTime = utcReading, clock = UTC): string {
   const trimmed = cron.trim();
 
   const found = PATTERNS.map((entry) => ({ entry, match: entry.pattern.exec(trimmed) })).find((candidate) => candidate.match !== null);
 
-  return found?.match ? found.entry.text(found.match, read) : `${trimmed} UTC`;
+  return found?.match ? found.entry.text(found.match, read) : `${trimmed} ${clock}`;
+}
+
+/** A cron kept in the time zone of its schedule, said on that zone's own clock: the viewer's clock plays no part. */
+export function zonedCronText(cron: string, timeZone: string): string {
+  const read = (hour: number, minute: number): CronTimeReading => ({ time: `${pad(hour)}:${pad(minute)} ${timeZone}`, dayShift: 0 });
+
+  return cronText(cron, read, timeZone);
 }
 
 /** Reads a cron's times on the viewer's clock, each at its next occurrence after `now` (daylight saving follows it). */

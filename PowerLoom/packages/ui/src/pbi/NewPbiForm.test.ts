@@ -348,14 +348,14 @@ describe("the task form's Schedule", () => {
     assert.equal(noteOf(form.nodes()), "Creates one task now");
   });
 
-  it("posts the cron of a preset with its time named UTC, and turns the footer into Save schedule", async () => {
+  it("posts the cron of a preset, and turns the footer into Save schedule", async () => {
     const form = await newPbiForm();
 
     await form.press("Task");
     await form.choose("weekdays", "weekdays");
 
     assert.equal(cronOf(form.nodes()), "0 9 * * 1-5");
-    assert.ok(shown(form.nodes()).some((node) => node.tag === "span" && textOf(node) === "At (UTC)"));
+    assert.ok(shown(form.nodes()).some((node) => node.tag === "span" && textOf(node) === "At"));
     assert.equal(noteOf(form.nodes()), "Saves a schedule");
     assert.equal(buttonsOf(form.nodes(), "Save schedule").length, 1);
     assert.ok(fieldNames(form.nodes()).includes("enabled"));
@@ -381,7 +381,7 @@ describe("the task form's Schedule", () => {
     assert.equal(noteOf(form.nodes()), "Creates one task now");
   });
 
-  it("keeps a Custom cron as typed, with no floor on how often it ticks", async () => {
+  it("keeps a Custom cron as typed and says it ticks more often than every 15 minutes", async () => {
     const form = await newPbiForm();
 
     await form.press("Task");
@@ -389,7 +389,7 @@ describe("the task form's Schedule", () => {
     await form.typeInto("0 9 * * 1-5", "*/5 * * * *");
 
     assert.equal(cronOf(form.nodes()), "*/5 * * * *");
-    assert.equal(shown(form.nodes()).some((node) => textOf(node).includes("15 minutes")), false);
+    assert.equal(shown(form.nodes()).some((node) => textOf(node).includes("at least 15 minutes apart")), true);
   });
 });
 

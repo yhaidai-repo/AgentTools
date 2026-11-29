@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { restoreZone } from "../testing/restoreZone";
-import { cronText, localReading } from "./cronText";
+import { cronText, localReading, zonedCronText } from "./cronText";
 
 describe("cronText", () => {
   it("names the days of a weekly schedule", () => {
@@ -78,5 +78,13 @@ describe("cronText on the viewer's clock", () => {
   it("keeps an interval as it is and labels a form it can't word as UTC", () => {
     assert.equal(readIn("Asia/Bangkok", "*/5 * * * *"), "every 5 min");
     assert.equal(readIn("Asia/Bangkok", "0 6 1 * *"), "0 6 1 * * UTC");
+  });
+});
+
+describe("zonedCronText", () => {
+  it("says a cron on the clock of its own time zone, whatever the viewer's is", () => {
+    assert.equal(zonedCronText("30 9 * * *", "Europe/Kyiv"), "daily at 09:30 Europe/Kyiv");
+    assert.equal(zonedCronText("0 6 * * 1,4", "Asia/Tokyo"), "Mon, Thu at 06:00 Asia/Tokyo");
+    assert.equal(zonedCronText("0 6 1 * *", "Asia/Tokyo"), "0 6 1 * * Asia/Tokyo");
   });
 });

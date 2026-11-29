@@ -266,7 +266,8 @@ always published, and an event no flow listens to is only recorded.
     occurrence runs once when the API is back, never a burst, and a recorded one never twice. The run is on a new task named after the
     flow and the occurrence's date (and time, for a schedule that fires more than once a day; no PBI). It is left out (outcome `skipped`)
     while the flow's previous scheduled execution is still active, so runs never pile up. Approval is the flow's own. Task schedules are
-    separate and unchanged.
+    separate, but share the form's preset fields, the time zone (`task_schedule.time_zone`, the browser's when saved from the form, none =
+    UTC for a row from before it) and the 15 minute floor on a save (`CronSpacing`); one saved before the floor keeps ticking.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. `pr.newComment` is one batch
     per PR and sync (user decision 2026-11-14): every comment that check found new is in the one event, and its payload lists them

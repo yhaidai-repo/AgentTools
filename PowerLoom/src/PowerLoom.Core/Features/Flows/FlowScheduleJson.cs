@@ -8,9 +8,6 @@ namespace PowerLoom.Features.Flows;
 // A Schedule flow's setting as `flow.schedule` keeps it (JSON, camelCase), and the rules a saved schedule must meet.
 public static class FlowScheduleJson
 {
-    // Every run is a paid one: a schedule may not fire more often than this (Custom crons included).
-    public static readonly TimeSpan MinimumGap = TimeSpan.FromMinutes(15);
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static FlowSchedule? Parse(string? stored)
@@ -67,7 +64,7 @@ public static class FlowScheduleJson
             return Problem.Invalid($"\"{cron}\" isn't a cron expression (five fields, e.g. 0 9 * * 1-5).");
         }
 
-        return CronDue.FiresMoreOftenThan(cron, MinimumGap, DateTimeOffset.UtcNow) ? Problem.Invalid($"\"{cron}\" runs more often than every {MinimumGap.TotalMinutes} minutes; every run is a paid one, so pick a slower schedule.") : null;
+        return CronSpacing.ProblemOf(cron);
     }
 
     private static Problem? TimeZoneProblemOf(FlowSchedule schedule)

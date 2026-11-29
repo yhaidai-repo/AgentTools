@@ -22,8 +22,10 @@ public static class SchedulesEndpoints
         if (!await db.VaultExistsAsync(input.Vault, cancellation))
             return Problem.NotFound($"{input.Vault} isn't a vault.").ToProblemResult();
 
-        if (!CronDue.IsValid(input.Cron.Trim()))
-            return Problem.Invalid($"\"{input.Cron}\" isn't a cron expression (five fields, e.g. 0 */6 * * *).").ToProblemResult();
+        var problem = ScheduleProblemOf(input);
+
+        if (problem is not null)
+            return problem.ToProblemResult();
 
         var saved = await scheduling.SaveAsync(input, cancellation);
 
@@ -51,5 +53,21 @@ public static class SchedulesEndpoints
         return TypedResults.Ok(new TickResult(await scheduling.TickAsync(schedule, cancellation)));
     }
 
-    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType);
+    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType, row.TimeZone);
+
+    // Only a save is checked against the 15 minute limit: a schedule saved before it keeps ticking.
+    private static Problem? ScheduleProblemOf(ScheduleInput input)
+    {
+        var cron = input.Cron.Trim();
+
+        if (!CronDue.IsValid(cron))
+            return Problem.Invalid($"\"{input.Cron}\" isn't a cron expression (five fields, e.g. 0 */6 * * *).");
+
+        return CronSpacing.ProblemOf(cron) ?? TimeZoneProblemOf(cron, input.TimeZone);
+    }
+
+    private static Problem? TimeZoneProblemOf(string cron, string? timeZone)
+    {
+        return string.IsNullOrWhiteSpace(timeZone) || CronDue.IsValid(cron, timeZone.Trim()) ? null : Problem.Invalid($"\"{timeZone}\" isn't a time zone (an IANA id, e.g. Europe/Kyiv).");
+    }
 }

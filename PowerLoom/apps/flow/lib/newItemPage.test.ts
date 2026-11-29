@@ -203,14 +203,14 @@ describe("Flow's New task action", () => {
   function scheduleForm(): FormData {
     const form = new FormData();
 
-    for (const [name, value] of [["title", "Weekly plan"], ["description", "Plan it"], ["type", "planning"], ["cron", "0 7 * * 1"], ["enabled", "on"]]) {
+    for (const [name, value] of [["title", "Weekly plan"], ["description", "Plan it"], ["type", "planning"], ["cron", "0 7 * * 1"], ["timeZone", "Europe/Kyiv"], ["enabled", "on"]]) {
       form.append(name, value);
     }
 
     return form;
   }
 
-  const SAVED_SCHEDULE = { id: null, name: "Weekly plan", vault: "synthetic", cron: "0 7 * * 1", enabled: true, taskType: "planning", description: "Plan it", pbi: null, repos: [] };
+  const SAVED_SCHEDULE = { id: null, name: "Weekly plan", vault: "synthetic", cron: "0 7 * * 1", timeZone: "Europe/Kyiv", enabled: true, taskType: "planning", description: "Plan it", pbi: null, repos: [] };
 
   it("saves the schedule as Management does without a flow, creating and running nothing", async () => {
     const { actions, saved, created } = taskActions();

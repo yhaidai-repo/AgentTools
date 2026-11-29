@@ -92,7 +92,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
           )}
           sideBottom={(
             <>
-              {flow ? <TaskFlowPanel flow={flow} /> : <TaskSchedulePanel cron={cron} onCron={setCron} isEditing={isEditing} enabled={shown.enabled} />}
+              {flow ? <TaskFlowPanel flow={flow} /> : <TaskSchedulePanel cron={cron} onCron={setCron} timeZone={values.timeZone ?? ""} isEditing={isEditing} enabled={shown.enabled} />}
               {!isScheduled && !flow && <ApprovalPanel value={approval} onChange={setApproval} />}
               {!isScheduled && models && <ModelPanel picker={models} type={type} value={shown.model ?? ""} />}
             </>

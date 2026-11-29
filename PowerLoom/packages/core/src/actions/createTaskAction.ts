@@ -7,6 +7,7 @@ import { RUN_MODEL_EFFORTS, unlistedModelProblem } from "../runModel";
 import type { RunModelEffort } from "../models/RunModelEffort";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
+import { scheduleTimeZone } from "./scheduleTimeZone";
 import { taskFields } from "./taskFields";
 import { taskPriority } from "./taskPriority";
 
@@ -24,6 +25,7 @@ interface CreateTaskInput {
   pcCheckout: string | null;
   priority: number | null;
   cron: string | null;
+  timeZone: string | null;
   enabled: boolean;
   flowId: string | null;
 }
@@ -48,7 +50,8 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
     effort: z.enum(RUN_MODEL_EFFORTS).nullable().default(null).describe("Optional, with model: low, medium, high, xhigh or max; left out, the agent's own effort only when the model is the agent's own, else the SDK's default"),
     pcCheckout: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the Windows path of a checkout on this PC under the repos folder (a main checkout or a git worktree, e.g. D:\\Projects\\Repo\\.claude\\worktrees\\branch), whose branch and uncommitted edits Better Review and Autotest read read-only when the agent's Config ticks \"Read PC checkouts\". Never invent it: ask the user. Leave it out otherwise"),
     priority: taskPriority.nullable().default(null).describe("Optional, a task now only: 1 (highest) to 5; agents start tasks with a priority before tasks without one. Never invent it. Leave it out for none"),
-    cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
+    cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now; five fields, never more often than every 15 minutes"),
+    timeZone: scheduleTimeZone,
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
     flowId: z.string().trim().min(1).nullable().default(null).describe("A task now only: the flow started for it next (flow_run with its id); the task goes to that flow's first agent and waits, blocked, until the flow starts"),
   }),
@@ -69,6 +72,10 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
 
     if (input.cron !== null && input.priority !== null) {
       return { ok: false, error: "A priority belongs to a task created now; a schedule's tasks take none yet." } as const;
+    }
+
+    if (input.cron === null && input.timeZone !== null) {
+      return { ok: false, error: "A time zone belongs to a schedule: set cron with it." } as const;
     }
 
     const problem = modelProblem(input);
@@ -98,7 +105,7 @@ async function createTask(context: ActionContext, input: CreateTaskInput) {
 }
 
 async function createSchedule(context: ActionContext, input: CreateTaskInput, cron: string) {
-  const saved = await context.powerloom.saveSchedule({ id: null, name: input.title, vault: input.vault, cron, enabled: input.enabled, taskType: input.type, description: input.description, pbi: input.pbi, repos: input.repos });
+  const saved = await context.powerloom.saveSchedule({ id: null, name: input.title, vault: input.vault, cron, timeZone: input.timeZone, enabled: input.enabled, taskType: input.type, description: input.description, pbi: input.pbi, repos: input.repos });
 
   return mapOutcome(saved, (schedule): CreatedTaskOrSchedule => ({ taskId: null, pbiId: null, scheduleId: schedule.id, message: `Schedule ${schedule.id} "${schedule.name}" saved (${schedule.cron}${schedule.enabled ? "" : ", off"}).` }));
 }

@@ -21,7 +21,7 @@ export function ScheduleTable({ schedules }: { schedules: TaskSchedule[] }) {
             <span className={schedule.enabled ? "dot ok" : "dot"} />
             <Link href={`/tasks/schedules/${schedule.id}`} className="schedule-name">{schedule.name}</Link>
             <span className="item-title" title={schedule.cron}>
-              {schedule.taskType ? null : `${schedule.agentId} · `}<CronText cron={schedule.cron} />{schedule.enabled ? "" : " · off"}
+              {schedule.taskType ? null : `${schedule.agentId} · `}<CronText cron={schedule.cron} timeZone={schedule.timeZone} />{schedule.enabled ? "" : " · off"}
               <span className="file-meta">{paramsText(schedule.params)}</span>
             </span>
             <span className="item-state">{schedule.lastRunAt ? <>last tick <TimeAgo date={schedule.lastRunAt} />{schedule.lastResult ? `: ${schedule.lastResult}` : ""}</> : "no tick yet"}</span>
