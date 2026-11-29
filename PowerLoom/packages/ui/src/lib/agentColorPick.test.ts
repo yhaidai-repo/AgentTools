@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { NEUTRAL_HEX, PAGE_BACKGROUND_HEX, SERIES_HEX, agentHexOf, colorsOfOthers, isHardToRead, randomAgentColor } from "./agentColorPick";
+import { agentColorOf } from "./agentColors";
 import { contrastRatio, hexToOklch, hueDistance, oklchToHex } from "./oklch";
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -134,10 +135,11 @@ describe("the hexes of the agents", () => {
     assert.equal(agentHexOf(agents, "c"), SERIES_HEX[2]);
   });
 
-  it("leave out the agent itself, and any agent drawn in grey past the palette", () => {
+  it("leave out the agent itself and keep the agents past the palette, each in its own hue", () => {
     const many = Array.from({ length: 14 }, (_, index) => ({ id: `agent-${index}` }));
 
     assert.deepEqual(colorsOfOthers(agents, "b"), [SERIES_HEX[0], SERIES_HEX[2]]);
-    assert.equal(colorsOfOthers(many, "agent-0").length, 11);
+    assert.equal(colorsOfOthers(many, "agent-0").length, 13);
+    assert.equal(agentHexOf(many, "agent-12"), agentColorOf(many, "agent-12"));
   });
 });

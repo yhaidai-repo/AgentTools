@@ -1,6 +1,6 @@
 "use client";
 
-import { Dropdown, NEUTRAL_HEX, SERIES_HEX, isHardToRead, randomAgentColor } from "@powerloom/ui";
+import { Dropdown, SERIES_HEX, isHardToRead, randomAgentColor } from "@powerloom/ui";
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { saveAgentColorAction } from "../../configActions";
 
@@ -8,8 +8,8 @@ interface AgentColorPickerProps {
   agentId: string;
   /** The colour chosen for the agent (`#rrggbb`); undefined = Auto. */
   chosen: string | undefined;
-  /** The colour it is drawn in while none is chosen: its slot's palette hue; null past the palette. */
-  shown: string | null;
+  /** The colour it is drawn in while none is chosen: its slot's palette hue, or past the palette its own extra hue. */
+  shown: string;
   /** The colours the other agents are drawn in: Random keeps its hue away from them. */
   taken: string[];
 }
@@ -18,7 +18,7 @@ interface AgentColorPickerProps {
 // native colour input, the palette's twelve hues, Random, Auto and, after a change, Undo. Each choice is saved at once
 // (agent.update).
 export function AgentColorPicker(props: AgentColorPickerProps) {
-  const dot = <span className="agent-dot big" title="Agent colour" style={{ background: props.chosen ?? props.shown ?? NEUTRAL_HEX }} />;
+  const dot = <span className="agent-dot big" title="Agent colour" style={{ background: props.chosen ?? props.shown }} />;
 
   return (
     <Dropdown label="Agent colour" chevron={false} trigger={dot}>
@@ -30,7 +30,7 @@ export function AgentColorPicker(props: AgentColorPickerProps) {
 // The colour input saves when its picker closes, not on every step of the drag. Undo puts back the colour the agent had
 // when the panel opened (a chosen one, or Auto), and shows only after a change in this opening.
 function ColorPanel({ agentId, chosen, shown, taken }: AgentColorPickerProps) {
-  const autoHex = shown ?? NEUTRAL_HEX;
+  const autoHex = shown;
   const [draft, setDraft] = useState(chosen ?? autoHex);
   const [opening] = useState<string | null>(() => chosen ?? null);
   const [isChanged, setIsChanged] = useState(false);

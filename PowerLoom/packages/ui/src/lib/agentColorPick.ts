@@ -1,13 +1,13 @@
 import type { AgentColorSource } from "../models/AgentColorSource";
-import { agentSlotOf, chosenColorOf } from "./agentColors";
+import { AGENT_COLOR_SLOTS, agentSlotOf, chosenColorOf } from "./agentColors";
+import { extraAgentHex } from "./extraAgentColors";
 import type { Oklch } from "../models/Oklch";
 import { contrastRatio, hexToOklch, hueDistance, oklchToHex } from "./oklch";
+import { SERIES_HEX } from "./seriesHex";
 
-// --series-1 … --series-12 as written in app-base.css and web's globals.css (a test keeps them equal): the presets of the
-// picker, and the lightness and chroma Random takes.
-export const SERIES_HEX = ["#3b82f6", "#fb923c", "#22c55e", "#f472b6", "#fde047", "#a78bfa", "#67e8f9", "#14b8a6", "#bef264", "#c026d3", "#818cf8", "#d4a373"] as const;
+export { SERIES_HEX };
 
-// --muted: how an agent past the palette is drawn while no colour is chosen (a test keeps it equal to the token).
+// --muted: the picker's fallback dot and the charts' "Other" (a test keeps it equal to the token).
 export const NEUTRAL_HEX = "#b0b6c3";
 
 // --bg of the dark theme: what a colour has to be read against.
@@ -28,14 +28,18 @@ export function isHardToRead(hex: string): boolean {
   return contrastRatio(hex, PAGE_BACKGROUND_HEX) < MIN_READABLE_CONTRAST;
 }
 
-/** The `#rrggbb` an agent is drawn in: the chosen one, else its slot's palette hue; null past the palette (drawn grey). */
-export function agentHexOf(agents: readonly AgentColorSource[], agentId: string): string | null {
-  return chosenColorOf(agents, agentId) ?? SERIES_HEX[agentSlotOf(agents, agentId)] ?? null;
+/** The `#rrggbb` an agent is drawn in: the chosen one, else its slot's palette hue, or past the palette its own extra hue. */
+export function agentHexOf(agents: readonly AgentColorSource[], agentId: string): string {
+  return chosenColorOf(agents, agentId) ?? slotHex(agentSlotOf(agents, agentId));
+}
+
+function slotHex(slot: number): string {
+  return slot < AGENT_COLOR_SLOTS ? SERIES_HEX[slot] : extraAgentHex(slot - AGENT_COLOR_SLOTS);
 }
 
 /** The hexes the other agents are drawn in, for Random to keep its hue away from. */
 export function colorsOfOthers(agents: readonly AgentColorSource[], agentId: string): string[] {
-  return agents.filter((agent) => agent.id !== agentId).flatMap((agent) => agentHexOf(agents, agent.id) ?? []);
+  return agents.filter((agent) => agent.id !== agentId).map((agent) => agentHexOf(agents, agent.id));
 }
 
 /**
