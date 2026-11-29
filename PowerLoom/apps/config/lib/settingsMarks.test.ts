@@ -20,12 +20,23 @@ function inputs(changes: Partial<MarkInputs>): MarkInputs {
   };
 }
 
-test("lights Integrations for an Azure kind that agents may read (Data stays off for it)", () => {
-  const azureOn = inputs({ readAzure: { ...NO_AZURE, enabledKinds: { cosmos: true } } });
+test("lights Integrations for Azure access or Service Bus (Data stays off for them)", () => {
+  const accessOn = inputs({ readAzure: { ...NO_AZURE, enabledKinds: { azureAccess: true } } });
+  const serviceBusOn = inputs({ readAzure: { ...NO_AZURE, enabledKinds: { serviceBus: true } } });
 
-  assert.equal(marksOf(azureOn, false).integrations?.dot, "ok");
-  assert.equal(marksOf(azureOn, false).data?.dot, "off");
+  assert.equal(marksOf(accessOn, false).integrations?.dot, "ok");
+  assert.equal(marksOf(serviceBusOn, false).integrations?.dot, "ok");
+  assert.equal(marksOf(accessOn, false).data?.dot, "off");
   assert.equal(marksOf(inputs({}), false).integrations?.dot, "off");
+});
+
+test("lights Data, not Integrations, for Cosmos DB or Mongo accounts", () => {
+  const cosmosOn = inputs({ readAzure: { ...NO_AZURE, enabledKinds: { cosmos: true } } });
+  const mongoOn = inputs({ readAzure: { ...NO_AZURE, enabledKinds: { mongo: true } } });
+
+  assert.equal(marksOf(cosmosOn, false).data?.dot, "ok");
+  assert.equal(marksOf(mongoOn, false).data?.dot, "ok");
+  assert.equal(marksOf(cosmosOn, false).integrations?.dot, "off");
 });
 
 test("lights Data for Read SQL, Local SQL or Local Mongo", () => {

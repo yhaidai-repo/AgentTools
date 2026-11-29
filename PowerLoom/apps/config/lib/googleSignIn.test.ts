@@ -26,7 +26,7 @@ describe("Sign in with Google", () => {
     const origin = browserOriginOf(new Headers({ host: "localhost:3100" }));
 
     assert.equal(redirectUriOf(origin), "http://localhost:3100/settings/google-drive/callback");
-    assert.equal(settingsUrlWith(origin, "Signed in"), "http://localhost:3100/data?drive=Signed%20in");
+    assert.equal(settingsUrlWith(origin, "Signed in"), "http://localhost:3100/integrations?drive=Signed%20in");
   });
 
   it("follows a proxy's forwarded address", () => {

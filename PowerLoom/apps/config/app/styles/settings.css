@@ -46,8 +46,9 @@
   transition: opacity var(--motion-base) var(--motion-ease);
 }
 
-/* While the feature's switch is off, what it governs dims. */
-.settings-card:not(.sectioned-card):has(.settings-head input[name="enabled"]:not(:checked)) .settings-body,
+/* While the feature's switch is off, what it governs dims; a section with its own head keeps its own look (the trusted
+   addresses in the Mail sync card). */
+.settings-card:not(.sectioned-card):has(.settings-head input[name="enabled"]:not(:checked)) .settings-body:not(.card-section .settings-body),
 .card-section:has(.settings-head input[name="enabled"]:not(:checked)) .settings-body {
   opacity: 0.45;
 }

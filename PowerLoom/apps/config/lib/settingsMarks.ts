@@ -2,6 +2,7 @@ import { isAdoActive, isGitHubActive, listVaultRepos, readAdoSettings, readDevHu
 import type { PowerLoomDb } from "@powerloom/db";
 import type { SettingsMarks } from "@/lib/settingsPages";
 import { loadAiProviders, type ProviderStatus } from "./aiProviders";
+import { DATA_AZURE_KINDS, INTEGRATION_AZURE_KINDS, isAnyAzureKindOn } from "./azureKindPages";
 import { mailboxHasProblem } from "./mailboxStatus";
 import { loadMail } from "./mailSettings";
 
@@ -43,8 +44,8 @@ async function readMarkInputs(db: PowerLoomDb, current: string): Promise<MarkInp
 }
 
 export function marksOf(inputs: MarkInputs, isQuiet: boolean): SettingsMarks {
-  const azureOn = Object.values(inputs.readAzure.enabledKinds).some(Boolean);
-  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled || inputs.localMongo.enabled;
+  const azureOn = isAnyAzureKindOn(inputs.readAzure, INTEGRATION_AZURE_KINDS);
+  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled || inputs.localMongo.enabled || isAnyAzureKindOn(inputs.readAzure, DATA_AZURE_KINDS);
 
   return {
     integrations: { dot: inputs.adoActive || inputs.gitHubActive || azureOn ? "ok" : "off" },

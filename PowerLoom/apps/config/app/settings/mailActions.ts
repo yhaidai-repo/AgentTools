@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireVault } from "@/lib/currentVault";
-import { disconnectMailbox, saveLinkJob, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "@/lib/mailApi";
+import { disconnectMailbox, saveLinkJob, saveMailOAuth, saveMailbox, sendTestMail, testMailbox } from "@/lib/mailApi";
 import type { ActionResult } from "@powerloom/ui";
 
 // The mail settings' changes (plan AD), each one a call of PowerLoom's mail API (lib/mailApi.ts) for the current vault.
@@ -28,11 +28,6 @@ export async function testMailboxAction(id: string): Promise<ActionResult> {
 
 export async function sendTestMailAction(id: string): Promise<ActionResult> {
   return sendTestMail(await requireVault(), id);
-}
-
-// The whole PowerLoom's trusted addresses, not the current vault's.
-export async function saveTrustedAddressesAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return changed(await saveTrusted(form));
 }
 
 export async function disconnectMailboxAction(id: string): Promise<ActionResult> {

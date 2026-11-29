@@ -8,6 +8,7 @@ import { changedLogRetention } from "@/lib/logRetention";
 import { savedCommandsMessage } from "./savedCommandsMessage";
 import { requireVault } from "@/lib/currentVault";
 import { field, isEnabled } from "@/lib/formFields";
+import { saveTrusted } from "@/lib/mailApi";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 import { messageResult } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
@@ -53,11 +54,20 @@ export async function saveImportSettingsAction(_previous: ActionResult | null, f
     params: { path: { vault } },
     body: { enabled, cron: field(form, "cron"), maxItemsPerRun: Number(field(form, "maxItemsPerRun")) },
   });
-  const result = powerloomResult(saved, enabled ? "Saved. The next import uses these settings." : "Saved. Mail sync is off for this vault.");
+  const synced = powerloomResult(saved, enabled ? "Saved. The next import uses these settings." : "Saved. Mail sync is off for this vault.");
+  const result = synced.ok && form.has("addresses") ? await withTrustedAddresses(form, synced) : synced;
 
   revalidatePath("/", "layout");
 
   return result;
+}
+
+// The whole PowerLoom's trusted addresses save with the Mail sync card that shows them; their failure wins over the sync's
+// "Saved". The field is missing while PowerLoom isn't reachable, so an empty list never overwrites the real one.
+async function withTrustedAddresses(form: FormData, synced: ActionResult): Promise<ActionResult> {
+  const trusted = await saveTrusted(form);
+
+  return trusted.ok ? synced : trusted;
 }
 
 export async function saveCleanupSettingsAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

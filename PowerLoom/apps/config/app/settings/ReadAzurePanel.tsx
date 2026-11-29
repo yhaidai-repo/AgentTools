@@ -12,7 +12,8 @@ interface KindText {
 }
 
 // Azure access = the Azure MCP server's read tools; Cosmos DB and Mongo keep an allow-list of accounts (user decision
-// 2026-10-14). Everything is read with the one sign-in below. One card per kind, its switch in the head.
+// 2026-10-14). Everything is read with the one sign-in in the Azure card. One card per kind, its switch in the head; a page
+// shows only its own kinds (lib/azureKindPages.ts).
 const KINDS: Record<AzureResourceKind, KindText> = {
   azureAccess: {
     title: "Azure",
@@ -20,11 +21,11 @@ const KINDS: Record<AzureResourceKind, KindText> = {
   },
   cosmos: {
     title: "Cosmos DB",
-    help: "Each account is read with its read-only key, fetched with your sign-in at call time; nothing is stored here.",
+    help: "Each account is read with its read-only key, fetched at call time with your Azure sign-in (on Integrations); nothing is stored here.",
   },
   mongo: {
     title: "Mongo",
-    help: "Cosmos DB for MongoDB accounts (connection string fetched with your sign-in at call time), or any Mongo server by its connection string, stored and never shown again. Writes are refused; a read-only user is the real barrier.",
+    help: "Cosmos DB for MongoDB accounts (connection string fetched at call time with your Azure sign-in, on Integrations), or any Mongo server by its connection string, stored and never shown again. Writes are refused; a read-only user is the real barrier.",
   },
   serviceBus: {
     title: "Service Bus",
@@ -32,10 +33,18 @@ const KINDS: Record<AzureResourceKind, KindText> = {
   },
 };
 
-export function ReadAzurePanel({ enabledKinds, account, subscription, resources }: { enabledKinds: Partial<Record<AzureResourceKind, boolean>>; account: AzureUserAccount | null; subscription: string; resources: AzureResourceRow[] }) {
+interface ReadAzurePanelProps {
+  kinds: readonly AzureResourceKind[];
+  enabledKinds: Partial<Record<AzureResourceKind, boolean>>;
+  resources: AzureResourceRow[];
+  account?: AzureUserAccount | null;
+  subscription?: string;
+}
+
+export function ReadAzurePanel({ kinds, enabledKinds, resources, account = null, subscription = "" }: ReadAzurePanelProps) {
   return (
     <>
-      {(Object.keys(KINDS) as AzureResourceKind[]).map((kind) => (
+      {kinds.map((kind) => (
         <KindCard key={kind} kind={kind} enabled={enabledKinds[kind] === true} account={account} subscription={subscription} resources={resources.filter((row) => row.kind === kind)} />
       ))}
     </>

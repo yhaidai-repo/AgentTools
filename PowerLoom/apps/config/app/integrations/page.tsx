@@ -1,24 +1,29 @@
-import { readAdoSettings, readAzureUserAccount, readConfluenceView, readGitHubSettings, readReadAzureSettings, type AdoSettings, type GitHubSettings, type ReadAzureSettings } from "@powerloom/core";
+import { readAdoSettings, readAzureUserAccount, readConfluenceView, readGitHubSettings, readGoogleCalendarSettings, readGoogleDriveSettings, readReadAzureSettings, type AdoSettings, type GitHubSettings } from "@powerloom/core";
 import { AdoIntegrationForm } from "@/app/settings/AdoIntegrationForm";
 import { ConfluenceForm } from "@/app/settings/ConfluenceForm";
 import { GitHubForm } from "@/app/settings/GitHubForm";
+import { GoogleAccountPanel } from "@/app/settings/GoogleAccountPanel";
 import { MailCard } from "@/app/settings/MailCard";
 import { ReadAzurePanel } from "@/app/settings/ReadAzurePanel";
-import { TrustedAddressesCard } from "@/app/settings/TrustedAddressesCard";
 import { NoVault } from "@/components/NoVault";
+import { INTEGRATION_AZURE_KINDS } from "@/lib/azureKindPages";
+import { azureResourceRows } from "@/lib/azureResourceRows";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
-import { loadMail, loadTrusted } from "@/lib/mailSettings";
+import { googleCalendarValues, googleDriveValues } from "@/lib/googleAccountValues";
+import { loadMail } from "@/lib/mailSettings";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
-import type { AzureResourceRow } from "@/models/AzureResourceRow";
 import type { GitHubValues } from "@/models/GitHubValues";
 
 export const dynamic = "force-dynamic";
 
-// Azure DevOps, the Azure kinds agents read (moved here from Data), Confluence, Mail and GitHub, one card each on one page (user decision
-// 2026-11-08: they were two tabs; Confluence became a per-vault integration 2026-11-09); each card has its integration's switch in its
-// head and its Save at its foot.
-export default async function IntegrationsPage() {
+type SearchParams = Promise<{ drive?: string }>;
+
+// Azure DevOps, Azure access and Service Bus, Confluence, Mail, the Google account and GitHub, one card each on one page (user decision
+// 2026-11-08: they were two tabs; Confluence became a per-vault integration 2026-11-09; 2026-11-29: Cosmos DB and Mongo went to
+// Data, the trusted addresses to the Mail sync card on Sync, and the Google account came here); each card has its integration's
+// switch in its head and its Save at its foot. ?drive= carries the line on how the Google sign-in went.
+export default async function IntegrationsPage({ searchParams }: { searchParams: SearchParams }) {
   const db = getDb();
   const current = await currentVault();
 
@@ -30,16 +35,18 @@ export default async function IntegrationsPage() {
   const github = await readGitHubSettings(db, current);
   const confluence = await readConfluenceView(db, current);
   const mail = await loadMail(current);
-  const trusted = await loadTrusted();
   const azure = await readReadAzureSettings(db, current);
+  const drive = await readGoogleDriveSettings(db, current);
+  const calendar = await readGoogleCalendarSettings(db, current);
+  const { drive: driveMessage } = await searchParams;
 
   return (
     <>
       <AdoIntegrationForm key={current} values={integrationValues(ado)} />
-      <ReadAzurePanel key={`azure-${current}`} enabledKinds={azure.enabledKinds} account={await readAzureUserAccount(db, current)} subscription={azure.subscription} resources={azureResourceRows(azure)} />
+      <ReadAzurePanel key={`azure-${current}`} kinds={INTEGRATION_AZURE_KINDS} enabledKinds={azure.enabledKinds} resources={azureResourceRows(azure)} account={await readAzureUserAccount(db, current)} subscription={azure.subscription} />
       <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <MailCard key={`mail-${current}`} values={mail} />
-      <TrustedAddressesCard trusted={trusted} />
+      <GoogleAccountPanel key={`google-${current}`} drive={googleDriveValues(drive)} calendar={googleCalendarValues(drive, calendar)} message={driveMessage ?? null} />
       <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
   );
@@ -52,9 +59,4 @@ function gitHubValues(github: GitHubSettings): GitHubValues {
 
 function integrationValues(ado: AdoSettings | null): AdoIntegrationValues {
   return { enabled: ado?.enabled ?? false, orgUrl: ado?.orgUrl ?? "", project: ado?.project ?? "", team: ado?.team ?? "", user: ado?.user ?? "", hasPat: !!ado?.pat };
-}
-
-// What the page shows per Azure account.
-function azureResourceRows(settings: ReadAzureSettings): AzureResourceRow[] {
-  return settings.resources.map((resource) => ({ name: resource.name, kind: resource.kind, display: resource.display, enabled: resource.enabled }));
 }
