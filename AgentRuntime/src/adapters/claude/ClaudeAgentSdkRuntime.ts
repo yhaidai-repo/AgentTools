@@ -1,15 +1,20 @@
-import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
+import { deleteSession, query, type Options } from "@anthropic-ai/claude-agent-sdk";
 import { EventSequence } from "../../EventSequence";
 import type { AgentEvent } from "../../models/AgentEvent";
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { AgentRuntime } from "../../models/AgentRuntime";
+import type { Conversation } from "../../models/Conversation";
 import type { SubscriptionQuery } from "../../models/SubscriptionQuery";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import { RunAbort } from "../../RunAbort";
 import { ClaudeConversations } from "./ClaudeConversations";
 import { probeWindows, readUsageCall, report } from "./claudeSubscription";
+import { AFTER_COMPACTION_STOP_MESSAGE, canResume, resumeEvents, temporaryConversation, turnsLeft } from "./compactionRecovery";
 import { MessageMapper } from "./MessageMapper";
+import type { ClaudeRun } from "./models/ClaudeRun";
 import type { ClaudeRuntimeOptions } from "./models/ClaudeRuntimeOptions";
+import type { ClaudeSdk } from "./models/ClaudeSdk";
+import type { SdkOptionsHost } from "./models/SdkOptionsHost";
 import { buildSdkOptions } from "./sdkOptions";
 import { ToolReports } from "./ToolReports";
 import { TOOL_SERVER_NAME, sdkToolNamer } from "./toSdkTools";
@@ -23,31 +28,33 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
   readonly conversations: ClaudeConversations | null;
   private lastSeen: SubscriptionReport | null = null;
   private readonly projectDir = process.cwd();
+  private readonly sdk: ClaudeSdk;
 
   constructor(keepConversations = false, private readonly options: ClaudeRuntimeOptions = {}) {
     this.conversations = keepConversations ? new ClaudeConversations(this.projectDir) : null;
+    this.sdk = options.sdk ?? { query, deleteSession };
   }
 
   async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
-    const events = new EventSequence(request.runId);
-    const abort = new RunAbort(request.limits.timeoutMs, request.signal);
-    const mapper = new MessageMapper();
-    const reports = new ToolReports();
+    const run = startRun(request);
+    const kept = this.conversations ? request.conversation : undefined;
+    const temporary = kept ? undefined : temporaryConversation(request);
 
     try {
-      for await (const event of streamEvents(this.buildOptions(request, abort, reports), request, { mapper, reports, events })) {
+      for await (const event of this.queries(run, kept ?? temporary)) {
         this.remember(event);
         yield event;
       }
     } catch (error) {
-      yield events.next({ type: "error", message: error instanceof Error ? error.message : String(error) });
+      yield run.events.next({ type: "error", message: error instanceof Error ? error.message : String(error) });
     } finally {
-      abort.dispose(request.signal);
+      run.abort.dispose(request.signal);
+      await this.removeTranscript(temporary, request.cwd ?? this.projectDir);
     }
 
     // The run ends with the stream, not with a result message; an aborted or crashed run still ends with one result.
-    for (const body of mapper.finish(abort.stopReason)) {
-      yield events.next(body);
+    for (const body of run.mapper.finish(run.abort.stopReason)) {
+      yield run.events.next(body);
     }
   }
 
@@ -76,10 +83,48 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
     }
   }
 
-  private buildOptions(request: AgentRequest, abort: RunAbort, reports: ToolReports): Options {
-    const conversation = this.conversations ? request.conversation : undefined;
+  // A query the CLI stopped for compaction thrashing is resumed once without the early window, where that can help
+  // (canResume); a stop that isn't resumed ends the run as any error result does.
+  private async *queries(run: ClaudeRun, conversation: Conversation | undefined): AsyncIterable<AgentEvent> {
+    try {
+      yield* this.firstQuery(run, conversation);
+    } catch (error) {
+      // The SDK throws after an error result, so this throw is expected of a stop that is resumed.
+      if (!canResume(run, conversation)) {
+        throw error;
+      }
+    }
 
-    return buildSdkOptions(request, abort, { projectDir: this.projectDir, conversation, apiProxied: this.options.apiProxied ?? false, toolReports: reports });
+    if (canResume(run, conversation)) {
+      yield* this.resumedQuery(run, conversation);
+    }
+  }
+
+  private firstQuery(run: ClaudeRun, conversation: Conversation | undefined): AsyncIterable<AgentEvent> {
+    const options = this.buildOptions(run, run.request, { conversation });
+
+    return streamEvents(this.sdk, options, run.request.firstMessage, run);
+  }
+
+  private async *resumedQuery(run: ClaudeRun, conversation: Conversation): AsyncIterable<AgentEvent> {
+    const request = { ...run.request, limits: { ...run.request.limits, maxTurns: turnsLeft(run) } };
+    const options = this.buildOptions(run, request, { conversation, resumesAfterCompactionStop: true });
+
+    yield* resumeEvents(run).map((body) => run.events.next(body));
+    yield* streamEvents(this.sdk, options, AFTER_COMPACTION_STOP_MESSAGE, run);
+  }
+
+  private buildOptions(run: ClaudeRun, request: AgentRequest, host: Pick<SdkOptionsHost, "conversation" | "resumesAfterCompactionStop">): Options {
+    return buildSdkOptions(request, run.abort, { ...host, projectDir: this.projectDir, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports });
+  }
+
+  private async removeTranscript(temporary: Conversation | undefined, dir: string): Promise<void> {
+    if (!temporary) {
+      return;
+    }
+
+    // Logged, not thrown: a transcript that can't be removed must not change how the run ended.
+    await this.sdk.deleteSession(temporary.id, { dir }).catch((error) => console.warn(`The temporary transcript ${temporary.id} of ${dir} was not removed:`, error));
   }
 
   private remember(event: AgentEvent): void {
@@ -89,18 +134,34 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
   }
 }
 
+function startRun(request: AgentRequest): ClaudeRun {
+  return {
+    request,
+    abort: new RunAbort(request.limits.timeoutMs, request.signal),
+    events: new EventSequence(request.runId),
+    mapper: new MessageMapper(),
+    reports: new ToolReports(),
+  };
+}
+
 // The first message waits for the tool server (toolServerGate) and names the tools as the model calls them
 // (sdkToolNamer), so the model's first calls find every tool. The tools' own progress reports go out before each message.
-async function* streamEvents(options: Options, request: AgentRequest, run: { mapper: MessageMapper; reports: ToolReports; events: EventSequence }): AsyncIterable<AgentEvent> {
-  const { mapper, reports, events } = run;
+async function* streamEvents(sdk: ClaudeSdk, options: Options, message: string, run: ClaudeRun): AsyncIterable<AgentEvent> {
+  const { request, mapper, reports, events } = run;
   let serverReady: (status: string) => void = () => undefined;
   const ready = new Promise<string>((resolve) => { serverReady = resolve; });
-  const firstMessage = sdkToolNamer(request.tools)(request.firstMessage);
-  const session = query({ prompt: firstMessageAfter(ready, firstMessage), options });
+  const firstMessage = sdkToolNamer(request.tools)(message);
+  const session = sdk.query({ prompt: firstMessageAfter(ready, firstMessage), options });
 
   void waitForToolServer(session, TOOL_SERVER_NAME).then(serverReady);
 
-  for await (const message of session) {
-    yield* [...mapper.mapToolReports(reports.drain()), ...mapper.map(message)].map((body) => events.next(body));
+  try {
+    for await (const sdkMessage of session) {
+      yield* [...mapper.mapToolReports(reports.drain()), ...mapper.map(sdkMessage)].map((body) => events.next(body));
+    }
+  } finally {
+    // Waits for the CLI to exit (the SDK bounds the wait), also after an abort: a transcript it is still writing would
+    // outlive its removal.
+    await session.return(undefined);
   }
 }

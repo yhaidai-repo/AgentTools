@@ -51,6 +51,24 @@ export class MessageMapper {
     }
   }
 
+  get turnCount(): number {
+    return this.results.turnCount;
+  }
+
+  /** The latest result says the CLI stopped the query for compaction thrashing. */
+  get stoppedByCompaction(): boolean {
+    return this.results.stoppedByCompaction;
+  }
+
+  contextWindowOf(model: string): number | undefined {
+    return this.results.contextWindowOf(model);
+  }
+
+  /** Ends the sub-sessions a stopped query left open: they don't continue in the query that resumes it. */
+  closeOpenSessions(): EventBody[] {
+    return this.sessions.closeOpen();
+  }
+
   /** Our tools' own progress reports (ToolReports), each in the session of the call it reports on. */
   mapToolReports(reports: ToolProgressBody[]): EventBody[] {
     return reports.flatMap((report) => this.sessions.stampCall(report));

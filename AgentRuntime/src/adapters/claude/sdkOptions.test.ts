@@ -157,6 +157,46 @@ describe("buildSdkOptions", () => {
     assert.equal(options.env?.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, "7200000");
   });
 
+  it("compacts the run's context early, in a 300K window", () => {
+    assert.equal(optionsFor().env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, "300000");
+  });
+
+  it("resumes a conversation stopped by compaction in its own id, with no early window even from the request's variables", () => {
+    const abort = new RunAbort(2000);
+    const host = { projectDir: PROJECT_DIR, conversation: { id: "conv-1", continues: "conv-0" }, resumesAfterCompactionStop: true, apiProxied: false };
+
+    const options = buildSdkOptions(request({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" } }), abort, host);
+
+    abort.dispose();
+
+    assert.equal(options.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, undefined);
+    assert.deepEqual([options.persistSession, options.resume, options.sessionId, options.forkSession], [true, "conv-1", undefined, undefined]);
+  });
+
+  it("gives a run with sub-agents the same window, in the one environment its CLI and their sessions share", () => {
+    const agents = { "gsd-executor": { description: "d", prompt: "p" } };
+
+    const options = optionsFor({ capabilities: { subAgents: true }, extensions: { plugins: [], skills: [], agents, settings: {} } });
+
+    assert.equal(options.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, "300000");
+    assert.deepEqual(options.agents, agents);
+  });
+
+  it("keeps the early compaction over a window the request's variables name", () => {
+    const options = optionsFor({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "1000000" } });
+
+    assert.equal(options.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, "300000");
+  });
+
+  it("adds only its own two variables to the CLI's environment, and sets the window nowhere else", () => {
+    const options = optionsFor();
+
+    assert.deepEqual(options.env, { ...childEnv(process.env, "agenttools-runtime/1.0", false), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "2000", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" });
+    assert.equal((options.settings as { autoCompactWindow?: number }).autoCompactWindow, undefined);
+    assert.equal(options.betas, undefined);
+    assert.equal(options.model, "claude-opus-5-5");
+  });
+
   it("denies a permission prompt with its reason and tells the agent to carry on", async () => {
     const options = optionsFor();
 

@@ -67,7 +67,7 @@ export class TurnUsageTracker {
 }
 
 // Per-turn messages name the dated model ("claude-haiku-4-5-20251001"), totals may not ("claude-haiku-4-5").
-function modelKey(model: string): string {
+export function modelKey(model: string): string {
   return model.replace(/-\d{8}$/, "");
 }
 

@@ -62,6 +62,8 @@ export class SubSessions {
     const open = [...this.openSessions];
 
     open.forEach((sessionId) => this.end(sessionId));
+    // A notification that still comes for one of them must not end it a second time.
+    this.sessionOfTask.clear();
 
     return open.map((sessionId) => sessionEnd(sessionId, "unfinished", null, undefined));
   }

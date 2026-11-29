@@ -1,6 +1,5 @@
 import type { CanUseTool, Options, Settings } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentRequest } from "../../models/AgentRequest";
-import type { Conversation } from "../../models/Conversation";
 import type { ShellRoute } from "../../models/ShellRoute";
 import type { ToolPolicy } from "../../models/ToolPolicy";
 import type { RunAbort } from "../../RunAbort";
@@ -23,6 +22,12 @@ const CLIENT_APP = "agenttools-runtime/1.0";
 // an orchestrator that ends its turn to wait for a background sub-agent (GSD's planner) lost every later call that way
 // (pilot run 4364, 2026-10-29). The run's own timeout bounds that wait instead.
 const BACKGROUND_WAIT_VARIABLE = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS";
+
+// Early compaction (user decision 2026-11-29): GSD sub-agents grew to 400-717K tokens in the models' 1M window and re-read
+// all of it on every call. The CLI keeps 33K of the window free (20K for the answer, 13K of margin), so the main agent and
+// every sub-agent compact at about 267K tokens. A model with a smaller window keeps its own.
+const AUTO_COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
+export const AUTO_COMPACT_WINDOW_TOKENS = 300_000;
 
 // Every Claude Code built-in tool and setting source is off unless the request asks for it: the agent sees only the
 // request's tools, so it behaves the same as on any other adapter.
@@ -49,7 +54,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     strictMcpConfig: true,
     ...cliProcessOptions(),
     ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, hostingOf(request)),
-    ...conversationOptions(host.conversation),
+    ...conversationOptions(host),
   };
 }
 
@@ -65,8 +70,17 @@ function runnerSettings(request: AgentRequest): Settings {
   };
 }
 
+// Sub-agents run inside the CLI's process, so what is set here holds for them too.
 function runEnv(request: AgentRequest, host: SdkOptionsHost): Record<string, string | undefined> {
-  return { ...childEnv(process.env, CLIENT_APP, host.apiProxied), ...request.env, [BACKGROUND_WAIT_VARIABLE]: String(request.limits.timeoutMs) };
+  return { ...childEnv(process.env, CLIENT_APP, host.apiProxied), ...request.env, ...runnerVariables(request, host) };
+}
+
+// Set over the request's own variables: no run switches them.
+function runnerVariables(request: AgentRequest, host: SdkOptionsHost): Record<string, string | undefined> {
+  return {
+    [BACKGROUND_WAIT_VARIABLE]: String(request.limits.timeoutMs),
+    [AUTO_COMPACT_WINDOW_VARIABLE]: host.resumesAfterCompactionStop ? undefined : String(AUTO_COMPACT_WINDOW_TOKENS),
+  };
 }
 
 // No one answers a permission prompt in an unattended run. Without this callback the SDK fails the prompt and the agent
@@ -119,10 +133,15 @@ function hostingOf(request: AgentRequest): ShellHosting {
   return { host: request.shellHost ?? null, required: request.capabilities?.shell === true && !request.shellHost };
 }
 
-// A continued conversation is forked into the run's own id, so the earlier run's transcript stays as it was.
-function conversationOptions(conversation: Conversation | undefined): Partial<Options> {
+// A continued conversation is forked into the run's own id, so the earlier run's transcript stays as it was. A run
+// resumed after a compaction stop carries on in its own.
+function conversationOptions({ conversation, resumesAfterCompactionStop }: SdkOptionsHost): Partial<Options> {
   if (!conversation) {
     return { persistSession: false };
+  }
+
+  if (resumesAfterCompactionStop) {
+    return { persistSession: true, resume: conversation.id };
   }
 
   if (!conversation.continues) {
