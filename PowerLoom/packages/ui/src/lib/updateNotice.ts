@@ -32,6 +32,23 @@ export function updateNotice(input: UpdateNoticeInput): UpdateNotice {
   }
 }
 
+// What minimising or closing a notice holds for: its kind and what it is about (the release, the failure's message, when the
+// checks began failing), so a newer release or a new problem shows open again, while one update's stages each stay closed
+// until the next stage.
+export function noticeKey(notice: UpdateNotice): string {
+  switch (notice.kind) {
+    case "available":
+      return `available:${notice.latestCommit ?? ""}`;
+    case "failed":
+    case "updated":
+      return `${notice.kind}:${notice.message ?? ""}`;
+    case "check-failing":
+      return `check-failing:${notice.since}`;
+    default:
+      return notice.kind;
+  }
+}
+
 // The popup asks more often while an update goes on.
 export function isUpdateActive(notice: UpdateNotice): boolean {
   return notice.kind === "requested" || notice.kind === "updating" || notice.kind === "restarting" || notice.kind === "unreachable";
@@ -47,7 +64,7 @@ function idleNotice(status: UpdateStatus, input: UpdateNoticeInput): UpdateNotic
   }
 
   if (status.available && !isPutOff(status, input.laterCommit)) {
-    return { kind: "available", commitsBehind: status.commitsBehind, changes: status.changes };
+    return { kind: "available", latestCommit: status.latestCommit, commitsBehind: status.commitsBehind, changes: status.changes };
   }
 
   return checkFailingNotice(status, input) ?? { kind: "hidden" };

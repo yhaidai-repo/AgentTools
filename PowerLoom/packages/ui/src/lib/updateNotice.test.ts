@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { UpdateStatus } from "@powerloom/core";
 import type { UpdateNoticeInput } from "../models/UpdateNoticeInput";
-import { isUpdateActive, updateNotice } from "./updateNotice";
+import { isUpdateActive, noticeKey, updateNotice } from "./updateNotice";
 
 const LATEST = "2222222222222222222222222222222222222222";
 const NOW = Date.parse("2026-11-28T12:00:00Z");
@@ -33,7 +33,7 @@ function input(overrides: Partial<UpdateNoticeInput> = {}): UpdateNoticeInput {
 
 describe("updateNotice", () => {
   it("offers an update the release branch has", () => {
-    assert.deepEqual(updateNotice(input()), { kind: "available", commitsBehind: 2, changes: [{ commit: "2222222", subject: "Faster backlog" }] });
+    assert.deepEqual(updateNotice(input()), { kind: "available", latestCommit: LATEST, commitsBehind: 2, changes: [{ commit: "2222222", subject: "Faster backlog" }] });
   });
 
   it("stays hidden while up to date, before any status, or after Later for the same release commit", () => {
@@ -84,6 +84,22 @@ describe("updateNotice", () => {
 
   it("shows a failing check on a requested update", () => {
     assert.equal(updateNotice(input({ status: status({ phase: "requested", checkProblem: "offline" }) })).kind, "requested");
+  });
+});
+
+describe("noticeKey", () => {
+  it("tells a newer release, a new failure and a new failing check from the one closed", () => {
+    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, commitsBehind: 1, changes: [] });
+
+    assert.notEqual(release("2222222"), release("3333333"));
+    assert.equal(release("2222222"), noticeKey({ kind: "available", latestCommit: "2222222", commitsBehind: 4, changes: [] }));
+    assert.notEqual(noticeKey({ kind: "failed", message: "build failed" }), noticeKey({ kind: "failed", message: "disk full" }));
+    assert.notEqual(noticeKey({ kind: "check-failing", problem: "offline", since: "2026-11-29T08:00:00Z" }), noticeKey({ kind: "check-failing", problem: "offline", since: "2026-11-29T10:00:00Z" }));
+  });
+
+  it("gives each stage of an update its own key, the same while it lasts", () => {
+    assert.equal(noticeKey({ kind: "updating", runsInProgress: 2 }), noticeKey({ kind: "updating", runsInProgress: 0 }));
+    assert.notEqual(noticeKey({ kind: "updating", runsInProgress: 0 }), noticeKey({ kind: "restarting" }));
   });
 });
 

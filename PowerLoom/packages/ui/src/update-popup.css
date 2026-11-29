@@ -1,71 +1,156 @@
-/* The self-update popup: a small card in the bottom-right corner, above the page and below dialogs. */
+/* The self-update popup: a card in the top-right corner under the floating menu (user, 2026-11-29), above the page and
+   below dialogs. It dresses like PowerLoom's own popups: the menus' opaque glass plane, and the menu bar's edge that glows
+   from cyan to violet. */
 .update-popup {
   position: fixed;
+  top: 84px;
   right: 20px;
-  bottom: 20px;
   z-index: 90;
-  display: grid;
-  gap: 8px;
   width: min(340px, calc(100vw - 40px));
-  padding: 14px 16px;
   color: var(--text);
-  background: var(--surface-solid);
-  border: 1px solid var(--border-hi);
+  background: rgb(14 16 21 / 0.97);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--edge), 0 12px 40px rgb(0 0 0 / 0.45), 0 0 24px color-mix(in srgb, var(--accent) 14%, transparent);
-  animation: update-rise var(--motion-base) var(--motion-out) backwards;
+  box-shadow: var(--edge), 0 16px 48px rgb(0 0 0 / 0.6);
+  animation: update-drop var(--motion-base) var(--motion-out) backwards;
 }
 
-.update-popup p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+.update-popup::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent 10%, color-mix(in srgb, var(--accent) 35%, transparent), color-mix(in srgb, var(--accent-2) 35%, transparent), transparent 90%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.update-popup.tone-accent { --tone: var(--accent); }
+.update-popup.tone-ok { --tone: var(--ok); }
+.update-popup.tone-warn { --tone: var(--warn); }
+.update-popup.tone-error { --tone: var(--error); }
+
+/* The head as a settings card's: the title, then Minimise and Close, small and quiet, at the right end. */
+.update-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 10px 4px 16px;
 }
 
 .update-title {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 14px;
   font-weight: 600;
 }
 
+.update-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--tone);
+  border-radius: 50%;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tone) 60%, transparent);
+}
+
 .update-spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--accent);
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--tone);
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin calc(var(--motion-base) * 1.5) linear infinite;
 }
 
+.update-popup .update-window-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--faint);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.update-popup .update-window-button:hover,
+.update-popup .update-window-button:focus-visible {
+  color: var(--text);
+  background: var(--surface-hi);
+}
+
+.update-body {
+  display: grid;
+  gap: 6px;
+  padding: 0 16px 14px;
+}
+
+.update-popup p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
 .update-changes summary {
+  font-size: 12.5px;
   color: var(--accent);
-  font-size: 0.85rem;
   cursor: pointer;
 }
 
 .update-changes ul {
-  margin: 6px 0 4px;
+  margin: 6px 0 2px;
   padding-left: 18px;
+  font-size: 12.5px;
   color: var(--muted);
-  font-size: 0.85rem;
 }
 
-.update-actions {
+/* The foot as a settings card's: a rule, the request's error on the left, the actions on the right. */
+.update-foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 4px;
+  padding: 10px 12px 12px 16px;
+  border-top: 1px solid var(--border);
 }
 
-.update-popup .update-error {
+.update-popup .update-foot .update-error {
+  margin-right: auto;
   color: var(--error);
 }
 
-@keyframes update-rise {
-  from { opacity: 0; transform: translateY(12px); }
+/* Minimised: a pill in the same corner with the dot or spinner and the title; a click opens the notice again. */
+.update-popup.folded {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgb(14 16 21 / 0.97);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.update-popup.folded:hover {
+  border-color: var(--border-hi);
+}
+
+@keyframes update-drop {
+  from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
