@@ -1,10 +1,10 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
-import { enabledRepos } from "@powerloom/core";
+import { NewPbiForm } from "@powerloom/ui";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { NoVault } from "@/components/NoVault";
-import { getDb } from "@/lib/db";
 import { currentVault } from "@/lib/currentVault";
-import { NewPbiForm } from "./NewPbiForm";
+import { newTaskFormProps } from "../../tasks/new/newTaskFormProps";
+import { createPbiServerAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +17,13 @@ export default async function NewPbiPage() {
     return <NoVault title="New PBI" />;
   }
 
+  const task = await newTaskFormProps(vault);
+
   return (
     <>
       <Breadcrumbs crumbs={[{ label: "Backlog", href: "/pbis" }, { label: "New PBI" }]} />
       <h1>New PBI</h1>
-      <NewPbiForm vault={vault} repos={(await enabledRepos(getDb(), vault)).map((row) => row.name)} accept={ACCEPT_ANY_FILE} />
+      <NewPbiForm action={createPbiServerAction} accept={ACCEPT_ANY_FILE} cancelHref="/pbis" repos={task.repos} note={<>Creates a PowerLoom PBI in <b>{vault}</b> · no Azure DevOps item</>} task={task} />
     </>
   );
 }

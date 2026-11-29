@@ -1,28 +1,22 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, enabledRepos, modelPickerOf } from "@powerloom/core";
-import { NewPbiForm, TaskForm, appHref } from "@powerloom/ui";
+import { NewPbiForm, TaskForm } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NewItemChoice } from "@/components/NewItemChoice";
 import { NewTaskFlowSelect } from "@/components/NewTaskFlowSelect";
 import { NoVault } from "@/components/NoVault";
-import { loadAgentPalette } from "@/lib/agents";
-import { configUrl } from "@/lib/configUrl";
 import { currentVault } from "@/lib/currentVault";
-import { getDb } from "@/lib/db";
-import { listFlows } from "@/lib/flows";
-import { flowAgentOf, flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
-import { createTaskServerAction, createTaskAndRunAction } from "./actions";
+import { newTaskSetup } from "./newTaskSetup";
 import { createPbiServerAction } from "./pbiActions";
 
 export const dynamic = "force-dynamic";
 
 type NewItemParams = { flow?: string; item?: string };
 
-// Flow's New item (plan AB): first a task or a PBI. A PBI is PowerLoom's own work item: title, description, acceptance criteria,
-// a parent of any depth and files. A task is Flow's New task (user decision 2026-11-09): the Flow select opens it for a flow
-// (`?flow=<id>`) or for none. For a flow it is Management's New task page with the type fixed to the flow's first agent's and
-// no schedule; Create makes the task and runs the flow for it. Without a flow every type Management offers is open and Create
-// only makes the task.
+// Flow's New item (plan AB): first a task or a PBI. The PBI form is the one Management's New PBI shows (user decision
+// 2026-11-29), and choosing Task on it opens this page's task form in place. A task is Flow's New task (user decision
+// 2026-11-09): the Flow select opens it for a flow (`?flow=<id>`) or for none. For a flow it is Management's New task page
+// with the type fixed to the flow's first agent's and no schedule; Create makes the task and runs the flow for it. Without
+// a flow every type Management offers is open and Create only makes the task.
 export default async function NewItemPage({ searchParams }: { searchParams: Promise<NewItemParams> }) {
   const vault = await currentVault();
 
@@ -38,48 +32,47 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
     <div className="ui-views">
       <h1>New item</h1>
       <NewItemChoice isPbi={isPbi} flowId={flowId} />
-      {isPbi ? <NewPbi vault={vault} /> : <NewTask vault={vault} flowId={flowId} />}
+      {isPbi ? <NewPbi vault={vault} flowId={flowId} /> : <NewTask vault={vault} flowId={flowId} />}
     </div>
   );
 }
 
-function NewPbi({ vault }: { vault: string }) {
-  return <NewPbiForm action={createPbiServerAction} accept={ACCEPT_ANY_FILE} cancelHref="/tasks" withParent note={<>Creates a PowerLoom PBI in <b>{vault}</b></>} />;
+async function NewPbi({ vault, flowId }: { vault: string; flowId: string }) {
+  const { flows, form } = await setupOfKnownFlow(vault, flowId);
+
+  return (
+    <NewPbiForm
+      action={createPbiServerAction}
+      accept={ACCEPT_ANY_FILE}
+      cancelHref="/tasks"
+      note={<>Creates a PowerLoom PBI in <b>{vault}</b></>}
+      repos={form.repos}
+      settingsHref={form.settingsHref}
+      task={form}
+      taskKey={flowId}
+      taskIntro={<NewTaskFlowSelect flowId={flowId} flows={flows} item="pbi" />}
+    />
+  );
 }
 
 async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
-  const flows = flowsForNewTask(await listFlows(vault));
-  const choice = newTaskChoiceOf(flows, flowId);
-
-  if (choice.kind === "missing") {
-    notFound();
-  }
-
-  const [repos, palette] = await Promise.all([enabledRepos(getDb(), vault), loadAgentPalette()]);
-  const custom = customTaskTypes(palette.agents);
-  const flowType = choice.kind === "flow" ? choice.type : undefined;
-  const flowAgent = flowAgentOf(flows, choice);
-  const models = modelPickerOf(agentModelByType(palette.agents, palette.agentModels, flowAgent));
+  const { flows, form } = await setupOfKnownFlow(vault, flowId);
 
   return (
     <>
-      <NewTaskFlowSelect flowId={flowId} flows={flows.map(({ id, name }) => ({ id, name }))} />
-      <TaskForm
-        key={flowId}
-        action={choice.kind === "flow" ? createTaskAndRunAction.bind(null, choice.flowId) : createTaskServerAction}
-        values={{ ...NEW_TASK_VALUES, type: flowType ?? NEW_TASK_VALUES.type }}
-        types={flowType ? [flowType] : [...USER_TASK_TYPES, ...custom]}
-        fixedType={flowType}
-        customTypes={custom}
-        repos={repos.map((row) => row.name)}
-        settingsHref={appHref("config", configUrl(), "/repos")}
-        accept={ACCEPT_ANY_FILE}
-        cancelHref={choice.kind === "flow" ? `/?flow=${encodeURIComponent(choice.flowId)}` : "/tasks"}
-        showSchedule={false}
-        showApproval={false}
-        models={models}
-        submitLabel={choice.kind === "flow" ? "Create and run" : "Create"}
-      />
+      <NewTaskFlowSelect flowId={flowId} flows={flows} item="task" />
+      <TaskForm key={flowId} {...form} />
     </>
   );
+}
+
+// An address naming a flow the vault does not have (or one without agents) is not found.
+async function setupOfKnownFlow(vault: string, flowId: string) {
+  const setup = await newTaskSetup(vault, flowId);
+
+  if (setup.choice.kind === "missing") {
+    notFound();
+  }
+
+  return setup;
 }

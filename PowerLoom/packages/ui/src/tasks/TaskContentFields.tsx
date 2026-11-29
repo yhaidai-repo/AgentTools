@@ -1,6 +1,8 @@
 import { Field } from "../components/Field";
 import { FileInput } from "../components/FileInput";
 import { RepoChoices } from "../components/RepoChoices";
+import { TASK_TITLE_MAX, longTitleProblem } from "../lib/taskTitle";
+import { textFieldProps } from "../lib/textFieldProps";
 import type { TaskContentFieldsProps } from "../models/TaskContentFieldsProps";
 
 const NO_VALUES = { title: "", description: "", repos: [] };
@@ -10,12 +12,14 @@ const NO_VALUES = { title: "", description: "", repos: [] };
 // the right, with the caller's own panels over and under them. The fields are named inputs, so a form posts them as
 // FormData; `missingTaskFields` tells which are empty. The Run dialog of the Flow app and Management's New task form show
 // the same fields.
-export function TaskContentFields({ values = NO_VALUES, problems = {}, repos, settingsHref, accept, guide, sideTop, sideBottom }: TaskContentFieldsProps) {
+export function TaskContentFields({ values = NO_VALUES, problems = {}, repos, settingsHref, accept, guide, sideTop, sideBottom, text }: TaskContentFieldsProps) {
+  const titleProblem = problems.title ?? longTitleProblem(text?.value.title ?? values.title);
+
   return (
     <>
       <div className="panel new-pbi-main">
-        <Field label="Title" problem={problems.title}><input name="title" className="title-input" defaultValue={values.title} maxLength={120} placeholder="What the agent should do, in one line" aria-invalid={Boolean(problems.title)} /></Field>
-        <Field label="Description" hint="what to do" problem={problems.description}><textarea name="description" defaultValue={values.description} rows={7} aria-invalid={Boolean(problems.description)} /></Field>
+        <Field label="Title" problem={titleProblem}><input name="title" className="title-input" {...textFieldProps("title", values.title, text)} maxLength={TASK_TITLE_MAX} placeholder="What the agent should do, in one line" aria-invalid={Boolean(titleProblem)} /></Field>
+        <Field label="Description" hint="what to do" problem={problems.description}><textarea name="description" {...textFieldProps("description", values.description, text)} rows={7} aria-invalid={Boolean(problems.description)} /></Field>
         {guide}
       </div>
       <div className="new-pbi-aside">
