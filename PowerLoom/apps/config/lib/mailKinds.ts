@@ -11,3 +11,8 @@ export type MailKind = (typeof MAIL_BLOCKS)[number]["kind"];
 export function isOAuthKind(kind: string): boolean {
   return kind !== "imap";
 }
+
+// A Gmail mailbox signs in with the vault's Google account client: it can be added only once that client is set up.
+export function canAddMailbox(kind: string, hasGoogleClient: boolean): boolean {
+  return kind !== "gmail" || hasGoogleClient;
+}

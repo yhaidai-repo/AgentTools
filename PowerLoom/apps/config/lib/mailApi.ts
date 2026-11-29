@@ -7,8 +7,6 @@ import { powerloom, powerloomResult } from "@/lib/powerloom";
 
 export function mailOAuthBody(form: FormData) {
   return {
-    googleClientId: field(form, "googleClientId"),
-    googleClientSecret: field(form, "googleClientSecret") || null,
     microsoftClientId: field(form, "microsoftClientId"),
     microsoftClientSecret: field(form, "microsoftClientSecret") || null,
     microsoftTenant: field(form, "microsoftTenant") || null,
@@ -46,7 +44,7 @@ export function linkJobBody(form: FormData) {
 export async function saveMailOAuth(vault: string, form: FormData, client: PowerLoomClient = powerloom): Promise<ActionResult> {
   const saved = await client.PUT("/api/vaults/{vault}/mail/oauth", { params: { path: { vault } }, body: mailOAuthBody(form) });
 
-  return powerloomResult(saved, "Saved. Gmail and Microsoft 365 mailboxes sign in with these apps.");
+  return powerloomResult(saved, "Saved. Microsoft 365 mailboxes sign in with this app.");
 }
 
 export async function saveMailbox(vault: string, form: FormData, client: PowerLoomClient = powerloom): Promise<ActionResult> {

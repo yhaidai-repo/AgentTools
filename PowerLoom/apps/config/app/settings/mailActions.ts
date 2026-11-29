@@ -7,7 +7,7 @@ import type { ActionResult } from "@powerloom/ui";
 
 // The mail settings' changes (plan AD), each one a call of PowerLoom's mail API (lib/mailApi.ts) for the current vault.
 
-// The OAuth apps of Gmail and Microsoft 365: each install registers its own. An empty secret keeps the saved one.
+// The Microsoft 365 OAuth app: each install registers its own (Gmail uses the Google account's client). An empty secret keeps the saved one.
 export async function saveMailOAuthAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   return changed(await saveMailOAuth(await requireVault(), form));
 }

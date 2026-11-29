@@ -6,7 +6,7 @@ namespace PowerLoom.MailIntegration.Client;
 // A mailbox's access token: the cached one, or a new one traded for its refresh token (token refresh). A provider that rotates the
 // refresh token (Microsoft) has the new one saved, but only if the mailbox still exists with the token that was traded: a rotation never
 // brings back a removed mailbox or overwrites a newer sign-in.
-public sealed class MailTokenSource(OAuthTokens tokens, MailSettingsStore settings, MailTokenCache cache, TimeProvider time)
+public sealed class MailTokenSource(OAuthTokens tokens, MailOAuthApps apps, MailSettingsStore settings, MailTokenCache cache, TimeProvider time)
 {
     public async Task<string> AccessTokenAsync(string vault, string mailboxId, CancellationToken cancellation)
     {
@@ -19,7 +19,8 @@ public sealed class MailTokenSource(OAuthTokens tokens, MailSettingsStore settin
         if (mailbox.RefreshToken.Length == 0)
             throw new MailRequestException(401, $"{mailbox.Name} is not signed in: connect it again.");
 
-        var fresh = await tokens.RefreshAsync(mailbox.Kind, all.OAuth, mailbox.RefreshToken, cancellation);
+        var app = await apps.FindAsync(vault, mailbox.Kind, all.OAuth, cancellation) ?? throw new MailRequestException(401, MailProviders.MissingClientMessage(mailbox.Kind));
+        var fresh = await tokens.RefreshAsync(mailbox.Kind, all.OAuth, app, mailbox.RefreshToken, cancellation);
 
         await KeepRotatedRefreshTokenAsync(vault, mailboxId, mailbox.RefreshToken, fresh, cancellation);
         cache.Set(mailboxId, fresh.AccessToken, time.GetUtcNow().UtcDateTime.AddSeconds(fresh.ExpiresIn));

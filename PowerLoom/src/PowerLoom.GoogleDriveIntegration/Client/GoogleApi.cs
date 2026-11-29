@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using PowerLoom.Features.GoogleAccount.Models;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 using PowerLoom.Infrastructure.Google;
 using PowerLoom.Infrastructure.OAuth;

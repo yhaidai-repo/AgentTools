@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using PowerLoom.Features.GoogleCalendar;
 using PowerLoom.Features.GoogleCalendar.Models;
+using PowerLoom.Features.GoogleAccount.Models;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 using PowerLoom.Infrastructure.Google;
 

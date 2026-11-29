@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Cleanup;
+using PowerLoom.Features.GoogleAccount;
 using PowerLoom.Features.Tasks.CloseItem;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.MailIntegration.Client;
@@ -30,6 +31,7 @@ public static class MailIntegrationSetup
         builder.Services.AddSingleton<MailTokenCache>();
         builder.Services.AddSingleton<IImapSessions, MailKitImapSessions>();
         builder.Services.AddScoped<OAuthTokens>();
+        builder.Services.AddScoped<MailOAuthApps>();
         builder.Services.AddScoped<MailTokenSource>();
         builder.Services.AddScoped<IMailboxReaders, MailboxReaders>();
         builder.Services.AddScoped<MailSettingsStore>();
@@ -37,6 +39,7 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<MailConnection>();
         builder.Services.AddScoped<LinkJobSettings>();
         builder.Services.AddScoped<MailSignIn>();
+        builder.Services.AddScoped<IGoogleClientChangeListener, GmailSignInsReset>();
         builder.Services.AddScoped<MailLedger>();
         builder.Services.AddScoped<MailTriggerFlows>();
         builder.Services.AddOptions<ReportAddressOptions>().BindConfiguration(ReportAddressOptions.Section);

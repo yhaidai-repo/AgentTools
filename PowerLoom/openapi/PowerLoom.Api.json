@@ -8269,6 +8269,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizeMailboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -8337,6 +8347,38 @@
           },
           "404": {
             "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/mail/oauth/complete": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailOAuthCallbackEndpoint"
+        ],
+        "summary": "POST_api_mail_oauth_complete",
+        "description": "POST_api_mail_oauth_complete",
+        "operationId": "POST_api_mail_oauth_complete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteMailSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSignedIn"
+                }
+              }
+            }
           }
         }
       }
@@ -8929,6 +8971,20 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "AuthorizeMailboxRequest": {
+        "required": [
+          "redirectUri"
+        ],
+        "type": "object",
+        "properties": {
+          "redirectUri": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9787,6 +9843,34 @@
           },
           "output": {
             "type": "string"
+          }
+        }
+      },
+      "CompleteMailSignInRequest": {
+        "required": [
+          "state",
+          "code",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11491,20 +11575,12 @@
       },
       "MailOAuthSummary": {
         "required": [
-          "googleClientId",
-          "hasGoogleSecret",
           "microsoftClientId",
           "hasMicrosoftSecret",
           "microsoftTenant"
         ],
         "type": "object",
         "properties": {
-          "googleClientId": {
-            "type": "string"
-          },
-          "hasGoogleSecret": {
-            "type": "boolean"
-          },
           "microsoftClientId": {
             "type": "string"
           },
@@ -11609,11 +11685,23 @@
           }
         }
       },
+      "MailSignedIn": {
+        "required": [
+          "mailbox"
+        ],
+        "type": "object",
+        "properties": {
+          "mailbox": {
+            "type": "string"
+          }
+        }
+      },
       "MailSummary": {
         "required": [
           "oAuth",
           "mailboxes",
-          "redirectUri"
+          "redirectUri",
+          "hasGoogleClient"
         ],
         "type": "object",
         "properties": {
@@ -11628,6 +11716,9 @@
           },
           "redirectUri": {
             "type": "string"
+          },
+          "hasGoogleClient": {
+            "type": "boolean"
           }
         }
       },
@@ -13691,26 +13782,12 @@
       },
       "SaveMailOAuthRequest": {
         "required": [
-          "googleClientId",
-          "googleClientSecret",
           "microsoftClientId",
           "microsoftClientSecret",
           "microsoftTenant"
         ],
         "type": "object",
         "properties": {
-          "googleClientId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "googleClientSecret": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "microsoftClientId": {
             "type": [
               "null",

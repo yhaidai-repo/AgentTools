@@ -2,7 +2,10 @@ using System.Text.Json;
 using Alba;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
+using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
+using PowerLoom.GoogleDriveIntegration.Features.Connection.Models;
+using PowerLoom.GoogleDriveIntegration.Settings;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.MailIntegration.Features.Connection.Models;
 using PowerLoom.MailIntegration.Settings;
@@ -25,6 +28,7 @@ public sealed class MailConnectionTests(PowerLoomHost host) : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _kit.CleanAsync();
+        await SaveGoogleClientAsync("", "");
 
         using var scope = host.Host.Services.CreateScope();
 
@@ -32,22 +36,79 @@ public sealed class MailConnectionTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_oauth_apps_are_saved_per_vault_and_the_summary_shows_the_ids_but_never_the_secrets()
+    public async Task The_microsoft_app_is_saved_per_vault_and_the_summary_shows_the_id_but_never_the_secret()
     {
-        await host.Host.PutJson(new SaveMailOAuthRequest("google-id", "google-secret", "ms-id", "ms-secret", "contoso.test"), $"/api/vaults/{PowerLoomHost.Vault}/mail/oauth").Receive<MailSummary>();
+        await host.Host.PutJson(new SaveMailOAuthRequest("ms-id", "ms-secret", "contoso.test"), $"/api/vaults/{PowerLoomHost.Vault}/mail/oauth").Receive<MailSummary>();
 
         // An empty secret keeps the saved one.
-        var summary = await host.Host.PutJson(new SaveMailOAuthRequest("google-id-2", "", "ms-id", null, null), $"/api/vaults/{PowerLoomHost.Vault}/mail/oauth").Receive<MailSummary>();
-        var raw = JsonSerializer.Serialize(summary);
+        var summary = await host.Host.PutJson(new SaveMailOAuthRequest("ms-id-2", "", null), $"/api/vaults/{PowerLoomHost.Vault}/mail/oauth").Receive<MailSummary>();
 
-        Assert.Equal(new MailOAuthSummary("google-id-2", true, "ms-id", true, "common"), summary!.OAuth);
-        Assert.DoesNotContain("google-secret", raw);
-        Assert.DoesNotContain("ms-secret", raw);
+        Assert.Equal(new MailOAuthSummary("ms-id-2", true, "common"), summary!.OAuth);
+        Assert.DoesNotContain("ms-secret", JsonSerializer.Serialize(summary));
 
         using var scope = host.Host.Services.CreateScope();
         var stored = await scope.ServiceProvider.GetRequiredService<MailSettingsStore>().ReadAsync(PowerLoomHost.Vault, CancellationToken.None);
 
-        Assert.Equal(("google-secret", "ms-secret"), (stored.OAuth.GoogleClientSecret, stored.OAuth.MicrosoftClientSecret));
+        Assert.Equal("ms-secret", stored.OAuth.MicrosoftClientSecret);
+    }
+
+    [Fact]
+    public async Task The_summary_says_whether_the_google_account_has_the_client_gmail_signs_in_with()
+    {
+        await SaveGoogleClientAsync("", "");
+
+        var without = await host.Host.GetAsJson<MailSummary>($"/api/vaults/{PowerLoomHost.Vault}/mail");
+
+        await SaveGoogleClientAsync("google-id", "google-secret");
+
+        var with = await host.Host.GetAsJson<MailSummary>($"/api/vaults/{PowerLoomHost.Vault}/mail");
+
+        Assert.Equal((false, true), (without!.HasGoogleClient, with!.HasGoogleClient));
+        Assert.DoesNotContain("google-secret", JsonSerializer.Serialize(with));
+    }
+
+    [Fact]
+    public async Task A_stored_value_from_before_the_merge_still_reads_and_drops_the_old_google_client_on_the_next_save()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<MailSettingsStore>();
+        var old = """{"oAuth":{"googleClientId":"old-web-client","googleClientSecret":"old-secret","microsoftClientId":"ms-id","microsoftClientSecret":"ms-secret","microsoftTenant":"common"},"mailboxes":[],"pending":[],"linkJob":{}}""";
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"insert into config (key, value, updated_at) values ({"vault:" + PowerLoomHost.Vault + ":mail"}, {old}::jsonb, now()) on conflict (key) do update set value = excluded.value");
+
+        var read = await store.ReadAsync(PowerLoomHost.Vault, CancellationToken.None);
+
+        await store.UpdateAsync(PowerLoomHost.Vault, all => (0, true), CancellationToken.None);
+
+        var raw = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Configs.Where(row => row.Key == "vault:" + PowerLoomHost.Vault + ":mail").Select(row => row.Value).SingleAsync();
+
+        Assert.Equal("ms-id", read.OAuth.MicrosoftClientId);
+        Assert.DoesNotContain("old-web-client", raw);
+        Assert.DoesNotContain("old-secret", raw);
+    }
+
+    [Fact]
+    public async Task Replacing_the_google_client_signs_the_gmail_mailboxes_out_but_saving_the_same_client_does_not()
+    {
+        var url = $"/api/vaults/{PowerLoomHost.Vault}/google-drive";
+
+        await host.Host.PutJson(new SaveGoogleDriveRequest(true, "client-1", "secret-1"), url).Receive<GoogleDriveSummary>();
+
+        var (gmail, _) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+        var (microsoft, _) = await _kit.ConnectAsync(MailboxKinds.Microsoft365);
+
+        await StorePendingSignInAsync(gmail.Id);
+        await host.Host.PutJson(new SaveGoogleDriveRequest(true, "client-1", "secret-2"), url).Receive<GoogleDriveSummary>();
+
+        var sameClient = await StoredMailAsync();
+
+        await host.Host.PutJson(new SaveGoogleDriveRequest(true, "client-2", null), url).Receive<GoogleDriveSummary>();
+
+        var replaced = await StoredMailAsync();
+
+        Assert.Equal(("refresh", 1), (sameClient.Mailboxes.Single(entry => entry.Id == gmail.Id).RefreshToken, sameClient.Pending.Count));
+        Assert.Equal(("", "refresh", 0), (replaced.Mailboxes.Single(entry => entry.Id == gmail.Id).RefreshToken, replaced.Mailboxes.Single(entry => entry.Id == microsoft.Id).RefreshToken, replaced.Pending.Count));
+        Assert.False(replaced.Mailboxes.Single(entry => entry.Id == gmail.Id).IsConnected);
     }
 
     [Fact]
@@ -164,6 +225,32 @@ public sealed class MailConnectionTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains(session.Executed.MessagesOf<SyncMail>(), message => message.Vault == PowerLoomHost.Vault);
         Assert.Equal("mail", session.Executed.Envelopes().Single(envelope => envelope.Message is SyncMail).Destination!.Host);
         Assert.Equal(1, mailbox.Starts + mailbox.Listings);
+    }
+
+    private async Task StorePendingSignInAsync(string mailboxId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<MailSettingsStore>().UpdateAsync(PowerLoomHost.Vault, all =>
+        {
+            all.Pending.Add(new PendingAuthorisation { State = "s.1", MailboxId = mailboxId, Verifier = "v", RedirectUri = "http://127.0.0.1:3130/settings/mail/callback", ExpiresAt = DateTime.UtcNow.AddMinutes(10) });
+
+            return (0, true);
+        }, CancellationToken.None);
+    }
+
+    private async Task<MailSettings> StoredMailAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<MailSettingsStore>().ReadAsync(PowerLoomHost.Vault, CancellationToken.None);
+    }
+
+    private async Task SaveGoogleClientAsync(string id, string secret)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<GoogleDriveSettingsStore>().SaveAsync(PowerLoomHost.Vault, new GoogleDriveSettings { ClientId = id, ClientSecret = secret }, CancellationToken.None);
     }
 
     private async Task<string> RefusedAsync(SaveMailboxRequest request)

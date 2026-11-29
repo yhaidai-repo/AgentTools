@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using PowerLoom.Contracts;
 using PowerLoom.GoogleDriveIntegration.Client;
+using PowerLoom.Features.GoogleAccount;
+using PowerLoom.Features.GoogleAccount.Models;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 using PowerLoom.GoogleDriveIntegration.Features.Connection.Models;
 using PowerLoom.GoogleDriveIntegration.Settings;
@@ -11,7 +13,7 @@ namespace PowerLoom.GoogleDriveIntegration.Features.Connection;
 // Configuration → Data → Google account (user decision 2026-10-25): Drive's switch and OAuth client, the sign-in
 // (traded here, so the secret and the token never reach the browser), and the folders agents may read, each checked
 // against Drive when added.
-public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store, IGoogleApi google)
+public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store, IGoogleApi google, IEnumerable<IGoogleClientChangeListener> clientListeners)
 {
     private const string NoClient = "Enter the Google OAuth client (a Desktop app's client ID and secret) first.";
 
@@ -33,6 +35,9 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
             ForgetSignIn(settings);
 
         await store.SaveAsync(vault, settings, cancellation);
+
+        if (changed)
+            await TellClientChangedAsync(vault, cancellation);
 
         return Outcome<GoogleDriveSettings>.Success(settings);
     }
@@ -136,6 +141,13 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
         {
             return Outcome<DriveItem>.Failure(Problem.Invalid(error.Message));
         }
+    }
+
+    // Gmail mailboxes sign in with this client too: their tokens go with the old one.
+    private async Task TellClientChangedAsync(string vault, CancellationToken cancellation)
+    {
+        foreach (var listener in clientListeners)
+            await listener.ClientChangedAsync(vault, cancellation);
     }
 
     private static void ForgetSignIn(GoogleDriveSettings settings)

@@ -1,3 +1,5 @@
+using PowerLoom.Features.GoogleAccount.Models;
+using PowerLoom.MailIntegration.Client.Models;
 using PowerLoom.MailIntegration.Settings;
 
 namespace PowerLoom.MailIntegration.Client;
@@ -20,9 +22,18 @@ public static class MailProviders
 
     public static string Scope(string kind) => kind == MailboxKinds.Gmail ? $"openid email {GmailReadOnlyScope}" : $"openid email offline_access {GraphReadScope}";
 
-    public static string ClientId(string kind, MailOAuthClients clients) => kind == MailboxKinds.Gmail ? clients.GoogleClientId : clients.MicrosoftClientId;
+    // The client a mailbox of this kind signs in with: Gmail the vault's Google account client, Microsoft 365 the Entra app; null when it isn't set.
+    public static MailOAuthApp? AppOf(string kind, MailOAuthClients clients, GoogleClient? google)
+    {
+        if (kind == MailboxKinds.Gmail)
+            return google is null ? null : new MailOAuthApp(google.Id, google.Secret);
 
-    public static string ClientSecret(string kind, MailOAuthClients clients) => kind == MailboxKinds.Gmail ? clients.GoogleClientSecret : clients.MicrosoftClientSecret;
+        return clients.HasMicrosoft ? new MailOAuthApp(clients.MicrosoftClientId, clients.MicrosoftClientSecret) : null;
+    }
+
+    public static string MissingClientMessage(string kind) => kind == MailboxKinds.Gmail
+        ? "Set up the Google account first: Gmail mailboxes sign in with its OAuth client."
+        : "Enter the Microsoft OAuth app's client ID and secret in Configuration first.";
 
     // Whether the Authentication-Results header whose authserv-id is `authservId` (null: the header has none) was written by the mailbox's
     // own provider: Gmail's `mx.google.com`; Microsoft's own names (a header without an id, which Exchange Online also writes, can't be told from a forged one
@@ -42,8 +53,6 @@ public static class MailProviders
     {
         return id.EndsWith(".outlook.com", StringComparison.OrdinalIgnoreCase) || id.EndsWith(".microsoft.com", StringComparison.OrdinalIgnoreCase) || id.Equals("microsoft.com", StringComparison.OrdinalIgnoreCase);
     }
-
-    public static bool HasClient(string kind, MailOAuthClients clients) => kind == MailboxKinds.Gmail ? clients.HasGoogle : clients.HasMicrosoft;
 
     private static string Tenant(MailOAuthClients clients) => string.IsNullOrWhiteSpace(clients.MicrosoftTenant) ? "common" : Uri.EscapeDataString(clients.MicrosoftTenant.Trim());
 }

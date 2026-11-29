@@ -1,4 +1,5 @@
 using PowerLoom.GoogleDriveIntegration.Client;
+using PowerLoom.Features.GoogleAccount.Models;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 using PowerLoom.Infrastructure.Google;
 

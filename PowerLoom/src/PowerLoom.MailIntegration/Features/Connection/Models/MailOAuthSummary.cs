@@ -1,4 +1,4 @@
 namespace PowerLoom.MailIntegration.Features.Connection.Models;
 
-// What the page may see of the OAuth apps: the ids and the tenant, never the secrets.
-public sealed record MailOAuthSummary(string GoogleClientId, bool HasGoogleSecret, string MicrosoftClientId, bool HasMicrosoftSecret, string MicrosoftTenant);
+// What the page may see of the Microsoft app: the id and the tenant, never the secret. Gmail has no app of its own: it uses the Google account's.
+public sealed record MailOAuthSummary(string MicrosoftClientId, bool HasMicrosoftSecret, string MicrosoftTenant);
