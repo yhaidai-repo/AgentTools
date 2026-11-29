@@ -157,6 +157,18 @@ describe("the parent picker's typed text", () => {
     assert.deepEqual(panel.problem(), []);
   });
 
+  it("posts the id of a #id or a pasted Azure DevOps link that was not picked", async () => {
+    const hashed = await parentPanel();
+    const linked = await parentPanel();
+
+    await opened(hashed, "#102");
+    await opened(linked, "https://dev.azure.com/org/Project/_workitems/edit/102");
+
+    assert.equal(hashed.parent(), "102");
+    assert.equal(linked.parent(), "102");
+    assert.deepEqual(linked.problem(), []);
+  });
+
   it("keeps other text visible, posts no parent and says to pick from the list", async () => {
     const panel = await parentPanel();
 

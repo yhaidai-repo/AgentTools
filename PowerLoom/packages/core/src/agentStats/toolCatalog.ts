@@ -6,6 +6,7 @@ import type { OfferedTool } from "../models/OfferedTool";
 import type { ToolCatalogRow } from "../models/ToolCatalogRow";
 import type { ToolOffer } from "../models/ToolOffer";
 import type { VaultActionListing } from "../models/VaultActionListing";
+import { BUILT_IN_CATALOG_TOOLS } from "./builtInTools";
 import { customActionRows } from "./customActionRows";
 import { CATALOG_TOOLS } from "./toolCatalog.generated";
 import { CHAT_HOLDER, holdersOf } from "./toolGrants";
@@ -20,12 +21,12 @@ export { CHAT_HOLDER };
 
 const NO_CALLS: ToolCallOutcomes = { calls: 0, ok: 0, refused: 0, denied: 0, failed: 0, callers: [] };
 
-/** Every tool PowerLoom has (`definitions`, generated from the tool definitions), whether or not it was ever offered or
+/** Every tool PowerLoom has (`definitions`: generated from the tool definitions, and the coding CLIs' built-ins), whether or not it was ever offered or
  *  called: the agents whose Config grants it, its parameters and its calls in the period. The vault's own actions come
  *  from the manifests a host loaded (`listing`), held by the agents granted them. Then the tools only offered (the Azure
  *  server's) and any other tool called in the period, which takes its description and parameters from `known`
  *  (readKnownTools). Ordered by what gives it, then by name. */
-export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known: OfferedTool[] = [], agents: AgentDefinition[] = [], definitions: readonly CatalogTool[] = CATALOG_TOOLS, listing: VaultActionListing | null = null): ToolCatalogRow[] {
+export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known: OfferedTool[] = [], agents: AgentDefinition[] = [], definitions: readonly CatalogTool[] = [...CATALOG_TOOLS, ...BUILT_IN_CATALOG_TOOLS], listing: VaultActionListing | null = null): ToolCatalogRow[] {
   const sorted = byOfferedAt(offers);
   const newestOffered = new Map(sorted.flatMap((offer) => offer.tools).map((tool) => [tool.name, tool]));
   const rows = new Map(definitions.map((tool) => [tool.name, definedRow(tool, agents)]));

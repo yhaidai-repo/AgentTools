@@ -2,7 +2,7 @@ import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { customCronNote, scheduleProblem, scheduleSummary } from "@powerloom/core/src/schedulePreset";
+import { customCronNote, scheduleProblem, scheduleSummary, zoneSuffix } from "@powerloom/core/src/schedulePreset";
 
 export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, schedule: null };
 
@@ -61,11 +61,6 @@ export function triggerCronNote(settings: FlowSettings): string | null {
 /** What keeps a Schedule flow from being saved: its cron is not one the server takes; null for any other flow or a good schedule. */
 export function scheduleProblemOf(settings: FlowSettings): string | null {
   return settings.trigger === SCHEDULE_TRIGGER && settings.schedule !== null ? scheduleProblem(settings.schedule.cron) : null;
-}
-
-// The zone is named only when this browser is elsewhere (or not known yet): "09:00" then isn't the reader's own 09:00.
-function zoneSuffix(timeZone: string, browserZone: string | null): string {
-  return browserZone === null || browserZone === timeZone ? "" : ` (${timeZone})`;
 }
 
 function mailFilterWanted(filter: MailTriggerFilter | null): string {

@@ -11,12 +11,12 @@ Object.assign(globalThis, { React });
 const render = (over: Partial<TaskSchedulePanelProps>) => renderToStaticMarkup(createElement(TaskSchedulePanel, { cron: "", onCron: () => undefined, timeZone: "", isEditing: false, enabled: true, ...over }));
 
 describe("the task form's Schedule", () => {
-  it("reads a saved schedule in the zone it was saved with: posted, selected and said in words, never as UTC", () => {
+  it("reads a saved schedule in the zone it was saved with: posted and selected, never as UTC, and put in words naming no zone while the browser is not known to be elsewhere", () => {
     const html = render({ cron: "0 9 * * *", timeZone: "Europe/Kyiv", isEditing: true });
 
     assert.match(html, /<input type="hidden" name="timeZone" value="Europe\/Kyiv"\/>/);
     assert.match(html, /<option value="Europe\/Kyiv" selected="">/);
-    assert.match(html, /<span class="cron-words">Every day at 09:00 \(Europe\/Kyiv\)<\/span>/);
+    assert.match(html, /<span class="cron-words">Every day at 09:00<\/span>/);
     assert.doesNotMatch(html, /\(UTC\)/);
   });
 
@@ -24,7 +24,7 @@ describe("the task form's Schedule", () => {
     const html = render({ cron: "0 7 * * 1", timeZone: "UTC", isEditing: true });
 
     assert.match(html, /name="timeZone" value="UTC"/);
-    assert.match(html, /Every Monday at 07:00 \(UTC\)/);
+    assert.match(html, /<span class="cron-words">Every Monday at 07:00<\/span>/);
   });
 
   it("posts no zone for one task now", () => {

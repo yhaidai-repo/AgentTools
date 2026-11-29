@@ -89,6 +89,27 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_flow_saved_before_the_limit_can_be_saved_as_it_is_or_taken_off_the_schedule_but_not_changed_or_put_back_on_it()
+    {
+        var frequent = new FlowSchedule("*/5 * * * *", "UTC");
+        var created = await SaveAsync(null, "Flow schedule before the limit", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *", "UTC"));
+
+        await WithDbAsync(db => db.Database.ExecuteSqlAsync($"UPDATE flow SET schedule = {FlowScheduleJson.Stamped(frequent, null, DateTime.UtcNow)}::jsonb WHERE id = {created.Id}"));
+
+        var asItIs = await SaveAsync(created.Id, "Flow schedule before the limit", FlowTriggers.Schedule, frequent);
+        var changed = await RefusedAsync(created.Id, "Flow schedule before the limit", new FlowSchedule("*/10 * * * *", "UTC"));
+        var otherZone = await RefusedAsync(created.Id, "Flow schedule before the limit", new FlowSchedule("*/5 * * * *", Tokyo));
+        var off = await SaveAsync(created.Id, "Flow schedule before the limit", FlowTriggers.PrAssigned, null);
+        var putBack = await RefusedAsync(created.Id, "Flow schedule before the limit", frequent);
+
+        Assert.Equal(frequent, asItIs.Schedule);
+        Assert.Contains("runs more often than every 15 minutes", changed);
+        Assert.Contains("runs more often than every 15 minutes", otherZone);
+        Assert.Equal(FlowTriggers.PrAssigned, off.Trigger);
+        Assert.Contains("runs more often than every 15 minutes", putBack);
+    }
+
+    [Fact]
     public async Task A_schedule_firing_more_than_once_a_day_puts_the_local_time_in_the_task_title_and_a_daily_one_only_the_date()
     {
         var hourly = await ScheduledAsync("Flow schedule six-hourly", "0 */6 * * *", Tokyo, Nov1);
@@ -335,11 +356,13 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
         return saved!;
     }
 
-    private async Task<string> RefusedAsync(string name, FlowSchedule? schedule)
+    private Task<string> RefusedAsync(string name, FlowSchedule? schedule) => RefusedAsync(null, name, schedule);
+
+    private async Task<string> RefusedAsync(string? id, string name, FlowSchedule? schedule)
     {
         var result = await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(Input(null, name, FlowTriggers.Schedule, schedule)).ToUrl("/api/flows");
+            scenario.Put.Json(Input(id, name, FlowTriggers.Schedule, schedule)).ToUrl("/api/flows");
             scenario.StatusCodeShouldBe(400);
         });
         using var problem = JsonDocument.Parse(await result.ReadAsTextAsync());

@@ -106,21 +106,39 @@ public sealed class TaskScheduleZoneTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_schedule_saved_before_the_limit_keeps_ticking_and_only_a_save_of_it_is_refused()
+    public async Task A_schedule_saved_before_the_limit_keeps_ticking_and_can_be_switched_off_or_saved_as_it_is()
     {
         var id = await SeedSavedBeforeZonesAsync("frequent", "*/5 * * * *");
         var tenPastFive = new DateTimeOffset(2026, 11, 2, 10, 5, 0, TimeSpan.Zero);
         var entry = (await CronEntriesAsync()).Single(row => row.Key == $"task-schedule:{id}");
 
-        var refused = await RefusedAsync(Input("frequent", "*/5 * * * *", null, id));
+        var asItIs = await SaveAsync(Input("frequent", "*/5 * * * *", null, id));
+        var inUtc = await SaveAsync(Input("frequent", "*/5 * * * *", "UTC", id));
+        var off = await SaveAsync(Input("frequent", "*/5 * * * *", null, id, enabled: false));
 
         Assert.True(CronDue.IsDue(entry.Cron, tenPastFive, entry.TimeZone));
-        Assert.Contains("runs more often than every 15 minutes", refused);
+        Assert.Equal(("*/5 * * * *", "*/5 * * * *", "*/5 * * * *"), (asItIs.Cron, inUtc.Cron, off.Cron));
+        Assert.False((await LoadAsync(id)).Enabled);
     }
 
-    private static ScheduleInput Input(string name, string cron, string? timeZone, int? id = null)
+    [Fact]
+    public async Task A_schedule_saved_before_the_limit_is_refused_when_its_cron_or_zone_changes_or_it_is_switched_back_on()
     {
-        return new ScheduleInput(id, $"{Prefix}{name}", PowerLoomHost.Vault, cron, true, "research", "Check the retries", null, [RepoName], timeZone);
+        var on = await SeedSavedBeforeZonesAsync("frequent-on", "*/5 * * * *");
+        var off = await SeedSavedBeforeZonesAsync("frequent-off", "*/5 * * * *", enabled: false);
+
+        var faster = await RefusedAsync(Input("frequent-on", "*/10 * * * *", null, on));
+        var elsewhere = await RefusedAsync(Input("frequent-on", "*/5 * * * *", Kyiv, on));
+        var switchedOn = await RefusedAsync(Input("frequent-off", "*/5 * * * *", null, off));
+        var slowerSwitchedOn = await SaveAsync(Input("frequent-off", "*/15 * * * *", null, off));
+
+        Assert.All(new[] { faster, elsewhere, switchedOn }, refused => Assert.Contains("runs more often than every 15 minutes", refused));
+        Assert.Equal("*/15 * * * *", slowerSwitchedOn.Cron);
+    }
+
+    private static ScheduleInput Input(string name, string cron, string? timeZone, int? id = null, bool enabled = true)
+    {
+        return new ScheduleInput(id, $"{Prefix}{name}", PowerLoomHost.Vault, cron, enabled, "research", "Check the retries", null, [RepoName], timeZone);
     }
 
     private async Task<SavedSchedule> SaveAsync(ScheduleInput input)
@@ -141,11 +159,11 @@ public sealed class TaskScheduleZoneTests(PowerLoomHost host) : IAsyncLifetime
         return await refused.ReadAsTextAsync();
     }
 
-    private async Task<int> SeedSavedBeforeZonesAsync(string name, string cron)
+    private async Task<int> SeedSavedBeforeZonesAsync(string name, string cron, bool enabled = true)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var row = db.TaskSchedules.Add(new TaskSchedule { Name = $"{Prefix}{name}", AgentId = "*", TaskType = "research", Vault = PowerLoomHost.Vault, Cron = cron, Enabled = true, Params = """{"description": "Check the retries"}""" }).Entity;
+        var row = db.TaskSchedules.Add(new TaskSchedule { Name = $"{Prefix}{name}", AgentId = "*", TaskType = "research", Vault = PowerLoomHost.Vault, Cron = cron, Enabled = enabled, Params = """{"description": "Check the retries"}""" }).Entity;
 
         await db.SaveChangesAsync();
 

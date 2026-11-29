@@ -14,8 +14,8 @@ function source(path: string, ports: Record<string, unknown>) {
   return loadModule(new URL(path, import.meta.url), ports);
 }
 
-function newPbiPage(react: unknown): () => ReactNode {
-  const page = source("../app/pbis/new/page.tsx", {
+function newPbiPage(react: unknown, pagePath = "../app/pbis/new/page.tsx"): () => ReactNode {
+  const page = source(pagePath, {
     "@powerloom/core": { ...core, enabledRepos: async () => [{ name: "repo-one" }] }, "@powerloom/ui": newPbiUiPort(react),
     "@/components/Breadcrumbs": { Breadcrumbs: nothing }, "@/components/NoVault": { NoVault: nothing },
     "@/lib/currentVault": { currentVault: async () => "synthetic" }, "@/lib/db": { getDb: () => ({}) },
@@ -52,6 +52,16 @@ describe("Management's New PBI", () => {
     nodes = await screen.render(element());
 
     assert.equal(textOf(find(nodes, "span", (node) => node.props.className === "form-footer-note")), "Creates a PowerLoom PBI in synthetic · no Azure DevOps item");
+  });
+
+  it("is opened on Task, crumbed from the Tasks page, by the Tasks page's New item", async () => {
+    const screen = componentScreen();
+    const nodes = await screen.render(newPbiPage(screen.reactPort, "../app/tasks/new/page.tsx")());
+
+    assert.equal(textOf(find(nodes, "h1", () => true)), "New item");
+    assert.equal(textOf(find(nodes, "nav", (node) => node.props["aria-label"] === "Breadcrumb")), "Tasks/New item");
+    assert.ok(fieldNames(nodes).includes("cron"));
+    assert.equal(fieldNames(nodes).includes("parentId"), false);
   });
 
   it("shows Approval and the Schedule presets on Task, and the PBI picker, with no Flow select", async () => {

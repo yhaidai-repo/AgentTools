@@ -61,7 +61,7 @@ export default async function PbisPage({ searchParams }: { searchParams: SearchP
       <div className="page-head">
         <h1>Backlog</h1>
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
-        <Link className="button page-action" href="/pbis/new">New PBI</Link>
+        <Link className="button page-action" href="/pbis/new">New item</Link>
       </div>
       <RememberFilters vault={vault} />
       <div className="backlog-bar">

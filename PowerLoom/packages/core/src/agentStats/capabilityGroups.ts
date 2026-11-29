@@ -22,7 +22,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "tasks", name: "Tasks and flows", purpose: "Create, hand off and follow tasks and flows." },
   { key: "diagnostics", name: "Diagnostics", purpose: "Read PowerLoom's own logs, traces and performance, and report its failures." },
   { key: "admin", name: "PowerLoom administration", purpose: "Manage agents, skills, settings, dead letters and usage, and chat sessions." },
-  { key: "builtin", name: "Built-in (Claude, Codex)", purpose: "The coding CLIs' own tools (shell, files, web, planning); every agent run has them." },
+  { key: "builtin", name: "Built-in (Claude, Codex)", purpose: "The coding CLIs' own tools (shell, files, web, sub-agents), held by the agents whose capabilities grant them." },
   { key: "custom", name: "Custom actions", purpose: "The vaults' own actions, offered where an agent's Config grants them." },
   { key: "actions", name: "Actions", purpose: "Tools that belong to one agent's work; always on for that agent" },
   { key: "other", name: "Other", purpose: "Tools that fit no group." },
@@ -48,7 +48,7 @@ const SOURCE_RULES: [RegExp, CapabilityKey][] = [
 // Tools whose service differs from the grant that gives them go by name, whatever their source: the Read Azure source
 // gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names. A user
 // action's tool carries its prefix, so it keeps its group when it is only seen in calls.
-const BUILT_IN_TOOLS = ["Bash", "BashOutput", "KillShell", "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Task", "Agent", "ExitPlanMode", "Skill", "ToolSearch", "SlashCommand", "shell", "local_shell", "update_plan"];
+const BUILT_IN_TOOLS = ["Bash", "BashOutput", "KillShell", "Read", "Write", "Edit", "Glob", "Grep", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Agent", "ExitPlanMode", "Skill", "ToolSearch", "SlashCommand", "shell", "local_shell", "web_search", "update_plan"];
 
 const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("builtin", ...BUILT_IN_TOOLS), ...words("devhub", "list_secret_names")];
 

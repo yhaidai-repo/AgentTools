@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
-import { NEW_TASK_VALUES, enabledRepos, pcCheckoutChoices } from "@powerloom/core";
+import { NEW_TASK_VALUES, enabledRepos, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
 import type { TaskFormProps } from "@powerloom/ui";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { getDb } from "@/lib/db";
@@ -18,7 +18,7 @@ export async function newTaskFormProps(vault: string): Promise<TaskFormProps> {
     types: await userTaskTypes(),
     customTypes: await loadCustomTaskTypes(),
     repos: rows.map((row) => row.name),
-    pcCheckouts: pcCheckoutChoices(rows, process.env.REPOS_ROOT),
+    pcCheckouts: await pcCheckoutChoicesWithWorktrees(rows, process.env.REPOS_ROOT, process.env.REPOS_MOUNT),
     accept: ACCEPT_ANY_FILE,
     cancelHref: "/tasks",
     searchPbi: searchParentPbisAction,

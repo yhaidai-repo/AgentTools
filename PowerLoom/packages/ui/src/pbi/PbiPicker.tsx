@@ -1,19 +1,19 @@
 import type { PbiChoice } from "@powerloom/core/src/models/PbiChoice";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { parsePbiReference } from "@powerloom/core/src/pbiAdmin";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Field } from "../components/Field";
 import { stepActiveChoice } from "../lib/stepActiveChoice";
 import type { PbiPickerProps } from "../models/PbiPickerProps";
 
 const SEARCH_DELAY_MS = 200;
-const WHOLE_NUMBER = /^\d+$/;
 
 // A PBI of the vault, picked rather than typed: type a title fragment or an id, pick one from the list (arrows and Enter pick,
-// Esc closes); the chosen one shows as id and title, with × to clear it. The form posts its id under `name`; a whole number typed
-// and not picked posts as the id too (the server checks it); any other typed text posts nothing, says to pick from the list, and
-// Enter does not submit the form while it stands.
-export function PbiPicker({ search, name, label, hint, initial = "", onChange }: PbiPickerProps) {
-  const [chosen, setChosen] = useState<PbiChoice | null>(initialChoice(initial));
-  const [text, setText] = useState(WHOLE_NUMBER.test(initial.trim()) ? "" : initial);
+// Esc closes); the chosen one shows as id and title, with × to clear it. The form posts its id under `name`; an id typed (123 or #123)
+// or an Azure DevOps link pasted (…/_workitems/edit/123) and not picked posts as the id too (the server checks it); any other typed
+// text posts nothing, says to pick from the list, and Enter does not submit the form while it stands.
+export function PbiPicker({ search, name, label, hint, initial = "", initialTitle = "", onChange }: PbiPickerProps) {
+  const [chosen, setChosen] = useState<PbiChoice | null>(initialChoice(initial, initialTitle));
+  const [text, setText] = useState(typedIdOf(initial) === "" ? initial : "");
   const [choices, setChoices] = useState<PbiChoice[]>([]);
   const [active, setActive] = useState(-1);
   const [isOpen, setIsOpen] = useState(false);
@@ -126,12 +126,14 @@ export function PbiPicker({ search, name, label, hint, initial = "", onChange }:
   );
 }
 
-function initialChoice(initial: string): PbiChoice | null {
-  return WHOLE_NUMBER.test(initial.trim()) ? { id: Number(initial.trim()), title: "" } : null;
+function initialChoice(initial: string, title: string): PbiChoice | null {
+  const id = parsePbiReference(initial);
+
+  return id === null ? null : { id, title };
 }
 
 function typedIdOf(text: string): string {
-  return WHOLE_NUMBER.test(text.trim()) ? text.trim() : "";
+  return String(parsePbiReference(text) ?? "");
 }
 
 function optionId(name: string, choice: PbiChoice): string {
@@ -150,12 +152,18 @@ function ChosenPbi({ label, choice, onClear }: { label: string; choice: PbiChoic
   );
 }
 
+// A mouse press would blur the input and close the list before the pick; it is kept off the input.
+function keepFocusAndPick(event: MouseEvent, choice: PbiChoice, onPick: (choice: PbiChoice) => void): void {
+  event.preventDefault();
+  onPick(choice);
+}
+
 function Choices({ listId, name, choices, active, hasFailed, onPick }: { listId: string; name: string; choices: PbiChoice[]; active: number; hasFailed: boolean; onPick: (choice: PbiChoice) => void }) {
   return (
     <span id={listId} role="listbox" className="dropdown-menu align-left parent-choices">
       {choices.length === 0 && <span className="menu-item" role="status">{hasFailed ? "Search failed" : "No PBI matches"}</span>}
       {choices.map((choice, index) => (
-        <span key={choice.id} id={optionId(name, choice)} role="option" aria-selected={index === active} className={`menu-item${index === active ? " current" : ""}`} onMouseDown={(event) => { event.preventDefault(); onPick(choice); }}>
+        <span key={choice.id} id={optionId(name, choice)} role="option" aria-selected={index === active} className={`menu-item${index === active ? " current" : ""}`} onMouseDown={(event) => keepFocusAndPick(event, choice, onPick)}>
           <span className="menu-text">{choice.title}<small>#{choice.id}</small></span>
         </span>
       ))}

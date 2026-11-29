@@ -9,6 +9,8 @@ export interface TaskFormValues {
   title: string;
   description: string;
   pbi: string;
+  /** The title of that PBI, for a saved schedule: the form shows it beside the id. */
+  pbiTitle?: string;
   repos: string[];
   scheduleId: number | null;
   cron: string;

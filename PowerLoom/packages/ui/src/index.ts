@@ -41,6 +41,7 @@ export { LocalText } from "./components/LocalText";
 export { LocalNote } from "./components/LocalNote";
 export { CronText } from "./components/CronText";
 export { CronPresetFields } from "./schedule/CronPresetFields";
+export { ScheduleWords } from "./schedule/ScheduleWords";
 export { useBrowserTimeZone } from "./schedule/useBrowserTimeZone";
 export { DailyUtcClock } from "./components/DailyUtcClock";
 export { useExactTime } from "./components/useExactTime";

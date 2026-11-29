@@ -1,4 +1,4 @@
-import { enabledRepos, readTaskSchedule } from "@powerloom/core";
+import { enabledRepos, pbiTitleOf, readTaskSchedule, type TaskSchedule } from "@powerloom/core";
 import { loadCustomTaskTypes, scheduleTaskTypes } from "@/lib/taskTypes";
 import { notFound } from "next/navigation";
 import { TaskForm } from "@powerloom/ui";
@@ -24,7 +24,14 @@ export default async function EditSchedulePage({ params }: { params: Promise<{ i
     <>
       <Breadcrumbs crumbs={[{ label: "Tasks", href: "/tasks" }, { label: schedule.name }]} />
       <h1>Scheduled task: {schedule.name}</h1>
-      <TaskForm action={saveTaskAction} values={taskScheduleValues(schedule)} types={await scheduleTaskTypes(schedule.taskType)} customTypes={await loadCustomTaskTypes()} repos={repos} cancelHref="/tasks" searchPbi={searchParentPbisAction} />
+      <TaskForm action={saveTaskAction} values={taskScheduleValues(schedule, await savedPbiTitle(schedule))} types={await scheduleTaskTypes(schedule.taskType)} customTypes={await loadCustomTaskTypes()} repos={repos} cancelHref="/tasks" searchPbi={searchParentPbisAction} />
     </>
   );
+}
+
+// The title of the PBI the schedule works on, shown with its id; empty for a schedule without one.
+async function savedPbiTitle(schedule: TaskSchedule): Promise<string> {
+  const pbiId = (schedule.params as { pbiId?: number | null }).pbiId;
+
+  return pbiId ? pbiTitleOf(getDb(), schedule.vault, pbiId) : "";
 }

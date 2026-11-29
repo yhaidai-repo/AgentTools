@@ -35,7 +35,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Search
       <div className="page-head">
         <h1>Tasks</h1>
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
-        <Link className="button page-action" href="/tasks/new">New task</Link>
+        <Link className="button page-action" href="/tasks/new">New item</Link>
       </div>
       <RememberFilters vault={vault} />
       <TaskListView rows={rows} filter={filter} hrefs={taskHrefs} periods={rangeOptions()} SelectionForm={TaskSelectionForm} />

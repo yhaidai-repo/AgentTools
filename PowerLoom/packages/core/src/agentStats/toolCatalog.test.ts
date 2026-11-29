@@ -4,6 +4,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { CatalogTool } from "../models/CatalogTool";
 import type { ToolCallCount } from "../models/ToolCallCount";
 import { declarationOf } from "../userActions/declarationOf";
+import { BUILT_IN_CATALOG_TOOLS } from "./builtInTools";
 import { CATALOG_TOOLS } from "./toolCatalog.generated";
 import { EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
 
@@ -37,10 +38,10 @@ describe("toolCatalog", () => {
     assert.deepEqual(rows.map((row) => [row.name, row.calls]), [["write_result", 0], ["sql_execute", 0], ["ref_read", 0], ["task_create", 0], ["mongo_seed", 0], ["sql_query", 0]]);
   });
 
-  it("lists the generated catalog when no definitions are given, each tool once, held by nobody while no agent is listed", () => {
+  it("lists the generated catalog and the coding CLIs' built-ins when no definitions are given, each tool once, held by nobody while no agent is listed", () => {
     const rows = toolCatalog([], [], []);
 
-    assert.equal(rows.length, CATALOG_TOOLS.length);
+    assert.equal(rows.length, CATALOG_TOOLS.length + BUILT_IN_CATALOG_TOOLS.length);
     assert.equal(new Set(rows.map((row) => row.name)).size, rows.length);
     assert.ok(rows.length > 250, `only ${rows.length} tools`);
     assert.ok(rows.every((row) => row.holders.length === 0));
@@ -149,5 +150,28 @@ describe("toolCatalog", () => {
     assert.equal(rows.find((row) => row.name === "skill_hand_on")?.parameters, null);
     assert.deepEqual(rows.find((row) => row.name === "skill_open_page")?.annotations, { readOnly: false });
     assert.equal(rows.find((row) => row.name === "skill_hand_on")?.annotations, null);
+  });
+
+  describe("the built-in tools", () => {
+    const coder = agent("coder", {}, { capabilities: { webAccess: true, readCode: true, editCode: true, shell: true, subAgents: false, integrations: {} } } as Partial<AgentDefinition>);
+    const reader = agent("reader", {}, { capabilities: { webAccess: false, readCode: true, integrations: {} } } as Partial<AgentDefinition>);
+    const quarantined = agent("inspector", { onlyGranted: true }, { capabilities: { webAccess: false, integrations: { onlyGranted: true } } });
+    const holders = (name: string) => toolCatalog([], [], [], [coder, reader, quarantined]).find((row) => row.name === name)?.holders;
+
+    it("are listed without a call, each held by the agents whose capabilities grant it and by no quarantined agent without them", () => {
+      assert.deepEqual(holders("Read"), ["coder", "reader"]);
+      assert.deepEqual(holders("Bash"), ["coder"]);
+      assert.deepEqual(holders("WebSearch"), ["coder"]);
+      assert.deepEqual(holders("web_search"), ["coder"]);
+      assert.deepEqual(holders("Agent"), []);
+    });
+
+    it("take their calls onto the same row, and leave out the tools the SDK retired", () => {
+      const rows = toolCatalog([], [count("Bash", 2, 0, ["coder"]), count("MultiEdit", 1, 0, ["coder"])], [], [coder]);
+
+      assert.equal(rows.find((row) => row.name === "Bash")?.calls, 2);
+      assert.equal(rows.find((row) => row.name === "Bash")?.source, "Built-in (Claude, Codex)");
+      assert.equal(BUILT_IN_CATALOG_TOOLS.some((tool) => tool.name === "MultiEdit" || tool.name === "Task"), false);
+    });
   });
 });

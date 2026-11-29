@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cronOf, customCronNote, defaultSchedule, formOf, isFiveFields, scheduleProblem, scheduleSummary, type ScheduleForm } from "./schedulePreset";
+import { cronOf, customCronNote, defaultSchedule, formOf, isFiveFields, scheduleProblem, scheduleSummary, zoneSuffix, type ScheduleForm } from "./schedulePreset";
 
 const form = (changes: Partial<ScheduleForm>): ScheduleForm => ({ repeat: "daily", time: "09:00", day: 1, hours: 6, cron: "", ...changes });
 
@@ -98,3 +98,11 @@ function pick(value: ScheduleForm): unknown[] {
       return [value.repeat, value.time];
   }
 }
+
+describe("zoneSuffix", () => {
+  it("names a schedule's zone only when this browser is elsewhere", () => {
+    assert.equal(zoneSuffix("Europe/Kyiv", "Asia/Tokyo"), " (Europe/Kyiv)");
+    assert.equal(zoneSuffix("Europe/Kyiv", "Europe/Kyiv"), "");
+    assert.equal(zoneSuffix("Europe/Kyiv", null), "");
+  });
+});

@@ -85,7 +85,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
                 <div className="pill-switch">
                   {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{actionLabel(name)}</button>)}
                 </div>
-                {pbiHint && <PbiPicker search={searchPbi} name="pbi" label="PBI" hint={pbiHint} initial={values.pbi} onChange={setPbi} />}
+                {pbiHint && <PbiPicker search={searchPbi} name="pbi" label="PBI" hint={pbiHint} initial={values.pbi} initialTitle={values.pbiTitle} onChange={setPbi} />}
                 {namesPcCheckout && <PcCheckoutField choices={pcCheckouts} value={shown.pcCheckout ?? ""} />}
               </div>
             </>

@@ -103,6 +103,11 @@ export function isFiveFields(cron: string): boolean {
   return cron.trim().split(/\s+/).length === FIELD_COUNT;
 }
 
+/** The zone a schedule's summary names: only when this browser is elsewhere (or not known yet), as "09:00" then isn't the reader's own 09:00. */
+export function zoneSuffix(timeZone: string, browserZone: string | null): string {
+  return browserZone === null || browserZone === timeZone ? "" : ` (${timeZone})`;
+}
+
 /** The time zone of this browser: where a new schedule's "09:00" is read. */
 export function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

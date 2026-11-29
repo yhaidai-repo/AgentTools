@@ -9,6 +9,11 @@ export const CAN_ASSIGN_GRANT = "canAssign";
 export const CAN_START_AGENTS_GRANT = "canStartAgents";
 export const SKILLS_GRANT = "skills";
 export const WEB_ACCESS_GRANT = "webAccess";
+/** The runtime's built-in tools in the run's own worktree (AgentCapabilities of the same names). */
+export const READ_CODE_GRANT = "readCode";
+export const EDIT_CODE_GRANT = "editCode";
+export const SHELL_GRANT = "shell";
+export const SUB_AGENTS_GRANT = "subAgents";
 /** The switch "Only granted tools" (quarantine): a run gets only the tools its other grants give and write_result. */
 export const ONLY_GRANTED_INTEGRATION = "onlyGranted";
 /** Held by an agent without the quarantine switch: what every agent has, but a quarantined run. */
@@ -24,6 +29,10 @@ const SETTING_GRANTS: Record<string, (agent: AgentDefinition) => boolean> = {
   [CAN_START_AGENTS_GRANT]: (agent) => (agent.canStartAgents ?? []).length > 0,
   [SKILLS_GRANT]: (agent) => agent.skills.length > 0,
   [WEB_ACCESS_GRANT]: (agent) => agent.capabilities.webAccess === true,
+  [READ_CODE_GRANT]: (agent) => agent.capabilities.readCode === true,
+  [EDIT_CODE_GRANT]: (agent) => agent.capabilities.editCode === true,
+  [SHELL_GRANT]: (agent) => agent.capabilities.shell === true,
+  [SUB_AGENTS_GRANT]: (agent) => agent.capabilities.subAgents === true,
   [NOT_ONLY_GRANTED_GRANT]: (agent) => agent.capabilities.integrations?.[ONLY_GRANTED_INTEGRATION] !== true,
   [AUTO_FLOW_GRANT]: () => false,
 };

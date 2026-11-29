@@ -280,7 +280,7 @@ describe("New item's title, breadcrumb and footer", () => {
 });
 
 describe("the task form's PBI picker", () => {
-  it("is the parent's picker: a PBI is chosen from the list or typed as an id, never as a link", async () => {
+  it("is the parent's picker: a PBI is chosen from the list, or typed as an id, #id or pasted Azure DevOps link, and other text is not one", async () => {
     const form = await newPbiForm();
 
     await form.press("Task", actionLabel("planning"));
@@ -292,27 +292,36 @@ describe("the task form's PBI picker", () => {
 
     assert.equal(valueOf(form.nodes(), "pbi"), "102");
 
-    await form.typeInPicker("https://dev.azure.com/org/p/_workitems/edit/102");
+    await form.typeInPicker("https://dev.azure.com/org/p/_workitems/edit/103");
+
+    assert.equal(valueOf(form.nodes(), "pbi"), "103");
+    assert.deepEqual(problems(form.nodes()), []);
+
+    await form.typeInPicker("#104");
+
+    assert.equal(valueOf(form.nodes(), "pbi"), "104");
+
+    await form.typeInPicker("retries");
 
     assert.equal(valueOf(form.nodes(), "pbi"), "");
     assert.deepEqual(problems(form.nodes()), ["Pick a PBI from the list."]);
   });
 
-  it("starts from a saved schedule's PBI as the chosen one", async () => {
-    const form = await newPbiForm({ task: { ...task, values: { ...NEW_TASK_VALUES, type: "planning", pbi: "77" } } });
+  it("starts from a saved schedule's PBI as the chosen one, with its title", async () => {
+    const form = await newPbiForm({ task: { ...task, values: { ...NEW_TASK_VALUES, type: "planning", pbi: "77", pbiTitle: "Retry the export" } } });
 
     await form.press("Task");
 
     assert.equal(valueOf(form.nodes(), "pbi"), 77);
-    assert.ok(shown(form.nodes()).some((node) => node.props.className === "chip-field-chip" && textOf(node).startsWith("#77")));
+    assert.ok(shown(form.nodes()).some((node) => node.props.className === "chip-field-chip" && textOf(node).startsWith("#77 Retry the export")));
   });
 });
 
 describe("the task form's PC checkout", () => {
-  const checkouts = [{ name: "repo-one", path: "D:/Projects/repo-one" }, { name: "repo-two", path: "D:/Projects/repo-two" }];
+  const checkouts = [{ label: "repo-one", path: "D:/Projects/repo-one" }, { label: "repo-one · bugfix/7-fix", path: "D:/Projects/repo-one/.claude/worktrees/fix" }, { label: "repo-two", path: "D:/Projects/repo-two" }];
   const checkoutField = (nodes: ScreenNode[]) => shown(nodes).find((node) => node.props.name === "pcCheckout");
 
-  it("is a select of the checkouts PowerLoom knows, with None first", async () => {
+  it("is a select of the checkouts PowerLoom knows with their worktrees, None first and Other path last", async () => {
     const form = await newPbiForm({ task: { ...task, pcCheckouts: checkouts } });
 
     await form.press("Task");
@@ -320,7 +329,20 @@ describe("the task form's PC checkout", () => {
     const field = checkoutField(form.nodes())!;
 
     assert.equal(field.tag, "select");
-    assert.deepEqual(field.children.map((option) => [option.props.value, textOf(option)]), [["", "None"], ["D:/Projects/repo-one", "repo-one"], ["D:/Projects/repo-two", "repo-two"]]);
+    assert.deepEqual(field.children.map((option) => [option.props.value, textOf(option)]), [["", "None"], ["D:/Projects/repo-one", "repo-one"], ["D:/Projects/repo-one/.claude/worktrees/fix", "repo-one · bugfix/7-fix"], ["D:/Projects/repo-two", "repo-two"], ["other", "Other path…"]]);
+  });
+
+  it("shows a path typed before a refusal in the text input, and keeps a listed one selected", async () => {
+    const typed = await newPbiForm({ task: { ...task, pcCheckouts: checkouts, values: { ...NEW_TASK_VALUES, pcCheckout: "D:/Projects/repo-one/.claude/worktrees/typed" } } });
+    const listed = await newPbiForm({ task: { ...task, pcCheckouts: checkouts, values: { ...NEW_TASK_VALUES, pcCheckout: "D:/Projects/repo-two" } } });
+
+    await typed.press("Task");
+    await listed.press("Task");
+
+    assert.equal(checkoutField(typed.nodes())!.tag, "input");
+    assert.equal(checkoutField(typed.nodes())!.props.value, "D:/Projects/repo-one/.claude/worktrees/typed");
+    assert.equal(checkoutField(listed.nodes())!.tag, "select");
+    assert.equal(checkoutField(listed.nodes())!.props.value, "D:/Projects/repo-two");
   });
 
   it("stays a typed path with one hint where PowerLoom knows no checkout", async () => {
@@ -394,7 +416,7 @@ describe("the task form's Schedule", () => {
 });
 
 describe("the task form's Approval and flow", () => {
-  const flow = { name: "Demo flow", scheduleHref: "/?flow=FL-1" };
+  const flow = { name: "Demo flow", approval: "auto" as const, scheduleHref: "/?flow=FL-1" };
 
   it("shows Approval with no flow chosen", async () => {
     const form = await newPbiForm();
@@ -404,14 +426,14 @@ describe("the task form's Approval and flow", () => {
     assert.ok(fieldNames(form.nodes()).includes("approval"));
   });
 
-  it("hides Approval and the schedule for a flow, says once that the flow decides, and links its schedule", async () => {
+  it("hides Approval and the schedule for a flow, says the flow's approval mode once, and links its schedule", async () => {
     const form = await newPbiForm({ task: { ...task, flow } });
 
     await form.press("Task");
 
     assert.equal(fieldNames(form.nodes()).includes("approval"), false);
     assert.equal(fieldNames(form.nodes()).includes("cron"), false);
-    assert.equal(shown(form.nodes()).filter((node) => node.tag === "small" && textOf(node) === "The flow decides approval.").length, 1);
+    assert.equal(find(form.nodes(), "a", (link) => textOf(link) === "Approval: Auto, set on the flow.").props.href, "/?flow=FL-1");
     assert.equal(find(form.nodes(), "a", (link) => textOf(link) === "To run this flow on a timetable, set its Schedule trigger.").props.href, "/?flow=FL-1");
   });
 

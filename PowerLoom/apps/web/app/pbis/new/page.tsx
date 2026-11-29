@@ -1,9 +1,6 @@
-import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
-import { NewPbiForm } from "@powerloom/ui";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
-import { newTaskFormProps } from "../../tasks/new/newTaskFormProps";
-import { createPbiServerAction, searchParentPbisAction } from "../actions";
+import { NewItem } from "./NewItem";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +14,5 @@ export default async function NewPbiPage() {
     return <NoVault title="New item" />;
   }
 
-  const task = await newTaskFormProps(vault);
-
-  return <NewPbiForm action={createPbiServerAction} searchParent={searchParentPbisAction} accept={ACCEPT_ANY_FILE} cancelHref="/pbis" listCrumb={{ label: "Backlog", href: "/pbis" }} repos={task.repos} vault={vault} task={task} />;
+  return <NewItem vault={vault} cancelHref="/pbis" listCrumb={{ label: "Backlog", href: "/pbis" }} />;
 }

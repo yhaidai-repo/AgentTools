@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { scheduleSummary } from "@powerloom/core/src/schedulePreset";
+import { scheduleSummary, zoneSuffix } from "@powerloom/core/src/schedulePreset";
 import type { TaskSchedulePanelProps } from "../models/TaskSchedulePanelProps";
 import { CronPresetFields } from "../schedule/CronPresetFields";
 import { useBrowserTimeZone } from "../schedule/useBrowserTimeZone";
@@ -25,7 +25,7 @@ export function TaskSchedulePanel({ cron, onCron, timeZone, isEditing, enabled }
       <input type="hidden" name="cron" value={cron} />
       {hasCron && <input type="hidden" name="timeZone" value={zone ?? ""} />}
       <CronPresetFields className="schedule-fields" cron={cron} onChange={onCron} offLabel={isEditing ? undefined : ONCE_NOW} zone={zone ?? undefined} onZone={setChosenZone} />
-      {hasCron && <span className="cron-words">{scheduleSummary(cron)}{zone && ` (${zone})`}</span>}
+      {hasCron && <span className="cron-words">{scheduleSummary(cron)}{zone && zoneSuffix(zone, browserZone)}</span>}
       {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={enabled} />Enabled (off = only &quot;Run now&quot;)</label>}
     </div>
   );

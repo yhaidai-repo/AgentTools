@@ -1,17 +1,7 @@
 "use client";
 
 import React from "react";
-import type { TimeZoneChoice } from "../models/TimeZoneChoice";
-
-interface TimeZoneSelectProps {
-  value: string;
-  choices: readonly TimeZoneChoice[];
-  onChange(zone: string): void;
-  /** Posted with a form when set. */
-  name?: string;
-  disabled?: boolean;
-  required?: boolean;
-}
+import type { TimeZoneSelectProps } from "../models/TimeZoneSelectProps";
 
 // A select of every IANA zone with its UTC offset (timeZoneChoices lists them): the one zone picker of the work hours and of a flow's schedule.
 export function TimeZoneSelect({ value, choices, onChange, name, disabled = false, required = false }: TimeZoneSelectProps) {

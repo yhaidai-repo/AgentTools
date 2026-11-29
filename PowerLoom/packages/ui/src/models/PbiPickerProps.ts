@@ -9,6 +9,8 @@ export interface PbiPickerProps {
   hint: string;
   /** The id the form starts with (a saved schedule's PBI), shown as chosen. */
   initial?: string;
+  /** The title of the initial PBI, shown with its id. */
+  initialTitle?: string;
   /** Tells the form which id the field posts now, empty for none. */
   onChange?: (id: string) => void;
 }

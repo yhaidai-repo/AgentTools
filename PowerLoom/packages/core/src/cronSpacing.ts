@@ -1,64 +1,134 @@
-const MINUTES_PER_DAY = 1440;
 const FIELD_COUNT = 5;
-const FIELD_RANGES = { minute: [0, 59], hour: [0, 23] } as const;
+const MS_PER_MINUTE = 60_000;
+const MS_PER_DAY = 86_400_000;
+const MINUTES_PER_DAY = 1440;
+const LEAST_POSSIBLE_GAP = 1;
+// The server walks the occurrences of the year after now (366 days) in UTC and takes the closest pair; so does this.
+const HORIZON_DAYS = 366;
+const NAMES_OF_MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const NAMES_OF_WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const PART = /^(\*|\?|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?)(?:\/(\d+))?$/;
 
-/** The least minutes between two runs of a cron, from its minute and hour fields; Infinity for one run a day or less; null when the fields can't be read (the server judges those). */
-export function minimumGapMinutes(cron: string): number | null {
+interface Field {
+  min: number;
+  max: number;
+  /** What a name in the field stands for, from this value on. */
+  names?: { list: readonly string[]; first: number };
+}
+
+const MINUTE: Field = { min: 0, max: 59 };
+const HOUR: Field = { min: 0, max: 23 };
+const DAY_OF_MONTH: Field = { min: 1, max: 31 };
+const MONTH: Field = { min: 1, max: 12, names: { list: NAMES_OF_MONTHS, first: 1 } };
+const DAY_OF_WEEK: Field = { min: 0, max: 7, names: { list: NAMES_OF_WEEKDAYS, first: 0 } };
+
+interface Schedule {
+  minutes: number[];
+  hours: number[];
+  daysOfMonth: Set<number>;
+  months: Set<number>;
+  daysOfWeek: Set<number>;
+}
+
+/** The least minutes between two runs of a cron, found as the server finds it: by walking the occurrences of the year after `from` (UTC), a day
+ *  matching only when its day of month, month and day of week all do. Infinity when fewer than two; null when the cron can't be read (the server judges those). */
+export function minimumGapMinutes(cron: string, from: Date = new Date()): number | null {
+  const schedule = scheduleOf(cron);
+
+  return schedule === null ? null : leastGap(schedule, from);
+}
+
+function scheduleOf(cron: string): Schedule | null {
   const fields = cron.trim().split(/\s+/);
 
   if (fields.length !== FIELD_COUNT) {
     return null;
   }
 
-  const [minuteField, hourField, dayOfMonth, , dayOfWeek] = fields;
-  const minutes = valuesOf(minuteField, ...FIELD_RANGES.minute);
-  const hours = valuesOf(hourField, ...FIELD_RANGES.hour);
+  const [minutes, hours, daysOfMonth, months, daysOfWeek] = [valuesOf(fields[0], MINUTE), valuesOf(fields[1], HOUR), valuesOf(fields[2], DAY_OF_MONTH), valuesOf(fields[3], MONTH), valuesOf(fields[4], DAY_OF_WEEK)];
 
-  if (minutes === null || hours === null) {
+  if (minutes === null || hours === null || daysOfMonth === null || months === null || daysOfWeek === null) {
     return null;
   }
 
-  const times = hours.flatMap((hour) => minutes.map((minute) => hour * 60 + minute)).sort((first, second) => first - second);
-
-  return Math.min(innerGap(times), nextDayGap(times, dayOfMonth === "*" && dayOfWeek === "*"));
+  return { minutes, hours, daysOfMonth: new Set(daysOfMonth), months: new Set(months), daysOfWeek: new Set(daysOfWeek.map((day) => day % 7)) };
 }
 
-// The days of a day-restricted cron are not walked: its next-day runs are taken as far apart, as only a run every day can be close to the next.
-function nextDayGap(times: readonly number[], runsEveryDay: boolean): number {
-  return runsEveryDay ? times[0] + MINUTES_PER_DAY - times[times.length - 1] : Infinity;
+function leastGap(schedule: Schedule, from: Date): number {
+  const start = Math.ceil(from.getTime() / MS_PER_MINUTE);
+  const end = start + HORIZON_DAYS * MINUTES_PER_DAY;
+  let least = Infinity;
+  let previous: number | null = null;
+
+  for (let day = Math.floor(start / MINUTES_PER_DAY); day * MINUTES_PER_DAY < end && least > LEAST_POSSIBLE_GAP; day += 1) {
+    const times = timesOfDay(schedule, day).map((minute) => day * MINUTES_PER_DAY + minute).filter((at) => at >= start && at < end);
+
+    least = Math.min(least, gapWithin(previous === null ? times : [previous, ...times]));
+    previous = times.length > 0 ? times[times.length - 1] : previous;
+  }
+
+  return least;
 }
 
-function innerGap(times: readonly number[]): number {
-  return times.reduce((least, time, index) => (index === 0 ? least : Math.min(least, time - times[index - 1])), Infinity);
+function gapWithin(times: number[]): number {
+  return times.reduce((least, at, index) => (index === 0 ? least : Math.min(least, at - times[index - 1])), Infinity);
 }
 
-// A field's values: `*`, `a`, `a-b`, `*/n`, `a/n`, `a-b/n` and lists of them; null for anything else or a value out of range.
-function valuesOf(field: string, min: number, max: number): number[] | null {
-  const parts = field.split(",").map((part) => partValuesOf(part, min, max));
+// The minutes of one day (days since 1970) the cron runs at, in order; none when the day isn't one of its days.
+function timesOfDay(schedule: Schedule, day: number): number[] {
+  const date = new Date(day * MS_PER_DAY);
+  const isDay = schedule.daysOfMonth.has(date.getUTCDate()) && schedule.months.has(date.getUTCMonth() + 1) && schedule.daysOfWeek.has(date.getUTCDay());
 
-  return parts.some((part) => part === null) ? null : [...new Set(parts.flat() as number[])];
+  return isDay ? schedule.hours.flatMap((hour) => schedule.minutes.map((minute) => hour * 60 + minute)) : [];
 }
 
-function partValuesOf(part: string, min: number, max: number): number[] | null {
-  const match = /^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/.exec(part);
+// A field's values, sorted: `*`, `?`, `a`, `a-b`, `*/n`, `a/n`, `a-b/n` and lists of them (names for months and weekdays); null for anything else or a value out of range.
+function valuesOf(text: string, field: Field): number[] | null {
+  const parts = text.split(",").map((part) => partValuesOf(part, field));
+
+  return parts.some((part) => part === null) ? null : [...new Set(parts.flat() as number[])].sort((first, second) => first - second);
+}
+
+function partValuesOf(part: string, field: Field): number[] | null {
+  const match = PART.exec(part);
 
   if (match === null) {
     return null;
   }
 
   const step = match[2] === undefined ? 1 : Number(match[2]);
-  const [from, to] = rangeOf(match[1], match[2] !== undefined, min, max);
+  const range = rangeOf(match[1], match[2] !== undefined, field);
 
-  return step < 1 || from < min || to > max || from > to ? null : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => from + index * step);
-}
-
-// `a/n` runs from a to the end of the field; a plain `a` is that one value.
-function rangeOf(text: string, isStepped: boolean, min: number, max: number): [number, number] {
-  if (text === "*") {
-    return [min, max];
+  if (range === null || step < 1 || range[0] < field.min || range[1] > field.max || range[0] > range[1]) {
+    return null;
   }
 
-  const [from, to] = text.split("-").map(Number);
+  return Array.from({ length: Math.floor((range[1] - range[0]) / step) + 1 }, (_, index) => range[0] + index * step);
+}
 
-  return [from, to ?? (isStepped ? max : from)];
+// `*` and `?` are the whole field (a weekday's 7 is Sunday again, so `*` stops at 6); `a/n` runs from a to the end of the field; a plain `a` is that one value.
+function rangeOf(text: string, isStepped: boolean, field: Field): [number, number] | null {
+  if (text === "*" || text === "?") {
+    return [field.min, field === DAY_OF_WEEK ? 6 : field.max];
+  }
+
+  const ends = text.split("-").map((end) => valueOf(end, field));
+
+  if (ends.some((end) => end === null)) {
+    return null;
+  }
+
+  const [from, to] = ends as number[];
+
+  return [from, to ?? (isStepped ? field.max : from)];
+}
+
+function valueOf(text: string, field: Field): number | null {
+  if (/^\d+$/.test(text)) {
+    return Number(text);
+  }
+
+  const index = field.names?.list.indexOf(text.toUpperCase()) ?? -1;
+
+  return index < 0 || field.names === undefined ? null : index + field.names.first;
 }

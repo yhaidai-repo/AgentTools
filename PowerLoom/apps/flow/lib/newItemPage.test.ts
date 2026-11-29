@@ -14,11 +14,11 @@ function source(path: string, ports: Record<string, unknown>) {
   return loadModule(new URL(path, import.meta.url), ports);
 }
 
-function oneAgentFlow(id: string, kind: string) {
-  return { id, name: id, definition: { nodes: [{ id: "step", type: "agent", agent: kind, kind, title: kind, runs: 1, position: { x: 0, y: 0 } }], edges: [] } };
+function oneAgentFlow(id: string, kind: string, approval = "ask") {
+  return { id, name: id, settings: { approval }, definition: { nodes: [{ id: "step", type: "agent", agent: kind, kind, title: kind, runs: 1, position: { x: 0, y: 0 } }], edges: [] } };
 }
 
-const FLOWS = [oneAgentFlow("FL-1", "planning"), oneAgentFlow("FL-2", "research")];
+const FLOWS = [oneAgentFlow("FL-1", "planning", "auto"), oneAgentFlow("FL-2", "research")];
 
 // New item. `address` is its query, which the Flow select changes through the router; `runs` keeps the
 // flow each created task was to run.
@@ -112,12 +112,12 @@ describe("Flow's task form", () => {
     assert.deepEqual(names.slice(0, 3), ["title", "description", "type"]);
   });
 
-  it("says once, quietly, that the flow decides approval, and makes the footer say what Create and run does", async () => {
+  it("says once, quietly, the approval mode the flow has, and makes the footer say what Create and run does", async () => {
     const screen = componentScreen();
     const nodes = await screen.render(newItemPage(screen.reactPort, { flow: "FL-1" })());
     const footer = find(nodes, "span", (node) => node.props.className === "form-footer-note");
 
-    assert.equal(shown(nodes).filter((node) => node.tag === "small" && textOf(node) === "The flow decides approval.").length, 1);
+    assert.equal(shown(nodes).filter((node) => node.tag === "a" && textOf(node) === "Approval: Auto, set on the flow.").length, 1);
     assert.equal(textOf(footer), "Creates the task and runs FL-1");
     assert.ok(find(nodes, "button", (button) => textOf(button) === "Create and run"));
   });
@@ -131,7 +131,7 @@ describe("Flow's task form", () => {
     const task = await screen.render(element());
 
     assert.ok(fieldNames(task).includes("approval"));
-    assert.equal(shown(task).some((node) => node.tag === "small" && textOf(node) === "The flow decides approval."), false);
+    assert.equal(shown(task).some((node) => textOf(node).startsWith("Approval: ")), false);
     assert.equal(textOf(find(task, "span", (node) => node.props.className === "form-footer-note")), "Creates one task now");
   });
 

@@ -22,7 +22,7 @@ public static class SchedulesEndpoints
         if (!await db.VaultExistsAsync(input.Vault, cancellation))
             return Problem.NotFound($"{input.Vault} isn't a vault.").ToProblemResult();
 
-        var problem = ScheduleProblemOf(input);
+        var problem = TaskScheduleRules.ProblemOf(input, await SavedTimingAsync(input.Id, db, cancellation));
 
         if (problem is not null)
             return problem.ToProblemResult();
@@ -55,19 +55,8 @@ public static class SchedulesEndpoints
 
     private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType, row.TimeZone);
 
-    // Only a save is checked against the 15 minute limit: a schedule saved before it keeps ticking.
-    private static Problem? ScheduleProblemOf(ScheduleInput input)
+    private static Task<SavedScheduleTiming?> SavedTimingAsync(int? id, PowerLoomDbContext db, CancellationToken cancellation)
     {
-        var cron = input.Cron.Trim();
-
-        if (!CronDue.IsValid(cron))
-            return Problem.Invalid($"\"{input.Cron}\" isn't a cron expression (five fields, e.g. 0 */6 * * *).");
-
-        return CronSpacing.ProblemOf(cron) ?? TimeZoneProblemOf(cron, input.TimeZone);
-    }
-
-    private static Problem? TimeZoneProblemOf(string cron, string? timeZone)
-    {
-        return string.IsNullOrWhiteSpace(timeZone) || CronDue.IsValid(cron, timeZone.Trim()) ? null : Problem.Invalid($"\"{timeZone}\" isn't a time zone (an IANA id, e.g. Europe/Kyiv).");
+        return db.TaskSchedules.AsNoTracking().Where(row => row.Id == id).Select(row => new SavedScheduleTiming(row.Cron, row.TimeZone, row.Enabled)).SingleOrDefaultAsync(cancellation);
     }
 }

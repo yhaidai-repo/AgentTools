@@ -41,8 +41,9 @@ public static class FlowScheduleJson
     }
 
     // A Schedule flow needs a cron of five fields that doesn't fire more often than every 15 minutes, and a time zone the server knows;
-    // any other trigger has no schedule.
-    public static Problem? ProblemOf(string? trigger, FlowSchedule? schedule)
+    // any other trigger has no schedule. The 15 minutes are checked when a flow starts to run on a schedule or changes its cron or zone (`saved`:
+    // what it has), not when it is saved as it is, so a flow from before the limit can still be saved.
+    public static Problem? ProblemOf(string? trigger, FlowSchedule? schedule, FlowSchedule? saved = null)
     {
         if (trigger != FlowTriggers.Schedule)
         {
@@ -54,17 +55,17 @@ public static class FlowScheduleJson
             return Problem.Invalid("A Schedule flow needs a schedule: a cron (five fields, e.g. 0 9 * * 1-5) and an IANA time zone (e.g. Europe/Kyiv).");
         }
 
-        return CronProblemOf(schedule.Cron) ?? TimeZoneProblemOf(schedule);
+        return CronProblemOf(schedule, saved) ?? TimeZoneProblemOf(schedule);
     }
 
-    private static Problem? CronProblemOf(string cron)
+    private static Problem? CronProblemOf(FlowSchedule schedule, FlowSchedule? saved)
     {
-        if (!CronDue.IsValid(cron))
+        if (!CronDue.IsValid(schedule.Cron))
         {
-            return Problem.Invalid($"\"{cron}\" isn't a cron expression (five fields, e.g. 0 9 * * 1-5).");
+            return Problem.Invalid($"\"{schedule.Cron}\" isn't a cron expression (five fields, e.g. 0 9 * * 1-5).");
         }
 
-        return CronSpacing.ProblemOf(cron);
+        return CronSpacing.MustBeChecked(true, saved is not null, saved != schedule) ? CronSpacing.ProblemOf(schedule.Cron) : null;
     }
 
     private static Problem? TimeZoneProblemOf(FlowSchedule schedule)
