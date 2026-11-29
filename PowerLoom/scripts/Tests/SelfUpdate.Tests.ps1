@@ -972,6 +972,85 @@ Describe 'Updating a checkout on main' {
     }
 }
 
+Describe 'The window of an update someone asked for' {
+    BeforeEach {
+        $script:LogFolder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        Mock Invoke-Update {}
+        Mock Write-Host {}
+    }
+    It 'opens on the update''s own log, once the log is being written' {
+        Mock Open-UpdateLogWindow { param($log) $script:windowLog = $log; $script:logThere = Test-Path -LiteralPath $log }
+
+        Invoke-LoggedUpdate @{}
+
+        Should -Invoke Open-UpdateLogWindow -Times 1 -Exactly
+        $windowLog | Should -BeLike (Join-Path $LogFolder 'update-*.log')
+        $logThere | Should -BeTrue
+    }
+    It 'leaves the update running when no window can open' {
+        Mock Start-Process { throw 'no desktop' }
+
+        Invoke-LoggedUpdate @{}
+
+        Should -Invoke Invoke-Update -Times 1 -Exactly
+    }
+    It 'stays shut on a check that updates nothing' {
+        Mock Test-UpdaterReady { $true }
+        Mock Resume-CutOffUpdate { $true }
+        Mock Clear-StaleLease {}
+        Mock Get-CheckReport { @{ problem = $null } }
+        Mock Send-Report { @{ update = $false } }
+        Mock Open-UpdateLogWindow {}
+
+        Invoke-UpdateCheck
+
+        Should -Invoke Open-UpdateLogWindow -Times 0
+    }
+}
+
+Describe 'The update log window' {
+    BeforeAll {
+        foreach ($function in Get-ScriptFunctions (Join-Path $scripts 'Show-UpdateLog.ps1')) {
+            . $function
+        }
+
+        $script:OutcomePattern = '^Update (idle|failed): (.*)$'
+    }
+    BeforeEach {
+        $script:LogPath = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).log"
+        $script:shown = [Text.StringBuilder]::new()
+        Mock Write-Host { param($Object) $script:shown.Append([string]$Object) | Out-Null }
+    }
+    It 'shows only what was written since the last read, while the updater keeps the log open' {
+        $writer = [IO.StreamWriter]::new([IO.File]::Open($LogPath, 'Create', 'Write', 'ReadWrite'))
+        $writer.AutoFlush = $true
+
+        try {
+            $writer.Write("Updating to 2222222.`n")
+            $position = Write-NewLogText 0
+            $writer.Write("Building images.`n")
+            Write-NewLogText $position | Out-Null
+        }
+        finally {
+            $writer.Dispose()
+        }
+
+        $shown.ToString() | Should -Be "Updating to 2222222.`nBuilding images.`n"
+    }
+    It 'says how the update went from the updater''s last report' -ForEach @(
+        @{ Lines = @('Update updating: x', 'Update idle: Updated to 2222222.'); Text = 'Update finished: Updated to 2222222.'; Color = 'Green' },
+        @{ Lines = @('Update failed: the build failed'); Text = 'Update failed: the build failed'; Color = 'Red' },
+        @{ Lines = @('Building images.'); Text = 'The updater ended without saying*'; Color = 'Yellow' }
+    ) {
+        Set-Content -LiteralPath $LogPath $Lines
+
+        $outcome = Get-UpdateOutcome
+
+        $outcome.text | Should -BeLike $Text
+        $outcome.color | Should -Be $Color
+    }
+}
+
 Describe 'Reports to PowerLoom' {
     BeforeEach {
         $script:EnvFile = Join-Path $TestDrive '.env'

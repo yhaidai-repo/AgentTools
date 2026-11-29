@@ -480,16 +480,34 @@ function Invoke-Update([hashtable]$check) {
     Send-ReportReliably "/api/update/check" (Get-CheckReport)
 }
 
-# Each update gets its own log in logs/ (git-ignored); a check alone writes none.
+# Each update gets its own log in logs/ (git-ignored); a check alone writes none. An update someone asked for opens a window
+# on this PC's desktop that follows its log (user decision 2026-11-29); the checks every few minutes stay windowless.
 function Invoke-LoggedUpdate([hashtable]$check) {
+    $log = Join-Path $LogFolder "update-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
+
     New-Item -ItemType Directory -Force $LogFolder | Out-Null
-    Start-Transcript -Path (Join-Path $LogFolder "update-$(Get-Date -Format 'yyyyMMdd-HHmmss').log") | Out-Null
+    Start-Transcript -Path $log | Out-Null
 
     try {
+        Open-UpdateLogWindow $log
         Invoke-Update $check
     }
     finally {
         Stop-Transcript | Out-Null
+    }
+}
+
+# The window runs on its own (Show-UpdateLog.ps1): closing it leaves the update running, and a PC with nobody signed in,
+# where no window can open, still updates.
+function Open-UpdateLogWindow([string]$log) {
+    try {
+        $viewer = Join-Path $PSScriptRoot "Show-UpdateLog.ps1"
+        $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$viewer`"", "-LogPath", "`"$log`"", "-UpdaterId", $PID)
+
+        Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $arguments | Out-Null
+    }
+    catch {
+        Write-Host "No window shows this update's log: $($_.Exception.Message)"
     }
 }
 

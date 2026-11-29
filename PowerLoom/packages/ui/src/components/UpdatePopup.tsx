@@ -150,7 +150,12 @@ function NoticeText({ notice }: { notice: UpdateNotice }) {
         </>
       );
     case "updating":
-      return <p>{updatingText(notice.runsInProgress)}</p>;
+      return (
+        <>
+          <p>{updatingText(notice.runsInProgress)}</p>
+          <p>On the PC that runs PowerLoom, a window shows the update&apos;s log.</p>
+        </>
+      );
     case "restarting":
       return <p>This page reconnects when it is back.</p>;
     case "unreachable":
