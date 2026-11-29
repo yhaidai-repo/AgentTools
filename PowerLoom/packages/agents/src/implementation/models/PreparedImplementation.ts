@@ -15,4 +15,6 @@ export interface PreparedImplementation {
   commands: BuildCommands;
   /** Why the work branch can't open yet (a hot-fix without a base, a pull request on another branch); null when it can. */
   hold?: WorkHold | null;
+  /** Why GSD's sub-agents got no code rules; the build records it as a deviation. */
+  rulesProblem?: string | null;
 }

@@ -60,7 +60,7 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v14\+framework\./);
+    assert.match(prompt.version, /^v15\+framework\./);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
     assert.match(prompt.text, /A hand-back to planning or a blocking question ends the build/);
     assert.match(prompt.text, /A user-visible choice no source decides .*`hand_off` with `to: "person"`, `item: "question"`, `blocking: true`, `intent: "ask"` and `user_decides: true`/);
@@ -80,6 +80,15 @@ describe("loadPrompt", () => {
     assert.match(prompt.text, /PowerLoom folds them into one commit `#<id> <commit_summary>`.*never squash, amend, reset or rebase the branch yourself/);
     assert.match(prompt.text, /a task without a PBI/);
     assert.match(prompt.text, /`powerloom\/task-<id>`/);
+  });
+
+  it("has the implementation agent fix every rule break before the hand-over, or ask a person with a blocking question", async () => {
+    const prompt = await loadPrompt("implementation", { team: "Catalog" });
+
+    assert.match(prompt.text, /\.claude\/powerloom-skills\/powerloom-code-rules\/SKILL\.md/);
+    assert.match(prompt.text, /A rule break is never part of what stays open/);
+    assert.match(prompt.text, /never record it as deferred, skipped or accepted/);
+    assert.match(prompt.text, /`item: "question"`, `intent: "ask"`, blocking/);
   });
 
   it("gives the autotest prompt the continue and hand-off rules", async () => {

@@ -1,12 +1,11 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { GLOBAL_CODE_RULES_PATH, backlogMountOf, buildPbiContext, codeRulesPath, readCodeRuleFiles, type OutsideAccessContext } from "@powerloom/core";
+import { GLOBAL_CODE_RULES_PATH, backlogMountOf, buildPbiContext, codeRulesPath, type OutsideAccessContext } from "@powerloom/core";
 import { codeReview, localItem, workItem, type PowerLoomDb, type pullRequest } from "@powerloom/db";
 import type { RepoRef } from "@agenttools/runtime";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { ADO_INTEGRATION } from "../ado/adoTools";
 import { PULL_REQUESTS, adoResource } from "../ado/adoToolResults";
 import { withoutSystemComments } from "../ado/pullRequestMarkdown";
+import { readDocsCodeRules } from "../codeRules/readDocsCodeRules";
 import { loadReviewContext } from "../review/loadReviewContext";
 import { GITHUB_ORIGIN, LOCAL_REPO_ORIGIN, RUNNER_ORIGIN } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
@@ -49,8 +48,7 @@ async function loadPbiTexts(deps: AgentDeps, adoIds: number[]): Promise<{ adoId:
 }
 
 export async function loadCodeRules(deps: AgentDeps, repoName: string): Promise<CodeRules> {
-  const read = (path: string) => deps.docsVault ? deps.docsVault.readNote(path) : readFile(join(deps.docsRoot, path), "utf8").catch(() => null);
-  const files = await readCodeRuleFiles(read, [repoName]);
+  const files = await readDocsCodeRules(deps, repoName);
 
   return { path: codeRulesPath(repoName), globalPath: GLOBAL_CODE_RULES_PATH, rules: files.flatMap((file) => file.rules) };
 }

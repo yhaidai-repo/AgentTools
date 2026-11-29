@@ -9,4 +9,5 @@ export interface BuildPlace {
   worktree: string;
   planVersion: number;
   commands: BuildCommands;
+  rulesProblem?: string | null;
 }

@@ -5,4 +5,6 @@ import type { GsdSeedFile } from "./GsdSeedFile";
 export interface GsdSeed {
   config: Record<string, unknown>;
   files: GsdSeedFile[];
+  /** Files written into .claude/ after GSD's install: the run reads them and can't change them. */
+  controlFiles?: GsdSeedFile[];
 }

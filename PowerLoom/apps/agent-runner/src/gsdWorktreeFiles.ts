@@ -25,9 +25,9 @@ export async function writePlanningConfig(worktree: string, seed: Record<string,
   await writeWorktreeText(worktree, file, `${JSON.stringify(merged, null, 2)}\n`);
 }
 
-/** Writes each seed file inside the planning folder; a path that leaves the folder is refused before anything is written. */
-export async function writeSeedFiles(worktree: string, files: GsdSeedFile[]): Promise<void> {
-  const targets = files.map((file) => ({ path: insideFolder(PLANNING_FOLDER, file.path), content: file.content }));
+/** Writes each seed file inside `folder`; a path that leaves the folder is refused before anything is written. */
+export async function writeSeedFiles(worktree: string, files: GsdSeedFile[], folder: string = PLANNING_FOLDER): Promise<void> {
+  const targets = files.map((file) => ({ path: insideFolder(folder, file.path), content: file.content }));
 
   for (const target of targets) {
     await writeWorktreeText(worktree, target.path, target.content);
@@ -80,7 +80,7 @@ function insideFolder(folder: string, path: string): string {
   const target = normalize(join(folder, forward));
 
   if (isAbsolute(forward) || forward.split("/").includes("..") || !target.startsWith(`${folder}/`)) {
-    throw new Error(`The GSD seed file "${path}" is not inside .planning/.`);
+    throw new Error(`The GSD seed file "${path}" is not inside ${folder}/.`);
   }
 
   return target;

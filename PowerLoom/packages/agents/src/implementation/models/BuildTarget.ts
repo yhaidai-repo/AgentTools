@@ -10,4 +10,6 @@ export interface BuildTarget {
   place: BuildPlace;
   buildLog: RunBuildLog;
   handOver: HandOver;
+  /** The texts of the blocking questions the task asked a person. */
+  askedQuestions: () => Promise<string[]>;
 }

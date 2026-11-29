@@ -17,6 +17,7 @@ import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workStopRefusal } from "../work/workStop";
 import { settlementBlocker } from "./buildGate";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { askedQuestionsOf } from "./askedQuestions";
 import { buildOutputs, holdReason } from "./commitBuild";
 import { implementationBlock } from "./implementationBlock";
 import { handOverRefusal } from "./handOverRefusal";
@@ -219,14 +220,17 @@ export class ImplementationWriter implements RunWriter {
     const worktree = this.context.deps.runWorktree?.current;
     const prepared = this.prepared ? await this.prepared : null;
 
-    if (!worktree || !this.task || prepared?.outcome.kind !== "approved" || !prepared.workspace) {
+    const task = this.task;
+
+    if (!worktree || !task || prepared?.outcome.kind !== "approved" || !prepared.workspace) {
       return null;
     }
 
-    const { workspace, commands, outcome, handOver } = prepared;
-    const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands };
+    const { workspace, commands, outcome, handOver, rulesProblem } = prepared;
+    const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands, rulesProblem };
+    const askedQuestions = () => askedQuestionsOf(this.context.deps.db, task.id, this.tasks);
 
-    return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] }, handOver };
+    return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] }, handOver, askedQuestions };
   }
 
   // Only a run that builds an approved plan hands over a commit; it is named on the run's slot, which exists before the worktree opens.

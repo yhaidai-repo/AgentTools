@@ -1,6 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
-import { buildCommandsOf, readRepoCommandSettings } from "@powerloom/core";
+import { buildCommandsOf, latestPlanOf, readRepoCommandSettings } from "@powerloom/core";
 import type { BuildCommands, PowerLoomDb, localItem } from "@powerloom/db";
+import { loadRunCodeRules, plannedFilesOf } from "../codeRules/runCodeRules";
 import { handedOffTasks } from "../generic/requiredHandoffs";
 import type { AgentDeps } from "../models/AgentDeps";
 import { workWorkspace } from "../planning/planningWorkspace";
@@ -9,6 +10,7 @@ import type { CatalogRepoRef } from "../repos/agentRepos";
 import type { WorkHold } from "../work/models/WorkHold";
 import type { WorkSubject } from "../work/models/WorkSubject";
 import type { WorkTarget } from "../work/models/WorkTarget";
+import { workOwnerOf } from "../work/loadWorkTarget";
 import { workRepo } from "../work/workRepo";
 import { workHold, workSubject, workVault } from "../work/workTarget";
 import { handOverOf } from "./handOverRules";
@@ -24,9 +26,9 @@ type ItemRow = typeof localItem.$inferSelect;
 const NO_COMMANDS: BuildCommands = { build: null, test: null };
 
 // What an implementation run works from: the review outcome first; only an approved plan gets the work branch's worktree
-// (the one planning used), seeded with the run's models and the repo's build and test commands. A hot-fix whose base nobody said
+// (the one planning used), seeded with the run's models, the repo's build and test commands and its code rules. A hot-fix whose base nobody said
 // gets none (built on the repo's base it would carry commits the release lacks), nor a PBI whose pull request is on another branch.
-export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRoot" | "repoCache" | "config">, task: ItemRow, target: WorkTarget, agent: Pick<AgentDefinition, "model" | "canAssign">): Promise<PreparedImplementation> {
+export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRoot" | "docsVault" | "repoCache" | "config">, task: ItemRow, target: WorkTarget, agent: Pick<AgentDefinition, "model" | "canAssign" | "capabilities">): Promise<PreparedImplementation> {
   const { db } = deps;
   const subject = workSubject(target);
   const handOver = await loadHandOver(deps, task, agent.canAssign);
@@ -51,7 +53,11 @@ export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRo
   const { provider } = agent.model;
   const commands = repoCommands(await readRepoCommandSettings(db, workVault(target)), repo);
 
-  return { subject, handOver, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data, provider), commands, provider), await workBaseBranch(deps, target, repo)), commands, hold: null };
+  const latestPlan = await latestPlanOf(db, await workOwnerOf(db, task));
+  const codeRules = await loadRunCodeRules(deps, agent, repo, plannedFilesOf(latestPlan));
+  const seed = implementationSeed(implementationModels(task.data, provider), commands, provider, codeRules);
+
+  return { subject, handOver, outcome, workspace: workWorkspace(repo, target, seed, await workBaseBranch(deps, target, repo)), commands, hold: null, rulesProblem: codeRules.problem };
 }
 
 async function loadHandOver(deps: Pick<AgentDeps, "db" | "config">, task: ItemRow, canAssign: readonly string[]): Promise<HandOver> {

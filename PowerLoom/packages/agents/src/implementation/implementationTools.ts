@@ -10,6 +10,7 @@ import type { BuildTarget } from "./models/BuildTarget";
 import type { HandOver } from "./models/HandOver";
 import type { ReportedBuild } from "./models/ReportedBuild";
 import { readBuild } from "./readBuild";
+import { ruleBreakProblem } from "./ruleBreaks";
 
 // The implementation agent's output tool. The build is read from the worktree's .planning/ and git (what GSD and its
 // executors left), so the stored build is what the person reviews; the agent adds only what no file holds. Nothing is
@@ -75,6 +76,12 @@ async function saveBuild(draft: BuildDraft, run: BuildTarget, reported: Reported
 
   if (!reading.ok) {
     return { text: `Not saved: ${reading.problem}.`, isError: true };
+  }
+
+  const broken = await ruleBreakProblem(run.source.planning, reading.inspect, run.askedQuestions);
+
+  if (broken) {
+    return { text: `Not saved: ${broken}`, isError: true };
   }
 
   const content = withChecks(reading.content, checks);

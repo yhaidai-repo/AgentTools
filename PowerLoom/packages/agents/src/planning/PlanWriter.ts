@@ -1,10 +1,12 @@
 import { join } from "node:path";
-import { DEFAULT_RUN_CONFIG, buildCommandsOf, readRepoCommandSettings, repoSetupOf, runConfigOf, type RunConfig } from "@powerloom/core";
+import { DEFAULT_RUN_CONFIG, buildCommandsOf, latestPlanOf, readRepoCommandSettings, repoSetupOf, runConfigOf, type RunConfig } from "@powerloom/core";
 import type { BuildCommands, PlanContent, localItem } from "@powerloom/db";
-import type { ToolDefinition, ToolPolicyCall, ToolPolicyDecision } from "@agenttools/runtime";
+import type { GsdSeed, ToolDefinition, ToolPolicyCall, ToolPolicyDecision } from "@agenttools/runtime";
+import { loadRunCodeRules, plannedFilesOf } from "../codeRules/runCodeRules";
 import type { ReadLog } from "../evidence/ReadLog";
 import { repoCommands } from "../implementation/prepareImplementation";
 import type { TaskContext } from "../models/TaskContext";
+import type { CatalogRepoRef } from "../repos/agentRepos";
 import { runConfigBlock } from "../runConfig/runConfigBlock";
 import { isApprovalReview } from "../taskCreation/isApprovalReview";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
@@ -170,9 +172,18 @@ export class PlanWriter implements RunWriter {
     const vault = workVault(target);
     const commands = repo ? repoCommands(await readRepoCommandSettings(deps.db, vault), repo) : NO_COMMANDS;
     const hold = repo ? workHold(target, repo.catalogName ?? repo.name) : null;
-    const workspace = repo && !hold ? workWorkspace(repo, target, planningSeed(context, commands, this.context.agent.model.provider), await workBaseBranch(deps, target, repo)) : null;
+    const workspace = repo && !hold ? workWorkspace(repo, target, await this.seedOf(task, repo, context, commands), await workBaseBranch(deps, target, repo)) : null;
 
     return { context, workspace, hold, contentHash: workContentHash(target), subject: workSubject(target), repo, vault, commands };
+  }
+
+  // An earlier plan of the work says which files the rules are matched to; a first plan gets them all.
+  private async seedOf(task: ItemRow, repo: CatalogRepoRef, context: string, commands: BuildCommands): Promise<GsdSeed> {
+    const { deps, agent } = this.context;
+    const earlier = await latestPlanOf(deps.db, await workOwnerOf(deps.db, task));
+    const codeRules = await loadRunCodeRules(deps, agent, repo, plannedFilesOf(earlier));
+
+    return planningSeed(context, commands, agent.model.provider, codeRules);
   }
 
   // What the configured commands of the plan's repo leave out of the plan (KI-020), for the plan's assumptions; nothing for a writer that never prepared.

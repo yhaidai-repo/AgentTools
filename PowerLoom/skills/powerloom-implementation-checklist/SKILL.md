@@ -22,6 +22,11 @@ metadata:
 - Red after a phase: fix in the worktree, commit, build and test again. A failure the plan can't fix (wrong contract, missing data) goes back to planning, not into a new plan.
 - `## CHECKPOINT REACHED`: decide it from the plan, the code and the PBI or task with evidence; record each with how you settled it. A business decision you can't prove stays open for the person.
 
+## Code rules
+- Call `codeRules_read` before the first execute-phase. GSD's planner, executor, fixer, reviewer and verifier sub-agents get the rules for the plan's files from `.claude/powerloom-skills/powerloom-code-rules/SKILL.md`, which PowerLoom writes for each run and never commits.
+- Every rule break found (your check, a phase's code review, verification) is fixed before the hand-over, also one GSD's review lists as a warning or would leave for later. Run the review or verification again after the fix: `write_implementation` refuses while a report still names a rule.
+- One that truly can't be fixed: a blocking question to a person (rule id, file and line, why, options), then `write_result`, status blocked. Never hand over with it only listed as deferred or as a deviation.
+
 ## Verifying
 - verify-work stops on text; answer it in the same conversation. Gates: the recommended option when the PBI or task supports it. Human tests: `skip: needs a person: <why>`. Never `pass` without seeing it pass.
 - One gaps round at most (`--gaps-only`), then verify again. What stays open is the hand-over's.

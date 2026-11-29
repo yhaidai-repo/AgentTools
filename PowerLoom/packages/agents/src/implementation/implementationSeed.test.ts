@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ToolPolicyCall } from "@agenttools/runtime";
+import { codeRulesFiles } from "../codeRules/codeRulesSkill";
+import { NO_CODE_RULES } from "../codeRules/runCodeRules";
 import { implementationBlock } from "./implementationBlock";
 import { implementationModels, implementationSeed } from "./implementationSeed";
 import { implementationPolicy } from "./implementationPolicy";
@@ -8,6 +10,7 @@ import { repoCommands } from "./prepareImplementation";
 import { WORKTREE_SHELL_CONTRACT, WORKTREE_SHELL_SKILL_FILE } from "./worktreeShellContract";
 
 const COMMANDS = { build: "dotnet build Shop.sln", test: "dotnet test Shop.sln" };
+const RULES = { ...NO_CODE_RULES, matched: "### GR-003 Blank lines separate the steps" };
 
 function call(name: string, input: unknown): ToolPolicyCall {
   return { callId: "c1", name, input, taskId: null, agentType: null };
@@ -15,7 +18,7 @@ function call(name: string, input: unknown): ToolPolicyCall {
 
 describe("implementationSeed", () => {
   it("puts the run's executor and verifier models on GSD's execution sub-agents and Haiku on the mappers", () => {
-    const overrides = implementationSeed({ executor: "claude-sonnet-5-5", verifier: "claude-opus-5-5" }, COMMANDS, "anthropic").config.model_overrides as Record<string, string>;
+    const overrides = implementationSeed({ executor: "claude-sonnet-5-5", verifier: "claude-opus-5-5" }, COMMANDS, "anthropic", NO_CODE_RULES).config.model_overrides as Record<string, string>;
 
     assert.equal(overrides["gsd-executor"], "claude-sonnet-5-5");
     assert.equal(overrides["gsd-code-fixer"], "claude-sonnet-5-5");
@@ -25,7 +28,7 @@ describe("implementationSeed", () => {
   });
 
   it("executes unattended in the run's worktree with docs out of commits and the repo's configured commands", () => {
-    const config = implementationSeed(implementationModels(null, "anthropic"), COMMANDS, "anthropic").config;
+    const config = implementationSeed(implementationModels(null, "anthropic"), COMMANDS, "anthropic", NO_CODE_RULES).config;
 
     assert.equal(config.mode, "yolo");
     assert.equal(config.commit_docs, false);
@@ -33,19 +36,34 @@ describe("implementationSeed", () => {
   });
 
   it("leaves GSD's command defaults when the repo has none configured", () => {
-    const seed = implementationSeed(implementationModels(null, "anthropic"), { build: null, test: null }, "anthropic");
+    const seed = implementationSeed(implementationModels(null, "anthropic"), { build: null, test: null }, "anthropic", NO_CODE_RULES);
 
     assert.deepEqual(seed.config.workflow, { auto_advance: false, text_mode: true, use_worktrees: false, verifier: true });
   });
 
   it("gives GSD's executors and verifiers the worktree shell contract as a skill", () => {
-    const seed = implementationSeed(implementationModels(null, "anthropic"), COMMANDS, "anthropic");
+    const seed = implementationSeed(implementationModels(null, "anthropic"), COMMANDS, "anthropic", NO_CODE_RULES);
     const skills = seed.config.agent_skills as Record<string, string[]>;
 
     assert.deepEqual(seed.files, [WORKTREE_SHELL_SKILL_FILE]);
     assert.deepEqual(skills["gsd-executor"], [".planning/skills/powerloom-worktree-shell"]);
     assert.deepEqual(skills["gsd-verifier"], [".planning/skills/powerloom-worktree-shell"]);
     assert.ok(WORKTREE_SHELL_SKILL_FILE.content.includes(WORKTREE_SHELL_CONTRACT));
+  });
+
+  it("gives the code rules to the sub-agents that plan, write, review or verify code, in a file the run can't write", () => {
+    const seed = implementationSeed(implementationModels(null, "anthropic"), COMMANDS, "anthropic", RULES);
+    const skills = seed.config.agent_skills as Record<string, string[]>;
+    const withRules = [".planning/skills/powerloom-worktree-shell", ".claude/powerloom-skills/powerloom-code-rules"];
+
+    assert.deepEqual(seed.files, [WORKTREE_SHELL_SKILL_FILE]);
+    assert.deepEqual(seed.controlFiles, codeRulesFiles(RULES));
+
+    for (const agent of ["gsd-planner", "gsd-plan-checker", "gsd-executor", "gsd-code-fixer", "gsd-debugger", "gsd-verifier", "gsd-code-reviewer", "gsd-integration-checker"]) {
+      assert.deepEqual(skills[agent], withRules, agent);
+    }
+
+    assert.deepEqual(skills["gsd-codebase-mapper"], [".planning/skills/powerloom-worktree-shell"]);
   });
 });
 
@@ -63,14 +81,14 @@ describe("implementationModels", () => {
 
   it("has no model for a provider without roles, so those sub-agents take the run's own", () => {
     assert.deepEqual(implementationModels(null, "other"), { executor: null, verifier: null });
-    assert.deepEqual(implementationSeed(implementationModels(null, "other"), { build: null, test: null }, "other").config.model_overrides, {});
+    assert.deepEqual(implementationSeed(implementationModels(null, "other"), { build: null, test: null }, "other", NO_CODE_RULES).config.model_overrides, {});
   });
 });
 
 describe("implementationSeed models by provider", () => {
   it("puts Codex models on a Codex parent's sub-agents by role, none of them a Claude id", () => {
     const models = implementationModels({ gsdModels: { verifier: "gpt-6-astra" } }, "openai-codex");
-    const overrides = implementationSeed(models, { build: null, test: null }, "openai-codex").config.model_overrides as Record<string, string>;
+    const overrides = implementationSeed(models, { build: null, test: null }, "openai-codex", NO_CODE_RULES).config.model_overrides as Record<string, string>;
 
     assert.equal(overrides["gsd-executor"], "gpt-6.1-sol");
     assert.equal(overrides["gsd-verifier"], "gpt-6-astra");
