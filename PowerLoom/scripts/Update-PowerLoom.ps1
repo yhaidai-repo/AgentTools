@@ -56,6 +56,7 @@ function Send-Report([string]$path, [hashtable]$body) {
     return Invoke-RestMethod -Method Put -Uri "$Api$path" -Headers $headers -ContentType "application/json" -Body $json -TimeoutSec 30
 }
 
+# True when PowerLoom took the report.
 function Send-ReportReliably([string]$path, [hashtable]$body) {
     $attempt = 1
     $isSent = Test-ReportSent $path $body
@@ -69,6 +70,8 @@ function Send-ReportReliably([string]$path, [hashtable]$body) {
     if (-not $isSent) {
         Write-Warning "PowerLoom didn't take the report to $path after $ReportAttempts attempts; its next check settles the update."
     }
+
+    return $isSent
 }
 
 function Test-ReportSent([string]$path, [hashtable]$body) {
@@ -86,7 +89,7 @@ function Test-ReportSent([string]$path, [hashtable]$body) {
 
 function Send-Progress([string]$phase, [string]$message) {
     Write-Host "Update ${phase}: $message"
-    Send-ReportReliably "/api/update/progress" @{ phase = $phase; message = $message }
+    Send-ReportReliably "/api/update/progress" @{ phase = $phase; message = $message } | Out-Null
 }
 
 function Get-ReleaseCheck {
@@ -477,7 +480,28 @@ function Invoke-Update([hashtable]$check) {
     Remove-PendingUpdate
     Remove-SavedImages
     Send-Progress "idle" "Updated to $target."
-    Send-ReportReliably "/api/update/check" (Get-CheckReport)
+    Send-FinalCheck
+}
+
+# The check after an update, so the popup stops offering what was just installed; the log says what it found and whether
+# PowerLoom took it, since nothing else shows a check that never arrived.
+function Send-FinalCheck {
+    Write-Host "Checking the release once more."
+    $check = Get-CheckReport
+
+    if (-not (Send-ReportReliably "/api/update/check" $check)) {
+        return
+    }
+
+    Write-Host "Final check reported: $(Format-FinalCheck $check)"
+}
+
+function Format-FinalCheck([hashtable]$check) {
+    if ($check.problem) {
+        return "the check failed ($($check.problem))."
+    }
+
+    return "$(Get-ShortCommit $check.currentCommit) -> $(Get-ShortCommit $check.latestCommit), $($check.commitsBehind) behind."
 }
 
 # Each update gets its own log in logs/ (git-ignored); a check alone writes none. An update someone asked for opens a window

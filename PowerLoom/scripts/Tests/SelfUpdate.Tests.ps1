@@ -740,6 +740,27 @@ Describe 'Updating a release checkout' {
         $reports | Should -Contain '/api/update/progress failed'
         Should -Invoke Send-Report -ParameterFilter { $body.phase -eq 'failed' } -Times 5 -Exactly
     }
+    It 'reports the check after the update and logs what it found' {
+        $script:log = [Collections.Generic.List[string]]::new()
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        $short = $repos.Latest.Substring(0, 7)
+        $reports[-1] | Should -BeLike '/api/update/check*'
+        $log | Should -Contain "Final check reported: $short -> $short, 0 behind."
+    }
+    It 'logs the final check''s warning instead of a report when PowerLoom never takes it' {
+        $script:log = [Collections.Generic.List[string]]::new()
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+        Mock Send-Report { param($path) if ($path -eq '/api/update/check') { throw 'API restarting' } }
+        Mock Write-Warning {}
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Should -Invoke Write-Warning -ParameterFilter { $Message -like "*didn't take the report to /api/update/check*" } -Times 1 -Exactly
+        $log | Should -Not -BeLike 'Final check reported*'
+    }
     It 'refuses local changes outside skills/ before touching anything' {
         Set-TestFile $PowerLoomRoot 'app.txt' 'changed here'
 

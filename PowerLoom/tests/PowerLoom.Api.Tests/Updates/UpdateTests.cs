@@ -113,6 +113,84 @@ public sealed class UpdateTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_finished_update_no_longer_offers_the_release_it_installed()
+    {
+        await ReportCheckAsync(2);
+        await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+        await ReportProgressAsync(UpdatePhase.Updating, "Updating to 2222222");
+
+        await ReportProgressAsync(UpdatePhase.Idle, "Updated to 2222222.");
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(status!.Available);
+        Assert.Equal(Latest, status.CurrentCommit);
+        Assert.Equal(Latest, status.LatestCommit);
+        Assert.Equal(0, status.CommitsBehind);
+        Assert.Empty(status.Changes);
+        Assert.NotNull(status.CheckedAt);
+        Assert.Equal(UpdatePhase.Idle, status.Phase);
+    }
+
+    [Fact]
+    public async Task An_idle_report_without_an_update_in_progress_leaves_the_check_alone()
+    {
+        await ReportCheckAsync(2);
+
+        await ReportProgressAsync(UpdatePhase.Idle, null);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.True(status!.Available);
+        Assert.Equal(Current, status.CurrentCommit);
+        Assert.Equal(2, status.CommitsBehind);
+        Assert.Equal(Changes, status.Changes);
+    }
+
+    [Fact]
+    public async Task A_failed_update_keeps_the_offer()
+    {
+        await ReportCheckAsync(2);
+        await ReportProgressAsync(UpdatePhase.Updating, null);
+
+        await ReportProgressAsync(UpdatePhase.Failed, "build failed");
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.True(status!.Available);
+        Assert.Equal(Current, status.CurrentCommit);
+        Assert.Equal(2, status.CommitsBehind);
+    }
+
+    [Fact]
+    public async Task After_a_finished_update_a_request_is_refused_until_a_check_finds_something_new()
+    {
+        await ReportCheckAsync(2);
+        await ReportProgressAsync(UpdatePhase.Updating, null);
+        await ReportProgressAsync(UpdatePhase.Idle, "Updated to 2222222.");
+
+        var refused = await RequestRefusedAsync();
+        await ReportCheckAsync(3);
+        var offered = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Contains("up to date", refused);
+        Assert.True(offered!.Available);
+        Assert.Equal(3, offered.CommitsBehind);
+        Assert.Equal(Changes, offered.Changes);
+    }
+
+    [Fact]
+    public async Task A_check_on_the_offered_release_settles_an_update_whose_idle_report_was_lost()
+    {
+        await ReportCheckAsync(2);
+        await ReportProgressAsync(UpdatePhase.Updating, null);
+
+        await SendAsUpdaterAsync(new UpdateCheckReport("release", Latest, Latest, 0, []), CheckPath, HttpStatusCode.OK);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Equal(UpdatePhase.Idle, status!.Phase);
+        Assert.Equal($"Updated to {Latest}.", status.Message);
+        Assert.False(status.Available);
+    }
+
+    [Fact]
     public async Task A_request_overtaken_by_a_deploy_by_hand_is_settled()
     {
         await ReportCheckAsync(2);

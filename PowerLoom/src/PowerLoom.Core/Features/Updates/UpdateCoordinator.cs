@@ -37,6 +37,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             return Outcome<UpdateInstruction>.Failure(invalid);
 
         var record = await ReadAsync(cancellation);
+        var installsOffer = IsOfferInstalled(record, report);
 
         if (report.Problem is null)
         {
@@ -47,7 +48,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             SaveCheckProblem(record, report.Problem);
         }
 
-        SettleStalePhase(record);
+        SettleStalePhase(record, installsOffer);
         await SaveAsync(record, cancellation);
 
         return Outcome<UpdateInstruction>.Success(new UpdateInstruction(record.Phase == UpdatePhase.Requested));
@@ -73,8 +74,15 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             return Outcome<UpdateStatus>.Failure(Problem.Invalid("Only the web requests an update."));
 
         var record = await ReadAsync(cancellation);
+        var finishesUpdate = record.Phase == UpdatePhase.Updating && report.Phase == UpdatePhase.Idle;
 
         MoveTo(record, report.Phase, Shorten(report.Message));
+
+        if (finishesUpdate)
+        {
+            MarkOfferedReleaseInstalled(record);
+        }
+
         await SaveAsync(record, cancellation);
 
         return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
@@ -143,12 +151,24 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         record.CheckProblemSince ??= now;
     }
 
+    // The update finished but its idle report was lost: the check already runs on the release the update was offered.
+    private static bool IsOfferInstalled(UpdateRecord record, UpdateCheckReport report)
+    {
+        return record.Phase == UpdatePhase.Updating && report.Problem is null && report.CurrentCommit == record.LatestCommit;
+    }
+
+    private static string ShortCommit(string commit) => commit[..Math.Min(7, commit.Length)];
+
     // The scheduled task runs one instance at a time and reports no check while it updates, so a check that still finds
     // Updating means the last update was cut off (the PC restarted, the task was stopped). A request or a failure with
     // nothing left to pull (someone deployed by hand) is over.
-    private void SettleStalePhase(UpdateRecord record)
+    private void SettleStalePhase(UpdateRecord record, bool installsOffer)
     {
-        if (record.Phase == UpdatePhase.Updating)
+        if (installsOffer)
+        {
+            MoveTo(record, UpdatePhase.Idle, $"Updated to {ShortCommit(record.CurrentCommit!)}.");
+        }
+        else if (record.Phase == UpdatePhase.Updating)
         {
             MoveTo(record, UpdatePhase.Failed, "The update stopped before it finished (the PC restarted or the updater was stopped). Try again.");
         }
@@ -156,6 +176,15 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         {
             MoveTo(record, UpdatePhase.Idle, null);
         }
+    }
+
+    // The updater's final check can be lost (and the main branch's updater sends no field saying what it installed), so
+    // a finished update clears the offer itself: the popup must not offer again what was just installed, until a check says so.
+    private static void MarkOfferedReleaseInstalled(UpdateRecord record)
+    {
+        record.CurrentCommit = record.LatestCommit ?? record.CurrentCommit;
+        record.CommitsBehind = 0;
+        record.Changes = [];
     }
 
     private static Problem? RequestRefusal(UpdateRecord record)
