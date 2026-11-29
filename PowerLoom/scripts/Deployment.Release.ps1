@@ -12,6 +12,17 @@ function Test-GitCheckout([string]$Root) {
     return $LASTEXITCODE -eq 0
 }
 
+# The commits the local $Branch has that origin/$Branch doesn't; none when there is no local branch.
+function Get-UnpushedCommits([string]$Root, [string]$Branch) {
+    git -C $Root show-ref --verify --quiet "refs/heads/$Branch"
+
+    if ($LASTEXITCODE -ne 0) {
+        return @()
+    }
+
+    return @(Invoke-GitIn $Root @("rev-list", "origin/$Branch..$Branch"))
+}
+
 # The checked-out branch; null on a detached commit.
 function Get-CheckoutBranch([string]$Root) {
     $branch = git -C $Root symbolic-ref --quiet --short HEAD

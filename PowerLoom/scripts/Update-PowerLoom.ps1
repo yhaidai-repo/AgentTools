@@ -2,13 +2,17 @@
 # (Register-UpdateTask.ps1). It fetches the release branch and tells PowerLoom whether this checkout is behind it; once
 # someone has clicked Update in the web's popup, it fast-forwards the checkout and redeploys every app container with
 # deploy-web.ps1, which first lets the agent runs in progress finish (no new run starts meanwhile).
-# Only a checkout on the release branch is checked; any other checkout (a developer's) is left alone.
+# A checkout on the release branch or on main is checked against the release branch (user decision 2026-11-29: a PC
+# updated to main gets the release from there); any other checkout (a developer's) is left alone. An update from main
+# switches the checkout to a local release branch at the release's commit, tracking origin/release, so main needn't be
+# its ancestor; main stays where it was, for going back.
 # Trust: whoever can push the release branch runs code on every PowerLoom that follows it. -VerifySignatures accepts
 # only commits signed with a key this PC's git trusts.
 #
-#   pwsh scripts/Update-PowerLoom.ps1 [-Branch release] [-WaitMinutes 240] [-VerifySignatures]
+#   pwsh scripts/Update-PowerLoom.ps1 [-Branch release] [-MainBranch main] [-WaitMinutes 240] [-VerifySignatures]
 param(
     [string]$Branch = "release",
+    [string]$MainBranch = "main",
     [int]$WaitMinutes = 240,
     [switch]$VerifySignatures
 )
@@ -183,18 +187,72 @@ function Merge-Release([string]$commit) {
     Invoke-GitIn $PowerLoomRoot ($arguments + $commit) | Out-Null
 }
 
+# On the release branch the checkout fast-forwards; on main it switches to a local release branch at the release's
+# commit, which needn't contain main's.
+function Move-ToRelease([string]$commit) {
+    if ((Get-CheckoutBranch $PowerLoomRoot) -eq $Branch) {
+        Merge-Release $commit
+
+        return
+    }
+
+    Switch-ToRelease $commit
+}
+
+# switch -C would drop commits a local release branch has of its own, so an update from main stops first.
+function Assert-LocalReleaseFollowsOrigin {
+    if ((Get-CheckoutBranch $PowerLoomRoot) -eq $Branch) {
+        return
+    }
+
+    $own = @(Get-UnpushedCommits $PowerLoomRoot $Branch)
+
+    if ($own.Count -gt 0) {
+        throw "The local $Branch branch has $($own.Count) commit(s) origin/$Branch doesn't ($(Get-ShortCommit $own[0])...): push or remove them, then update again."
+    }
+}
+
+# git switch keeps local edits of files the two commits share; the collision check refused any it would overwrite, and it
+# refuses an untracked file the release tracks, changing nothing.
+function Switch-ToRelease([string]$commit) {
+    if ($VerifySignatures) {
+        Invoke-GitIn $PowerLoomRoot @("verify-commit", $commit) | Out-Null
+    }
+
+    Invoke-GitIn $PowerLoomRoot @("switch", "--quiet", "-C", $Branch, $commit) | Out-Null
+    Invoke-GitIn $PowerLoomRoot @("branch", "--quiet", "--set-upstream-to=origin/$Branch", $Branch) | Out-Null
+}
+
 function Invoke-Build {
-    & (Join-Path $PSScriptRoot "deploy-web.ps1") -WithApi -WithRunner -BuildOnly -RollbackOnFailure
+    $options = Get-DeployOptions
+
+    & (Join-Path $PSScriptRoot "deploy-web.ps1") @options -BuildOnly
 }
 
 function Invoke-Recreate {
-    & (Join-Path $PSScriptRoot "deploy-web.ps1") -WithApi -WithRunner -SkipBuild -WaitForRuns -WaitMinutes $WaitMinutes -RollbackOnFailure
+    $options = Get-DeployOptions
+
+    & (Join-Path $PSScriptRoot "deploy-web.ps1") @options -SkipBuild -WaitForRuns -WaitMinutes $WaitMinutes
+}
+
+# After a switch from main, the release's deploy-web.ps1 runs on the release's compose file, which mounts other folders:
+# -BranchSwitch lets its checkout check accept them.
+function Get-DeployOptions {
+    $options = @{ WithApi = $true; WithRunner = $true; RollbackOnFailure = $true }
+    $previousBranch = (Read-PendingUpdate).previousBranch
+
+    if ($previousBranch -and $previousBranch -ne $Branch) {
+        $options.BranchSwitch = $true
+    }
+
+    return $options
 }
 
 # Before anything changes: a list of saved images left by an earlier update must not be restored by this one.
 function Save-PendingUpdate([hashtable]$check) {
     $record = @{
         previous = $check.currentCommit
+        previousBranch = Get-CheckoutBranch $PowerLoomRoot
         target = $check.latestCommit
         pid = $PID
         started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
@@ -233,14 +291,14 @@ function Remove-PendingUpdate {
 # The checkout back on the commit the containers ran, then their images back (Restore-PreviousDeploymentSafely, which
 # reads the old compose file). Null when it is done; otherwise what went wrong and what to do: the marker then stays and
 # the next check tries again.
-function Undo-Update([string]$previous) {
-    $problem = Get-CheckoutRestoreProblem $previous
+function Undo-Update([string]$previous, [string]$previousBranch) {
+    $problem = Get-CheckoutRestoreProblem $previous $previousBranch
 
     if ($problem) {
         return $problem
     }
 
-    $problem = Get-ImageRestoreProblem $previous
+    $problem = Get-ImageRestoreProblem $previous $previousBranch
 
     if ($problem) {
         return $problem
@@ -253,11 +311,12 @@ function Undo-Update([string]$previous) {
 
 # A runner that must finish a job first is waited for as long as a deployment waits for runs (-WaitMinutes, counted from
 # the check that first found it busy); then the rollback stops waiting and leaves the rest to a person.
-function Get-ImageRestoreProblem([string]$previous) {
+function Get-ImageRestoreProblem([string]$previous, [string]$previousBranch) {
     $overdue = Test-RunnerWaitOverdue
+    $crossing = $previousBranch -and $previousBranch -ne $Branch
 
     try {
-        $busy = @(Invoke-OnLiveStack { Restore-PreviousDeploymentSafely -StopWaiting:$overdue })
+        $busy = @(Invoke-OnLiveStack { Restore-PreviousDeploymentSafely -StopWaiting:$overdue -RemoveOrphans:$crossing })
     }
     catch {
         return Format-ImageRestoreProblem $previous $_.Exception.Message
@@ -293,20 +352,25 @@ function Format-ImageRestoreProblem([string]$previous, [string]$reason) {
         "By hand, in ${PowerLoomRoot}: docker compose up -d --no-deps --wait; the next check also tries again."
 }
 
-function Get-CheckoutRestoreProblem([string]$previous) {
+function Get-CheckoutRestoreProblem([string]$previous, [string]$previousBranch) {
     try {
-        Restore-Checkout $previous
-        Assert-CheckoutAt $previous
+        Restore-Checkout $previous $previousBranch
+        Assert-CheckoutAt $previous $previousBranch
 
         return $null
     }
     catch {
-        return Format-CheckoutProblem $previous $_.Exception.Message
+        return Format-CheckoutProblem $previous $previousBranch $_.Exception.Message
     }
 }
 
 # reset --keep refuses to overwrite a local change in a file the two commits differ in (a skill edited during the wait).
-function Restore-Checkout([string]$commit) {
+# Back on the branch the update started from (main, when it switched to the release branch), then on its commit there.
+function Restore-Checkout([string]$commit, [string]$branch) {
+    if ($branch -and (Get-CheckoutBranch $PowerLoomRoot) -ne $branch) {
+        Invoke-GitIn $PowerLoomRoot @("switch", "--quiet", $branch) | Out-Null
+    }
+
     $head = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
 
     if ($head -ne $commit) {
@@ -315,9 +379,14 @@ function Restore-Checkout([string]$commit) {
 }
 
 # A git command cut off mid-merge or mid-reset leaves its index lock behind, and every later git command fails on it.
-function Assert-CheckoutAt([string]$commit) {
+function Assert-CheckoutAt([string]$commit, [string]$branch) {
     $head = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
+    $current = Get-CheckoutBranch $PowerLoomRoot
     $lock = Get-GitLockPath
+
+    if ($branch -and $current -ne $branch) {
+        throw "the checkout is still on branch $current"
+    }
 
     if ($head -ne $commit) {
         throw "the checkout is still on $(Get-ShortCommit $head)"
@@ -335,12 +404,13 @@ function Get-GitLockPath {
     return [IO.Path]::GetFullPath($path, $PowerLoomRoot)
 }
 
-function Format-CheckoutProblem([string]$previous, [string]$reason) {
+function Format-CheckoutProblem([string]$previous, [string]$branch, [string]$reason) {
     $short = Get-ShortCommit $previous
+    $switch = if ($branch) { "'git switch $branch', then " } else { "" }
 
     return "PowerLoom could not move its checkout back to ${short}: $reason. $(Get-CheckoutState) " +
         "By hand, in ${PowerLoomRoot}: when no git command is running, delete a leftover .git index.lock; copy any skill " +
-        "edit git won't keep, then run 'git reset --keep $previous'. The next check then finishes going back."
+        "edit git won't keep, then run $switch'git reset --keep $previous'. The next check then finishes going back."
 }
 
 function Get-CheckoutState {
@@ -359,21 +429,24 @@ function Get-CheckoutState {
 function Start-Update([hashtable]$check) {
     Assert-NoLocalChanges
     Assert-NoSkillCollisions $check.latestCommit
+    Assert-LocalReleaseFollowsOrigin
     Save-PendingUpdate $check
-    Merge-Release $check.latestCommit
+    Move-ToRelease $check.latestCommit
     Invoke-Build
     Invoke-Recreate
 }
 
 # Nothing to undo when a check refused the update before it changed anything.
 function Stop-Update([hashtable]$check, [string]$reason, [string]$migrationWarning) {
-    if (-not (Read-PendingUpdate)) {
+    $pending = Read-PendingUpdate
+
+    if (-not $pending) {
         Send-Progress "failed" $reason
 
         return
     }
 
-    $problem = Undo-Update $check.currentCommit
+    $problem = Undo-Update $pending.previous $pending.previousBranch
 
     if ($problem) {
         Set-PendingField "failure" $reason
@@ -421,8 +494,11 @@ function Invoke-LoggedUpdate([hashtable]$check) {
 }
 
 function Test-UpdaterReady {
-    if ((Get-CheckoutBranch $PowerLoomRoot) -ne $Branch) {
-        Write-Host "This checkout is not on $Branch; nothing to check."
+    $current = Get-CheckoutBranch $PowerLoomRoot
+    $where = if ($current) { $current } else { "a detached commit" }
+
+    if ($current -notin @($Branch, $MainBranch)) {
+        Write-Host "This checkout is on $where, not $Branch or $MainBranch; nothing to check."
 
         return $false
     }
@@ -452,7 +528,7 @@ function Resume-CutOffUpdate {
         return $false
     }
 
-    $problem = Undo-Update $pending.previous
+    $problem = Undo-Update $pending.previous $pending.previousBranch
 
     if ($problem) {
         Send-Progress "failed" "$(Format-PendingUpdate $pending) $problem"
@@ -460,7 +536,9 @@ function Resume-CutOffUpdate {
         return $false
     }
 
-    Send-Progress "failed" "$(Format-PendingUpdate $pending) PowerLoom went back to $(Get-ShortCommit $pending.previous). Try again."
+    $back = "$(Get-ShortCommit $pending.previous)$(if ($pending.previousBranch) { " on $($pending.previousBranch)" })"
+
+    Send-Progress "failed" "$(Format-PendingUpdate $pending) PowerLoom went back to $back. Try again."
 
     return $true
 }

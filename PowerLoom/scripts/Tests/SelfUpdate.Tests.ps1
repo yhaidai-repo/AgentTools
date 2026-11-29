@@ -94,6 +94,21 @@ BeforeAll {
         return @{ Root = Join-Path $installed 'PowerLoom'; Previous = $previous; Latest = (git -C $seed rev-parse HEAD) }
     }
 
+    # New-ReleaseRepos, plus a clone on main whose main has a commit the release branch doesn't, so main isn't its ancestor.
+    function New-MainRepos([string]$Folder) {
+        $release = New-ReleaseRepos $Folder
+        $seed = Join-Path $Folder 'seed'
+        $installed = Join-Path $Folder 'on-main'
+
+        Invoke-TestGit $seed @('switch', '-q', '-c', 'main-work', 'origin/main')
+        Set-TestFile $seed 'PowerLoom/main-only.txt' 'only on main'
+        Save-TestCommit $seed 'main only'
+        Invoke-TestGit $seed @('push', '-q', 'origin', 'HEAD:main')
+        Invoke-TestGit $Folder @('clone', '-q', '-b', 'main', (Join-Path $Folder 'origin.git'), $installed)
+
+        return @{ Root = Join-Path $installed 'PowerLoom'; Main = (git -C $installed rev-parse HEAD); Latest = $release.Latest }
+    }
+
     function New-DeadProcessRecord([hashtable]$Values) {
         return ($Values + @{ pid = 999999; started = 1 }) | ConvertTo-Json
     }
@@ -236,6 +251,7 @@ Describe 'Going back to the previous images' {
         $script:events = [Collections.Generic.List[string]]::new()
         $script:failures = @{}
         Mock Invoke-WithShippedSkills { param($Action) $script:events.Add('shipped skills from git'); & $Action }
+        Mock Get-ComposeServices { @('powerloom', 'web', 'flow', 'config', 'mcp', 'agent-runner', 'db') }
         Mock Invoke-Compose { param($arguments) $line = $arguments -join ' '; $script:events.Add($line); if ($script:failures[$line]) { $script:failures.Remove($line); throw "$line failed" } }
         Mock Show-RunningRuns {}
         Mock Get-RunningRuns { @() }
@@ -403,6 +419,23 @@ Describe 'Going back to the previous images' {
         Restore-PreviousDeploymentSafely -WarningAction SilentlyContinue | Out-Null
 
         $events | Should -Contain 'up -d --no-deps --wait powerloom web flow config mcp agent-runner'
+    }
+    It 'recreates only the services the checkout''s compose file defines' {
+        Mock Restore-SavedImages { $false }
+        Mock Get-ComposeServices { @('powerloom', 'agent-runner', 'db') }
+
+        Restore-PreviousDeployment
+
+        $events | Should -Contain 'up -d --no-deps --wait powerloom agent-runner'
+    }
+    It 'removes the release''s leftover containers going back to another branch, unless the runner keeps it waiting' {
+        Mock Restore-SavedImages { $false }
+
+        Restore-PreviousDeployment -RemoveOrphans | Out-Null
+        Restore-PreviousDeployment @('agent-runner') -RemoveOrphans | Out-Null
+
+        $events[0] | Should -Be 'up -d --no-deps --wait --remove-orphans powerloom web flow config mcp agent-runner'
+        $events[1] | Should -Not -BeLike '*--remove-orphans*'
     }
     It 'names the previous image after the running image without its tag' -ForEach @(
         @{ Image = 'powerloom-app'; Previous = 'powerloom-app:previous' },
@@ -799,6 +832,171 @@ Describe 'The updater''s own files' {
     }
 }
 
+Describe 'Updating a checkout on main' {
+    BeforeEach {
+        $repos = New-MainRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
+        $script:PowerLoomRoot = $repos.Root
+        $script:Branch = 'release'; $script:MainBranch = 'main'; $script:MaxChanges = 20; $script:VerifySignatures = $false
+        $script:LogFolder = Join-Path $repos.Root 'logs'
+        $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
+        $PreviousImagesFile = Join-Path $LogFolder 'previous-images.json'
+        $script:ReportAttempts = 3; $script:ReportRetrySeconds = 0; $script:UpdaterToken = 'token'
+        $script:MaxPendingAge = New-TimeSpan -Hours 7
+        $script:WaitMinutes = 240
+        $script:reports = [Collections.Generic.List[string]]::new()
+        $script:checks = [Collections.Generic.List[hashtable]]::new()
+        Mock Send-Report { param($path, $body) if ($path -eq '/api/update/check') { $script:checks.Add($body) }; $script:reports.Add("$path $($body.phase) $($body.message)"); @{ update = $false } }
+        Mock Invoke-Build {}
+        Mock Invoke-Recreate {}
+        Mock Restore-PreviousDeploymentSafely { param([switch]$StopWaiting, [switch]$RemoveOrphans) $script:removeOrphans = [bool]$RemoveOrphans; $script:reports.Add('images restored') }
+        Mock Clear-StaleLease {}
+        Mock Write-Host {}
+    }
+    It 'offers the release to a checkout on main' {
+        Invoke-UpdateCheck
+
+        $checks.Count | Should -Be 1
+        $checks[0].currentCommit | Should -Be $repos.Main
+        $checks[0].latestCommit | Should -Be $repos.Latest
+        $checks[0].commitsBehind | Should -BeGreaterThan 0
+    }
+    It 'switches a main checkout to a local release branch tracking origin/release, and redeploys' {
+        Set-TestFile $repos.Root 'skills/b/SKILL.md' 'b edited'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'release'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Latest
+        git -C $PowerLoomRoot rev-parse --abbrev-ref 'release@{upstream}' | Should -Be 'origin/release'
+        git -C $PowerLoomRoot rev-parse main | Should -Be $repos.Main
+        Get-TestFile $PowerLoomRoot 'skills/b/SKILL.md' | Should -Be 'b edited'
+        Should -Invoke Invoke-Build -Times 1 -Exactly
+        Should -Invoke Invoke-Recreate -Times 1 -Exactly
+        $reports | Should -Contain "/api/update/progress idle Updated to $($repos.Latest.Substring(0, 7))."
+    }
+    It 'refuses a main checkout with local changes, before changing anything' {
+        Set-TestFile $PowerLoomRoot 'app.txt' 'changed here'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Main
+        Should -Invoke Invoke-Build -Times 0
+        $reports[-1] | Should -BeLike '*failed*local changes*'
+    }
+    It 'refuses a main checkout whose skill edit the switch would overwrite' {
+        Set-TestFile $PowerLoomRoot 'skills/a/SKILL.md' 'a edited'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        Get-TestFile $PowerLoomRoot 'skills/a/SKILL.md' | Should -Be 'a edited'
+        $reports[-1] | Should -BeLike '*stopped before changing anything*a/SKILL.md*'
+    }
+    It 'goes back to main at its commit when the update fails' {
+        Mock Invoke-Recreate { throw 'up powerloom failed' }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Main
+        Get-TestFile $PowerLoomRoot 'main-only.txt' | Should -Be 'only on main'
+        $reports | Should -Contain 'images restored'
+        $removeOrphans | Should -BeTrue
+        $reports[-1] | Should -BeLike '/api/update/progress failed up powerloom failed*'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'goes back to main when an update from main was cut off' {
+        $check = Get-ReleaseCheck
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $check.currentCommit; previousBranch = 'main'; target = $check.latestCommit; written = [DateTime]::UtcNow.Ticks })
+        Switch-ToRelease $check.latestCommit
+
+        Resume-CutOffUpdate | Should -BeTrue
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Main
+        $reports[-1] | Should -BeLike "*went back to $($repos.Main.Substring(0, 7)) on main. Try again."
+    }
+    It 'tells the release''s deploy-web.ps1 that the checkout switched branches' {
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (@{ previousBranch = 'main' } | ConvertTo-Json)
+        $switched = Get-DeployOptions
+        Set-Content -LiteralPath $PendingFile (@{ previousBranch = 'release' } | ConvertTo-Json)
+        $same = Get-DeployOptions
+
+        $switched.BranchSwitch | Should -BeTrue
+        $same.ContainsKey('BranchSwitch') | Should -BeFalse
+    }
+    It 'lands on origin/release past a stale local release branch' {
+        Invoke-TestGit $PowerLoomRoot @('branch', 'release', 'origin/release~1')
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'release'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Latest
+    }
+    It 'refuses a local release branch with commits of its own, changing nothing' {
+        Invoke-TestGit $PowerLoomRoot @('switch', '-q', '-c', 'release', 'origin/release')
+        Set-TestFile $PowerLoomRoot 'own.txt' 'own'
+        Save-TestCommit $PowerLoomRoot 'own commit'
+        $own = git -C $PowerLoomRoot rev-parse release
+        Invoke-TestGit $PowerLoomRoot @('switch', '-q', 'main')
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        git -C $PowerLoomRoot rev-parse release | Should -Be $own
+        Should -Invoke Invoke-Build -Times 0
+        $reports[-1] | Should -BeLike '*failed*local release branch has 1 commit*'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'refuses an untracked file the release tracks, changing nothing' {
+        $path = "$MigrationPath/20270101000000_AddNotes.cs"
+        Set-TestFile $PowerLoomRoot $path 'mine'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Main
+        Get-TestFile $PowerLoomRoot $path | Should -Be 'mine'
+        Should -Invoke Invoke-Build -Times 0
+        $reports[-1] | Should -BeLike '*failed*untracked*'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'ignores a checkout on any other branch' {
+        Invoke-TestGit $PowerLoomRoot @('switch', '-q', '-c', 'feature/x')
+
+        Invoke-UpdateCheck
+
+        $checks.Count | Should -Be 0
+        Should -Invoke Clear-StaleLease -Times 1 -Exactly
+    }
+}
+
+Describe 'Reports to PowerLoom' {
+    BeforeEach {
+        $script:EnvFile = Join-Path $TestDrive '.env'
+        $script:UpdaterToken = 'updater'
+        $script:Api = 'http://127.0.0.1:5180'
+        Mock Invoke-RestMethod { param($Headers) $script:headers = $Headers }
+    }
+    It 'carry the service token a release''s API asks for when .env has one, read at each report' {
+        Set-Content $EnvFile @('POWERLOOM_SERVICE_TOKEN=service')
+
+        Send-Report '/api/update/check' @{} | Out-Null
+
+        $headers.Authorization | Should -Be 'Bearer service'
+        $headers['X-PowerLoom-Updater-Token'] | Should -Be 'updater'
+    }
+    It 'carry only the updater''s key without one' {
+        Set-Content $EnvFile @('MCP_TOKEN=abc')
+
+        Send-Report '/api/update/check' @{} | Out-Null
+
+        $headers.ContainsKey('Authorization') | Should -BeFalse
+        $headers['X-PowerLoom-Updater-Token'] | Should -Be 'updater'
+    }
+}
+
 Describe 'Local changes the update checks' {
     It 'ignores the Skills page''s edits and sees any other tracked change' {
         $repos = New-ReleaseRepos (Join-Path $TestDrive 'changes')
@@ -826,6 +1024,32 @@ Describe 'Installing on the release branch' {
 
         Switch-ToReleaseBranch | Should -BeTrue
         Get-CheckoutBranch $PowerLoomRoot | Should -Be 'release'
+    }
+    It 'lands a fresh clone on origin/release past a stale local release branch' {
+        $folder = Join-Path $TestDrive 'stale-release'
+        $repos = New-ReleaseRepos $folder
+        Invoke-TestGit $folder @('clone', '-q', (Join-Path $folder 'origin.git'), 'clone')
+        $script:PowerLoomRoot = Join-Path $folder 'clone/PowerLoom'
+        Invoke-TestGit $PowerLoomRoot @('branch', 'release', 'origin/release~1')
+
+        Switch-ToReleaseBranch | Should -BeTrue
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Latest
+        git -C $PowerLoomRoot rev-parse --abbrev-ref 'release@{upstream}' | Should -Be 'origin/release'
+    }
+    It 'keeps a fresh clone on its branch when the local release branch has commits of its own' {
+        $folder = Join-Path $TestDrive 'own-release'
+        $repos = New-ReleaseRepos $folder
+        Invoke-TestGit $folder @('clone', '-q', (Join-Path $folder 'origin.git'), 'clone')
+        $script:PowerLoomRoot = Join-Path $folder 'clone/PowerLoom'
+        Invoke-TestGit $PowerLoomRoot @('switch', '-q', '-c', 'release', 'origin/release')
+        Set-TestFile $PowerLoomRoot 'own.txt' 'own'
+        Save-TestCommit $PowerLoomRoot 'own commit'
+        Invoke-TestGit $PowerLoomRoot @('switch', '-q', 'main')
+
+        Switch-ToReleaseBranch -WarningAction SilentlyContinue | Should -BeFalse
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
     }
     It 'keeps a developer''s branch or local changes' -ForEach @(@{ Case = 'branch' }, @{ Case = 'changes' }) {
         $folder = Join-Path $TestDrive "keep-$Case"
@@ -860,9 +1084,15 @@ Describe 'Installing on the release branch' {
     }
     It 'warns that the updater skips a checkout on another branch' {
         $script:Branch = 'release'
+        Mock Get-CheckoutBranch { 'feature/x' }
+
+        Show-CheckoutWarning 3>&1 | Should -BeLike '*on feature/x, so the updater skips it*'
+    }
+    It 'says nothing about a checkout on main, which the updater checks' {
+        $script:Branch = 'release'
         Mock Get-CheckoutBranch { 'main' }
 
-        Show-CheckoutWarning 3>&1 | Should -BeLike '*on main, so the updater skips it*'
+        Show-CheckoutWarning 3>&1 | Should -BeNullOrEmpty
     }
 }
 

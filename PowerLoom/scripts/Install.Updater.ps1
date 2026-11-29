@@ -18,7 +18,14 @@ function Switch-ToReleaseBranch {
         return $false
     }
 
-    git -C $PowerLoomRoot switch --quiet $ReleaseBranch
+    if (@(Get-UnpushedCommits $PowerLoomRoot $ReleaseBranch).Count -gt 0) {
+        Write-Warning "The local $ReleaseBranch branch has commits origin/$ReleaseBranch doesn't: this install stays on $(Get-CheckoutBranch $PowerLoomRoot). Push or remove them, then run 'git switch $ReleaseBranch'."
+
+        return $false
+    }
+
+    # At origin's release even when a stale local release branch exists.
+    git -C $PowerLoomRoot switch --quiet --track -C $ReleaseBranch "origin/$ReleaseBranch"
 
     if ($LASTEXITCODE -ne 0) {
         throw "Could not switch the checkout to $ReleaseBranch."
