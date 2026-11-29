@@ -16,7 +16,9 @@ stored errors and agent-run events remain available independently. A distributed
 - Each tool says what it needs. A tool that changes PowerLoom says what to ask or confirm first: ask for what the user
   didn't say (never invent it), confirm a delete or a close naming the item, and show the final text before a submit.
 - Tools marked read-only change nothing; the others change PowerLoom, so ask the user first.
-- No `powerloom` tools in this chat? The MCP server isn't connected: say so; the user can do the same in PowerLoom's web UI.
+- No `powerloom` tools in this chat, or they don't answer? Stop and ask the user to reconnect the MCP server. Don't
+  work around it: never edit the notes PowerLoom keeps (registers, code rules, the WWW log) by hand and never use
+  PowerLoom's web UI in its place, unless the user asks you to.
 
 ## Maintaining these instructions
 - PowerLoom owns this installed `POWERLOOM.md`. It refreshes the file from
@@ -35,9 +37,9 @@ stored errors and agent-run events remain available independently. A distributed
   and explicitly load or reference them from the applicable entry points.
 
 ## When PowerLoom itself fails
-A PowerLoom tool failed in a way a retry did not fix, answered with something clearly wrong, or the server is not reachable
-and you worked around it? Call `failure_report` once per cause (`tool`: the tool as named, or `PowerLoom MCP`; what you saw;
-what you did instead; the impact on your answer). Not for a retry that worked, an expected "not found", or your own tools
+A PowerLoom tool failed in a way a retry did not fix, answered with something clearly wrong, or the server is not reachable?
+Call `failure_report` once per cause (`tool`: the tool as named, or `PowerLoom MCP`; what you saw; what you read instead,
+if anything; the impact on your answer). A work-around may only read; a change waits for the tool or the user's say-so. Not for a retry that worked, an expected "not found", or your own tools
 (web search, shell, editor). Never put in data a tool returned or secrets. `failure_reports` lists what was reported.
 
 ## Starting build work
@@ -49,7 +51,7 @@ implementation agents (`agent_run`, `flow_run`) takes its model from the agent's
 ## Working on a PBI
 When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register_add`, `register_close` or
 `finding_submit`), include `context` with the known `pbiId`, `taskId` and actual
-`chatId`. Omit unknown ids. The MCP session is captured automatically as the fallback when no actual chat id is known.
+`chatId`. A record that isn't clearly about one project: ask the user which project and register it goes to before writing. Omit unknown ids. The MCP session is captured automatically as the fallback when no actual chat id is known.
 Preserve existing `Created in` and `Updated in` lines when editing a register note.
 
 1. Start with `ref_read` and `{"ref": "PBI-<id>"}`: the PBI's prepared context, the same the agents get. It holds the
