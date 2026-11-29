@@ -109,7 +109,7 @@ describe("execution_budget in a run's tools", () => {
     session.spentUsd = 1.25;
 
     assert.deepEqual(await reportOf(tool), {
-      run: { approximateTurns: 2, maxTurns: 12, spentUsd: 1.25, budgetUsd: 4, remainingUsd: 2.75 },
+      run: { approximateTurns: 2, maxTurns: 12, subAgentTurns: 0, subAgentMaxTurns: 200, spentUsd: 1.25, budgetUsd: 4, remainingUsd: 2.75 },
       daily: [
         { scope: "agent", spentUsd: 3, reservedUsd: 0, limitUsd: 20, remainingUsd: 17 },
         { scope: "shared", spentUsd: 7, reservedUsd: 0, limitUsd: 50, remainingUsd: 43 },

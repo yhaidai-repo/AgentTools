@@ -14,6 +14,8 @@ const SILENT: ToolCallContext = { progress: () => undefined };
 export class ToolReports {
   private pending: ToolProgressBody[] = [];
 
+  constructor(private readonly isSubAgentCall: (callId: string) => boolean = () => false) {}
+
   /** The context of one call of tool `name`; `extra` is what the SDK's MCP server passed the handler. */
   contextFor(name: string, extra: unknown): ToolCallContext {
     const callId = toolUseIdOf(extra);
@@ -23,7 +25,9 @@ export class ToolReports {
       return SILENT;
     }
 
-    return { callId, progress: (detail) => this.pending.push({ type: "tool_progress", callId, name, elapsedMs: Date.now() - startedAt, detail }) };
+    const caller = this.isSubAgentCall(callId) ? { isSubAgent: true } : {};
+
+    return { callId, ...caller, progress: (detail) => this.pending.push({ type: "tool_progress", callId, name, elapsedMs: Date.now() - startedAt, detail }) };
   }
 
   drain(): ToolProgressBody[] {

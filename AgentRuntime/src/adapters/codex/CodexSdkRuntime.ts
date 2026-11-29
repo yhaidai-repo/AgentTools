@@ -5,7 +5,7 @@ import { EventSequence, type EventBody } from "../../EventSequence";
 import type { AgentEvent } from "../../models/AgentEvent";
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { AgentRuntime } from "../../models/AgentRuntime";
-import { DEFAULT_MAX_TOOL_CALLS } from "../../models/RunLimits";
+import { DEFAULT_MAX_TOOL_CALLS, DEFAULT_SUB_AGENT_MAX_TURNS } from "../../models/RunLimits";
 import type { ToolDefinition } from "../../models/ToolDefinition";
 import type { SubscriptionQuery } from "../../models/SubscriptionQuery";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
@@ -14,6 +14,7 @@ import { CodexConversations } from "./CodexConversations";
 import { isAuthRefusal } from "../../limits/isAuthRefusal";
 import { CodexEventMapper } from "./CodexEventMapper";
 import { CodexRollouts } from "./CodexRollouts";
+import { CodexSubAgentCap } from "./CodexSubAgentCap";
 import { CodexUsageMeter } from "./CodexUsageMeter";
 import { threadFolder } from "./threadFolder";
 import { codexOptions, codexThreadOptions } from "./codexOptions";
@@ -44,6 +45,7 @@ export class CodexSdkRuntime implements AgentRuntime {
     const abort = new RunAbort(request.limits.timeoutMs, request.signal);
     const mapper = new CodexEventMapper(request.model.model);
     const meter = new CodexUsageMeter(this.rollouts, request.model.model);
+    const subAgents = new CodexSubAgentCap(request.limits.subAgentMaxTurns ?? DEFAULT_SUB_AGENT_MAX_TURNS);
     const started = Date.now();
     let directory: string | null = null;
     let server: CodexToolServer | null = null;
@@ -56,10 +58,10 @@ export class CodexSdkRuntime implements AgentRuntime {
       directory = await threadFolder(this.codexHome);
       const tools = codexTools(request, abort.controller.signal);
 
-      server = await CodexToolServer.start(tools, abort.controller.signal, codexTextRewriter(tools, request.workspace?.gsd === true));
+      server = await CodexToolServer.start(tools, abort.controller.signal, codexTextRewriter(tools, request.workspace?.gsd === true), subAgents);
 
       for await (const event of this.stream(request, tools, directory, server, abort.controller.signal, meter, () => { requested = true; })) {
-        yield* (await this.metered(event, mapper.map(event), mapper, meter)).map((body) => sequence.next(body));
+        yield* [...subAgents.drain(), ...(await this.metered(event, mapper.map(event), mapper, meter))].map((body) => sequence.next(body));
         await this.remember(request, event);
 
         if (this.exceeded(request, mapper, abort)) {
@@ -76,6 +78,9 @@ export class CodexSdkRuntime implements AgentRuntime {
       abort.dispose(request.signal);
       await this.cleanup(server, directory);
     }
+
+    // Sub-agent turns counted after the stream's last event.
+    yield* subAgents.drain().map((body) => sequence.next(body));
 
     // A run cut off before its turn completed: what the rollout counted since the last report.
     yield* (await meter.usage(mapper.threadId)).map((body) => sequence.next(body));

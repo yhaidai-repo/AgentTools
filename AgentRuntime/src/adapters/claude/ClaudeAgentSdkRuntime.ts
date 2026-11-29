@@ -4,6 +4,7 @@ import type { AgentEvent } from "../../models/AgentEvent";
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { AgentRuntime } from "../../models/AgentRuntime";
 import type { Conversation } from "../../models/Conversation";
+import { DEFAULT_SUB_AGENT_MAX_TURNS } from "../../models/RunLimits";
 import type { SubscriptionQuery } from "../../models/SubscriptionQuery";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import { RunAbort } from "../../RunAbort";
@@ -16,6 +17,7 @@ import type { ClaudeRuntimeOptions } from "./models/ClaudeRuntimeOptions";
 import type { ClaudeSdk } from "./models/ClaudeSdk";
 import type { SdkOptionsHost } from "./models/SdkOptionsHost";
 import { buildSdkOptions } from "./sdkOptions";
+import { SubAgentCap } from "./SubAgentCap";
 import { ToolReports } from "./ToolReports";
 import { TOOL_SERVER_NAME, sdkToolNamer } from "./toSdkTools";
 import { firstMessageAfter, waitForToolServer } from "./toolServerGate";
@@ -115,7 +117,7 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
   }
 
   private buildOptions(run: ClaudeRun, request: AgentRequest, host: Pick<SdkOptionsHost, "conversation" | "resumesAfterCompactionStop">): Options {
-    return buildSdkOptions(request, run.abort, { ...host, projectDir: this.projectDir, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports });
+    return buildSdkOptions(request, run.abort, { ...host, projectDir: this.projectDir, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports, subAgentPolicy: run.subAgents.policy });
   }
 
   private async removeTranscript(temporary: Conversation | undefined, dir: string): Promise<void> {
@@ -135,19 +137,22 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
 }
 
 function startRun(request: AgentRequest): ClaudeRun {
+  const subAgents = new SubAgentCap(request.limits.subAgentMaxTurns ?? DEFAULT_SUB_AGENT_MAX_TURNS);
+
   return {
     request,
     abort: new RunAbort(request.limits.timeoutMs, request.signal),
     events: new EventSequence(request.runId),
     mapper: new MessageMapper(),
-    reports: new ToolReports(),
+    reports: new ToolReports((callId) => subAgents.isSubAgentCall(callId)),
+    subAgents,
   };
 }
 
 // The first message waits for the tool server (toolServerGate) and names the tools as the model calls them
 // (sdkToolNamer), so the model's first calls find every tool. The tools' own progress reports go out before each message.
 async function* streamEvents(sdk: ClaudeSdk, options: Options, message: string, run: ClaudeRun): AsyncIterable<AgentEvent> {
-  const { request, mapper, reports, events } = run;
+  const { request, mapper, reports, subAgents, events } = run;
   let serverReady: (status: string) => void = () => undefined;
   const ready = new Promise<string>((resolve) => { serverReady = resolve; });
   const firstMessage = sdkToolNamer(request.tools)(message);
@@ -157,7 +162,7 @@ async function* streamEvents(sdk: ClaudeSdk, options: Options, message: string, 
 
   try {
     for await (const sdkMessage of session) {
-      yield* [...mapper.mapToolReports(reports.drain()), ...mapper.map(sdkMessage)].map((body) => events.next(body));
+      yield* [...mapper.mapToolReports(reports.drain()), ...mapper.map(sdkMessage), ...subAgents.observe(sdkMessage)].map((body) => events.next(body));
     }
   } finally {
     // Waits for the CLI to exit (the SDK bounds the wait), also after an abort: a transcript it is still writing would

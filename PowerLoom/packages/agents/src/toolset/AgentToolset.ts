@@ -35,6 +35,7 @@ import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import { withLimitNotes } from "../limits/limitNotes";
 import type { RunUse } from "../limits/models/RunUse";
 import { RunMeter } from "../limits/RunMeter";
+import { subAgentTurnLimitOf } from "../limits/subAgentTurnLimit";
 import { ReadLog } from "../evidence/ReadLog";
 import { recordReads } from "../evidence/recordReads";
 import type { CaptureDraft } from "../models/CaptureDraft";
@@ -351,7 +352,7 @@ export class AgentToolset {
 
     const limits = this.input.runLimits ?? { maxTurns: agent.limits.maxTurns, budgetUsd: agent.budgets.perRunUsd };
 
-    return { turns: this.meter.toolCalls, maxTurns: limits.maxTurns, spentUsd: this.session.spentUsd, budgetUsd: limits.budgetUsd };
+    return { turns: this.meter.toolCalls, maxTurns: limits.maxTurns, subAgentTurns: this.meter.subAgentTurns, subAgentMaxTurns: subAgentTurnLimitOf(agent), spentUsd: this.session.spentUsd, budgetUsd: limits.budgetUsd };
   }
 
   /** A run its turns or time stopped: only its result, as a checkpoint. What it staged (tasks, captures, the writers'

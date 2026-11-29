@@ -10,12 +10,17 @@ const APPENDED_NOTE = /\n\[turns: about \d+ of \d+[^\n]*$/;
 
 type Restore = NonNullable<ToolDefinition<any>["restore"]>;
 
-// Every tool result ends with what the run has used of its turns and budget. Agents use their limits well only when they
-// can see them (budget-aware tool use, BATS 2025); before, runs ran out of turns without a saved answer.
+// Every tool result the main agent reads ends with what the run has used of its turns and budget. Agents use their limits
+// well only when they can see them (budget-aware tool use, BATS 2025); before, runs ran out of turns without a saved
+// answer. A sub-agent's results get no note: the turns are not its own, and the result to write is the main agent's.
 export function withLimitNotes(tools: ToolDefinition<any>[], use: () => RunUse, resultTool: string): ToolDefinition<any>[] {
   return tools.map((tool) => ({
     ...tool,
-    handler: async (input: Record<string, unknown>, call?: ToolCallContext) => withNote(await tool.handler(input, call), use(), resultTool),
+    handler: async (input: Record<string, unknown>, call?: ToolCallContext) => {
+      const result = await tool.handler(input, call);
+
+      return call?.isSubAgent ? result : withNote(result, use(), resultTool);
+    },
     ...(tool.restore ? { restore: withoutNote(tool.restore) } : {}),
   }));
 }

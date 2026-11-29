@@ -28,7 +28,7 @@ function executionBudgetTool(sources: CoordinatorSources) {
   return defineTool({
     name: EXECUTION_BUDGET_TOOL,
     annotations: { readOnly: true, destructive: false },
-    description: "Read the budget your run works within, as PowerLoom counts it now: your run's turns (approximateTurns counts your tool calls, close to the runtime's turns) and budget with what remains, your agent's and the shared daily budget (spent, reserved by runs in progress, limit and remaining, below zero once overrun), and the runner's free parallel slots, or why they are unknown. Only your own run; it changes nothing, and the limits stay enforced as before.",
+    description: "Read the budget your run works within, as PowerLoom counts it now: your run's turns (approximateTurns counts your own tool calls, close to the runtime's turns; sub-agents don't count against maxTurns), its sub-agents' turns (subAgentTurns, all together; each is capped at subAgentMaxTurns) and budget with what remains, your agent's and the shared daily budget (spent, reserved by runs in progress, limit and remaining, below zero once overrun), and the runner's free parallel slots, or why they are unknown. Only your own run; it changes nothing, and the limits stay enforced as before.",
     input: {},
     handler: async () => {
       const report = { run: runOf(sources.use()), daily: await dailyOf(sources), slots: await slotsOf(sources.slots) };
@@ -38,9 +38,9 @@ function executionBudgetTool(sources: CoordinatorSources) {
   });
 }
 
-// The run's turns come from the run meter, which counts tool calls: near the runtime's turn count, not the same.
+// The run's turns come from the run meter, which counts the main agent's tool calls: near the runtime's turn count, not the same.
 function runOf(use: RunUse) {
-  return { approximateTurns: use.turns, maxTurns: use.maxTurns, spentUsd: use.spentUsd, budgetUsd: use.budgetUsd, remainingUsd: use.budgetUsd - use.spentUsd };
+  return { approximateTurns: use.turns, maxTurns: use.maxTurns, subAgentTurns: use.subAgentTurns, subAgentMaxTurns: use.subAgentMaxTurns, spentUsd: use.spentUsd, budgetUsd: use.budgetUsd, remainingUsd: use.budgetUsd - use.spentUsd };
 }
 
 async function dailyOf(sources: CoordinatorSources) {

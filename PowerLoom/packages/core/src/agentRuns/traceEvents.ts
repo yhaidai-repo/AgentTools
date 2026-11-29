@@ -1,13 +1,12 @@
 import type { StoredTraceEvent } from "@agenttools/usage";
+import type { TraceEventPayload } from "../models/TraceEventPayload";
 
 // The event types a run's trace holds (AgentRunSession's phases, the agent's events, the recorder's bookkeeping).
-export const TRACE_EVENT_KINDS = ["phase", "text", "tool_call", "tool_result", "usage", "result", "error", "rate_limit", "session_start", "session_progress", "session_end", "tool_progress"] as const;
-
-type Payload = Record<string, any>;
+export const TRACE_EVENT_KINDS = ["phase", "text", "tool_call", "tool_result", "usage", "result", "error", "rate_limit", "session_start", "session_progress", "session_end", "tool_progress", "sub_agent_turn"] as const;
 
 // What the event is about: the tool's name for a call, else the type itself.
 export function traceEventName(event: StoredTraceEvent): string {
-  const payload = event.payload as Payload;
+  const payload = event.payload as TraceEventPayload;
 
   if (event.type === "tool_call") {
     return String(payload.name);
@@ -22,7 +21,7 @@ export function traceEventName(event: StoredTraceEvent): string {
 
 // The event in one line of text, uncut; the web clips it for its trace view.
 export function traceEventSummary(event: StoredTraceEvent): string {
-  const payload = event.payload as Payload;
+  const payload = event.payload as TraceEventPayload;
 
   switch (event.type) {
     case "tool_call":
@@ -43,6 +42,8 @@ export function traceEventSummary(event: StoredTraceEvent): string {
       return `${payload.totalTokens} tokens · ${payload.toolUses} tools${payload.lastToolName ? ` · ${payload.lastToolName}` : ""}`;
     case "session_end":
       return `${payload.status}${payload.summary ? `: ${payload.summary}` : ""}`;
+    case "sub_agent_turn":
+      return `${payload.subAgentId}: turn ${payload.turns} of ${payload.maxTurns}`;
     case "tool_progress":
       return [payload.name, `${Math.round(Number(payload.elapsedMs) / 1000)}s`, payload.detail].filter(Boolean).join(" · ");
     default:
