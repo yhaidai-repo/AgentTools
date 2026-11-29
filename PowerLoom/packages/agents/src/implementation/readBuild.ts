@@ -61,12 +61,16 @@ async function contentOf(source: BuildSource, place: BuildPlace, reported: Repor
     commands: place.commands,
     plans,
     commits: await source.commits(place.baseBranch),
-    deviations: phases.flatMap((phase) => phase.deviations),
+    deviations: [...phases.flatMap((phase) => phase.deviations), ...rulesDeviations(place)],
     checkpoints: reported.checkpoints,
     verification,
     uat,
     handOver: { state: handOverState(plans, verification, uat), verdict: reported.verdict, prTitle: reported.prTitle, itemId: null },
   };
+}
+
+function rulesDeviations({ rulesProblem }: BuildPlace): BuildDeviation[] {
+  return rulesProblem ? [{ plan: "all", text: rulesProblem }] : [];
 }
 
 async function readPhase(folder: PlanningFolder, phase: InspectPhase): Promise<PhaseBuild> {

@@ -87,7 +87,7 @@ function recordingDb(root: { id: string } | null = null) {
   const empty = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve) };
   const rootRows = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(root ? [root] : []).then(resolve) };
   const db = {
-    select: () => ({ from: () => ({ where: () => Object.assign(rootRows, { orderBy: () => ({ limit: () => empty }) }) }) }),
+    select: () => ({ from: () => ({ where: () => Object.assign(rootRows, { orderBy: () => ({ limit: () => empty }) }), innerJoin: () => ({ where: async () => [] }) }) }),
     insert: (table: unknown) => ({ values: async (values: any) => { inserted.push({ table, values }); } }),
     update: (table: unknown) => ({ set: (changes: any) => ({ where: async () => { updated.push({ table, changes }); } }) }),
   } as unknown as PowerLoomDb;
@@ -125,6 +125,17 @@ async function writeImplementation(writer: ImplementationWriter): Promise<{ text
 }
 
 describe("ImplementationWriter", () => {
+  it("saves no build while GSD's review names a broken rule", async () => {
+    const reviewed: BuildSource = { ...SOURCE, planning: { ...SOURCE.planning, read: async (path) => path.endsWith("01-REVIEW.md") ? "### WR-01: N+1\n\nBreaks GR-012.\n" : null } };
+    const writer = writerWith(recordingDb().db, APPROVED, restoredLog(TESTED), reviewed);
+
+    await writer.workspace(TASK);
+    const saved = await writeImplementation(writer);
+
+    assert.equal(saved.isError, true);
+    assert.match(saved.text, /Not saved: GSD's reports still name broken code rules: GR-012 \(01-REVIEW\.md WR-01\)/);
+  });
+
   it("builds only an approved plan in its worktree, with the run's config kept", async () => {
     const recorded = recordingDb();
     const approved = writerWith(recorded.db, APPROVED);

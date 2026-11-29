@@ -16,6 +16,7 @@ import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workStopRefusal } from "../work/workStop";
 import { settlementBlocker } from "./buildGate";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { askedQuestionsOf } from "./askedQuestions";
 import { buildOutputs, holdReason } from "./commitBuild";
 import { PLANNING_TASK_TYPE, implementationBlock } from "./implementationBlock";
 import { createImplementationTools } from "./implementationTools";
@@ -179,13 +180,17 @@ export class ImplementationWriter implements RunWriter {
     const worktree = this.context.deps.runWorktree?.current;
     const prepared = this.prepared ? await this.prepared : null;
 
-    if (!worktree || !this.task || prepared?.outcome.kind !== "approved" || !prepared.workspace) {
+    const task = this.task;
+
+    if (!worktree || !task || prepared?.outcome.kind !== "approved" || !prepared.workspace) {
       return null;
     }
 
-    const { workspace, commands, outcome } = prepared;
-    const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands };
-    return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] } };
+    const { workspace, commands, outcome, rulesProblem } = prepared;
+    const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands, rulesProblem };
+    const askedQuestions = () => askedQuestionsOf(this.context.deps.db, task.id, this.tasks);
+
+    return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] }, askedQuestions };
   }
 
   // Only a run that builds an approved plan hands over a commit; it is named on the run's slot, which exists before the worktree opens.
@@ -215,7 +220,7 @@ export class ImplementationWriter implements RunWriter {
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {
-  return prepareImplementation(context.deps, task, await loadWorkTarget(context.deps, task), context.agent.model.provider);
+  return prepareImplementation(context.deps, task, await loadWorkTarget(context.deps, task), context.agent);
 }
 
 // The run's planning task (the changes handed back) and its person's hand-over task.

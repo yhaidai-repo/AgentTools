@@ -101,6 +101,29 @@ it("merges the run's seed into config.json one level deep and writes its files i
   });
 });
 
+it("writes the seed's control files into .claude, out of the work branch's commits", async () => {
+  await withRepo(async ({ worktree, core }) => {
+    const path = "powerloom-skills/powerloom-code-rules/SKILL.md";
+    const seed = { config: {}, files: [], controlFiles: [{ path, content: "# Code rules\n" }] };
+
+    await new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity, seed });
+    await writeFile(join(worktree, "change.txt"), "change\n");
+    git(worktree, "add", "-A");
+
+    assert.equal(await readFile(join(worktree, ".claude", path), "utf8"), "# Code rules\n");
+    assert.equal(git(worktree, "diff", "--cached", "--name-only").trim(), "change.txt");
+  });
+});
+
+it("refuses a control file outside .claude", async () => {
+  await withRepo(async ({ worktree, core }) => {
+    const seed = { config: {}, files: [], controlFiles: [{ path: "../escape.md", content: "x" }] };
+
+    await assert.rejects(new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity, seed }), /not inside \.claude/);
+    assert.equal(await exists(join(worktree, "escape.md")), false);
+  });
+});
+
 it("refuses a seed file outside .planning before writing any", async () => {
   await withRepo(async ({ worktree, core }) => {
     const seed = { config: {}, files: [{ path: "PBI.md", content: "x" }, { path: "../escape.md", content: "x" }] };

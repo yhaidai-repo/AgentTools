@@ -69,6 +69,13 @@ describe("readBuild", () => {
     assert.deepEqual(content.uat, [{ phase: "01", test: "3", name: "Old orders still load", result: "pending", reason: "needs a real database" }]);
   });
 
+  it("records unread code rules as a deviation", async () => {
+    const reading = await readBuild(source(), { ...PLACE, rulesProblem: "The code rules of shop could not be read" }, REPORTED);
+    const content = reading.ok ? reading.content : assert.fail("not read");
+
+    assert.deepEqual(content.deviations.at(-1), { plan: "all", text: "The code rules of shop could not be read" });
+  });
+
   it("hands over with gaps while a plan isn't done, for a person when tests are open, and ready otherwise", async () => {
     const allDone = { ...INSPECT, phases: [{ ...INSPECT.phases[0], plans: [INSPECT.phases[0].plans[0]] }] };
     const noUat = { ...allDone, phases: [{ ...allDone.phases[0], uat: { unresolved: [] } }] };

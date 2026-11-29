@@ -8,4 +8,6 @@ export interface BuildTarget {
   source: BuildSource;
   place: BuildPlace;
   buildLog: RunBuildLog;
+  /** The texts of the blocking questions the task asked a person. */
+  askedQuestions: () => Promise<string[]>;
 }

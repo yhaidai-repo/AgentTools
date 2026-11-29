@@ -49,6 +49,8 @@ export class GsdWorktreePreparer {
     await ignoreFolderContents(worktree, ".codex");
     await this.installGsd(worktree, options.gsdCore);
     await restrictGsdHooks(worktree);
+    // In .claude/, which the run's sandbox mounts read-only and its user doesn't own.
+    await writeSeedFiles(worktree, options.seed?.controlFiles ?? [], ".claude");
 
     return identityEnv(options.identity);
   }
