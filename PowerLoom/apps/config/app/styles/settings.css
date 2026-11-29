@@ -211,6 +211,22 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.5fr) auto;
 }
 
+/* Work hours: the time zone on a row of its own, its select one column wide and this browser's zone under it as a quiet
+   line; the day's start and end side by side below (user, 2026-11-29: the zone's button pushed Day starts down). */
+.field-grid > .time-zone-field {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+}
+
+.time-zone-field > select {
+  max-width: calc(50% - 6px);
+}
+
+.time-zone-field > .field-hint {
+  font-size: 12px;
+  color: var(--faint);
+}
+
 .field-grid .mail-tls {
   grid-column: 1 / -1;
   white-space: normal;
