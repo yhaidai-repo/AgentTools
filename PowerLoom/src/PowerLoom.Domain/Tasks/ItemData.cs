@@ -33,6 +33,9 @@ public static class ItemData
     // The checklist and decisions a task keeps for its later runs (CoordinationData).
     public const string CoordinationKey = "coordination";
 
+    // On a task: the items a person took off what it waits for (Remove dependency); no PBI-wide check holds it for them again.
+    public const string WaivedItemsKey = "waivedItems";
+
     // The run of an Auto orchestrated flow's Coordinator that was shown this open item (CoordinatorItems): while that run goes, and once it
     // succeeded, the item wakes the entry no more, so one it leaves for a person can't start it again and again. A re-run drops it
     // (CoordinatorMarks).

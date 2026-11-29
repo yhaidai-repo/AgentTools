@@ -1,9 +1,8 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Tasks.RemoveDependency.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -11,18 +10,18 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Features.Tasks.RemoveDependency;
 
-// A person takes one item off what a task waits for (`data.dependsOn`): an item a hand-off named that the task never needed,
-// or one nobody will close, would hold it forever. Only what an agent added may go: a hand-off gate (HandoffGates) and a
-// flow predecessor stay, since removing them would start the task without the approval or the flow's order. The holds that
-// name the item lose it (a hold left with other items keeps them), and a blocked task left with no hold is open again; the
-// dispatcher's next check then holds it for what it still waits for, or starts it.
+// A person takes one item off everything a task waits for it through: an item a hand-off named that the task never needed, or
+// one nobody will close, would hold it forever. It leaves `data.dependsOn` and the access anchors and joins `data.waivedItems`,
+// since the PBI-wide checks (open items for the person, other agents' open tasks) would hold the task for it again at the next
+// dispatch. A hand-off gate (HandoffGates) and a flow predecessor the task depends on stay, since removing them would start the
+// task without the approval or the flow's order. The wait holds that list the item lose it (WaitHold; every other hold stays),
+// and a blocked task left with no hold is open again.
 public static class TaskDependencyRemoval
 {
     private const string DependsOn = "dependsOn";
     private const string Actor = "human";
 
     private const string NodeKey = "key";
-    private static readonly Regex HoldItems = new(@"^(?<prefix>Waiting for(?: you:)? )(?<ids>.+)$");
 
     private static readonly ItemStatus[] Waiting = [ItemStatus.Open, ItemStatus.Blocked];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -47,18 +46,33 @@ public static class TaskDependencyRemoval
 
     public static string StatusOf(LocalItem task) => Labels.TranslateMemberName(task.Status.ToString());
 
+    public static List<string> HeldReasonsOf(LocalItem task) => JsonSerializer.Deserialize<List<string>>(task.HeldBy, Json) ?? [];
+
     private static Problem? StateProblem(LocalItem task, string dependencyId)
     {
         if (!Waiting.Contains(task.Status))
             return Problem.Conflict($"{task.Id} is {StatusOf(task)}: only an open or blocked task waits for anything.");
 
-        var waitsForIt = DependenciesOf(task).Contains(dependencyId) || HeldReasonsOf(task).Any(reason => Names(reason, dependencyId));
+        return WaitsFor(task, dependencyId) ? null : Problem.Conflict($"{task.Id} doesn't wait for {dependencyId}. {HoldsSentenceOf(task)}");
+    }
 
-        return waitsForIt ? null : Problem.Conflict($"{task.Id} doesn't depend on {dependencyId}.");
+    private static bool WaitsFor(LocalItem task, string dependencyId) =>
+        DependenciesOf(task).Contains(dependencyId) || AccessAnchors.AnchorsOf(task.Data).Contains(dependencyId) || HeldReasonsOf(task).Any(reason => Lists(reason, dependencyId));
+
+    private static string HoldsSentenceOf(LocalItem task)
+    {
+        var holds = HeldReasonsOf(task);
+
+        return holds.Count == 0 ? "Nothing holds it now." : $"It is held by: {string.Join("; ", holds)}";
     }
 
     private static async Task<Problem?> ProtectedProblemAsync(PowerLoomDbContext db, LocalItem task, string dependencyId, CancellationToken cancellation)
     {
+        if (!DependenciesOf(task).Contains(dependencyId))
+        {
+            return null;
+        }
+
         if (await IsHandoffGateAsync(db, dependencyId, cancellation))
             return Problem.Conflict($"{dependencyId} is a hand-off gate of {task.Id}: the task starts only as the gate allows, so it can't be removed. Answer or close {dependencyId} instead.");
 
@@ -87,7 +101,7 @@ public static class TaskDependencyRemoval
     {
         var holds = HeldReasonsOf(task).Select(reason => WithoutItem(reason, dependencyId)).OfType<string>().ToList();
 
-        task.Data = WithoutDependency(task.Data, dependencyId);
+        task.Data = WithoutWaitFor(task.Data, dependencyId);
         task.HeldBy = JsonSerializer.Serialize(holds);
 
         if (task.Status == ItemStatus.Blocked && holds.Count == 0)
@@ -100,34 +114,17 @@ public static class TaskDependencyRemoval
         await db.SaveChangesAsync(cancellation);
     }
 
-    // "Waiting for AT-1, Q-1" without Q-1 is "Waiting for AT-1"; a hold that names only the item, or has another shape, goes.
-    private static string? WithoutItem(string reason, string dependencyId)
+    // "Waiting for AT-1, Q-1" without Q-1 is "Waiting for AT-1"; a wait hold that listed only the item goes.
+    private static string? WithoutItem(string reason, string dependencyId) => Lists(reason, dependencyId) ? WaitHold.Of(reason)!.Without(dependencyId) : reason;
+
+    private static bool Lists(string reason, string itemId) => WaitHold.Of(reason)?.Ids.Contains(itemId) == true;
+
+    private static string WithoutWaitFor(string? data, string dependencyId)
     {
-        if (!Names(reason, dependencyId))
-            return reason;
+        var unlisted = ItemDataEdits.WithoutString(data, DependsOn, dependencyId);
+        var unanchored = AccessAnchors.WithoutAnchor(unlisted, dependencyId);
+        var waived = ItemData.StringsOf(data, ItemData.WaivedItemsKey).Append(dependencyId).Distinct().ToList();
 
-        var match = HoldItems.Match(reason);
-
-        if (!match.Success)
-            return null;
-
-        var kept = match.Groups["ids"].Value.Split(',', StringSplitOptions.TrimEntries).Where(id => id != dependencyId).ToList();
-
-        return kept.Count == 0 ? null : match.Groups["prefix"].Value + string.Join(", ", kept);
+        return ItemDataEdits.With(unanchored, ItemData.WaivedItemsKey, waived);
     }
-
-    private static string WithoutDependency(string? data, string dependencyId)
-    {
-        var node = JsonNode.Parse(data ?? "{}")?.AsObject() ?? new JsonObject();
-        var kept = ItemData.StringsOf(data, DependsOn).Where(id => id != dependencyId).ToList();
-
-        node[DependsOn] = JsonSerializer.SerializeToNode(kept, Json);
-
-        return node.ToJsonString(Json);
-    }
-
-    private static List<string> HeldReasonsOf(LocalItem task) => JsonSerializer.Deserialize<List<string>>(task.HeldBy, Json) ?? [];
-
-    // The id as a whole word, so HT-1-001 never matches HT-1-0012.
-    private static bool Names(string reason, string id) => Regex.IsMatch(reason, $@"(?<![\w-]){Regex.Escape(id)}(?![\w-])");
 }

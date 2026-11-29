@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -14,8 +12,6 @@ namespace PowerLoom.Domain.Tasks;
 public static class AccessAnchors
 {
     private const string RerunAfter = "rerunAfter";
-
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // The access tasks the agent task still waits for: the anchored ids that are open.
     public static async Task<List<string>> OpenAnchorsAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
@@ -73,15 +69,7 @@ public static class AccessAnchors
         return [];
     }
 
-    private static List<string> AnchorsOf(string? data) => ItemData.StringsOf(data, RerunAfter);
+    public static List<string> AnchorsOf(string? data) => ItemData.StringsOf(data, RerunAfter);
 
-    private static string WithoutAnchor(string? data, string humanTaskId)
-    {
-        var node = JsonNode.Parse(data ?? "{}")?.AsObject() ?? new JsonObject();
-        var kept = AnchorsOf(data).Where(anchor => anchor != humanTaskId).ToList();
-
-        node[RerunAfter] = JsonSerializer.SerializeToNode(kept, Json);
-
-        return node.ToJsonString(Json);
-    }
+    public static string? WithoutAnchor(string? data, string humanTaskId) => ItemDataEdits.WithoutString(data, RerunAfter, humanTaskId);
 }

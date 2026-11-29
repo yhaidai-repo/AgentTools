@@ -88,7 +88,7 @@ public static class FlowTaskData
 
     // What a claim of a task that ran in an execution before drops before it writes its markers, so none of the old run's survives. A start
     // over's copy brings its own startedOverFrom, which stays.
-    public static string[] KeysDroppedByClaim(FlowExecution execution) => execution.StartedOverFrom is null ? MarkerKeys : MarkerKeys.Where(key => key != StartedOverFrom).ToArray();
+    public static string[] KeysDroppedByClaim(FlowExecution execution) => [.. MarkerKeys.Where(key => execution.StartedOverFrom is null || key != StartedOverFrom), ItemData.WaivedItemsKey];
 
     private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, int? round)
     {

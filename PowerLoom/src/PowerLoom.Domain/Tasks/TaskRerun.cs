@@ -67,7 +67,7 @@ public static class TaskRerun
         task.HeldBy = EmptyHeldBy;
         task.HandedOnAt = null;
         task.StartOver = startOver;
-        task.Data = CoordinatorMarks.WithoutOwn(task.Data);
+        task.Data = ItemDataEdits.Without(CoordinatorMarks.WithoutOwn(task.Data), ItemData.WaivedItemsKey);
 
         if (actor == Actor)
             task.Data = ItemDataEdits.Without(task.Data, ItemData.PartialResultsKey);
