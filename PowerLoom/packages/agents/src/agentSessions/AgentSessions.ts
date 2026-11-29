@@ -169,7 +169,6 @@ export class AgentSessions {
     }
 
     this.calls += 1;
-    this.allowance.count(workerId);
 
     return null;
   }
@@ -213,7 +212,6 @@ export class AgentSessions {
   // `previous` is null for a session this message would have started: it is taken back.
   private giveBack(session: AgentSession, previous: SessionState | null, kind: SessionFailureKind, reason: string): SessionOutcome {
     this.calls -= 1;
-    this.allowance.giveBack(session.worker);
 
     if (previous === null) {
       this.sessions.delete(session.sessionId);

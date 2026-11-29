@@ -784,14 +784,14 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     // The entry may come last on the canvas, after the workers it may call and a node nothing connects to: it starts alone, later
-    // advances start no worker, and the snapshot keeps each edge's settings as saved, with no default written for those left out. The
+    // advances start no worker, and the snapshot keeps the call settings an edge was saved with, writing none into the others. The
     // entry is a role any configured agent that handles its kind can take.
     [Fact]
     public async Task An_orchestrated_entry_last_on_the_canvas_starts_alone_and_later_advances_start_no_worker()
     {
         var definition = Orchestrated(
             [Agent("build", Builder, Building), Agent("review", Builder, Reviewing), Agent("scout", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))],
-            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task }, Edge("e2", "coordinate", "review"), Edge("e3", "build", "review", "optional")]);
+            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = "task" }, Edge("e2", "coordinate", "review"), Edge("e3", "build", "review", "optional")]);
         var flow = await SaveFlowAsync("Coordinate last", definition);
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
         var entry = Assert.Single(await TasksOfAsync(execution.Id));
@@ -802,7 +802,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("coordinate", $"agent:{Builder}"), (NodeOf(entry), entry.Assignee));
         Assert.Equal([entry.Id], (await TasksOfAsync(execution.Id)).Select(task => task.Id));
         Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
-        Assert.Equal([((int?)3, (string?)FlowWorkerModes.Task), (null, null), (null, null)], execution.Definition.Edges.Select(edge => (edge.MaxCalls, edge.Mode)));
+        Assert.Equal([((int?)3, (string?)"task"), (null, null), (null, null)], execution.Definition.Edges.Select(edge => (edge.MaxCalls, edge.Mode)));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
@@ -829,10 +829,10 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var first = Orchestrated(
             [Agent("build", Builder, Building), Agent("review", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))],
-            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 1, Mode = FlowWorkerModes.Live }, Edge("e2", "coordinate", "review", "optional") with { MaxCalls = 7, Mode = FlowWorkerModes.Task }]);
+            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 1, Mode = "live" }, Edge("e2", "coordinate", "review", "optional") with { MaxCalls = 7, Mode = "task" }]);
         var moved = Orchestrated(
             [Entry(Agent("build", Builder, Building)), Agent("review", Builder, Reviewing), Agent("coordinate", Builder, Planning, "Coordinate {target}")],
-            [Edge("e3", "build", "review", "optional") with { MaxCalls = 2, Mode = FlowWorkerModes.Task }]);
+            [Edge("e3", "build", "review", "optional") with { MaxCalls = 2, Mode = "task" }]);
         var flow = await SaveFlowAsync("Coordinate, then edited", first);
         var (running, _) = await RunAsync(flow.Id, PbiTarget());
         var entry = Assert.Single(await TasksOfAsync(running.Id));

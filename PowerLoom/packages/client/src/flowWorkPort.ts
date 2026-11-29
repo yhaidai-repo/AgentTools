@@ -1,4 +1,4 @@
-import { FLOW_TRIGGERS, type Flow, type FlowAgentNode, type FlowEdge, type FlowExecution, type FlowKind, type FlowTarget, type FlowWorkerMode, type FlowWorkPort } from "@powerloom/core";
+import { FLOW_TRIGGERS, type Flow, type FlowAgentNode, type FlowEdge, type FlowExecution, type FlowKind, type FlowTarget, type FlowWorkPort } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { powerloomFailure } from "./powerloomFailure";
@@ -71,7 +71,7 @@ function definitionBody(definition: Flow["definition"]): DefinitionBody {
 function definitionOf(definition: DefinitionBody): Flow["definition"] {
   return {
     nodes: definition.nodes.map((node) => ({ id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval), ...entryOf(node.entry) })),
-    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required", ...edgeLimitsOf(edge) })),
+    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required", ...ignoredSettingsOf(edge) })),
     ...approvalOf(definition.approval),
     ...loopsOf(definition.loops),
     ...kindOf(definition.kind),
@@ -89,12 +89,11 @@ function entryOf(entry: boolean | null | undefined): Pick<FlowAgentNode, "entry"
   return entry != null ? { entry } : {};
 }
 
-// An edge's limits as PowerLoom stored them, each left out when the save left it out, so its default still applies (5 calls, a live
-// session) instead of being written in. Like the kind, a stored word is kept as it came.
-function edgeLimitsOf(edge: DefinitionBody["edges"][number]): Pick<FlowEdge, "maxCalls" | "mode"> {
+// The call settings earlier versions put on an edge: nothing reads them, and one that was stored is passed on as it came.
+function ignoredSettingsOf(edge: DefinitionBody["edges"][number]): Pick<FlowEdge, "maxCalls" | "mode"> {
   return {
     ...(edge.maxCalls != null ? { maxCalls: edge.maxCalls } : {}),
-    ...(edge.mode != null ? { mode: edge.mode as FlowWorkerMode } : {}),
+    ...(edge.mode != null ? { mode: edge.mode } : {}),
   };
 }
 

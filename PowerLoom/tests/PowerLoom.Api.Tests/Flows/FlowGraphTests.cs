@@ -9,16 +9,16 @@ namespace PowerLoom.Api.Tests.Flows;
 // holds the same permission cases.
 public sealed class FlowGraphTests
 {
-    // The entry is last on the canvas. e1 and e2 carry their own limits, e3 none; e4 is a worker's edge (review → build), and no edge
-    // reaches audit.
+    // The entry is last on the canvas. e1 and e2 carry the call settings of earlier versions, e3 none; e4 is a worker's edge
+    // (review → build), and no edge reaches audit.
     private static readonly FlowDefinitionInput Permissions = new(
         [Agent("build"), Agent("review"), Agent("scout"), Agent("audit"), Entry("coordinate")],
         [Edge("e1", "coordinate", "build") with { MaxCalls = 7, Mode = "task" }, Edge("e2", "coordinate", "review", "optional") with { MaxCalls = 1, Mode = "live" }, Edge("e3", "coordinate", "scout", "optional"), Edge("e4", "review", "build")],
         "auto",
         Kind: FlowKinds.Orchestrated);
 
-    // An orchestrated flow whose edges carry fixed words: the entry calls build (required) and scout through tasks and advise in a live
-    // session; build → review → build is a circle of workers' edges with a loop setting. Read as fixed edges they would be an order with a loop.
+    // An orchestrated flow whose edges carry fixed words: the entry calls build (required), scout and advise; build → review → build is a
+    // circle of workers' edges with a loop setting. Read as fixed edges they would be an order with a loop.
     private static readonly FlowDefinitionInput Circle = new(
         [Agent("build"), Agent("review"), Agent("scout"), Agent("advise"), Entry("coordinate")],
         [Edge("o1", "coordinate", "build") with { Mode = "task" }, Edge("o2", "coordinate", "scout", "optional") with { Mode = "task" }, Edge("o3", "coordinate", "advise"), Edge("o4", "build", "review"), Edge("o5", "review", "build", "optional")],
@@ -121,28 +121,20 @@ public sealed class FlowGraphTests
     }
 
     [Fact]
-    public void The_entry_has_one_permission_per_edge_out_of_it_in_edge_order_each_with_its_own_limits()
+    public void The_entry_has_one_permission_per_edge_out_of_it_in_edge_order_whatever_call_settings_an_edge_was_saved_with()
     {
         Assert.Null(FlowDefinitionRules.Check(Permissions));
-        Assert.Equal(["e1 build 7 task", "e2 review 1 live", "e3 scout 5 live"], PermissionsOf(Permissions, "coordinate"));
+        Assert.Equal(["e1 build", "e2 review", "e3 scout"], PermissionsOf(Permissions, "coordinate"));
     }
 
     [Fact]
-    public void An_edge_left_without_settings_takes_5_messages_per_Coordinator_run_and_a_live_session()
+    public void Edges_to_the_same_worker_or_to_workers_of_the_same_kind_stay_apart()
     {
-        List<FlowEdgeInput> plain = [Edge("e1", "coordinate", "build", "optional")];
-
-        Assert.Equal(["e1 build 5 live"], PermissionsOf(Orchestrated(plain, null), "coordinate"));
-    }
-
-    [Fact]
-    public void Edges_to_the_same_worker_or_to_workers_of_the_same_kind_stay_apart_with_equal_settings()
-    {
-        List<FlowEdgeInput> edges = [Edge("a", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = "task" }, Edge("b", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = "task" }, Edge("c", "coordinate", "build-2", "optional") with { MaxCalls = 3, Mode = "task" }];
+        List<FlowEdgeInput> edges = [Edge("a", "coordinate", "build", "optional"), Edge("b", "coordinate", "build", "optional"), Edge("c", "coordinate", "build-2", "optional")];
         var twice = Orchestrated(edges, "auto", [Entry("coordinate"), Agent("build"), Agent("build-2") with { Kind = "build" }]);
 
         Assert.Null(FlowDefinitionRules.Check(twice));
-        Assert.Equal(["a build 3 task", "b build 3 task", "c build-2 3 task"], PermissionsOf(twice, "coordinate"));
+        Assert.Equal(["a build", "b build", "c build-2"], PermissionsOf(twice, "coordinate"));
     }
 
     [Fact]
@@ -159,7 +151,7 @@ public sealed class FlowGraphTests
     {
         var reordered = Permissions with { Edges = [.. Enumerable.Reverse(Permissions.Edges)] };
 
-        Assert.Equal(["e3 scout 5 live", "e2 review 1 live", "e1 build 7 task"], PermissionsOf(reordered, "coordinate"));
+        Assert.Equal(["e3 scout", "e2 review", "e1 build"], PermissionsOf(reordered, "coordinate"));
     }
 
     [Fact]
@@ -188,7 +180,7 @@ public sealed class FlowGraphTests
         var definition = FlowJson.Parse(earlier);
 
         Assert.Null(FlowDefinitionRules.Check(definition));
-        Assert.Equal(["e1 build 5 live"], PermissionsOf(definition, "coordinate"));
+        Assert.Equal(["e1 build"], PermissionsOf(definition, "coordinate"));
         Assert.Equal("auto", FlowGraph.Of(definition).Approval);
         Assert.Equal(earlier.Replace(",\"approval\":\"ask\"", ""), FlowJson.Serialize(definition));
     }
@@ -234,12 +226,12 @@ public sealed class FlowGraphTests
     }
 
     [Fact]
-    public void Only_the_entry_of_an_orchestrated_flow_may_create_and_only_the_kinds_of_its_task_mode_workers_once_each()
+    public void Only_the_entry_of_an_orchestrated_flow_may_create_and_only_the_kinds_of_its_workers_once_each()
     {
         var sameKind = Circle with { Nodes = [.. Circle.Nodes, Agent("build-2") with { Kind = "build" }], Edges = [.. Circle.Edges, Edge("o6", "coordinate", "build-2", "optional") with { Mode = "task" }] };
         var graph = FlowGraph.Of(sameKind);
 
-        Assert.Equal(["build", "scout"], graph.OptionalKinds("coordinate"));
+        Assert.Equal(["build", "scout", "advise"], graph.OptionalKinds("coordinate"));
         Assert.Empty(graph.OptionalKinds("review"));
         Assert.Empty(graph.OptionalKinds("build"));
         Assert.Empty(graph.OptionalKinds("advise"));
@@ -295,7 +287,7 @@ public sealed class FlowGraphTests
 
     private static FlowDefinitionInput Orchestrated(List<FlowEdgeInput> edges, string? approval, List<FlowNodeInput>? nodes = null) => new(nodes ?? [Entry("coordinate"), Agent("build"), Agent("review")], edges, approval, Kind: FlowKinds.Orchestrated);
 
-    private static IEnumerable<string> PermissionsOf(FlowDefinitionInput definition, string nodeId) => FlowGraph.Of(definition).PermissionsFrom(nodeId).Select(permission => $"{permission.EdgeId} {permission.Node.Id} {permission.MaxCalls} {permission.Mode}");
+    private static IEnumerable<string> PermissionsOf(FlowDefinitionInput definition, string nodeId) => FlowGraph.Of(definition).PermissionsFrom(nodeId).Select(permission => $"{permission.EdgeId} {permission.Node.Id}");
 
     // Every order accessor of the graph, node by node, in one comparable list.
     private static List<string> OrderOf(FlowDefinitionInput definition)

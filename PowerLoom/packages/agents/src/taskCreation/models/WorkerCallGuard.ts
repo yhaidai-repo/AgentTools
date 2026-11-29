@@ -5,8 +5,8 @@ import type { NodeTaskSlot } from "./NodeTaskSlot";
 export interface WorkerCallGuard {
   /** Runs one task call's checks and note after the earlier ones are done. */
   inTurn<T>(call: () => Promise<T>): Promise<T>;
-  /** Why it must not be made now, or null. `noted`: what the run noted before. */
-  taskRefusalOf(task: CreatedTask, noted: readonly CreatedTask[]): Promise<string | null>;
+  /** Why it must not be made now, or null. */
+  taskRefusalOf(task: CreatedTask): Promise<string | null>;
   /** The worker's node when a call for it can join its one open task; null when the call makes a task of its own. */
   nodeTaskSlotOf(task: CreatedTask): Promise<NodeTaskSlot | null>;
 }

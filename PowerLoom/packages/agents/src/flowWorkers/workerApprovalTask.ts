@@ -29,7 +29,7 @@ function handoffOf(question: WorkerApprovalQuestion, worker: string): HandoffDra
   const body = [
     `## What ${question.askerLabel} wants to send to ${worker}`,
     question.message,
-    "Approve lets this task call that agent within the limits of the flow's edges, for this flow run. Reject refuses it for this flow run.",
+    "Approve lets this task call that agent as often as the work needs within its run limits and budgets, for this flow run. Reject refuses it for this flow run.",
   ].join("\n\n");
 
   return { intent: "ask", gate: "none", package: { body, refs: { results: [], items: [], notes: [] } } };

@@ -21,8 +21,8 @@ const definition = {
   edges: [],
 };
 
-// Stage 3b: an orchestrated canvas with its entry last, a live and a task edge with their own call limits, a second task
-// edge with the same limits (kept apart) and one edge that leaves every limit to its default.
+// Stage 3b: an orchestrated canvas saved by an earlier version: its entry last, two edges with their own call settings, a third with
+// the same settings as one of them (kept apart) and one without any.
 const orchestrated: FlowDefinition = {
   kind: "orchestrated",
   nodes: [
@@ -162,7 +162,7 @@ describe("the flow actions", () => {
     assert.equal(startOverFlowExecutionAction.input.safeParse({ id: "FX-001", vault: "work", cancelRunning: "yes" }).success, false);
   });
 
-  it("save and read an orchestrated flow twice: each edge keeps its own limits, none is merged or filled in, and each save is the next version", async () => {
+  it("save and read an orchestrated flow with call settings twice: each edge keeps them, none is merged or filled in, and each save is the next version", async () => {
     const { context, sent } = storingPowerLoom();
     const first = await runAction(saveFlowAction, context, { vault: "work", name: "Coordinate", definition: orchestrated });
     const read = await runAction(getFlowAction, context, { id: "FL-010", vault: "work" });
@@ -183,23 +183,21 @@ describe("the flow actions", () => {
     const stored = structuredClone(rows.get("FL-010"));
     const twoEntries = { ...orchestrated, nodes: orchestrated.nodes.map((node) => ({ ...node, entry: true })) };
     const intoEntry = { ...orchestrated, edges: [...orchestrated.edges, { id: "e5", from: "build", to: "coordinate", kind: "optional" }] };
-    const noCalls = { ...orchestrated, edges: [{ ...orchestrated.edges[0], maxCalls: 0 }] };
-    const unknownMode = { ...orchestrated, edges: [{ ...orchestrated.edges[0], mode: "batch" }] };
-    const refusals = await Promise.all([twoEntries, intoEntry, noCalls, unknownMode].map((definition) => runAction(saveFlowAction, context, { id: "FL-010", vault: "work", name: "Coordinate", definition })));
+    const refusals = await Promise.all([twoEntries, intoEntry].map((definition) => runAction(saveFlowAction, context, { id: "FL-010", vault: "work", name: "Coordinate", definition })));
 
-    assert.deepEqual(refusals.map((refusal) => refusal.ok), [false, false, false, false]);
+    assert.deepEqual(refusals.map((refusal) => refusal.ok), [false, false]);
     assert.match(refusals[0].ok ? "" : refusals[0].error, /An orchestrated flow has exactly one entry node, but 3 are marked: "build", "review", "coordinate"\./);
     assert.match(refusals[1].ok ? "" : refusals[1].error, /Edge "e5" leads into the entry node "coordinate"; nothing calls the entry of an orchestrated flow\./);
     assert.equal(sent.length, 1);
     assert.deepEqual(rows.get("FL-010"), stored);
   });
 
-  it("say in flow_save and flow_get how an orchestrated flow's permissions differ from a fixed flow's order, with each edge's defaults, and keep the fixed guidance", () => {
+  it("say in flow_save and flow_get how an orchestrated flow's permissions differ from a fixed flow's order, with no call settings, and keep the fixed guidance", () => {
     for (const action of [saveFlowAction, getFlowAction]) {
       assert.match(action.description, /orchestrated/, action.name);
       assert.match(action.description, /`entry: true`/, action.name);
-      assert.match(action.description, /`maxCalls` \(messages[^)]*follow-ups[^)]*5 when (left out|absent)\)/, action.name);
-      assert.match(action.description, /`mode` \(live/, action.name);
+      assert.match(action.description, /chooses per call between a live agent session and a task/i, action.name);
+      assert.match(action.description, /`maxCalls` and `mode` on an edge are ignored/, action.name);
       assert.match(action.description, /calls to (a )?workers?/, action.name);
       assert.doesNotMatch(action.description, /either the flow or the edge/, action.name);
       assert.match(action.description, /required edge/, action.name);

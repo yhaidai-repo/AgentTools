@@ -11,8 +11,8 @@ const review: FlowAgentNode = { id: "review", type: "agent", agent: "reviewer", 
 const scout: FlowAgentNode = { id: "scout", type: "agent", agent: "scout", kind: "research", title: "Research", position: at };
 const audit: FlowAgentNode = { id: "audit", type: "agent", agent: "auditor", kind: "audit", title: "Audit", position: at };
 
-// The entry is last on the canvas. e1 and e2 carry their own limits, e3 none; e4 is a worker's edge (review → build), and no edge
-// reaches audit.
+// The entry is last on the canvas. e1 and e2 carry the call settings of earlier versions, e3 none; e4 is a worker's edge
+// (review → build), and no edge reaches audit.
 const orchestrated: FlowDefinition = {
   kind: "orchestrated",
   approval: "auto",
@@ -42,35 +42,29 @@ describe("isWorkerNode", () => {
 });
 
 describe("permissionsOf", () => {
-  it("gives the entry one permission per edge out of it, in edge order, each with its own limits", () => {
+  it("gives the entry one permission per edge out of it, in edge order, with no call settings, whatever an edge was saved with", () => {
     assert.deepEqual(flowDefinitionProblems(orchestrated), []);
     assert.deepEqual(permissionsOf(orchestrated, "coordinate"), [
-      { edgeId: "e1", node: build, maxCalls: 7, mode: "task" },
-      { edgeId: "e2", node: review, maxCalls: 1, mode: "live" },
-      { edgeId: "e3", node: scout, maxCalls: 5, mode: "live" },
+      { edgeId: "e1", node: build },
+      { edgeId: "e2", node: review },
+      { edgeId: "e3", node: scout },
     ]);
   });
 
-  it("fills in what an edge leaves out: 5 messages per Coordinator run and a live session", () => {
-    const plain: FlowEdge = { id: "e1", from: "coordinate", to: "build", kind: "optional" };
-
-    assert.deepEqual(permissionsOf(flow([plain]), "coordinate"), [{ edgeId: "e1", node: build, maxCalls: 5, mode: "live" }]);
-  });
-
-  it("keeps edges apart that lead to the same worker, or to workers of the same kind, with equal settings", () => {
+  it("keeps edges apart that lead to the same worker, or to workers of the same kind", () => {
     const buildAgain: FlowAgentNode = { ...build, id: "build-2", title: "Build again" };
     const edges: FlowEdge[] = [
-      { id: "a", from: "coordinate", to: "build", kind: "optional", maxCalls: 3, mode: "task" },
-      { id: "b", from: "coordinate", to: "build", kind: "optional", maxCalls: 3, mode: "task" },
-      { id: "c", from: "coordinate", to: "build-2", kind: "optional", maxCalls: 3, mode: "task" },
+      { id: "a", from: "coordinate", to: "build", kind: "optional" },
+      { id: "b", from: "coordinate", to: "build", kind: "optional" },
+      { id: "c", from: "coordinate", to: "build-2", kind: "optional" },
     ];
     const twice = flow(edges, "auto", [coordinate, build, buildAgain]);
 
     assert.deepEqual(flowDefinitionProblems(twice), []);
     assert.deepEqual(permissionsOf(twice, "coordinate"), [
-      { edgeId: "a", node: build, maxCalls: 3, mode: "task" },
-      { edgeId: "b", node: build, maxCalls: 3, mode: "task" },
-      { edgeId: "c", node: buildAgain, maxCalls: 3, mode: "task" },
+      { edgeId: "a", node: build },
+      { edgeId: "b", node: build },
+      { edgeId: "c", node: buildAgain },
     ]);
   });
 

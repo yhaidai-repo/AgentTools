@@ -15,8 +15,8 @@ const definition: FlowDefinition = {
   approval: "ask",
 };
 
-// Stage 3b: the entry (the Coordinator) last on the canvas, a live and a task edge with their own call limits, and an edge that leaves
-// both to their defaults (5 calls, a live session).
+// Stage 3b: a definition saved by an earlier version: the entry (the Coordinator) last on the canvas, two edges with their own call
+// settings and one without any.
 const orchestrated: FlowDefinition = {
   kind: "orchestrated",
   nodes: [
@@ -99,7 +99,7 @@ describe("flowWorkPort.saveFlow", () => {
     assert.equal(saved.ok && "approval" in saved.value.definition, false);
   });
 
-  it("sends an orchestrated flow's kind, its entry and each edge's limits, and reads them back as they were", async () => {
+  it("sends an orchestrated flow's kind, its entry and the call settings its edges were saved with, and reads them back as they were", async () => {
     const sent: { body?: any } = {};
     const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: orchestrated });
 
@@ -109,7 +109,7 @@ describe("flowWorkPort.saveFlow", () => {
     assert.deepEqual(saved.ok ? saved.value.definition : null, orchestrated);
   });
 
-  it("sends no kind, entry or edge limits for a flow that sets none, and reads none back", async () => {
+  it("sends no kind, entry or call settings for a flow that has none, and reads none back", async () => {
     const sent: { body?: any } = {};
     const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition });
 
@@ -129,7 +129,7 @@ describe("flowWorkPort.saveFlow", () => {
     assert.deepEqual(saved.ok ? saved.value.definition : null, orchestrated);
   });
 
-  it("keeps every edge apart through two saves and two reads of what PowerLoom stored, equal limits included, and fills in no default", async () => {
+  it("keeps every edge apart through two saves and two reads of what PowerLoom stored, and writes nothing in", async () => {
     const repeated: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges, { id: "e4", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task" }] };
     const sent: { body?: any } = {};
     const first = await flowWorkPort(storing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: repeated });
@@ -144,7 +144,7 @@ describe("flowWorkPort.saveFlow", () => {
 });
 
 describe("flowWorkPort.runFlow", () => {
-  it("reads an execution's snapshot with its kind, entry and edge limits, and one saved before kinds without any", async () => {
+  it("reads an execution's snapshot with its kind, entry and call settings, and one saved before kinds without any", async () => {
     const coordinated = await flowWorkPort(running(stored(orchestrated))).runFlow("FL-1", "work", { kind: "task", itemId: "T-1" });
     const legacy = await flowWorkPort(running(stored(definition))).runFlow("FL-1", "work", { kind: "task", itemId: "T-1" });
 

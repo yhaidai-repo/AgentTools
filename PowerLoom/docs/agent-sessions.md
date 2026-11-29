@@ -64,21 +64,20 @@ caller is told the user cancelled it, and the caller's run carries on.
 ## In an orchestrated flow
 For a run on a flow node of an `orchestrated` flow, the edges out of the entry node replace the Config's list of agents; a
 worker node has no edges, so its run may message nobody. A fixed flow keeps the Config's list.
-- A `live` edge allows messages, at most its `maxCalls` (default 5), counted per run of the entry's task. Edges to one
-  agent add up. An Auto flow allows them at once; an Ask flow once a person approved the agent (below).
-  `maxAgentSessionsPerRun` still caps the run as a whole. A worker reached only by `task` edges refuses `start_agent`
-  with that reason.
+- Every edge allows both ways of calling its worker: a live session (`start_agent`, `send_to_agent`) and a task
+  (`task_create`, `hand_off`), each with the tools the entry's agent was granted. The entry chooses per call (the
+  `powerloom-coordination` skill, "How to call a worker"). An Auto flow allows the calls at once; an Ask flow once a person
+  approved the agent (below).
+- An edge has no call settings and no count of its own (user decision 2026-11-29). What bounds the calls: the entry's run
+  limits and budget (`maxAgentSessionsPerRun` for live messages; `maxDepth`, `maxTasksPerRun` and `maxTasksPerPbi` for
+  tasks, the last one only for work on a PBI), the daily budgets and each worker's own budget. A `maxCalls` or `mode` stored
+  on an edge by an earlier version still loads, is saved on and is not read.
 - A flow task whose execution can't be read gets no session tools.
 
-### Task-mode edges
-- The entry's task (its run config, set by the flow) may create the task kinds of its task-mode workers and no others,
-  whatever its agent's "may hand on" list says; each task is pinned to the node's agent. A worker's task creates nothing,
-  also a later one made after the node's first task closed.
-- `task_create` and `hand_off` together make at most the edges' `maxCalls` tasks for a worker in one **flow execution**,
-  over all runs of the entry's task. Counted when a call is made: the tasks the entry's task has already made for the
-  worker's node in the execution, whatever became of them (deleted ones too), plus the run's own calls so far, joined ones
-  included. A run that resumes an unfinished commit doesn't count what that commit wrote. The agent's own task caps
-  (`maxDepth`, `maxTasksPerRun`, `maxTasksPerPbi`) apply too.
+### Tasks for workers
+- The entry's task (its run config, set by the flow) may create the task kinds of its workers and no others, whatever its
+  agent's "may hand on" list says; each task is pinned to the node's agent (of two workers that handle one kind, the one the
+  earlier edge leads to). A worker's task creates nothing, also a later one made after the node's first task closed.
 - While the node's task is still open, a further call joins it instead of making another task (as in a fixed flow): a
   `hand_off` adds its package (a run of the task already going doesn't see it), a `task_create` adds nothing of its
   message. What either one `depends_on` is added to the task's waits. The tool result says so, naming the joined task
@@ -95,8 +94,8 @@ worker node has no edges, so its run may message nobody. A fixed flow keeps the 
   runs' included, not only for its own calls: a Coordinator woken while workers still work keeps waiting for them.
 - That run's first message (a continued conversation's note too) holds a `<worker-result>` per such task: its agent,
   status, what it was closed with and its latest run's result (cut at 12,000 characters), marked as data from another agent.
-- It ends: each wake-up needs a called task to close, and an execution makes at most `maxCalls` of them per worker. A run
-  that calls nobody and asks nothing settles as any task does.
+- It ends when a run calls nobody and asks nothing: that run settles as any task does. Each wake-up needs a called task to
+  close, and each of its runs is held by the run limits and budgets above.
 
 ### Approval of calls (user decision 2026-11-26)
 The flow's mode alone decides. An edge has no approval setting; an `approval` stored on an edge by an earlier version still
@@ -106,11 +105,10 @@ loads and is not read.
   nothing. The runner writes a question at once, naming the worker, with what would be sent as its Context and the buttons
   Approve and Reject. The call says to stop that piece of work, and the task waits on the question and runs again once it
   is closed.
-- A later run of the task reads the answer. Approved: the edges' `maxCalls` are usable (live: per run; task: per flow
-  execution). Rejected, dismissed or deleted: calls to that worker are refused, saying so, and nothing is asked again in
-  that flow execution.
-- One question per execution, node and worker, for both modes: an approval covers every edge to that agent. An open one is
-  reused, never doubled.
+- A later run of the task reads the answer. Approved: the worker can be called, in that execution. Rejected, dismissed or
+  deleted: calls to that worker are refused, saying so, and nothing is asked again in that flow execution.
+- One question per execution, node and worker, for live sessions and tasks alike: an approval covers every edge to that
+  agent. An open one is reused, never doubled.
 - Only code reads it, from `data.workerApproval` (execution, node, worker; no agent tool takes data keys) and the stored
   form answer `data.answer` (`by: "human"`, `decision: "Approve"`). A title, a look-alike form or an answer's text counts
   for nothing. It has no suggested default, so only a person answers it. Chats and agents can't answer or dismiss it

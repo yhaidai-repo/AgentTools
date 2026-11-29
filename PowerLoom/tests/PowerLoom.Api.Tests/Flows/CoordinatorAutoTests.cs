@@ -562,7 +562,7 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
 
         var definition = new FlowDefinitionInput(
             [new FlowNodeInput("lead", "agent", Lead, ItemKinds.Planning, "Coordinate {target}", 1, new FlowPosition(0, 0), Entry: true), new FlowNodeInput("work", "agent", Worker, ItemKinds.Research, "Research", 1, new FlowPosition(200, 0))],
-            [new FlowEdgeInput("e1", "lead", "work", "optional", 5, FlowWorkerModes.Task)],
+            [new FlowEdgeInput("e1", "lead", "work", "optional")],
             Kind: FlowKinds.Orchestrated);
         var flow = await host.Host.PutJson(new FlowInput(null, PowerLoomHost.Vault, $"Coordinate {target}", definition, Approval: approval), "/api/flows").Receive<SavedFlow>();
         var execution = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, target)), $"/api/flows/{flow!.Id}/run").Receive<FlowExecutionView>();

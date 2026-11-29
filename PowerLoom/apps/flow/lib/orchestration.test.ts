@@ -28,7 +28,8 @@ const agents = new Map([
   ["builder", { label: "Builder", handles: ["implementation"] }],
 ]);
 
-// The entry calls two workers (one edge with every limit, one with none); the workers call each other in a circle, which grants nothing.
+// The entry calls two workers (one edge saved with the call settings of an earlier version, one without); the workers call each other
+// in a circle, which grants nothing.
 const orchestrated: SavedDefinition = {
   kind: "orchestrated",
   nodes: [
@@ -55,7 +56,7 @@ function workspaceOf(definition: SavedDefinition) {
 }
 
 describe("an orchestrated flow on the canvas", () => {
-  it("is saved as it was loaded: its kind, its entry and each connection's limits, and no loops", () => {
+  it("is saved as it was loaded: its kind, its entry and the call settings a connection was saved with, and no loops", () => {
     const { definition } = workspaceOf(orchestrated);
 
     assert.deepEqual(definition, orchestrated);

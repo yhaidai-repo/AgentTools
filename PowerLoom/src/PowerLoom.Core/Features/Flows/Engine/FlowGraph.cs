@@ -8,13 +8,10 @@ namespace PowerLoom.Features.Flows.Engine;
 // itself; the engine creates only the nodes that start the execution. A node fed only by optional edges may or may not get
 // a task (its upstream agent may create it), so it can't block the execution either.
 // That is a fixed flow (FlowKinds). An orchestrated flow starts with its one entry node only: its edges are what that node may call
-// (PermissionsFrom), never an order, so it has no predecessors, required calls, hand-backs or loops. An edge's limits left out are
-// 5 calls (live: messages per Coordinator run, the start and follow-ups included, Q-9000016-002; task: tasks per execution) and a live session
-// (Q-9000016-003).
+// (PermissionsFrom), never an order, so it has no predecessors, required calls, hand-backs or loops. It calls each worker in a live
+// session or through a task, as often as the work needs; an edge's MaxCalls and Mode are not read.
 public sealed class FlowGraph
 {
-    private const int DefaultEdgeCalls = 5;
-
     private readonly List<FlowNodeInput> _agentNodes;
     private readonly Dictionary<string, FlowNodeInput> _nodes;
     private readonly ILookup<string, string> _required;
@@ -70,9 +67,8 @@ public sealed class FlowGraph
         _ => [],
     };
 
-    /// <summary>What the node may call: in an orchestrated flow, one permission per edge out of its one entry node, in edge order, each with
-    /// the edge's limits or their defaults (FlowPermission). No other node has any, nor does any node of another kind. packages/core
-    /// permissionsOf mirrors it.</summary>
+    /// <summary>What the node may call: in an orchestrated flow, one permission per edge out of its one entry node, in edge order
+    /// (FlowPermission). No other node has any, nor does any node of another kind. packages/core permissionsOf mirrors it.</summary>
     public IReadOnlyList<FlowPermission> PermissionsFrom(string nodeId) => _entry?.Id == nodeId ? _permissions : [];
 
     /// <summary>The loops of the flow (closed circles of calls, FlowLoops), each with its maximum rounds.</summary>
@@ -93,8 +89,8 @@ public sealed class FlowGraph
     public IReadOnlyList<FlowNodeInput> OptionalPredecessors(string nodeId) => IsFixed ? _optional[nodeId].Select(id => _nodes[id]).ToList() : [];
 
     /// <summary>The task kinds of the agent nodes an optional edge leads to from this node: what its agent may create (a call). Any kind but
-    /// fixed: the kinds of an orchestrated entry's task-mode workers, each once; any other node may create none.</summary>
-    public IReadOnlyList<string> OptionalKinds(string nodeId) => IsFixed ? _optionalOut[nodeId].Select(id => _nodes[id].Kind!).Distinct(StringComparer.Ordinal).ToList() : TaskKinds(nodeId);
+    /// fixed: the kinds of an orchestrated entry's workers, each once; any other node may create none.</summary>
+    public IReadOnlyList<string> OptionalKinds(string nodeId) => IsFixed ? _optionalOut[nodeId].Select(id => _nodes[id].Kind!).Distinct(StringComparer.Ordinal).ToList() : WorkerKinds(nodeId);
 
     /// <summary>The task kinds of the agent nodes a required edge leads to from this node: what its agent must hand off to; none when the
     /// edges are no order (any kind but fixed).</summary>
@@ -137,13 +133,12 @@ public sealed class FlowGraph
 
     private FlowPermission PermissionOf(FlowEdgeInput edge)
     {
-        return new FlowPermission(edge.Id, _nodes[edge.To], edge.MaxCalls ?? DefaultEdgeCalls, edge.Mode ?? FlowWorkerModes.Live);
+        return new FlowPermission(edge.Id, _nodes[edge.To]);
     }
 
-    // A worker the entry calls in a live session gets no task from it, so only the task-mode permissions are kinds it may create.
-    private List<string> TaskKinds(string nodeId)
+    private List<string> WorkerKinds(string nodeId)
     {
-        return PermissionsFrom(nodeId).Where(permission => permission.Mode == FlowWorkerModes.Task).Select(permission => permission.Node.Kind!).Distinct(StringComparer.Ordinal).ToList();
+        return PermissionsFrom(nodeId).Select(permission => permission.Node.Kind!).Distinct(StringComparer.Ordinal).ToList();
     }
 
     // The optional edges whose source is not reachable from the target through any edge: the ones that really feed it.

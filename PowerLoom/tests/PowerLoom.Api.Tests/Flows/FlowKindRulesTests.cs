@@ -102,16 +102,9 @@ public sealed class FlowKindRulesTests
     }
 
     [Fact]
-    public void An_edge_setting_outside_its_words_or_below_one_call_is_refused()
+    public void The_call_settings_of_earlier_versions_are_ignored_whatever_they_say_and_each_may_be_left_out()
     {
-        Assert.Equal("Edge \"e1\": maxCalls is at least 1.", ProblemOf(Permission(With(Permitted(), "maxCalls", 0))));
-        Assert.Equal("Edge \"e1\": maxCalls is at least 1.", ProblemOf(Permission(With(Permitted(), "maxCalls", -3))));
-        Assert.Equal("Edge \"e1\": mode \"batch\" isn't \"live\" or \"task\".", ProblemOf(Permission(With(Permitted(), "mode", "batch"))));
-    }
-
-    [Fact]
-    public void Edge_settings_in_their_words_are_valid_and_each_may_be_left_out()
-    {
+        Assert.Null(ProblemOf(Permission(Limited(Permitted(), 0, "batch"))));
         Assert.Null(ProblemOf(Permission(Limited(Permitted(), 1, "live"))));
         Assert.Null(ProblemOf(Permission(Limited(Permitted(), 7, "task"))));
         Assert.Null(ProblemOf(Permission(Permitted())));

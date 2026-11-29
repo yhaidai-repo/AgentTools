@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { Position } from "@xyflow/react";
 import type { Point } from "@/models/Point";
-import { callSettingsPlace, EDGE_CONTROLS_GAP, EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
-import { edgeRoute } from "./loopArc";
+import { EDGE_CONTROLS_GAP, EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
 import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 
 interface Box {
@@ -24,23 +22,6 @@ function assertClearsBothCards(source: Point, target: Point) {
   assert.equal(intersects(box, sourceCard(source)), false);
   assert.equal(intersects(box, targetCard(target)), false);
 }
-
-describe("callSettingsPlace", () => {
-  const placeOf = (source: Point, target: Point) => callSettingsPlace(edgeRoute({ source, target, sourcePosition: Position.Right, targetPosition: Position.Left }), source, target);
-
-  it("ends the limits above both cards, over the line's middle", () => {
-    const place = placeOf({ x: 260, y: 144 }, { x: 320, y: 64 });
-
-    assert.equal(place.x, 290);
-    assert.equal(place.y, 64 - NODE_HEIGHT / 2 - EDGE_CONTROLS_GAP);
-  });
-
-  it("stays above both cards on a backwards connection, whichever side its arc takes", () => {
-    for (const target of [{ x: 100, y: 24 }, { x: 100, y: 144 }]) {
-      assert.ok(placeOf({ x: 460, y: 64 }, target).y <= Math.min(64, target.y) - NODE_HEIGHT / 2 - EDGE_CONTROLS_GAP);
-    }
-  });
-});
 
 describe("edgeControlsPlace", () => {
   it("puts the controls above both cards on a 30 px edge, centred on its midpoint", () => {

@@ -109,10 +109,10 @@ function orchestrated(edges: FlowDefinition["edges"], nodes: FlowDefinition["nod
   return { kind: "orchestrated", nodes, edges };
 }
 
-// Stage 3b: the edges of an orchestrated flow are what its one entry node (the Coordinator) may call, each with its own limits.
-// The backend's FlowDefinitionRules and FlowGraph word and apply these rules the same way.
+// Stage 3b: the edges of an orchestrated flow are what its one entry node (the Coordinator) may call. An edge's `maxCalls` and `mode`
+// are earlier versions' call settings, ignored. The backend's FlowDefinitionRules and FlowGraph word and apply these rules the same way.
 describe("an orchestrated flow definition", () => {
-  it("keeps its kind, its entry and each edge's limits through the schema, and adds none to a flow without them", () => {
+  it("keeps its kind, its entry and the call settings an edge was saved with through the schema, and adds none to a flow without them", () => {
     const definition = orchestrated([
       { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live" },
       { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task" },
@@ -158,13 +158,13 @@ describe("an orchestrated flow definition", () => {
     assert.deepEqual(startNodesOf(flow([], [plan, build, coordinate])).map((node) => node.id), ["plan", "build", "coordinate"]);
   });
 
-  it("refuses an unknown kind or edge mode, and call limits that aren't a whole number from 1 to the API's int32 maximum", () => {
+  it("refuses an unknown kind, and ignores whatever call limit and mode an edge was saved with, of the types the API reads", () => {
     const accepts = (settings: Partial<FlowDefinition["edges"][number]>) => flowDefinitionSchema.safeParse(orchestrated([{ id: "e1", from: "coordinate", to: "plan", kind: "optional", ...settings }])).success;
 
     assert.equal(flowDefinitionSchema.safeParse({ ...orchestrated([]), kind: "parallel" }).success, false);
-    assert.equal(accepts({ mode: "batch" as "live" }), false);
-    assert.deepEqual([0, -1, 1.5, 2_147_483_648].map((maxCalls) => accepts({ maxCalls })), [false, false, false, false]);
-    assert.deepEqual([1, 7, 2_147_483_647].map((maxCalls) => accepts({ maxCalls })), [true, true, true]);
+    assert.deepEqual(["live", "task", "batch"].map((mode) => accepts({ mode })), [true, true, true]);
+    assert.deepEqual([0, -1, 1, 7, 2_147_483_647].map((maxCalls) => accepts({ maxCalls })), [true, true, true, true, true]);
+    assert.deepEqual([1.5, 2_147_483_648].map((maxCalls) => accepts({ maxCalls })), [false, false]);
   });
 });
 
@@ -204,7 +204,7 @@ describe("a stored definition read back", () => {
     assert.equal(flowApprovalOf(definition), "auto");
   });
 
-  it("reads an orchestrated snapshot twice with every edge kept apart, equal limits included, and no default written in", () => {
+  it("reads an orchestrated snapshot saved with call settings twice, every edge kept apart and nothing written in", () => {
     const stored = {
       kind: "orchestrated",
       nodes: [plan, build, { ...build, id: "review" }, coordinate],

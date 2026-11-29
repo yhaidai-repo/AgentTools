@@ -59,9 +59,9 @@ describe("callNodeFor", () => {
   });
 });
 
-// The entry (coordinate) is last on the canvas. It may call build, scout and build-2 (implement, like build) through tasks, one of those
-// edges saying required (no order in an orchestrated flow), and advise in a live session. build → review → build is a circle of workers'
-// edges with a loop setting, which an orchestrated flow never reads.
+// The entry (coordinate) is last on the canvas. It may call build, scout, build-2 (implement, like build) and advise, one of those
+// edges saying required (no order in an orchestrated flow); o1 to o3 carry the call settings of earlier versions, o4 a live mode.
+// build → review → build is a circle of workers' edges with a loop setting, which an orchestrated flow never reads.
 const orchestrated: FlowDefinition = {
   kind: "orchestrated",
   approval: "auto",
@@ -77,7 +77,7 @@ const orchestrated: FlowDefinition = {
     { id: "o1", from: "coordinate", to: "build", kind: "required", mode: "task" },
     { id: "o2", from: "coordinate", to: "scout", kind: "optional", mode: "task", maxCalls: 2 },
     { id: "o3", from: "coordinate", to: "build-2", kind: "optional", mode: "task" },
-    { id: "o4", from: "coordinate", to: "advise", kind: "required" },
+    { id: "o4", from: "coordinate", to: "advise", kind: "required", mode: "live" },
     { id: "o5", from: "build", to: "review", kind: "required" },
     { id: "o6", from: "review", to: "build", kind: "optional" },
   ],
@@ -87,16 +87,14 @@ const orchestrated: FlowDefinition = {
 const orchestratedNode = (id: string) => orchestrated.nodes.find((candidate) => candidate.id === id)!;
 
 describe("flowRunConfigOf in an orchestrated flow", () => {
-  it("lets the entry create the kinds of the workers it may call through tasks, each once, and hand off to none, whatever word its edges carry", () => {
+  it("lets the entry create the kinds of every worker it may call, each once, and hand off to none, whatever its edges carry", () => {
     assert.deepEqual(flowDefinitionProblems(orchestrated), []);
-    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("coordinate")), { approval: "auto", createTasks: ["implement", "research"], mustHandOff: [] });
+    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("coordinate")), { approval: "auto", createTasks: ["implement", "research", "advice"], mustHandOff: [] });
   });
 
-  it("gives an entry nothing to create when it may call its workers in live sessions only, or no worker at all", () => {
-    const live: FlowDefinition = { ...orchestrated, edges: orchestrated.edges.filter((edge) => edge.id === "o4") };
+  it("gives an entry nothing to create when it may call no worker", () => {
     const alone: FlowDefinition = { ...orchestrated, edges: [] };
 
-    assert.deepEqual(flowRunConfigOf(live, orchestratedNode("coordinate")), { approval: "auto", createTasks: [], mustHandOff: [] });
     assert.deepEqual(flowRunConfigOf(alone, orchestratedNode("coordinate")), { approval: "auto", createTasks: [], mustHandOff: [] });
   });
 
@@ -111,10 +109,11 @@ describe("flowRunConfigOf in an orchestrated flow", () => {
     assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("build"), 2), { approval: "auto", createTasks: [], mustHandOff: [] });
   });
 
-  it("gives the entry the same config whatever order the edges are in, with no call it must make", () => {
+  it("lets the entry create the same kinds whatever order the edges are in, with no call it must make", () => {
     const reordered: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges].reverse() };
+    const kindsOf = (definition: FlowDefinition) => [...flowRunConfigOf(definition, orchestratedNode("coordinate")).createTasks!].sort();
 
-    assert.deepEqual(flowRunConfigOf(reordered, orchestratedNode("coordinate")), flowRunConfigOf(orchestrated, orchestratedNode("coordinate")));
+    assert.deepEqual(kindsOf(reordered), kindsOf(orchestrated));
     assert.deepEqual(flowRunConfigOf(reordered, orchestratedNode("coordinate")).mustHandOff, []);
   });
 
@@ -139,20 +138,22 @@ describe("flowRunConfigOf in an orchestrated flow", () => {
 });
 
 describe("callsOf and callNodeFor by kind", () => {
-  it("make each task-mode permission of an orchestrated flow's entry a call it may make, never one it must, and give its workers none", () => {
+  it("make each permission of an orchestrated flow's entry a call it may make, never one it must, and give its workers none", () => {
     assert.deepEqual(callsOf(orchestrated, "coordinate"), [
       { node: orchestratedNode("build"), required: false },
       { node: orchestratedNode("scout"), required: false },
       { node: orchestratedNode("build-2"), required: false },
+      { node: orchestratedNode("advise"), required: false },
     ]);
     assert.deepEqual(callsOf(orchestrated, "build"), []);
     assert.deepEqual(callsOf(orchestrated, "review"), []);
   });
 
-  it("find in an orchestrated flow only a worker the entry may call through a task, never one it calls in a live session or a worker's call", () => {
+  it("find in an orchestrated flow any worker the entry may call, the first of its kind, never a worker's call", () => {
     assert.equal(callNodeFor(orchestrated, "coordinate", "implement")?.id, "build");
     assert.equal(callNodeFor(orchestrated, "coordinate", "research")?.id, "scout");
-    assert.equal(callNodeFor(orchestrated, "coordinate", "advice"), null);
+    assert.equal(callNodeFor(orchestrated, "coordinate", "advice")?.id, "advise");
+    assert.equal(callNodeFor(orchestrated, "coordinate", "review"), null);
     assert.equal(callNodeFor(orchestrated, "build", "review"), null);
     assert.equal(callNodeFor(orchestrated, "review", "implement"), null);
   });

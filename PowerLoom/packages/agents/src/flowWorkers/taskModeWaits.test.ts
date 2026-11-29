@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { assignableTypes, countWorkerCalls, flowRunConfigOf, runConfigOf, type FlowDefinition } from "@powerloom/core";
+import { assignableTypes, flowRunConfigOf, runConfigOf, type FlowDefinition } from "@powerloom/core";
 import type { localItem, PowerLoomDb } from "@powerloom/db";
 import { drizzle } from "drizzle-orm/pg-proxy";
 import type { DuplicateGuard } from "../DuplicateGuard";
@@ -13,7 +13,7 @@ import { createdTaskOutputs } from "../taskCreation/commitCreatedTasks";
 import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { AgentToolset } from "../toolset/AgentToolset";
-import { approvalRow, coordinatorContext, flowTaskOf, orchestrated, orchestratedDb } from "./fakeOrchestratedFlow";
+import { coordinatorContext, flowTaskOf, orchestrated, orchestratedDb } from "./fakeOrchestratedFlow";
 import { fakeOutputsApi } from "./fakeOutputsApi";
 import { openFlowWorkers } from "./openFlowWorkers";
 
@@ -21,7 +21,8 @@ type ItemRow = typeof localItem.$inferSelect;
 
 const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
-const TASK_EDGE = [{ to: "plan", mode: "task", maxCalls: 2 }];
+// An edge as an earlier version saved it, with a call limit: it is not read.
+const SAVED_EDGE = [{ to: "plan", mode: "task", maxCalls: 1 }];
 const COMMIT = { pbiId: 12, vault: "docs", parentTaskId: "XT-12-001", agent: "coordinator", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: "lead" } };
 const COMPLETE = { status: "complete" as const, body: "# Delegated", data: null, evidence: [], waitingFor: [] };
 
@@ -36,10 +37,10 @@ function handOffInputFor(title: string, intent = "continue") {
   return { ...inputFor(title), to: "planner", item: "task", intent, gate: "none", package: { body: "What I found", results: [], items: [], notes: [] }, options: [], recommended: null, steps: [], form: null, blocked_by: [] };
 }
 
-// One run of the Coordinator's flow task, after `stored` tasks its earlier runs made for the planner.
-async function taskRun(edges: Record<string, unknown>[] = TASK_EDGE, stored = { calls: 0 }, approval: "ask" | "auto" = "auto", approvals: Record<string, unknown>[] = []) {
-  const definition = orchestrated(edges, approval) as unknown as FlowDefinition;
-  const db = orchestratedDb(definition, approvals, [], stored);
+// One run of the Coordinator's flow task.
+async function taskRun() {
+  const definition = orchestrated(SAVED_EDGE) as unknown as FlowDefinition;
+  const db = orchestratedDb(definition);
   const flow = (await openFlowWorkers(coordinatorContext(db), flowTaskOf(), 7))!;
   const assignable = assignableTypes(runConfigOf({ runConfig: flowRunConfigOf(definition, definition.nodes[0]) }), []);
   const tasks: CreatedTask[] = [];
@@ -133,67 +134,33 @@ describe("the task a worker is called with", () => {
   });
 });
 
-describe("maxCalls of a task-mode edge", () => {
-  it("counts the tasks the earlier runs of the execution made", async () => {
-    const run = await taskRun(TASK_EDGE, { calls: 1 });
-
-    const last = await run.create(inputFor("Plan the fix"));
-    const past = await run.create(inputFor("Plan the tests"));
-
-    assert.equal(last.isError, undefined);
-    assert.equal(past.isError, true);
-    assert.match(past.text, /most task calls this flow allows it in one flow execution, earlier runs included \(2\)/);
-  });
-
-  it("holds for calls made together", async () => {
-    const run = await taskRun([{ to: "plan", mode: "task", maxCalls: 1 }]);
-
-    const made = await Promise.all(["Plan the fix", "Plan the tests", "Plan the rollout"].map((title) => run.create(inputFor(title))));
-
-    assert.deepEqual(made.map((reply) => reply.isError === true), [false, true, true]);
-    assert.equal(run.tasks.length, 1);
-  });
-
-  it("counts what earlier runs made against the approved calls of every edge", async () => {
-    const edges = [{ to: "plan", mode: "task", maxCalls: 1 }, { to: "plan", mode: "task", maxCalls: 1 }];
-    const run = await taskRun(edges, { calls: 2 }, "ask", [approvalRow("planner", "answered", "Approve")]);
-
-    assert.match((await run.create(inputFor("Plan the fix"))).text, /earlier runs included \(2\)/);
-  });
-
-  it("ends an entry that calls its worker again in every run it is woken for", async () => {
-    const stored = { calls: 0 };
+describe("how often an entry calls a worker through tasks", () => {
+  it("is not capped across the runs it is woken for, whatever call limit its edge was saved with", async () => {
     const settled: string[] = [];
 
-    // Far more runs than the edge allows: each one calls the worker, the worker's task closes and wakes the entry again.
-    for (let runNumber = 1; runNumber <= 20 && settled.at(-1) !== "done"; runNumber++) {
-      const run = await taskRun(TASK_EDGE, stored);
+    // More than 5 runs of the entry's task: each one calls the worker, whose task closes and wakes the entry again.
+    for (let runNumber = 1; runNumber <= 8; runNumber++) {
+      const run = await taskRun();
+      const reply = await run.create(inputFor(`Plan, round ${runNumber}`));
 
-      await run.create(inputFor(`Plan, round ${runNumber}`));
-
-      const ids = run.tasks.map(() => `XT-12-10${runNumber}`);
-
-      stored.calls += ids.length;
-      settled.push(settlementOf({ workerTasks: run.flow.workerTasksOf(run.tasks, ids) }).kind);
+      assert.equal(reply.isError, undefined);
+      settled.push(settlementOf({ workerTasks: run.flow.workerTasksOf(run.tasks, [`XT-12-10${runNumber}`]) }).kind);
     }
 
-    assert.deepEqual(settled, ["wait", "wait", "done"]);
-    assert.equal(stored.calls, 2);
+    assert.deepEqual(settled, Array(8).fill("wait"));
   });
 
-  it("reads the count from the entry's stored tasks for the node, leaving out what this run's own commit chain wrote", async () => {
-    const queries: { sql: string; params: unknown[] }[] = [];
-    const db = drizzle(async (sql, params) => {
-      queries.push({ sql, params });
+  it("is bounded in one run by the entry's own task limit alone", async () => {
+    const run = await taskRun();
 
-      return { rows: [[3]] };
-    });
+    for (let step = 1; step <= LIMITS.maxPerRun; step++) {
+      assert.equal((await run.create(inputFor(`Plan step ${step}`))).isError, undefined);
+    }
 
-    const calls = await countWorkerCalls(db as unknown as PowerLoomDb, { executionId: "FX-1", callerTaskId: "XT-12-001", nodeId: "plan", commitRootRunId: 7 });
+    const past = await run.create(inputFor("One step more"));
 
-    assert.equal(calls, 3);
-    assert.match(queries[0].sql, /^select count\(\*\) from "local_item" where .*"flow_execution_id" = \$1.*"parent_id" = \$2.*"assignee" like \$3.*'flowNodeId' = \$4.*not exists .*commit_root_run_id = \$5/s);
-    assert.deepEqual(queries[0].params, ["FX-1", "XT-12-001", "agent:%", "plan", 7]);
+    assert.equal(past.isError, true);
+    assert.match(past.text, /at most 5 agent tasks per run/);
   });
 });
 
