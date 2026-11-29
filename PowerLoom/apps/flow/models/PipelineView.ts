@@ -12,6 +12,8 @@ export interface PipelineView {
   sharedTrigger: number;
   saved: boolean;
   dirty: boolean;
+  /** Why the schedule cannot be saved yet (its cron is not one the server takes); null while it can. */
+  scheduleProblem: string | null;
   busy: boolean;
   problems: string[];
   collapsed: boolean;

@@ -27,6 +27,9 @@ async function source(path: string, ports: Record<string, unknown>): Promise<Rec
   return module.exports;
 }
 
+// The task form's panels these tests do not look at, as nothing.
+const OTHER_PANELS = { "../pbi/PbiPicker": { PbiPicker: () => null }, "./PcCheckoutField": { PcCheckoutField: () => null }, "./TaskFlowPanel": { TaskFlowPanel: () => null }, "./TaskSchedulePanel": { TaskSchedulePanel: () => null } };
+
 function form(values: Record<string, string | string[]>): FormData {
   const data = new FormData();
   for (const [key, value] of Object.entries(values)) for (const item of Array.isArray(value) ? value : [value]) data.append(key, item);
@@ -56,9 +59,9 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
     assert.equal(result.values.scheduleId, 7);
     const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
       react: { useActionState: () => [result, () => {}, false], useState: (value: unknown) => [value, () => {}] },
-      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": { Field: (props: any) => props.children }, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, createElement("input", { name: "title", defaultValue: props.values.title }), props.sideTop) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": { ModelPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
+      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": { Field: (props: any) => props.children }, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, createElement("input", { name: "title", defaultValue: props.values.title }), props.sideTop) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, ...OTHER_PANELS, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": { ModelPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
     });
-    const html = renderToStaticMarkup(components.TaskForm({ action: actions.saveTaskAction, values: result.values, types: ["research"], repos: [], cancelHref: "/tasks", showSchedule: true }));
+    const html = renderToStaticMarkup(components.TaskForm({ action: actions.saveTaskAction, values: result.values, types: ["research"], repos: [], cancelHref: "/tasks", searchPbi: async () => [] }));
     assert.match(html, /Save schedule/);
     assert.match(html, />Research<\/button>/);
     assert.match(html, /Typed title/);
@@ -110,9 +113,9 @@ it("the task form shows the Model select with the agent's model first and the ca
   const panel = await source("../../../packages/ui/src/tasks/ModelPanel.tsx", { "../components/Field": field });
   const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
     react: { useActionState: () => [null, () => {}, false], useState: (value: unknown) => [value, () => {}] },
-    "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": field, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, props.sideTop, props.sideBottom) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": panel, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
+    "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": field, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, props.sideTop, props.sideBottom) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, ...OTHER_PANELS, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": panel, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
   });
-  const props = { action: async () => ({ ok: true as const, message: "" }), values: { ...core.NEW_TASK_VALUES, model: "gpt-6.1-sol" }, types: ["research"], repos: [], cancelHref: "/tasks", showSchedule: false };
+  const props = { action: async () => ({ ok: true as const, message: "" }), values: { ...core.NEW_TASK_VALUES, model: "gpt-6.1-sol" }, types: ["research"], repos: [], cancelHref: "/tasks", searchPbi: async () => [] };
   const models = core.modelPickerOf({ research: "claude-opus-5-5" });
   const html = renderToStaticMarkup(components.TaskForm({ ...props, models }));
 
@@ -168,11 +171,12 @@ it("the web New task form sends the typed PC checkout to task_create, and none f
 
 it("the task form offers the PC checkout field for a task now of an agent type, not for docs or a schedule", async () => {
   const field = { Field: (props: any) => createElement("label", null, props.label, props.children) };
+  const checkout = await source("../../../packages/ui/src/tasks/PcCheckoutField.tsx", { "../components/Field": field });
   const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
     react: { useActionState: () => [null, () => {}, false], useState: (value: unknown) => [value, () => {}] },
-    "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": field, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, props.sideTop, props.sideBottom) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": { ModelPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
+    "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": field, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, props.sideTop, props.sideBottom) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, ...OTHER_PANELS, "./PcCheckoutField": checkout, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": { ModelPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
   });
-  const props = { action: async () => ({ ok: true as const, message: "" }), types: ["research", "docs"], repos: [], cancelHref: "/tasks", showSchedule: true };
+  const props = { action: async () => ({ ok: true as const, message: "" }), types: ["research", "docs"], repos: [], cancelHref: "/tasks", searchPbi: async () => [] };
   const render = (values: core.TaskFormValues) => renderToStaticMarkup(components.TaskForm({ ...props, values }));
 
   assert.match(render({ ...core.NEW_TASK_VALUES, pcCheckout: "D:/Projects/Repo" }), /name="pcCheckout" value="D:\/Projects\/Repo"/);

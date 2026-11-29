@@ -99,6 +99,38 @@ describe("task_create with a priority", () => {
   });
 });
 
+describe("a schedule's time zone", () => {
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
+
+  it("goes to PowerLoom from schedule_save and from task_create with a cron, and is null when left out", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const context = recordingContext(sent as never);
+
+    await runAction(saveScheduleAction, context, { vault: "work", name: "Plan the export", cron: "0 7 * * 1", timeZone: " Europe/Kyiv ", type: "planning", description: "As CSV" });
+    await runAction(createTaskAction, context, { ...plain, cron: "0 7 * * 1", timeZone: "Asia/Tokyo" });
+    await runAction(saveScheduleAction, context, { vault: "work", name: "Plan the export", cron: "0 7 * * 1", type: "planning", description: "As CSV" });
+
+    assert.deepEqual(sent.map((value) => value.timeZone), ["Europe/Kyiv", "Asia/Tokyo", null]);
+  });
+
+  it("is refused on a task created now, creating nothing", async () => {
+    const sent: Record<string, unknown>[] = [];
+
+    const refused = await runAction(createTaskAction, recordingContext(sent as never), { ...plain, timeZone: "Europe/Kyiv" });
+
+    assert.equal(refused.ok, false);
+    assert.match(refused.ok ? "" : refused.error, /time zone belongs to a schedule/);
+    assert.equal(sent.length, 0);
+  });
+
+  it("is told to MCP clients with the 15 minute floor of the cron", () => {
+    const schema = JSON.stringify(z.toJSONSchema(saveScheduleAction.input, { io: "input" }));
+
+    assert.match(schema, /IANA time zone the cron is read in/);
+    assert.match(schema, /never more often than every 15 minutes/);
+  });
+});
+
 describe("a task's text without acceptance criteria", () => {
   const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
 

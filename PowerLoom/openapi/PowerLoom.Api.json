@@ -14306,7 +14306,8 @@
           "vault",
           "cron",
           "enabled",
-          "taskType"
+          "taskType",
+          "timeZone"
         ],
         "type": "object",
         "properties": {
@@ -14330,6 +14331,12 @@
             "type": "boolean"
           },
           "taskType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeZone": {
             "type": [
               "null",
               "string"
@@ -14587,6 +14594,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

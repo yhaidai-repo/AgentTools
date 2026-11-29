@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { refreshSystemAgent, sharedSpecs, validateAgent } from "@agenttools/config";
-import { AGENT_DESCRIPTION_MAX } from "@powerloom/core";
+import { AGENT_DESCRIPTION_MAX, USER_TASK_TYPES, customTaskTypes } from "@powerloom/core";
 import { DEFAULT_MAX_TOOL_CALLS } from "@agenttools/runtime";
 import { AGENT_DEFAULTS } from "./agentDefaults";
 import { numberOption } from "./stage";
@@ -12,6 +12,15 @@ describe("the shipped agents", () => {
   // The Config page sends every field on Save: a shipped description agent.update refuses would fail every save.
   it("have descriptions agent.update takes", () => {
     assert.deepEqual(AGENT_DEFAULTS.filter((agent) => agent.description.length > AGENT_DESCRIPTION_MAX).map((agent) => agent.id), []);
+  });
+
+  // The task form lists USER_TASK_TYPES, then the types agents added: implement and demonstration, which agents take but
+  // AGENT_TASK_TYPES lacked, showed twice.
+  it("let the task form list each task type once", () => {
+    const types = [...USER_TASK_TYPES, ...customTaskTypes(AGENT_DEFAULTS)];
+
+    assert.deepEqual(types, [...new Set(types)]);
+    assert.ok(USER_TASK_TYPES.includes("implement") && USER_TASK_TYPES.includes("demonstration"));
   });
 
   // The "SQL snapshots" switch was merged into "Local SQL (provision, back up and snapshots)" (user request 2026-11-11).

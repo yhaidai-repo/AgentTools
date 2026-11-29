@@ -17,7 +17,7 @@ export function loadModule(file: URL | string, ports: Record<string, unknown>): 
   const module = { exports: {} };
   const load = (id: string) => id in ports ? ports[id] : importedBy(path, id, ports);
 
-  vm.runInNewContext(javascript, { module, exports: module.exports, require: load, FormData, File, Buffer, console, setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args), clearTimeout: (timer: Parameters<typeof clearTimeout>[0]) => clearTimeout(timer) }, { filename: path });
+  vm.runInNewContext(javascript, { module, exports: module.exports, require: load, process: { env: {} }, FormData, File, Buffer, console, setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args), clearTimeout: (timer: Parameters<typeof clearTimeout>[0]) => clearTimeout(timer) }, { filename: path });
 
   return module.exports;
 }

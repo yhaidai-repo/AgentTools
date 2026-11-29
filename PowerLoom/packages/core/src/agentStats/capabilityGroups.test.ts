@@ -126,8 +126,21 @@ describe("capabilityOf", () => {
     assert.deepEqual([ACTIONS_SOURCE, toolSourceLabel(ACTIONS_SOURCE), toolSourceLabel("Custom actions")], ["PowerLoom commands", "PowerLoom actions", "Custom actions"]);
   });
 
+  it("groups the CLIs' own tools as built-in and the management commands as administration", () => {
+    assert.equal(capabilityOf({ name: "Bash", source: SEEN_IN_CALLS_ONLY }), "builtin");
+    assert.equal(capabilityOf({ name: "WebFetch", source: SEEN_IN_CALLS_ONLY }), "builtin");
+    assert.equal(capabilityOf({ name: "update_plan", source: SEEN_IN_CALLS_ONLY }), "builtin");
+    assert.equal(capabilityOf({ name: "agent_create", source: ACTIONS_SOURCE }), "admin");
+    assert.equal(capabilityOf({ name: "deadletter_replay", source: ACTIONS_SOURCE }), "admin");
+    assert.equal(capabilityOf({ name: "skill_get", source: "Skills" }), "admin");
+    assert.equal(capabilityOf({ name: "usage_summary", source: ACTIONS_SOURCE }), "admin");
+    assert.equal(capabilityOf({ name: "start_agent", source: "Agents it may start" }), "admin");
+    assert.equal(capabilityOf({ name: "search_docs", source: EVERY_AGENT }), "vault");
+    assert.equal(capabilityOf({ name: "plan_update", source: "Coordinator tools" }), "tasks");
+  });
+
   it("puts a tool that fits no group in other", () => {
-    assert.equal(capabilityOf({ name: "settings_get", source: ACTIONS_SOURCE }), "other");
+    assert.equal(capabilityOf({ name: "mystery_tool", source: ACTIONS_SOURCE }), "other");
     assert.equal(capabilityOf({ name: "repository_lookup", source: "Skills" }), "other");
   });
 });

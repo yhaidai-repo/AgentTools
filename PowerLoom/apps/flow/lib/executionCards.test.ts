@@ -4,7 +4,7 @@ import { MAX_RUN_DOTS, runDotsOf, runDotTitle, stepCardLook, stepCardTone } from
 import type { RunView } from "./views";
 
 function run(runId: number, seconds = 60, outcome: RunView["outcome"] = "success"): RunView {
-  return { runId, agent: "a", taskId: "t", taskTitle: "t", nodeId: "n", outcome, error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds, taskUrl: "", runUrl: `/runs/${runId}` };
+  return { runId, parentRunId: null, agent: "a", taskId: "t", taskTitle: "t", nodeId: "n", outcome, error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds, taskUrl: "", runUrl: `/runs/${runId}` };
 }
 
 function runs(count: number): RunView[] {

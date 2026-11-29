@@ -19,7 +19,7 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
   try {
     await admin.query(`create schema ${namespace}`);
     await pool.query("create table local_item(id text primary key, priority smallint, pbi_id integer, kind text not null, title text not null, body text, flow_execution_id text, data jsonb, created_at timestamptz not null default now())");
-    await pool.query("create table agent_run(id bigserial primary key, stage text not null, item_id text, outcome text not null, error text, started_at timestamptz not null default now(), ended_at timestamptz, outputs jsonb)");
+    await pool.query("create table agent_run(id bigserial primary key, stage text not null, item_id text, outcome text not null, error text, started_at timestamptz not null default now(), ended_at timestamptz, outputs jsonb, parent_run_id bigint)");
     await pool.query("create table task_estimate(id serial primary key, task_id text not null, human_hours numeric not null, agent_hours numeric, user_hours numeric, created_at timestamptz not null default now())");
     await pool.query("create table pbi_estimate(id serial primary key, pbi_id integer not null, human_hours numeric not null, agent_hours numeric, user_hours numeric, created_at timestamptz not null default now())");
     await pool.query("create table run_result(id serial primary key, run_id bigint, status text not null, body text not null)");
@@ -35,6 +35,12 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
       (2, 'better-research', 'T-2', 'success', null, '2026-01-02 10:00', '2026-01-02 10:03', '["RT-1", "RT-2", "HT-1"]'),
       (3, 'planning', 'T-1', 'failed', 'boom', '2026-01-03 10:00', null, null),
       (4, 'planning', 'T-3', 'success', null, '2026-01-04 10:00', null, '[]')`);
+    await pool.query(`insert into agent_run(id, stage, item_id, outcome, started_at, ended_at, parent_run_id) values
+      (5, 'worker', null, 'success', '2026-01-01 10:02', '2026-01-01 10:03', 1),
+      (6, 'worker', null, 'success', '2026-01-04 10:01', '2026-01-04 10:02', 4)`);
+    await pool.query(`insert into agent_run(id, stage, item_id, outcome, started_at, ended_at, parent_run_id) values
+      (7, 'worker', null, 'success', '2026-01-01 10:02:30', '2026-01-01 10:02:40', 5),
+      (8, 'worker', null, 'success', '2026-01-01 10:02:35', '2026-01-01 10:02:45', 7)`);
     await pool.query("update local_item set pbi_id = 7 where id = 'T-2'");
     await pool.query(`insert into task_estimate(task_id, human_hours, agent_hours, created_at) values ('T-1', 6, 2, '2026-01-01 10:01'), ('T-1', 4.5, null, '2026-01-01 10:04')`);
     await pool.query(`insert into pbi_estimate(pbi_id, human_hours, agent_hours, user_hours, created_at) values (7, 20, 8, null, '2026-01-01'), (7, 16, 5, 1.5, '2026-01-02 10:02')`);
@@ -43,15 +49,18 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
 
     const runs = await readFlowExecutionRuns(db, "FX-1");
 
-    assert.deepEqual(runs.map((run) => run.runId), [1, 2, 3]);
-    assert.deepEqual(runs.map((run) => run.taskId), ["T-1", "T-2", "T-1"]);
-    assert.deepEqual(runs.map((run) => run.flowNodeId), ["plan", "plan", "plan"]);
-    assert.deepEqual(runs.map((run) => run.resultBody), ["The plan.", null, null]);
-    assert.deepEqual(runs.map((run) => run.resultItemsBody), [null, "Found two options.\n\nSecond finding.", null]);
-    assert.deepEqual(runs.map((run) => run.outputs), [["PBI-7-planning v2", "T-2"], ["RT-1", "RT-2", "HT-1"], []]);
-    assert.equal(runs[2].error, "boom");
-    assert.deepEqual(runs.map((run) => run.estimate), [{ of: "task", humanHours: 4.5, agentHours: null, userHours: null }, { of: "pbi", humanHours: 16, agentHours: 5, userHours: 1.5 }, { of: "task", humanHours: 4.5, agentHours: null, userHours: null }]);
+    assert.deepEqual(runs.map((run) => run.runId), [1, 5, 7, 8, 2, 3]);
+    assert.deepEqual(runs.map((run) => run.parentRunId), [null, 1, 5, 7, null, null]);
+    assert.deepEqual(runs.map((run) => run.taskId), ["T-1", "T-1", "T-1", "T-1", "T-2", "T-1"]);
+    assert.deepEqual(runs.map((run) => run.flowNodeId), ["plan", "plan", "plan", "plan", "plan", "plan"]);
+    assert.deepEqual(runs.map((run) => run.resultBody), ["The plan.", null, null, null, null, null]);
+    assert.deepEqual(runs.map((run) => run.resultItemsBody), [null, null, null, null, "Found two options.\n\nSecond finding.", null]);
+    assert.deepEqual(runs.map((run) => run.outputs), [["PBI-7-planning v2", "T-2"], [], [], [], ["RT-1", "RT-2", "HT-1"], []]);
+    assert.equal(runs[5].error, "boom");
+    assert.deepEqual(runs.map((run) => run.estimate?.of), ["task", "task", "task", "task", "pbi", "task"]);
+    assert.deepEqual(runs[4].estimate, { of: "pbi", humanHours: 16, agentHours: 5, userHours: 1.5 });
     assert.equal((await readFlowExecutionRuns(db, "FX-2"))[0].estimate, null);
+    assert.deepEqual((await readFlowExecutionRuns(db, "FX-2")).map((run) => run.runId), [4, 6]);
   } finally {
     await pool.end();
     await admin.query(`drop schema if exists ${namespace} cascade`).finally(() => admin.end());

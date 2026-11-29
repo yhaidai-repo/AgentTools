@@ -8,9 +8,6 @@ namespace PowerLoom.Features.Flows;
 // A Schedule flow's setting as `flow.schedule` keeps it (JSON, camelCase), and the rules a saved schedule must meet.
 public static class FlowScheduleJson
 {
-    // Every run is a paid one: a schedule may not fire more often than this (Custom crons included).
-    public static readonly TimeSpan MinimumGap = TimeSpan.FromMinutes(15);
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static FlowSchedule? Parse(string? stored)
@@ -44,8 +41,9 @@ public static class FlowScheduleJson
     }
 
     // A Schedule flow needs a cron of five fields that doesn't fire more often than every 15 minutes, and a time zone the server knows;
-    // any other trigger has no schedule.
-    public static Problem? ProblemOf(string? trigger, FlowSchedule? schedule)
+    // any other trigger has no schedule. The 15 minutes are checked when a flow starts to run on a schedule or changes its cron or zone (`saved`:
+    // what it has), not when it is saved as it is, so a flow from before the limit can still be saved.
+    public static Problem? ProblemOf(string? trigger, FlowSchedule? schedule, FlowSchedule? saved = null)
     {
         if (trigger != FlowTriggers.Schedule)
         {
@@ -57,17 +55,17 @@ public static class FlowScheduleJson
             return Problem.Invalid("A Schedule flow needs a schedule: a cron (five fields, e.g. 0 9 * * 1-5) and an IANA time zone (e.g. Europe/Kyiv).");
         }
 
-        return CronProblemOf(schedule.Cron) ?? TimeZoneProblemOf(schedule);
+        return CronProblemOf(schedule, saved) ?? TimeZoneProblemOf(schedule);
     }
 
-    private static Problem? CronProblemOf(string cron)
+    private static Problem? CronProblemOf(FlowSchedule schedule, FlowSchedule? saved)
     {
-        if (!CronDue.IsValid(cron))
+        if (!CronDue.IsValid(schedule.Cron))
         {
-            return Problem.Invalid($"\"{cron}\" isn't a cron expression (five fields, e.g. 0 9 * * 1-5).");
+            return Problem.Invalid($"\"{schedule.Cron}\" isn't a cron expression (five fields, e.g. 0 9 * * 1-5).");
         }
 
-        return CronDue.FiresMoreOftenThan(cron, MinimumGap, DateTimeOffset.UtcNow) ? Problem.Invalid($"\"{cron}\" runs more often than every {MinimumGap.TotalMinutes} minutes; every run is a paid one, so pick a slower schedule.") : null;
+        return CronSpacing.MustBeChecked(true, saved is not null, saved != schedule) ? CronSpacing.ProblemOf(schedule.Cron) : null;
     }
 
     private static Problem? TimeZoneProblemOf(FlowSchedule schedule)

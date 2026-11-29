@@ -22,8 +22,10 @@ public static class SchedulesEndpoints
         if (!await db.VaultExistsAsync(input.Vault, cancellation))
             return Problem.NotFound($"{input.Vault} isn't a vault.").ToProblemResult();
 
-        if (!CronDue.IsValid(input.Cron.Trim()))
-            return Problem.Invalid($"\"{input.Cron}\" isn't a cron expression (five fields, e.g. 0 */6 * * *).").ToProblemResult();
+        var problem = TaskScheduleRules.ProblemOf(input, await SavedTimingAsync(input.Id, db, cancellation));
+
+        if (problem is not null)
+            return problem.ToProblemResult();
 
         var saved = await scheduling.SaveAsync(input, cancellation);
 
@@ -51,5 +53,10 @@ public static class SchedulesEndpoints
         return TypedResults.Ok(new TickResult(await scheduling.TickAsync(schedule, cancellation)));
     }
 
-    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType);
+    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType, row.TimeZone);
+
+    private static Task<SavedScheduleTiming?> SavedTimingAsync(int? id, PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        return db.TaskSchedules.AsNoTracking().Where(row => row.Id == id).Select(row => new SavedScheduleTiming(row.Cron, row.TimeZone, row.Enabled)).SingleOrDefaultAsync(cancellation);
+    }
 }

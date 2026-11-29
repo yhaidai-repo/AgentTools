@@ -53,7 +53,8 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
-.station.skipped .station-dot {
+.station.skipped .station-dot,
+.station.cancelled .station-dot {
   border-style: dashed;
   opacity: 0.5;
 }

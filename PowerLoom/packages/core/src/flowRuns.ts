@@ -22,8 +22,20 @@ const latestEstimate = sql<FlowRunEstimate | null>`coalesce(
    from pbi_estimate as pbi_est where pbi_est.pbi_id = ${localItem.pbiId} order by pbi_est.created_at desc, pbi_est.id desc limit 1)
 )`;
 
+// The task a run belongs to: its own, or, for a worker's agent session (no task of its own), the first one up the runs that asked (parent_run_id), however
+// many sessions deep. `union` instead of `union all` so a loop in the parents would end the walk.
+const taskItemId = sql<string | null>`coalesce(${agentRun.itemId}, (
+  with recursive asker(parent_run_id, item_id) as (
+    select first_asker.parent_run_id, first_asker.item_id from agent_run as first_asker where first_asker.id = ${agentRun.parentRunId}
+    union
+    select above.parent_run_id, above.item_id from agent_run as above join asker on above.id = asker.parent_run_id where asker.item_id is null
+  )
+  select item_id from asker where item_id is not null limit 1
+))`;
+
 // Every run of the tasks carrying the execution's id, a task an agent created inside the execution too, oldest first, with
 // what each run produced (its run_result, the result items it made, its outputs) and its task's estimate; in one query.
+// A worker's agent session has no task: it belongs to the task of the run that asked, so it is listed and costed with it.
 export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string): Promise<FlowExecutionRun[]> {
   const rows = await db
     .select({
@@ -32,6 +44,7 @@ export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string
       taskId: localItem.id,
       taskTitle: localItem.title,
       flowNodeId: sql<string | null>`${localItem.data}->>'flowNodeId'`,
+      parentRunId: agentRun.parentRunId,
       outcome: agentRun.outcome,
       error: agentRun.error,
       startedAt: agentRun.startedAt,
@@ -43,7 +56,7 @@ export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string
       estimate: latestEstimate,
     })
     .from(agentRun)
-    .innerJoin(localItem, eq(agentRun.itemId, localItem.id))
+    .innerJoin(localItem, eq(taskItemId, localItem.id))
     .leftJoin(runResult, eq(runResult.runId, agentRun.id))
     .where(eq(localItem.flowExecutionId, executionId))
     .orderBy(asc(agentRun.startedAt), asc(agentRun.id));

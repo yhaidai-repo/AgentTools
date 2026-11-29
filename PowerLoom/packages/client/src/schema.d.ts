@@ -5058,6 +5058,7 @@ export interface components {
             cron: string;
             enabled: boolean;
             taskType: null | string;
+            timeZone: null | string;
         };
         SavedSettings: {
             enabled: boolean;
@@ -5115,6 +5116,7 @@ export interface components {
             description: null | string;
             pbi: null | string;
             repos: null | string[];
+            timeZone?: null | string;
         };
         ScheduleStatus: {
             key: string;

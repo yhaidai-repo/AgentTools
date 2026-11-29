@@ -1,24 +1,17 @@
-import { TaskForm } from "@powerloom/ui";
-import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
-import { newTaskFormProps } from "./newTaskFormProps";
+import { NewItem } from "../../pbis/new/NewItem";
 
 export const dynamic = "force-dynamic";
 
-// A new task belongs to the selected vault: its PBI, repositories and notes are the vault's.
+// The Tasks page's New item is Management's New item form opened on Task, as Flow's is: a new task belongs to the selected vault
+// (its PBI, repositories and notes are the vault's).
 export default async function NewTaskPage() {
   const vault = await currentVault();
 
   if (!vault) {
-    return <NoVault title="New task" />;
+    return <NoVault title="New item" />;
   }
 
-  return (
-    <>
-      <Breadcrumbs crumbs={[{ label: "Tasks", href: "/tasks" }, { label: "New task" }]} />
-      <h1>New task</h1>
-      <TaskForm {...await newTaskFormProps(vault)} />
-    </>
-  );
+  return <NewItem vault={vault} startsAsTask cancelHref="/tasks" listCrumb={{ label: "Tasks", href: "/tasks" }} />;
 }

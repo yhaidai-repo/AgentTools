@@ -43,7 +43,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         var schedule = ScheduleOf(input.Schedule, trigger, row);
         var description = DescriptionOf(input.Description, row);
         var definition = DefinitionOf(input.Definition, row);
-        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? MailFilterJson.ProblemOf(trigger, filter) ?? FlowScheduleJson.ProblemOf(trigger, schedule) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
+        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? MailFilterJson.ProblemOf(trigger, filter) ?? FlowScheduleJson.ProblemOf(trigger, schedule, SavedScheduleOf(row)) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
 
         if (description is not null && description.Length > MaxDescriptionLength)
             return Failure(Problem.Invalid($"A flow's description is at most {MaxDescriptionLength} characters."));
@@ -111,6 +111,12 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
             return null;
 
         return requested is null ? MailFilterJson.Parse(row?.TriggerFilter) : MailFilterJson.Normalised(requested);
+    }
+
+    // What a flow on the Schedule trigger has now; none for a new flow or one on another trigger.
+    private static FlowSchedule? SavedScheduleOf(Flow? row)
+    {
+        return row?.Trigger == FlowTriggers.Schedule ? FlowScheduleJson.Parse(row.Schedule) : null;
     }
 
     // The schedule belongs to the Schedule trigger only: left out (null) the flow keeps its own while it stays on that trigger, any other

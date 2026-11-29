@@ -23,6 +23,7 @@ export function saveScheduleFromForm(run: RunAction, vault: string, form: FormDa
     vault,
     name: task.title,
     cron: formText(form, "cron") ?? "",
+    timeZone: formText(form, "timeZone"),
     enabled: form.get("enabled") === "on",
     type: task.type,
     description: task.description,

@@ -2,11 +2,10 @@ import Link from "next/link";
 import { Dropdown, RunningStrip, StationLine, TimeAgo, WorkEffortStats, WorkFact, WorkHeader, WorkStat, executionWorkStatus } from "@powerloom/ui";
 import type { ExecutionView as View, RunView } from "@/lib/views";
 import { actionsOffered } from "@/lib/executionRerun";
-import { runningRunsOf } from "@/lib/executionRuns";
+import { runCountsOf, runningRunsOf } from "@/lib/executionRuns";
 import { executionStatusBadge } from "@/lib/executionStatus";
 import { loopAgentOf, loopFactsOf } from "@/lib/loopFacts";
 import { stationsOf, stepName } from "@/lib/stations";
-import { runTone } from "@/lib/stepLooks";
 import { taskUrl } from "@/lib/webUrl";
 import type { ActionsOffered } from "@/models/ActionsOffered";
 import type { ExecutionActions } from "@/models/ExecutionActions";
@@ -137,14 +136,14 @@ function waitingTaskOf(execution: View): string | null {
 
 function ExecutionStats({ execution }: { execution: View }) {
   const { done, total } = execution.progress;
-  const failed = execution.runs.filter((run) => runTone(run.outcome) === "failed").length;
+  const { failed, cancelled } = runCountsOf(execution.runs);
 
   return (
     <>
       {waitingTaskOf(execution) !== null && <WaitingStat title={execution.waitingTitle ?? undefined} />}
       <WorkStat label="Steps" value={`${done} of ${total}`} />
       {/* A run in progress has no usage record yet, so the usage totals would leave it out of Runs. */}
-      <WorkEffortStats totals={{ ...execution.usage, runs: execution.runs.length }} failed={failed} />
+      <WorkEffortStats totals={{ ...execution.usage, runs: execution.runs.length }} failed={failed} cancelled={cancelled} />
     </>
   );
 }

@@ -1,6 +1,7 @@
-import type { ModelPicker, TaskFormValues } from "@powerloom/core";
+import type { ModelPicker, PcCheckoutChoice, PbiChoice, TaskFormValues } from "@powerloom/core";
 import type { ReactNode } from "react";
 import type { TaskActionResult } from "./TaskActionResult";
+import type { TaskFlowChoice } from "./TaskFlowChoice";
 import type { TaskTextControl } from "./TaskTextControl";
 
 export interface TaskFormProps {
@@ -16,17 +17,15 @@ export interface TaskFormProps {
   settingsHref?: string;
   accept?: string;
   cancelHref: string;
-  /** The Schedule panel: a cron makes the form save a schedule instead of one task. */
-  showSchedule: boolean;
-  /** One line shown where the Schedule panel would be when `showSchedule` is off: where the schedule is set instead (Flow's New item with a flow points to the flow's Schedule trigger). */
-  scheduleNote?: { text: string; href: string };
-  /** What the submit button says for one task, by what Create does there; "Create" when unset. */
-  submitLabel?: string;
-  /** The Approval panel (a task's own approval); false where the flow decides it (Flow's New task page). True when unset. */
-  showApproval?: boolean;
+  /** The task's PBI picker: the vault's PBIs matching the text by title or id (the app asks its database). */
+  searchPbi: (text: string) => Promise<PbiChoice[]>;
+  /** The checkouts PowerLoom knows, which the PC checkout select offers; none: the field is typed, with a hint. */
+  pcCheckouts?: PcCheckoutChoice[];
+  /** Set: the task runs in this flow, which decides its approval and holds the schedule. Left out: the task's own Approval and Schedule show. */
+  flow?: TaskFlowChoice;
   /** The Model select of one task (not a schedule's): set where a task may run on a model of its own; left out, the form has none. */
   models?: ModelPicker;
-  /** A panel above the Type panel (New PBI: the pills that switch back to its own form). */
+  /** A panel above the Type panel (New PBI: the pills that switch back to its own form, then the Flow select). */
   topPanel?: ReactNode;
   /** Set: the title and description are the caller's (New PBI shares them with its work item form). */
   text?: TaskTextControl;

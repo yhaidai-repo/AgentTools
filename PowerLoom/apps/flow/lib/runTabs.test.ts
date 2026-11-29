@@ -6,7 +6,7 @@ import { areAllRunVersions, selectedRun, versionOfRun } from "./runTabs";
 import type { RunView } from "./views";
 
 function run(runId: number): RunView {
-  return { runId, agent: "a", taskId: "T-1", taskTitle: "T-1", nodeId: null, outcome: "success", error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds: 0, taskUrl: "", runUrl: "" };
+  return { runId, parentRunId: null, agent: "a", taskId: "T-1", taskTitle: "T-1", nodeId: null, outcome: "success", error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds: 0, taskUrl: "", runUrl: "" };
 }
 
 function version(id: string, runId: number | null, kind: ResultVersion["kind"] = "run"): ResultVersion {

@@ -1,4 +1,5 @@
 import type { FlowSchedule } from "@powerloom/db/src/models/FlowTrigger";
+import { minimumGapMinutes } from "./cronSpacing";
 
 export type ScheduleRepeat = "daily" | "weekdays" | "weekly" | "hours" | "custom";
 
@@ -29,6 +30,12 @@ const MIDNIGHT = "00:00";
 const TIME_CRON = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-7])$/;
 const HOURS_CRON = /^(\d{1,2}) (\*|\d{1,2})\/(\d{1,2}) \* \* \*$/;
 const FIELD_COUNT = 5;
+const MINIMUM_GAP_MINUTES = 15;
+const EVERY_N_MINUTES_CRON = /^\*\/(\d{1,2}) \* \* \* \*$/;
+const HOURLY_CRON = /^(\d{1,2}) \* \* \* \*$/;
+const MONTHLY_CRON = /^(\d{1,2}) (\d{1,2}) (\d{1,2}) \* \*$/;
+const LISTED_DAYS_CRON = /^(\d{1,2}) (\d{1,2}) \* \* ([0-7](?:,[0-7])*)$/;
+const CUSTOM_SUMMARY = "Custom schedule";
 
 /** The cron a form stands for, read on the wall clock of the schedule's time zone. */
 export function cronOf(form: ScheduleForm): string {
@@ -55,7 +62,7 @@ export function formOf(cron: string): ScheduleForm {
   return presetFormOf(text) ?? { ...baseForm(), repeat: "custom", cron };
 }
 
-/** "Weekdays at 09:00", "Every 6 hours from 09:30", or the cron itself for a custom one. */
+/** "Weekdays at 09:00", "Every 6 hours from 09:30", a custom cron in words where they can say it, else "Custom schedule" (its cron is `customCronNote`). */
 export function scheduleSummary(cron: string): string {
   const form = formOf(cron);
 
@@ -69,13 +76,36 @@ export function scheduleSummary(cron: string): string {
     case "hours":
       return `${form.hours === 1 ? "Every hour" : `Every ${form.hours} hours`}${form.time === MIDNIGHT ? "" : ` from ${form.time}`}`;
     default:
-      return `Cron ${form.cron.trim()}`;
+      return customWordsOf(form.cron.trim()) ?? CUSTOM_SUMMARY;
   }
+}
+
+/** The cron itself, for a custom schedule the summary could not put in words; null for any other. */
+export function customCronNote(cron: string): string | null {
+  const form = formOf(cron);
+
+  return form.repeat === "custom" && customWordsOf(cron.trim()) === null ? cron.trim() : null;
+}
+
+/** What is wrong with a schedule's cron before the server would refuse it: not five fields, or runs closer than the least gap (every run is a paid one); null when nothing is. */
+export function scheduleProblem(cron: string): string | null {
+  if (!isFiveFields(cron)) {
+    return "Five fields: minute hour day month weekday.";
+  }
+
+  const gap = minimumGapMinutes(cron);
+
+  return gap !== null && gap < MINIMUM_GAP_MINUTES ? `Runs must be at least ${MINIMUM_GAP_MINUTES} minutes apart: every run is a paid one.` : null;
 }
 
 /** A cron has five fields; PowerLoom checks the rest when the flow is saved. */
 export function isFiveFields(cron: string): boolean {
   return cron.trim().split(/\s+/).length === FIELD_COUNT;
+}
+
+/** The zone a schedule's summary names: only when this browser is elsewhere (or not known yet), as "09:00" then isn't the reader's own 09:00. */
+export function zoneSuffix(timeZone: string, browserZone: string | null): string {
+  return browserZone === null || browserZone === timeZone ? "" : ` (${timeZone})`;
 }
 
 /** The time zone of this browser: where a new schedule's "09:00" is read. */
@@ -86,6 +116,39 @@ export function browserTimeZone(): string {
 /** Every day at 09:00 in the browser's time zone. */
 export function defaultSchedule(): FlowSchedule {
   return { cron: DEFAULT_CRON, timeZone: browserTimeZone() };
+}
+
+function customWordsOf(cron: string): string | null {
+  const every = EVERY_N_MINUTES_CRON.exec(cron);
+  const hourly = HOURLY_CRON.exec(cron);
+  const monthly = MONTHLY_CRON.exec(cron);
+  const days = LISTED_DAYS_CRON.exec(cron);
+
+  if (every !== null) {
+    return `Every ${every[1]} minutes`;
+  }
+
+  if (hourly !== null) {
+    return `Every hour at :${hourly[1].padStart(2, "0")}`;
+  }
+
+  if (monthly !== null) {
+    return atOf(`Day ${Number(monthly[3])} of each month`, monthly[2], monthly[1]);
+  }
+
+  return days === null ? null : atOf(listedDayNames(days[3]), days[2], days[1]);
+}
+
+// "<when> at HH:MM" for an hour and a minute in range, else null.
+function atOf(when: string, hour: string, minute: string): string | null {
+  return Number(hour) > 23 || Number(minute) > 59 ? null : `${when} at ${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;
+}
+
+// Each listed day once, in week order from Sunday; cron writes Sunday as 0 or 7.
+function listedDayNames(days: string): string {
+  const listed = new Set(days.split(",").map((day) => Number(day) % 7));
+
+  return [...listed].sort((first, second) => first - second).map((day) => DAY_NAMES[day].slice(0, 3)).join(", ");
 }
 
 function baseForm(): ScheduleForm {

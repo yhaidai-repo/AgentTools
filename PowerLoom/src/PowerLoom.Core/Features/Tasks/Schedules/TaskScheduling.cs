@@ -43,6 +43,7 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         row.TaskType = task.Value.Type;
         row.Vault = input.Vault;
         row.Cron = input.Cron.Trim();
+        row.TimeZone = string.IsNullOrWhiteSpace(input.TimeZone) ? row.TimeZone : input.TimeZone.Trim();
         row.Enabled = input.Enabled;
         row.Params = TaskParams.From(task.Value).ToJson();
         row.UpdatedAt = DateTime.UtcNow;

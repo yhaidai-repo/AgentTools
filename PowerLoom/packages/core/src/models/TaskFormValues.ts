@@ -9,9 +9,13 @@ export interface TaskFormValues {
   title: string;
   description: string;
   pbi: string;
+  /** The title of that PBI, for a saved schedule: the form shows it beside the id. */
+  pbiTitle?: string;
   repos: string[];
   scheduleId: number | null;
   cron: string;
+  /** The zone a schedule's cron is read in; empty or left out for a new schedule: the browser's. */
+  timeZone?: string;
   enabled: boolean;
   approval?: ApprovalMode;
   /** The model chosen in the Model select; empty or left out: the agent's own. */

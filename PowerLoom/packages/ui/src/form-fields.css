@@ -140,6 +140,25 @@
   color: var(--accent);
 }
 
+/* The task form's schedule presets (CronPresetFields): one control per row, like the fields around them. */
+.schedule-fields {
+  display: grid;
+  gap: 8px;
+}
+
+.schedule-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.schedule-fields .mail-filter-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

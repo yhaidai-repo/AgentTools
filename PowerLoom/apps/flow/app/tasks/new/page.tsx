@@ -9,10 +9,10 @@ import { createPbiServerAction, searchParentPbisAction } from "./pbiActions";
 
 export const dynamic = "force-dynamic";
 
-// Flow's New item is Management's New PBI form (user decision 2026-11-29): its Item pills choose a PBI, a bug or a task,
-// and Task opens the task form of Management's New task, with the Flow select added. For a flow (`?flow=<id>`) the task's
-// type is fixed to the flow's first agent's and Create makes the task and runs the flow for it; without one every type
-// Management offers is open and Create only makes the task. A flow in the address opens on Task.
+// Flow's New item is Management's New item form (user decision 2026-11-29): its Item pills choose a PBI, a bug or a task,
+// and Task opens the task form of Management's New task, with the Flow select added under the pills. For a flow (`?flow=<id>`)
+// the task's type is fixed to the flow's first agent's and Create makes the task and runs the flow for it; without one every
+// type Management offers is open and Create only makes the task. A flow in the address opens on Task.
 export default async function NewItemPage({ searchParams }: { searchParams: Promise<{ flow?: string }> }) {
   const vault = await currentVault();
 
@@ -25,13 +25,13 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="ui-views">
-      <h1>New item</h1>
       <NewPbiForm
         action={createPbiServerAction}
         searchParent={searchParentPbisAction}
         accept={ACCEPT_ANY_FILE}
         cancelHref="/tasks"
-        note={<>Creates a PowerLoom PBI in <b>{vault}</b></>}
+        listCrumb={{ label: "Tasks", href: "/tasks" }}
+        vault={vault}
         repos={form.repos}
         settingsHref={form.settingsHref}
         task={form}

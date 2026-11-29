@@ -119,10 +119,11 @@
 }
 
 /* The trigger's menu in the pages' compact size (the Tasks filters' menus run at the page's 13px; the canvas's own font is
-   larger): thin rows, no fixed width. */
+   larger): thin rows, no fixed width. It scrolls inside itself when the screen is shorter than its settings. */
 .pipeline-header .trigger-menu .dropdown-menu {
   min-width: 0;
-  max-height: none;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
   padding: 4px;
   font-size: 13px;
   border-radius: 10px;
@@ -157,14 +158,29 @@
   color: var(--warn);
 }
 
+/* The Schedule's line is compact: how often and its day or step side by side, the time under them, the zone and the cron's problem across both. */
+.pipeline-header .trigger-menu .mail-filter.schedule-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 300px;
+}
+
+.pipeline-header .trigger-menu .mail-filter.schedule-fields > .mail-filter-hint,
+.pipeline-header .trigger-menu .mail-filter.schedule-fields > .schedule-zone,
+.pipeline-header .trigger-menu .mail-filter.schedule-fields > label:has(input:not([type="time"])) {
+  grid-column: 1 / -1;
+}
+
 /* The zone a schedule's times are read in, with the one button that moves it to this browser's. */
 .pipeline-header .trigger-menu .mail-filter .schedule-zone {
+  display: grid;
+  gap: 3px;
   margin: 0;
   font-size: 12px;
   color: var(--muted);
 }
 
 .pipeline-header .trigger-menu .mail-filter .schedule-zone button {
+  justify-self: start;
   padding: 0;
   font-size: 12px;
   color: inherit;
@@ -186,6 +202,12 @@
   width: 100%;
   padding: 4px 8px;
   font-size: 13px;
+}
+
+/* A custom schedule the pill cannot say in words: "Custom schedule", its cron after it in smaller type. */
+.pipeline-header .trigger-menu .trigger-cron {
+  font: 11px var(--font-mono);
+  color: var(--faint);
 }
 
 /* The flow's trigger: a lightning icon, muted while it runs by hand only, lit while a trigger is set, an amber dot while

@@ -3,47 +3,32 @@ import { describe, it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ScheduleFields } from "./ScheduleFields";
-import { ScheduleZone } from "./ScheduleZone";
 
 // The components are JSX; tsx compiles it to React.createElement, so React is in scope when they render.
 Object.assign(globalThis, { React });
 
 const render = (cron: string) => renderToStaticMarkup(createElement(ScheduleFields, { schedule: { cron, timeZone: "Europe/Kyiv" }, disabled: false, onChange: () => undefined }));
 
-describe("a schedule's time zone", () => {
-  const zone = (browserZone: string | null) => renderToStaticMarkup(createElement(ScheduleZone, { zone: "Europe/Kyiv", browserZone, disabled: false, onUseBrowserZone: () => undefined }));
-
-  it("stays as saved and offers this browser's zone only when it is another one", () => {
-    assert.match(zone("Europe/Kyiv"), /Time zone: Europe\/Kyiv<\/p>/);
-    assert.match(zone(null), /Time zone: Europe\/Kyiv<\/p>/);
-    assert.match(zone("Asia/Tokyo"), /Time zone: Europe\/Kyiv <button type="button">Use Asia\/Tokyo<\/button><\/p>/);
-  });
-});
-
 describe("the Schedule trigger's line in the menu", () => {
-  it("shows how often, the time and the time zone for a weekday schedule", () => {
+  it("is the shared preset fields in the menu's own look, with the saved time zone selected", () => {
     const html = render("30 7 * * 1-5");
 
+    assert.match(html, /<div class="mail-filter schedule-fields" role="group" aria-label="Schedule">/);
     assert.match(html, /<option value="weekdays" selected="">Weekdays<\/option>/);
     assert.match(html, /<input type="time" value="07:30"/);
-    assert.match(html, /Time zone: Europe\/Kyiv/);
-    assert.doesNotMatch(html, /placeholder="0 9 \* \* 1-5"/);
+    assert.match(html, /<option value="Europe\/Kyiv" selected="">/);
   });
 
-  it("adds the day for a weekly schedule and the step, without a time, for every N hours", () => {
-    const weekly = render("0 9 * * 3");
-    const hours = render("0 */6 * * *");
+  it("says as it is typed that a custom cron runs closer than 15 minutes, and keeps the time zone in view", () => {
+    const html = render("* * * * *");
 
-    assert.match(weekly, /<option value="3" selected="">Wednesday<\/option>/);
-    assert.match(hours, /<option value="6" selected="">6 hours<\/option>/);
-    assert.match(hours, /<span>Starting at<\/span><input type="time" value="00:00"/);
-    assert.match(render("30 9/6 * * *"), /<input type="time" value="09:30"/);
+    assert.match(html, /<p class="mail-filter-hint" role="alert">Runs must be at least 15 minutes apart: every run is a paid one\.<\/p>/);
+    assert.match(html, /<span>Time zone<\/span>/);
   });
 
-  it("shows the raw cron for a custom one, and says when it is not five fields", () => {
-    assert.match(render("0 9 1 * *"), /<option value="custom" selected="">Custom<\/option>/);
-    assert.match(render("0 9 1 * *"), /<input [^>]*value="0 9 1 \* \*"\/>/);
-    assert.doesNotMatch(render("0 9 1 * *"), /Five fields/);
-    assert.match(render("0 9 1 *"), /Five fields: minute hour day month weekday\./);
+  it("starts a flow without a schedule on every day at 09:00", () => {
+    const html = renderToStaticMarkup(createElement(ScheduleFields, { schedule: null, disabled: false, onChange: () => undefined }));
+
+    assert.match(html, /<input type="time" value="09:00"/);
   });
 });

@@ -1,4 +1,4 @@
-import type { TimeZoneChoice } from "@/models/TimeZoneChoice";
+import type { TimeZoneChoice } from "../models/TimeZoneChoice";
 
 // The runtime lists the IANA zones it knows; UTC isn't always among them, but it is the work hours' default.
 const ALWAYS_LISTED = ["UTC"];
