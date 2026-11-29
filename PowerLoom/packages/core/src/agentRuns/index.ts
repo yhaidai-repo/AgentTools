@@ -14,6 +14,7 @@ export { loadRunCaptures, loadRunFailureReports } from "./runReports";
 export { loadRunShares, recentUsageRecords } from "./runShares";
 export { loadRunningRunIds, loadRunningRuns } from "./runningRuns";
 export { TRACE_EVENT_KINDS, traceEventName, traceEventSummary } from "./traceEvents";
+export { SubAgentTurnTotals } from "./SubAgentTurnTotals";
 export { MAIN_SESSION_ID, runSessionsOf, sessionDurationMs, sessionIdOf, sessionOfOutput, subSessionsByCall } from "./runSessions";
 export type { AgentRunRow } from "../models/AgentRunRow";
 export type { RunListFilter } from "../models/RunListFilter";

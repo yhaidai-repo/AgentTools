@@ -7,7 +7,7 @@ import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools, EXECUTION_BUDGET
 import type { CoordinatorSources } from "./models/CoordinatorSources";
 
 const PLANNING = AGENT_DEFAULTS.find((agent) => agent.id === "planning")!;
-const RUN_USE = { turns: 5, maxTurns: 40, spentUsd: 2.5, budgetUsd: 2 };
+const RUN_USE = { turns: 5, maxTurns: 40, subAgentTurns: 0, subAgentMaxTurns: 200, spentUsd: 2.5, budgetUsd: 2 };
 const AGENT_DAY = { match: { agent: "planning" }, limitUsd: 10, spentUsd: 4, reservedUsd: 1.5, remainingUsd: 4.5 };
 const SHARED_DAY = { match: {}, limitUsd: 30, spentUsd: 12, reservedUsd: 1.5, remainingUsd: 16.5 };
 const SLOTS = { maxParallelRuns: 3, runningTasks: 2, sessionRuns: 1, freeSlots: 0, maintenance: true };
@@ -49,7 +49,7 @@ describe("Coordinator tools", () => {
     const report = await reportOf(createCoordinatorTools(grantedAs(true), () => sourcesWith({ status: async () => SLOTS })));
 
     assert.deepEqual(report, {
-      run: { approximateTurns: 5, maxTurns: 40, spentUsd: 2.5, budgetUsd: 2, remainingUsd: -0.5 },
+      run: { approximateTurns: 5, maxTurns: 40, subAgentTurns: 0, subAgentMaxTurns: 200, spentUsd: 2.5, budgetUsd: 2, remainingUsd: -0.5 },
       daily: [
         { scope: "agent", spentUsd: 4, reservedUsd: 1.5, limitUsd: 10, remainingUsd: 4.5 },
         { scope: "shared", spentUsd: 12, reservedUsd: 1.5, limitUsd: 30, remainingUsd: 16.5 },

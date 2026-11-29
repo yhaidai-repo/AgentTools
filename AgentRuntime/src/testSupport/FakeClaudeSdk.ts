@@ -42,7 +42,7 @@ export class FakeClaudeSdk implements ClaudeSdk {
     }
 
     yield* answer.messages;
-    answer.beforeEnd?.();
+    await answer.beforeEnd?.();
 
     if (answer.error) {
       throw new Error(answer.error);

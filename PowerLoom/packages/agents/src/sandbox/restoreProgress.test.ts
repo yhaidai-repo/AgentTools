@@ -136,7 +136,7 @@ describe("tool wrappers", () => {
   it("pass the call's context on to the tool", async () => {
     const { call, reported } = recordingCall();
     const tool: ToolDefinition<any> = { name: "slow", description: "", input: {}, handler: async (_input, context) => { context?.progress("half way"); return { text: "ok" }; } };
-    const [wrapped] = withLimitNotes([tool], () => ({ turns: 1, maxTurns: 10, spentUsd: 0, budgetUsd: 0 }), "write_result");
+    const [wrapped] = withLimitNotes([tool], () => ({ turns: 1, maxTurns: 10, subAgentTurns: 0, subAgentMaxTurns: 200, spentUsd: 0, budgetUsd: 0 }), "write_result");
 
     await wrapped.handler({}, call);
 

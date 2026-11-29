@@ -5,5 +5,5 @@ export interface FakeQuery {
   messages: SDKMessage[];
   error?: string;
   /** Runs after the last message, before the stream ends or throws. */
-  beforeEnd?: () => void;
+  beforeEnd?: () => void | Promise<void>;
 }

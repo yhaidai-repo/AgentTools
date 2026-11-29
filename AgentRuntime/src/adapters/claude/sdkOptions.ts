@@ -53,7 +53,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     canUseTool: unattendedPermission,
     strictMcpConfig: true,
     ...cliProcessOptions(),
-    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, hostingOf(request)),
+    ...policyOptions(toolPolicies(request, cwd, host.subAgentPolicy), request.shellRoute ?? null, hostingOf(request)),
     ...conversationOptions(host),
   };
 }
@@ -93,12 +93,13 @@ const unattendedPermission: CanUseTool = async (toolName, _input, options) => {
 
 // A run with built-in tools always gets the secrets guard, one that writes also the guard of its folder; the
 // request's own policy comes on top of them, never instead.
-function toolPolicies(request: AgentRequest, cwd: string): ToolPolicy[] {
+function toolPolicies(request: AgentRequest, cwd: string, subAgentPolicy: ToolPolicy | undefined): ToolPolicy[] {
   const hasBuiltInTools = builtInTools(request.capabilities).length > 0;
   const guards = [
     ...(hasBuiltInTools ? [secretsGuard] : []),
     ...(hasBuiltInTools && request.cwd ? [realPathGuard(cwd)] : []),
     ...(writesUnattended(request.capabilities) ? [workspaceGuard(cwd)] : []),
+    ...(request.capabilities?.subAgents && subAgentPolicy ? [subAgentPolicy] : []),
   ];
 
   return request.toolPolicy ? [...guards, request.toolPolicy] : guards;

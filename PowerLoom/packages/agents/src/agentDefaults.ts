@@ -1,5 +1,6 @@
 import { DEMONSTRATION_LABEL } from "@powerloom/core";
 import type { AgentDefinition, AgentOptionSpec, AgentsGlobal } from "@agenttools/config";
+import { DEFAULT_SUB_AGENT_MAX_TURNS } from "@agenttools/runtime";
 import { CONFLUENCE_INTEGRATION } from "./confluenceTools";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 import { AZURE_ACCESS_INTEGRATION, AZURE_INTEGRATIONS, READ_COSMOS_INTEGRATION, READ_MONGO_INTEGRATION, READ_SERVICE_BUS_INTEGRATION } from "./azure/azureIntegrations";
@@ -81,9 +82,17 @@ const TASK_CREATION_OPTIONS: AgentOptionSpec[] = [
 const TOOLSET_OPTIONS: AgentOptionSpec[] = [
   ...TASK_CREATION_OPTIONS,
   {
+    key: "subAgentMaxTurns",
+    label: "Turns per sub-agent",
+    description: `Most turns each sub-agent of a run may take; they don't count against the run's max turns. A sub-agent over it is refused further tool calls and hands back what it has; the run's budget and time limit still cover all of them together. Default ${DEFAULT_SUB_AGENT_MAX_TURNS}.`,
+    min: 1,
+    max: 2000,
+    default: DEFAULT_SUB_AGENT_MAX_TURNS,
+  },
+  {
     key: "maxToolCalls",
     label: "Tool calls per run (Codex)",
-    description: "Most tool calls (shell, file and PowerLoom tools) a Codex run may make before it stops as at its turn limit; Codex counts its turns in messages, so this is what stops a run that only calls tools. Claude runs ignore it. Default 1500.",
+    description: "Most tool calls (shell, file and PowerLoom tools) a Codex run may make before it stops as at its turn limit; Codex counts its turns in messages, so this is what stops a run that only calls tools. Only the main agent's calls count: sub-agents' calls don't. Claude runs ignore it. Default 1500.",
     min: 50,
     max: 20000,
   },

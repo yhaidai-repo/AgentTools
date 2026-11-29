@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { ToolDefinition } from "../../models/ToolDefinition";
 import type { ToolResult } from "../../models/ToolResult";
+import type { CodexSubAgentCap } from "./CodexSubAgentCap";
 import { codexToolNamer } from "./codexToolNames";
 
 export class CodexToolServer {
@@ -13,13 +14,14 @@ export class CodexToolServer {
   private address = "";
   private closed = false;
 
-  private constructor(private readonly tools: ToolDefinition<any>[], private readonly signal: AbortSignal, private readonly rewrite: (text: string) => string) {
+  private constructor(private readonly tools: ToolDefinition<any>[], private readonly signal: AbortSignal, private readonly rewrite: (text: string) => string, private readonly subAgents: CodexSubAgentCap | null) {
     this.listener = createServer((request, response) => { void this.handle(request, response); });
   }
 
-  /** `rewrite` puts the run's vocabulary into the words the model reads from the tools: their descriptions and results. */
-  static async start(tools: ToolDefinition<any>[], signal: AbortSignal, rewrite: (text: string) => string = codexToolNamer(tools)): Promise<CodexToolServer> {
-    const server = new CodexToolServer(tools, signal, rewrite);
+  /** `rewrite` puts the run's vocabulary into the words the model reads from the tools: their descriptions and results.
+   *  `subAgents` refuses the calls of a sub-agent over its turn cap. */
+  static async start(tools: ToolDefinition<any>[], signal: AbortSignal, rewrite: (text: string) => string = codexToolNamer(tools), subAgents: CodexSubAgentCap | null = null): Promise<CodexToolServer> {
+    const server = new CodexToolServer(tools, signal, rewrite, subAgents);
 
     await server.listen();
 
@@ -125,14 +127,20 @@ export class CodexToolServer {
     const annotations = { readOnlyHint: definition.annotations?.readOnly ?? false, destructiveHint: definition.annotations?.destructive ?? false };
 
     server.registerTool(definition.name, { description: this.rewrite(definition.description), inputSchema: definition.input, annotations },
-      async (input: unknown) => this.call(definition, input));
+      async (input: unknown, extra: { _meta?: unknown }) => this.call(definition, input, extra._meta));
   }
 
-  private async call(definition: ToolDefinition<any>, input: unknown) {
+  private async call(definition: ToolDefinition<any>, input: unknown, meta: unknown) {
     try {
       this.signal.throwIfAborted();
 
-      return this.content(await definition.handler(input as never), definition);
+      const refusal = this.subAgents?.admit(meta);
+
+      if (refusal) {
+        return this.content(refusal);
+      }
+
+      return this.content(await definition.handler(input as never, this.subAgents?.contextOf(meta)), definition);
     } catch (error) {
       return this.content({ text: "Error: " + (error instanceof Error ? error.message : String(error)), isError: true });
     }

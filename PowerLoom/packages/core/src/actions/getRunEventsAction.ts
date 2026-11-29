@@ -14,7 +14,7 @@ const input = z.object({
   // The input's first name (user decision 2026-11-14 renamed it): agents, prompts and replays may still send it.
   id: z.number().int().positive().optional().describe("Deprecated: the old name of run"),
   vault: vaultInput,
-  kind: z.enum(TRACE_EVENT_KINDS).optional().describe("Only events of this type: phase, text, tool_call, tool_result, usage, result, error, rate_limit, session_start, session_progress, session_end or tool_progress"),
+  kind: z.enum(TRACE_EVENT_KINDS).optional().describe("Only events of this type: phase, text, tool_call, tool_result, usage, result, error, rate_limit, session_start, session_progress, session_end, tool_progress or sub_agent_turn"),
   limit: limitInput(500, 200),
   offset: z.number().int().min(0).default(0).describe("Events to skip, to page through a long trace"),
 });

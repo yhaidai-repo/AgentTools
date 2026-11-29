@@ -1,5 +1,6 @@
 import type { UsageRecord } from "@agenttools/usage";
 import type { AgentRunRow, ConversationFacts, RunListRow } from "@powerloom/core";
+import type { RunTurnLimits } from "@powerloom/core/src/models/RunTurnLimits";
 import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -26,6 +27,7 @@ interface RunHeaderProps {
   run: AgentRunRow;
   task: RunListRow["task"];
   usage?: UsageRecord;
+  turns: RunTurnLimits;
   palette: AgentColorSource[];
   /** Where the page sits: the app's lists above it, the run itself last. */
   crumbs: Crumb[];
@@ -37,7 +39,7 @@ interface RunHeaderProps {
 
 // A run on the shared work header (headers standard, user decision 2026-11-28): its agent and outcome, the task it worked
 // on, Re-run (Stop while it runs) and Download (the run as one file), its facts, numbers and way from queued to outcome.
-export function RunHeader({ run, task, usage, palette, crumbs, hrefs, conversation, rerun }: RunHeaderProps) {
+export function RunHeader({ run, task, usage, turns, palette, crumbs, hrefs, conversation, rerun }: RunHeaderProps) {
   const status = runWorkStatus(run.outcome);
   const isRunning = status.tone === "running";
   const download = <a className="button secondary" href={`${hrefs.run(run.id)}/export`} download title="The whole run as one JSON file: input, outcome, task, usage, the uncut trace and its logs">Download</a>;
@@ -55,7 +57,7 @@ export function RunHeader({ run, task, usage, palette, crumbs, hrefs, conversati
         own: <RunOwnFacts run={run} conversation={conversation} hrefs={hrefs} />,
         time: <WorkFact label="Started"><span className="mono"><TimeAgo date={run.startedAt} /></span></WorkFact>,
       }}
-      stats={usage && <RunStats usage={usage} />}
+      stats={(usage || turns.subAgents > 0) && <RunStats usage={usage} turns={turns} />}
       track={<StationLine stations={runStations(status, usage)} running={isRunning} />}
     />
   );
@@ -81,14 +83,22 @@ function RunOwnFacts({ run, conversation, hrefs }: Pick<RunHeaderProps, "run" | 
   );
 }
 
-// Tokens and cost exist once the run ended (its usage record is written then).
-function RunStats({ usage }: { usage: UsageRecord }) {
+// Turns, tokens and cost of the main agent exist once the run ended (its usage record is written then); sub-agents' turns
+// show while it runs.
+function RunStats({ usage, turns }: { usage?: UsageRecord; turns: RunTurnLimits }) {
   return (
     <>
-      <WorkStat label="Turns" value={String(usage.turns)} />
-      <WorkEffortStats totals={runTotals(usage)} showRuns={false} costHint={runCostHint(usage)} />
+      {usage && <WorkStat label="Turns" value={String(usage.turns)} note={turns.maxTurns === null ? undefined : `of ${turns.maxTurns}`} hint="The main agent's turns against the run's limit; sub-agents' turns don't count" />}
+      {turns.subAgents > 0 && <SubAgentTurnsStat turns={turns} />}
+      {usage && <WorkEffortStats totals={runTotals(usage)} showRuns={false} costHint={runCostHint(usage)} />}
     </>
   );
+}
+
+function SubAgentTurnsStat({ turns }: { turns: RunTurnLimits }) {
+  const cap = turns.subAgentMaxTurns === null ? "" : `; each is capped at ${turns.subAgentMaxTurns}`;
+
+  return <WorkStat label="Sub-agent turns" value={String(turns.subAgentTurns)} note={`in ${turns.subAgents}`} hint={`All sub-agents' turns together${cap}`} />;
 }
 
 function runTotals(usage: UsageRecord): WorkTotals {

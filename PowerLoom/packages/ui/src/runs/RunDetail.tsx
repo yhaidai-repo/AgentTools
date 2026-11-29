@@ -1,6 +1,7 @@
 import type { StoredTraceEvent } from "@agenttools/usage";
 import type { RunPageData, RunRecording, RunSessionTrace } from "@powerloom/core";
 import { MAIN_SESSION_ID } from "@powerloom/core/src/agentRuns/runSessions";
+import { runTurnLimitsOf } from "@powerloom/core/src/agentRuns/runTurnLimits";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
 import { LocalNote } from "../components/LocalNote";
@@ -53,7 +54,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
   return (
     <>
       <AutoRefresh active={run.outcome === "running"} />
-      <RunHeader run={run} task={task} usage={usage} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
+      <RunHeader run={run} task={task} usage={usage} turns={runTurnLimitsOf(trace)} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="run-body">
         {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
         <Panel title="Outputs">

@@ -241,3 +241,18 @@ describe("RunObserver corrections mid-run (KI-029)", () => {
     assert.equal(observer.spentUsd, 1_000);
   });
 });
+
+describe("RunObserver sub-agent turns", () => {
+  it("don't stop the run, however many there are, while its budget still does", async () => {
+    let bookedUsd = 1;
+    const observer = observerWith(() => bookedUsd, new SubSessionSpend(new PriceBook(), "claude-opus-5-5"));
+
+    await observer.observe({ type: "sub_agent_turn", subAgentId: "toolu_planner", turns: 5000, maxTurns: 200, runId: "9", seq: 1, at: new Date() });
+    assert.equal(observer.abort.signal.aborted, false);
+
+    bookedUsd = BUDGET_USD + 1;
+    await observer.observe(correction(2));
+
+    assert.equal(observer.abort.signal.reason, "budget-exceeded");
+  });
+});

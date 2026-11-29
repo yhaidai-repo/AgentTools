@@ -23,6 +23,7 @@ import { noteVault } from "../techWriter/taskVault";
 import { AgentToolset, grantedWriters } from "../toolset/AgentToolset";
 import { recordToolOffer } from "../toolset/recordToolOffer";
 import { toolsPromptSection } from "../toolset/toolsPromptSection";
+import { subAgentTurnLimitOf } from "../limits/subAgentTurnLimit";
 import { grantedNames, grantedPrompt } from "../grants/grantedPrompt";
 import type { GenericRun } from "./models/GenericRun";
 import { runContextBlock } from "./previousResult";
@@ -161,7 +162,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
     firstMessage,
     keptWithTask: await keptWithTask(deps.db, task, toolset.openItemsBlock()),
     tools,
-    limits: agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
+    limits: { ...(agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) }), subAgentMaxTurns: subAgentTurnLimitOf(agent) },
     perRunBudgetUsd: agentSession?.budgetUsd ?? agent.budgets.perRunUsd,
     observe: (event) => toolset.observe(event),
     hasRequiredOutput: () => toolset.result.isWritten,

@@ -150,7 +150,7 @@ export class AgentRunSession {
     }
 
     await this.deps.db.update(agentRun).set({ input: opening.firstMessage }).where(eq(agentRun.id, this.runId));
-    await this.phase("agent", { turnsLimit: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, budgetUsd: input.perRunBudgetUsd, conversation: opening.conversation ?? null });
+    await this.phase("agent", { turnsLimit: input.limits.maxTurns, subAgentTurnsLimit: input.limits.subAgentMaxTurns, timeoutMs: input.limits.timeoutMs, budgetUsd: input.perRunBudgetUsd, conversation: opening.conversation ?? null });
     await this.sampleSubscription(runtime);
 
     const calls = new RunToolCallRecorder();

@@ -6,7 +6,7 @@ import type { TraceLine } from "../models/TraceLine";
 import type { TraceLook } from "../models/TraceLook";
 
 const SUMMARY_CHARS = 160;
-const FOLDED_TYPES = new Set(["phase", "session_progress", "tool_progress"]);
+const FOLDED_TYPES = new Set(["phase", "session_progress", "tool_progress", "sub_agent_turn"]);
 
 export const TRACE_FILTERS = [
   { key: "all", label: "All" },
