@@ -1,5 +1,7 @@
+import type { AgentDefinition } from "@agenttools/config";
 import { buildCommandsOf, readRepoCommandSettings } from "@powerloom/core";
 import type { BuildCommands, PowerLoomDb, localItem } from "@powerloom/db";
+import { handedOffTasks } from "../generic/requiredHandoffs";
 import type { AgentDeps } from "../models/AgentDeps";
 import { workWorkspace } from "../planning/planningWorkspace";
 import { workBaseBranch } from "../work/repoBaseBranch";
@@ -9,8 +11,11 @@ import type { WorkSubject } from "../work/models/WorkSubject";
 import type { WorkTarget } from "../work/models/WorkTarget";
 import { workRepo } from "../work/workRepo";
 import { workHold, workSubject, workVault } from "../work/workTarget";
+import { handOverOf } from "./handOverRules";
+import { hasBranchReviewer } from "./hasBranchReviewer";
 import { implementationModels, implementationSeed } from "./implementationSeed";
 import { loadReviewOutcome } from "./loadReviewOutcome";
+import type { HandOver } from "./models/HandOver";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
 
@@ -21,30 +26,38 @@ const NO_COMMANDS: BuildCommands = { build: null, test: null };
 // What an implementation run works from: the review outcome first; only an approved plan gets the work branch's worktree
 // (the one planning used), seeded with the run's models and the repo's build and test commands. A hot-fix whose base nobody said
 // gets none (built on the repo's base it would carry commits the release lacks), nor a PBI whose pull request is on another branch.
-export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRoot" | "repoCache">, task: ItemRow, target: WorkTarget, provider: string): Promise<PreparedImplementation> {
+export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRoot" | "repoCache" | "config">, task: ItemRow, target: WorkTarget, agent: Pick<AgentDefinition, "model" | "canAssign">): Promise<PreparedImplementation> {
   const { db } = deps;
   const subject = workSubject(target);
+  const handOver = await loadHandOver(deps, task, agent.canAssign);
   const outcome = await loadReviewOutcome(db, task, target);
 
   if (outcome.kind !== "approved") {
-    return { subject, outcome, workspace: null, commands: NO_COMMANDS, hold: null };
+    return { subject, handOver, outcome, workspace: null, commands: NO_COMMANDS, hold: null };
   }
 
   const repo = await workRepo(db, target, task);
 
   if (!repo) {
-    return { subject, outcome: noRepo(subject), workspace: null, commands: NO_COMMANDS, hold: null };
+    return { subject, handOver, outcome: noRepo(subject), workspace: null, commands: NO_COMMANDS, hold: null };
   }
 
   const hold = workHold(target, repo.catalogName ?? repo.name);
 
   if (hold) {
-    return { subject, outcome: heldOutcome(hold), workspace: null, commands: NO_COMMANDS, hold };
+    return { subject, handOver, outcome: heldOutcome(hold), workspace: null, commands: NO_COMMANDS, hold };
   }
 
+  const { provider } = agent.model;
   const commands = repoCommands(await readRepoCommandSettings(db, workVault(target)), repo);
 
-  return { subject, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data, provider), commands, provider), await workBaseBranch(deps, target, repo)), commands, hold: null };
+  return { subject, handOver, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data, provider), commands, provider), await workBaseBranch(deps, target, repo)), commands, hold: null };
+}
+
+async function loadHandOver(deps: Pick<AgentDeps, "db" | "config">, task: ItemRow, canAssign: readonly string[]): Promise<HandOver> {
+  const facts = { canAssign, hasBranchReviewer: await hasBranchReviewer(deps.config), handedOn: await handedOffTasks(deps.db, task.id) };
+
+  return handOverOf(task, facts);
 }
 
 // The repo's commands by its catalogue name (the name agents give may differ in case).

@@ -1,6 +1,6 @@
 ---
 name: powerloom-implementation-checklist
-description: "How the PowerLoom implementation agent builds the approved plan of a PBI or a task with GSD: the review outcome first, execute-phase per phase, builds and tests in the sandbox, checkpoints, answering verify-work, the hand-over to a person (branch, worktree, pull request description, open UAT items) and never pushing. Use when starting an implementation task, before the first GSD command."
+description: "How the PowerLoom implementation agent builds the approved plan of a PBI or a task with GSD: the review outcome first, execute-phase per phase, builds and tests in the sandbox, checkpoints, answering verify-work, the hand-over (to review or to a person, as the run's approval says; branch, open UAT items) and never pushing. Use when starting an implementation task, before the first GSD command."
 metadata:
   audience: agent
 ---
@@ -29,7 +29,10 @@ metadata:
 
 ## Hand-over
 - `write_implementation` first: summary for the reviewer (what changed and why), the pull request title in the repo's style, the hand-over commit's one-line summary (`commit_summary`, without the id), the verdict, the checkpoints.
-- `hand_off` to a person, task, intent review, gate none. Steps: review the branch's one commit in the worktree; one step per open UAT item (what to test, where, what to report back); push the branch and open the pull request with the description in the task.
+- Follow the `Hand-over` line of `<implementation>`; the run's approval decides it.
+- To a person: `hand_off` to a person, task, intent review, gate none. Steps: review the branch's one commit in the worktree; one step per open UAT item (what to test, where, what to report back); push the branch and open the pull request with the description in the task.
+- To a next step (approval auto, or a flow's required call): `hand_off` to it with intent continue; the package says what was built, the branch and the open UAT items.
+- Outside a flow on approval auto: the review first, then the person's task with the review in `depends_on`.
 - The package names the hand-over state: ready (verified, nothing open), needs-person (tests only a person can run) or gaps (plans not done, verification failed), and why.
 - Never push, never open the pull request, never run the ship step.
 

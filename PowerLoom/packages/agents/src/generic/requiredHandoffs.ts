@@ -18,19 +18,20 @@ export async function owedHandoffsOf(db: PowerLoomDb, task: ItemRow): Promise<st
     return [];
   }
 
-  const handedOff = await handedOffKinds(db, task.id);
+  const handedOff = await handedOffTasks(db, task.id);
 
   return required.filter((kind) => !handedOff.has(kind));
 }
 
-async function handedOffKinds(db: PowerLoomDb, taskId: string): Promise<Set<string>> {
+/** The tasks any run of the task has handed off to, other than to ask, by their type. */
+export async function handedOffTasks(db: PowerLoomDb, taskId: string): Promise<Map<string, string>> {
   const rows = await db
-    .select({ kind: localItem.kind })
+    .select({ kind: localItem.kind, id: localItem.id })
     .from(handoff)
     .innerJoin(localItem, eq(localItem.id, handoff.toItemId))
     .where(and(eq(handoff.fromTaskId, taskId), eq(handoff.toKind, "agent"), ne(handoff.intent, "ask")));
 
-  return new Set(rows.map((row) => row.kind));
+  return new Map(rows.map((row) => [row.kind, row.id]));
 }
 
 /** How the settlement names a missing required hand-off. */

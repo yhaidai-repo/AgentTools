@@ -88,7 +88,7 @@ function correctionsOf(answers: ReviewAnswers): string | "" | null {
 
 function planOutcome(reviewId: string | null, facts: ReviewFacts): ReviewOutcome {
   if (!facts.plan) {
-    return { kind: "blocked", reason: `${reviewId ? `${reviewId} approved, but the` : "No review is required, but the"} ${facts.subject} has no stored plan to implement.` };
+    return { kind: "blocked", reason: `${reviewId ? `${reviewId} approved, but the` : "No plan approval is required, but the"} ${facts.subject} has no stored plan to implement.` };
   }
 
   if (hasWorkChanged(facts)) {

@@ -4,8 +4,10 @@ import type { BuildContent } from "@powerloom/db";
 import { buildChecksOf } from "./buildChecks";
 import { BUILD_FIRST, EXECUTE_FIRST, checksText, donePlans, restoreFirst, unbuiltProblem, withChecks } from "./buildGate";
 import { uatLine } from "./handOverPackage";
+import { handOverInstructions } from "./handOverInstructions";
 import type { BuildDraft } from "./models/BuildDraft";
 import type { BuildTarget } from "./models/BuildTarget";
+import type { HandOver } from "./models/HandOver";
 import type { ReportedBuild } from "./models/ReportedBuild";
 import { readBuild } from "./readBuild";
 
@@ -21,7 +23,7 @@ function writeImplementationTool(draft: BuildDraft, target: () => Promise<BuildT
   return defineTool({
     name: "write_implementation",
     annotations: { readOnly: false },
-    description: "Save the implementation of the PBI or task you work on once execute-phase and verify-work ran for every phase: each plan's progress, the commits, deviations, the verification matrix and the open UAT items are read from .planning/ and git; you add the summary, the pull request's title, the hand-over commit's summary, the verdict and the checkpoints you settled. PowerLoom records the last build and test this run's sandbox ran and saves nothing while the repo's build command has not passed, its test command has not run, or no plan is done. When the run ends, PowerLoom folds the branch's commits into one commit `#<id> <commit_summary>`. Another call replaces the earlier one. Then hand it over to a person.",
+    description: "Save the implementation of the PBI or task you work on once execute-phase and verify-work ran for every phase: each plan's progress, the commits, deviations, the verification matrix and the open UAT items are read from .planning/ and git; you add the summary, the pull request's title, the hand-over commit's summary, the verdict and the checkpoints you settled. PowerLoom records the last build and test this run's sandbox ran and saves nothing while the repo's build command has not passed, its test command has not run, or no plan is done. When the run ends, PowerLoom folds the branch's commits into one commit `#<id> <commit_summary>`. Another call replaces the earlier one. Then hand it over as <implementation> says.",
     input: {
       summary: z.string().min(1).describe("What the branch changes and why, in 3-6 sentences, for the person who reviews and pushes it"),
       pr_title: z.string().min(1).describe("The pull request's title: what it does, in the repo's style"),
@@ -83,7 +85,7 @@ async function saveBuild(draft: BuildDraft, run: BuildTarget, reported: Reported
 
   draft.build = { content, inspect: reading.inspect };
 
-  return { text: savedText(content) };
+  return { text: savedText(content, run.handOver) };
 }
 
 // The run's commits are checkpoints: the person gets one commit (KI-023).
@@ -91,13 +93,13 @@ function withHandOverCommit(saved: ToolResult, message: string | null): ToolResu
   return message ? { ...saved, text: `${saved.text}\nWhen the run ends, PowerLoom folds the branch's commits into one commit: ${message}. Don't squash, amend or reset the branch yourself.` } : saved;
 }
 
-function savedText(build: BuildContent): string {
+function savedText(build: BuildContent, handOver: HandOver): string {
   const uat = build.uat.map((item) => `- ${uatLine(item)}`);
 
   return [
     `Implementation saved: ${donePlans(build)} of ${build.plans.length} plans done, ${build.commits.length} commits on ${build.branch}, hand-over ${build.handOver.state}.`,
     `Build: ${checksText(build)}.`,
-    "Hand it over now: hand_off to person, item task, intent review, gate none, titled to review the branch, push it and open the pull request; PowerLoom adds the branch, the worktree and the pull request description to the task. Steps: review the branch's one commit in the worktree; one step per open UAT item below; push the branch and open the pull request.",
+    `Hand it over now: ${handOverInstructions(handOver)}`,
     ...(uat.length > 0 ? ["Open UAT items:", ...uat] : ["No open UAT items."]),
   ].join("\n");
 }

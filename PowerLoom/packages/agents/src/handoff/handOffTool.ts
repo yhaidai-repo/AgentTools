@@ -18,6 +18,7 @@ import { noteCheckedTask } from "../taskCreation/noteCheckedTask";
 import type { WorkerCallGuard } from "../taskCreation/models/WorkerCallGuard";
 import { PERSON, USER, allowedTargets, assigneeProblems } from "../taskCreation/taskTargets";
 import { earlierItemProblems, handoffProblems } from "./handoffProblems";
+import type { HandOffGuard } from "./models/HandOffGuard";
 
 const NEW_TASK = /^new:\d+$/;
 
@@ -41,7 +42,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // The one hand-off tool every agent gets (user decision 2026-10-28): it hands work on to an agent task type the config
 // allows or to a person (a human task or a question), with a package and what it asks. The run's commit creates the
 // item, records the hand-off and the dependency; the task's settlement follows the intent.
-export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard, joinGuard?: JoinGuard): ToolDefinition<any> {
+export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard, joinGuard?: JoinGuard, writerGuard?: HandOffGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
   const handOff = async (input: Input, isLive: boolean) => {
     const form = checkedForm(input.form);
@@ -52,6 +53,12 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
 
     const task = toCreatedTask(input, form.value);
     const problems = [...(input.to === PERSON ? [] : runModelProblems(input)), ...(isLive ? earlierItemProblems(input) : []), ...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
+
+    const writerProblem = writerGuard?.(task, tasks);
+
+    if (writerProblem) {
+      problems.push(writerProblem);
+    }
 
     return noteCheckedTask(task, problems, tasks, guard, workerGuard, joinGuard);
   };

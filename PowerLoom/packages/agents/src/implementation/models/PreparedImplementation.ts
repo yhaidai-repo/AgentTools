@@ -2,6 +2,7 @@ import type { AgentWorkspace } from "@agenttools/runtime";
 import type { BuildCommands } from "@powerloom/db";
 import type { WorkHold } from "../../work/models/WorkHold";
 import type { WorkSubject } from "../../work/models/WorkSubject";
+import type { HandOver } from "./HandOver";
 import type { ReviewOutcome } from "./ReviewOutcome";
 
 // What an implementation run prepares once: what the review decided, and for an approved plan the worktree it builds in
@@ -9,6 +10,7 @@ import type { ReviewOutcome } from "./ReviewOutcome";
 export interface PreparedImplementation {
   subject: WorkSubject;
   outcome: ReviewOutcome;
+  handOver: HandOver;
   workspace: AgentWorkspace | null;
   commands: BuildCommands;
   /** Why the work branch can't open yet (a hot-fix without a base, a pull request on another branch); null when it can. */

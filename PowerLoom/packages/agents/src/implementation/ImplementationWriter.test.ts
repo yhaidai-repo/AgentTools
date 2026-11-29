@@ -24,6 +24,7 @@ import type { RunBuildLog } from "../sandbox/models/RunBuildLog";
 import type { RunWorktreeSlot } from "../sandbox/models/RunWorktreeSlot";
 import type { SandboxBuildRun } from "../sandbox/models/SandboxBuildRun";
 import type { BuildSource } from "./models/BuildSource";
+import type { HandOver } from "./models/HandOver";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 
 const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
@@ -32,9 +33,11 @@ const WORKTREE = "/cache/.worktrees/demo/shop/powerloom-pbi-7";
 const TASK = { id: "XT-7-001", pbiId: 7, vault: "demo", data: {} } as never;
 
 const WORKSPACE = { repo: { name: "shop", remoteUrl: "https://example.invalid/shop", defaultBranch: "main" }, branch: "powerloom/pbi-7", baseBranch: "main", gsd: true };
-const APPROVED: PreparedImplementation = { subject: "PBI", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: WORKSPACE, commands: { build: null, test: "dotnet test" } };
-const REPLAN: PreparedImplementation = { subject: "PBI", outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: 30 days" }, workspace: null, commands: { build: null, test: null } };
-const BLOCKED: PreparedImplementation = { subject: "PBI", outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } };
+const NOTHING_HANDED_ON: ReadonlyMap<string, string> = new Map();
+const PERSON_TAKES: HandOver = { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: NOTHING_HANDED_ON };
+const APPROVED: PreparedImplementation = { subject: "PBI", handOver: PERSON_TAKES, outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: WORKSPACE, commands: { build: null, test: "dotnet test" } };
+const REPLAN: PreparedImplementation = { subject: "PBI", handOver: PERSON_TAKES, outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: 30 days" }, workspace: null, commands: { build: null, test: null } };
+const BLOCKED: PreparedImplementation = { subject: "PBI", handOver: PERSON_TAKES, outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } };
 
 const BUILT: PreparedImplementation = { ...APPROVED, commands: { build: "dotnet build Shop.sln", test: "dotnet test Shop.sln" } };
 const TESTED = { command: "dotnet test", exitCode: 0, problem: null, at: "2026-10-29T10:00:00.000Z" };
@@ -380,6 +383,139 @@ describe("ImplementationWriter", () => {
     assert.match(String(note.block), /\*\*Build in the sandbox:\*\* not built: shop has no build command/);
     assert.match((await writer.contextBlocks(TASK))[0], /No build command is configured for this repo/);
     assert.equal(writer.settlement(), null);
+  });
+});
+
+describe("ImplementationWriter on a run with approval auto", () => {
+  const AUTO: PreparedImplementation = { ...APPROVED, handOver: { ...PERSON_TAKES, toPerson: false, nextSteps: ["review"] } };
+  const AFTER_REVIEW: PreparedImplementation = { ...APPROVED, handOver: { ...PERSON_TAKES, nextSteps: ["review"], personWaitsFor: "review" } };
+  const TO_REVIEW = baseHandOff({ to: "review", intent: "continue", title: "Review powerloom/pbi-7", steps: [] });
+
+  // The run's hand_off tool, checked by the writer as the toolset wires it.
+  function handOffToolOf(writer: ImplementationWriter, tasks: CreatedTask[]) {
+    return createHandOffTool(["planning", "review"], tasks, noDuplicates, new ReadLog("orders past their expiry stay open"), LIMITS, undefined, undefined, undefined, (task, earlier) => writer.handOffProblem(task, earlier));
+  }
+
+  async function builtAutoRun(recorded: ReturnType<typeof recordingDb>, prepared: PreparedImplementation = AUTO): Promise<ImplementationWriter> {
+    const writer = writerWith(recorded.db, prepared);
+
+    await writer.contextBlocks(TASK);
+    await writeImplementation(writer);
+
+    return writer;
+  }
+
+  it("refuses the hand-over to a person and says to hand off to review", async () => {
+    const writer = await builtAutoRun(recordingDb());
+    const tasks: CreatedTask[] = [];
+
+    const refused = await handOffToolOf(writer, tasks).handler(HAND_OVER);
+
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /approval is auto, so the built branch goes to review, not to a person/);
+    assert.deepEqual(tasks, []);
+  });
+
+  it("is settled by the hand-off to review, which gets the build's note, with no person's task or worktree hold", async () => {
+    const recorded = recordingDb();
+    const writer = await builtAutoRun(recorded);
+    const tasks: CreatedTask[] = [];
+
+    await handOffToolOf(writer, tasks).handler(TO_REVIEW);
+    await writer.commit(targetOf(recorded, tasks));
+
+    assert.equal(sentOutput("build").content.handOver.itemId, "XT-7-002");
+    assert.equal(sentOutput("hand-over-note").taskId, "XT-7-002");
+    assert.match(String(sentOutput("hand-over-note").block), /\*\*Worktree:\*\* `[^`]+`\.\n/);
+    assert.match(String(sentOutput("hand-over-note").block), /\*\*Title:\*\* Archive expired orders/);
+    assert.deepEqual(recorded.held, []);
+    assert.equal(writer.settlement(), null);
+  });
+
+  it("is missing the review hand-off while the run made none", async () => {
+    const recorded = recordingDb();
+    const writer = await builtAutoRun(recorded);
+
+    await writer.commit(targetOf(recorded, []));
+
+    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the hand-off to review (hand_off to review, intent continue)" });
+  });
+
+  it("outside a flow, refuses the person's task until the review is handed off and it waits for it", async () => {
+    const writer = await builtAutoRun(recordingDb(), AFTER_REVIEW);
+    const tasks: CreatedTask[] = [];
+    const tool = handOffToolOf(writer, tasks);
+
+    const tooEarly = await tool.handler(HAND_OVER);
+
+    await tool.handler(TO_REVIEW);
+
+    const notWaiting = await tool.handler(HAND_OVER);
+
+    assert.match(tooEarly.text, /the person publishes after the review/);
+    assert.match(notWaiting.text, /the person publishes after the review/);
+    assert.equal(tasks.length, 1);
+  });
+
+  it("outside a flow, is settled by the review and the person's task after it, which gets the note and the worktree hold", async () => {
+    const recorded = recordingDb();
+    const writer = await builtAutoRun(recorded, AFTER_REVIEW);
+    const tasks: CreatedTask[] = [];
+    const tool = handOffToolOf(writer, tasks);
+
+    await tool.handler(TO_REVIEW);
+    await tool.handler({ ...HAND_OVER, depends_on: ["new:1"] });
+    await writer.commit(targetOf(recorded, tasks));
+
+    assert.deepEqual(tasks.map((task) => [task.assignee, task.dependsOn]), [["review", []], ["user", ["new:1"]]]);
+    assert.equal(sentOutput("build").content.handOver.itemId, "XT-7-003");
+    assert.equal(sentOutput("hand-over-note").taskId, "XT-7-003");
+    assert.match(String(sentOutput("hand-over-note").block), /kept for this task until it closes/);
+    assert.deepEqual(recorded.held.map((hold) => hold.path), [WORKTREE]);
+    assert.equal(writer.settlement(), null);
+  });
+
+  it("outside a flow, still owes the person's task when only the review was handed off", async () => {
+    const recorded = recordingDb();
+    const writer = await builtAutoRun(recorded, AFTER_REVIEW);
+    const tasks: CreatedTask[] = [];
+
+    await handOffToolOf(writer, tasks).handler(TO_REVIEW);
+    await writer.commit(targetOf(recorded, tasks));
+
+    assert.match(JSON.stringify(writer.settlement()), /hand_off to a person/);
+  });
+
+  it("counts an earlier run's review on a re-run and refuses a second one", async () => {
+    const recorded = recordingDb();
+    const writer = await builtAutoRun(recorded, { ...AUTO, handOver: { ...AUTO.handOver, handedOn: new Map([["review", "XT-7-009"]]) } });
+    const tasks: CreatedTask[] = [];
+
+    const second = await handOffToolOf(writer, tasks).handler(TO_REVIEW);
+
+    await writer.commit(targetOf(recorded, tasks));
+
+    assert.match(second.text, /already handed the work to review \(XT-7-009\)/);
+    assert.equal(sentOutput("build").content.handOver.itemId, "XT-7-009");
+    assert.equal(writer.settlement(), null);
+  });
+
+  it("blocks a task without a PBI whose run requires a review, before it starts", async () => {
+    const task = { id: "XT-001", pbiId: null, parentId: "DT-001", data: { runConfig: { mustHandOff: ["review"] } } } as never;
+
+    const problem = await writerOverPlans([{ id: 3, version: 1 }]).inputProblem(task);
+
+    assert.match(problem ?? "", /requires a hand-off to review, but a review reads a PBI's work branch/);
+  });
+
+  it("lets a run with approval ask hand the branch to a person", async () => {
+    const writer = writerWith(recordingDb().db, APPROVED);
+    const tasks: CreatedTask[] = [];
+
+    await writer.contextBlocks(TASK);
+    await handOffToolOf(writer, tasks).handler(HAND_OVER);
+
+    assert.equal(tasks.length, 1);
   });
 });
 

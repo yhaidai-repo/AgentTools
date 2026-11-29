@@ -58,7 +58,7 @@ import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
@@ -68,6 +68,7 @@ import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
 import { stagedTaskCreation } from "../taskCreation/stagedTaskCreation";
 import { createHandOffTool } from "../handoff/handOffTool";
+import { assignableTypesOf } from "../taskCreation/assignableTypesOf";
 import { joinedOpenTaskOf, loopRefusalOf } from "../taskCreation/flowCalls";
 import type { JoinGuard } from "../taskCreation/joinNote";
 import type { LoopGuard } from "../taskCreation/loopProblems";
@@ -353,6 +354,10 @@ export class AgentToolset {
     await commitResult(deps.powerloomUrl, { rootRunId: runId, stepKey: "checkpoint" }, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
   }
 
+  private handOffProblem(task: CreatedTask, earlier: readonly CreatedTask[]): string | null {
+    return this.writers.map((writer) => writer.handOffProblem?.(task, earlier) ?? null).find((problem) => problem !== null) ?? null;
+  }
+
   /** What the granted writers' outputs say about the task's end (see WriterSettlement). */
   settlements(): WriterSettlement[] {
     return this.writers.map((writer) => this.committedSettlements.has(writer.integration) ? this.committedSettlements.get(writer.integration)! : writer.settlement?.() ?? null).filter((settlement): settlement is WriterSettlement => settlement !== null);
@@ -491,7 +496,7 @@ export class AgentToolset {
 
   private writingGroups(log: ReadLog, run: ActionAgentRun): ToolGroup[] {
     const { deps, agent } = this.context;
-    const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
+    const assignable = assignableTypesOf(this.task, agent.canAssign);
     const hasCreateTask = assignable.length > 0;
     const flow = flowMarkersOf(this.task);
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
@@ -500,7 +505,7 @@ export class AgentToolset {
     const actionContext = this.docsActionContext(run);
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard, (task, earlier) => this.handOffProblem(task, earlier))] },
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [stagedActionToolOf(createTaskAction, actionContext, stagedTaskCreation(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard))] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },

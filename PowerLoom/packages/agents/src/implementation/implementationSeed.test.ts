@@ -92,7 +92,7 @@ describe("implementationBlock", () => {
   const workspace = { repo: { name: "shop", remoteUrl: "https://example.invalid/shop", defaultBranch: "main" }, branch: "powerloom/pbi-7", baseBranch: "main", gsd: true };
 
   it("tells an approved run where it builds and with which commands", () => {
-    const block = implementationBlock({ subject: "PBI", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace, commands: { build: "dotnet build", test: null } });
+    const block = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "PBI", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace, commands: { build: "dotnet build", test: null } });
 
     assert.match(block, /HT-7-002 approved plan v2/);
     assert.match(block, /Branch: powerloom\/pbi-7 \(from main\); commit locally only, never push\./);
@@ -101,8 +101,8 @@ describe("implementationBlock", () => {
   });
 
   it("names a task's plan by its stored version, not by a PBI reference", () => {
-    const approved = implementationBlock({ subject: "task", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: { ...workspace, branch: "powerloom/task-TT-001" }, commands: { build: null, test: null } });
-    const replan = implementationBlock({ subject: "task", outcome: { kind: "replan", reviewId: null as never, reason: "the task changed", corrections: "plan again" }, workspace: null, commands: { build: null, test: null } });
+    const approved = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "task", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: { ...workspace, branch: "powerloom/task-TT-001" }, commands: { build: null, test: null } });
+    const replan = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "task", outcome: { kind: "replan", reviewId: null as never, reason: "the task changed", corrections: "plan again" }, workspace: null, commands: { build: null, test: null } });
 
     assert.match(approved, /HT-7-002 approved plan v2 \(the task's stored plan\): build it\./);
     assert.match(approved, /Branch: powerloom\/task-TT-001 \(from main\)/);
@@ -111,8 +111,8 @@ describe("implementationBlock", () => {
   });
 
   it("sends a run with changes back to planning with the changes as written, and stops a blocked one", () => {
-    const replan = implementationBlock({ subject: "PBI", outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: archive after 30 days" }, workspace: null, commands: { build: null, test: null } });
-    const blocked = implementationBlock({ subject: "PBI", outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } });
+    const replan = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "PBI", outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: archive after 30 days" }, workspace: null, commands: { build: null, test: null } });
+    const blocked = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "PBI", outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } });
 
     assert.match(replan, /hand_off to `planning` with intent continue/);
     assert.match(replan, /Changes:\nchanges: archive after 30 days/);
