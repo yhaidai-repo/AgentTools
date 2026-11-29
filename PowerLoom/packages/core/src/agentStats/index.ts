@@ -4,7 +4,7 @@ export { loadAgentTotals, loadRunTotals } from "./agentTotals";
 export { spendToday, spentToday, spentTodayByAgent } from "./budgetUsage";
 export { BUDGET_WARN_AT, budgetLevel, isNearBudget } from "./budget";
 export { loadCostliestPbis } from "./pbiCosts";
-export { ALL_ACCESS_AGENTS, configuredResources, dataAccessAgents, isResourceUsed, latestCalls, loadDataAccess, resourceUsage } from "./dataAccess";
+export { ALL_ACCESS_AGENTS, accessAgentChoices, configuredResources, dataAccessAgents, isResourceUsed, latestCalls, loadDataAccess, resourceUsage } from "./dataAccess";
 export { readKnownTools, readToolOffers, saveToolOffer } from "./toolOffers";
 export { CHAT_HOLDER, EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
 export { loadToolCallCounts, loadToolConnectionCounts } from "./toolCalls";
