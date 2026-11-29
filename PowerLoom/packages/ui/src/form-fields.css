@@ -295,10 +295,31 @@
   color: var(--faint);
 }
 
+/* An answer form's button row: the options on one line each (a label never wraps inside its button), the row wrapping
+   as a whole when narrow, and Dismiss apart at the right end. */
+form.close-item > .actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .answer-buttons {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.answer-buttons > .muted {
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.answer-buttons > button {
+  white-space: nowrap;
+}
+
+form.close-item > .actions > .answer-buttons + button {
+  margin-left: auto;
 }
 
 /* A list edited as chips (ChipListField): each entry a pill with ×, then the entry and its + button. */
