@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import type { TaskContentValues } from "./TaskContentValues";
+import type { TaskTextControl } from "./TaskTextControl";
 
 export interface TaskContentFieldsProps {
   values?: TaskContentValues;
+  /** Set: the title and description are the caller's, instead of starting from `values`. */
+  text?: TaskTextControl;
   /** The inline problem of each field, by input name (`missingTaskFields`). */
   problems?: Record<string, string>;
   /** The repositories to choose from; none given, no Repositories panel. */

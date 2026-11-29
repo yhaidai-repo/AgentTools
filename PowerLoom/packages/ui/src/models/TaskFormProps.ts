@@ -1,5 +1,7 @@
 import type { ModelPicker, TaskFormValues } from "@powerloom/core";
+import type { ReactNode } from "react";
 import type { TaskActionResult } from "./TaskActionResult";
+import type { TaskTextControl } from "./TaskTextControl";
 
 export interface TaskFormProps {
   /** The app's server action that creates the task (or saves the schedule); a refusal hands back what was typed. */
@@ -22,4 +24,8 @@ export interface TaskFormProps {
   showApproval?: boolean;
   /** The Model select of one task (not a schedule's): set where a task may run on a model of its own; left out, the form has none. */
   models?: ModelPicker;
+  /** A panel above the Type panel (New PBI: the pills that switch back to its own form). */
+  topPanel?: ReactNode;
+  /** Set: the title and description are the caller's (New PBI shares them with its work item form). */
+  text?: TaskTextControl;
 }

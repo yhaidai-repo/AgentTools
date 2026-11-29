@@ -1,13 +1,13 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiAction, createPbiAction, planPbisAction, preparePbisAction, reopenPbiAction, savePbiReposAction, readSyncSettings, saveSyncSettings, syncPbisAction, uploadsProblem, type Outcome } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiAction, createPbiFromForm, createdPbiHref, planPbisAction, preparePbisAction, reopenPbiAction, readSyncSettings, saveSyncSettings, syncPbisAction, type Outcome } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { runWebAction, uploadAttachments, webActionContext } from "@/lib/actionContext";
+import { runWebAction, webActionContext } from "@/lib/actionContext";
 import { requireVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
-import { formText, readUploads } from "@/lib/formFields";
+import { formText } from "@/lib/formFields";
 import type { ActionResult } from "@/models/ActionResult";
 import { messageResult } from "@/lib/messageResult";
 
@@ -145,61 +145,16 @@ export async function deleteSelected(_previous: ActionResult | null, form: FormD
   return { ok: refused.length === 0, message: `${deleted.data.deleted.length} PBI(s) deleted.${refused.length > 0 ? ` ${refused.join(" ")}` : ""}` };
 }
 
-// A PBI created in PowerLoom (user decision 2026-10-06); the page opens on it. A file the backend would refuse creates nothing.
+// A PBI created in PowerLoom (user decision 2026-10-06); the page opens on it, saying what was refused when something was.
 export async function createPbiServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const refused = await uploadsProblem(webActionContext(), await readUploads(form, "files"));
-
-  if (refused !== null) {
-    return { ok: false, message: refused };
-  }
-
-  const created = await runWebAction(createPbiAction, {
-    vault: await requireVault(),
-    title: formText(form, "title") ?? "",
-    type: formText(form, "type") ?? "Product Backlog Item",
-    priority: Number(formText(form, "priority") ?? 2),
-    descriptionMd: formText(form, "descriptionMd"),
-    acceptanceCriteriaMd: formText(form, "acceptanceCriteriaMd"),
-  });
+  const created = await createPbiFromForm(webActionContext(), await requireVault(), form);
 
   if (!created.ok) {
     return { ok: false, message: created.error };
   }
 
-  // Repos and attachments like the PBI page saves them (user decision 2026-10-06); a refused one doesn't undo the PBI.
-  const problems = [...await saveNewPbiRepos(created.value.adoId, form), ...await storeNewPbiFiles(created.value.adoId, form)];
-
   revalidatePath("/pbis");
-
-  // The PBI exists either way: its page opens, and a refused repo or file shows there, so the form is never left with
-  // a Create button that would make a second PBI (user decision 2026-10-18).
-  redirect(problems.length > 0 ? `/pbis/${created.value.adoId}?problem=${encodeURIComponent(problems.join(" "))}` : `/pbis/${created.value.adoId}`);
-}
-
-async function saveNewPbiRepos(adoId: number, form: FormData): Promise<string[]> {
-  const repos = form.getAll("repo").map(String).filter(Boolean);
-
-  if (repos.length === 0) {
-    return [];
-  }
-
-  const saved = await runWebAction(savePbiReposAction, { adoId, repos });
-
-  return saved.ok ? [] : [saved.error];
-}
-
-async function storeNewPbiFiles(adoId: number, form: FormData): Promise<string[]> {
-  const problems: string[] = [];
-
-  for (const file of await readUploads(form, "files")) {
-    const stored = await uploadAttachments(adoId, [file], { itemId: null, sourceUrl: null });
-
-    if (!stored.ok) {
-      problems.push(`${file.fileName}: ${stored.error}`);
-    }
-  }
-
-  return problems;
+  redirect(createdPbiHref(`/pbis/${created.value.adoId}`, created.value.problem));
 }
 
 function selectedIds(form: FormData): number[] {

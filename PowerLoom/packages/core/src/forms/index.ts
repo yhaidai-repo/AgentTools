@@ -1,4 +1,5 @@
 export { closeItemFromForm, submitFindingFromForm } from "./closeItemForm";
+export { createPbiFromForm, createdPbiHref } from "./createPbiFromForm";
 export { formAdoId, formLines, formText, readUploads } from "./formFields";
 export { answersFromForm } from "./humanTaskAnswers";
 export { NEW_TASK_VALUES, filesNotAttachedMessage, formApproval, newTaskFromForm, submittedTaskValues } from "./newTaskForm";

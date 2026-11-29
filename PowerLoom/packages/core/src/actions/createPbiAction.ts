@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { Action } from "../models/Action";
 import type { CreatePbiInput } from "../models/CreatePbiInput";
-
-const PBI_TYPES = ["Product Backlog Item", "Bug", "Task"] as const;
+import { BACKLOG_ITEM_TYPE, PBI_TYPES } from "../pbiTypes";
 
 export const createPbiAction: Action<CreatePbiInput, { adoId: number }> = {
   name: "pbi.create",
@@ -10,7 +9,7 @@ export const createPbiAction: Action<CreatePbiInput, { adoId: number }> = {
   input: z.object({
     vault: z.string().min(1).optional().describe("The vault of the new PBI; left out when parentId is given (the parent's vault is used)"),
     title: z.string().trim().min(1).max(255).describe("The PBI's title"),
-    type: z.enum(PBI_TYPES).default("Product Backlog Item").describe("The work item type (default Product Backlog Item)"),
+    type: z.enum(PBI_TYPES).default(BACKLOG_ITEM_TYPE).describe("The work item type (default Product Backlog Item)"),
     priority: z.number().int().min(1).max(5).default(2).describe("Priority, 1 to 5 (default 2)"),
     descriptionMd: z.string().trim().transform((text) => text || null).nullable().default(null).describe("The description, in Markdown"),
     acceptanceCriteriaMd: z.string().trim().transform((text) => text || null).nullable().default(null).describe("The acceptance criteria, in Markdown"),
