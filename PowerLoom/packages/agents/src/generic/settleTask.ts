@@ -35,6 +35,8 @@ export interface SettlementInput {
   /** The worker tasks that were open when the run began and closed while it ran: named like a closed waiting_for, so with nothing else
    *  to wait for the task runs again and reads them instead of ending blocked. */
   closedWorkerTasks?: string[];
+  /** The run met a choice only the user makes, so what it lacks is never taken as an assumption. */
+  leftUserChoice?: boolean;
 }
 
 /** done and budget leave the task to endTask (done; blocked with the budget's reason). */
@@ -198,8 +200,8 @@ function keptDependenciesOf(settlement: Settlement): string[] {
 
 // KI-016: a blocked run that names nothing to wait for becomes the question that lists what it lacks. A person's question
 // holds the task; on Auto the question is answered with the assumption at once and the task goes on (released).
-async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
-  const asked = await askAboutMissingFacts(deps, task, runId, settlement.missing);
+async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result" | "leftUserChoice">): Promise<Settlement> {
+  const asked = await askAboutMissingFacts(deps, task, runId, { ...settlement.missing, userDecides: input.leftUserChoice });
 
   if (asked === null) {
     const block = { kind: "block" as const, reason: unfinishedReason(input.result) };

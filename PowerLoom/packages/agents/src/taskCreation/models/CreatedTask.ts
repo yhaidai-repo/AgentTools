@@ -21,6 +21,8 @@ export interface CreatedTask {
   options: string[];
   /** A question's recommended option: one of `options`; null for none. */
   recommended?: string | null;
+  /** A question only the user may answer: neither an Auto run nor a flow's Coordinator does. */
+  userDecides?: boolean;
   steps: HumanTaskStep[];
   /** The preset controls a person answers with, instead of free text; null for none. */
   form: AnswerForm | null;

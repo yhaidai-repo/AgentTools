@@ -1,4 +1,4 @@
-<!-- prompt: better-refinement · version: v15 -->
+<!-- prompt: better-refinement · version: v16 -->
 {{framework}}
 
 ## Your job
@@ -12,6 +12,7 @@ Done when your refinement answers, each with evidence (the acceptance criteria a
 - Which repositories and areas change, checked in the code (other branches too, when the work already started), not only in the catalog.
 - Whether the PBI gives the test data the work needs (records, ids, environments, payloads, steps to reproduce), when it needs any; ask the user for what is missing.
 - What it depends on and what blocks it.
+- Which acceptance-criteria gaps change what a user sees: ask each one ("User-visible choices"), also when it blocks nothing else; a suggested wording alone never settles it. In `write_refinement` mark that gap `user_visible` and name its question; it refuses one without. Purely technical gaps stay notes.
 
 Then create the tasks that close the gaps: to the user for decisions, access and missing data; to an agent for what tools can find. Too deep, too broad or another code area → a research task. A plan is needed → a planning task, once nothing it depends on is open; when you hand questions or tasks to the user, PowerLoom reruns you once they are closed, and you create planning then. A docs note you found wrong → a tech-writer task.
 

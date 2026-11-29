@@ -26,6 +26,7 @@ Go through each point. The work is a PBI or a task. The criteria are a PBI's acc
 - A task without a PBI whose description doesn't say when it is done gets a suggested "Done when" as a gap.
 - Error and empty cases are covered: no data, invalid input, permission denied, timeouts.
 - Data rules are explicit: which records, which fields, which time zone and date boundaries.
+- A gap that changes what a user sees (texts, labels, numbers and limits, which screens or rows show, validation messages) is a `user_decides` question, also when it blocks nothing else; only a purely technical gap stays a note.
 
 ## Context
 - Affected users, roles and permissions are named.

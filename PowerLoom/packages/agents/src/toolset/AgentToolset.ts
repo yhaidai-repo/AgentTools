@@ -68,6 +68,7 @@ import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
 import { stagedTaskCreation } from "../taskCreation/stagedTaskCreation";
 import { createHandOffTool } from "../handoff/handOffTool";
+import { RefusedUserChoices } from "../handoff/RefusedUserChoices";
 import { assignableTypesOf } from "../taskCreation/assignableTypesOf";
 import { joinedOpenTaskOf, loopRefusalOf } from "../taskCreation/flowCalls";
 import type { JoinGuard } from "../taskCreation/joinNote";
@@ -122,6 +123,7 @@ type ItemRow = typeof localItem.$inferSelect;
 // always be asked. A task without one leaves them as its agent's Config has them.
 export class AgentToolset {
   readonly tasks: CreatedTask[];
+  private readonly refusedChoices = new RefusedUserChoices();
   readonly captures: CaptureDraft[];
   /** What record_estimate recorded; committed with commit(). */
   readonly estimate: RunEstimate;
@@ -219,6 +221,11 @@ export class AgentToolset {
   /** The questions the run's task waits for before a user action it asked to run may run. */
   actionApprovalWaits(): string[] {
     return this.actionApprover.waits();
+  }
+
+  /** Whether the run met a choice only the user makes: it asked one, or tried to and was refused. */
+  leftUserChoice(): boolean {
+    return this.refusedChoices.any || this.tasks.some((task) => task.userDecides === true);
   }
 
   /** The tasks the committed run called its flow's workers with, which the run's task waits for. */
@@ -505,7 +512,7 @@ export class AgentToolset {
     const actionContext = this.docsActionContext(run);
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard, (task, earlier) => this.handOffProblem(task, earlier))] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard, (task, earlier) => this.handOffProblem(task, earlier), this.refusedChoices)] },
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [stagedActionToolOf(createTaskAction, actionContext, stagedTaskCreation(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard))] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },

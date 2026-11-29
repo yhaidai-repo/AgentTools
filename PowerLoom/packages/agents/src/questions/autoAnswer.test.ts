@@ -105,6 +105,13 @@ describe("answerSpecOf", () => {
     assert.equal(answerSpecOf("auto", { options: [], form: BASE_QUESTION_FORM }), null);
   });
 
+  it("leaves a question only the user decides for them on Auto, whatever it recommends or its form fills in", () => {
+    const form: AnswerForm = { fields: [choice("limit", ["Largest", "Smallest"], { default: "Largest" })] };
+
+    assert.equal(answerSpecOf("auto", { options: OPTIONS, recommended: OPTIONS[0], userDecides: true }), null);
+    assert.equal(answerSpecOf("auto", { options: [], form, userDecides: true }), null);
+  });
+
   it("reads the approval from the task's run config, ask when it has none", () => {
     assert.equal(approvalOfTask({ runConfig: { approval: "auto" } }), "auto");
     assert.equal(approvalOfTask({}), "ask");
@@ -136,6 +143,13 @@ describe("what an Auto run creates", () => {
     assert.equal(item.autoAnswer.data.assumption.option, OPTIONS[0]);
     assert.equal(item.autoAnswer.data.answer.by, "auto");
     assert.equal(item.autoAnswer.resolution, assumptionText(OPTIONS[0]));
+  });
+
+  it("leaves a user-visible gap question open with its recommendation, marked as the user's to decide", async () => {
+    const item = await itemOf("auto", { ...question, userDecides: true });
+
+    assert.equal(item.autoAnswer, null);
+    assert.deepEqual([item.data.userDecides, item.data.recommended], [true, OPTIONS[0]]);
   });
 
   it("answers a question through its form's defaults", async () => {

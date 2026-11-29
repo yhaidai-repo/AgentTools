@@ -21,6 +21,7 @@ metadata:
 - `--assumptions` first: each assumption gets a source (PBI, answer, doc, file and symbol) or becomes a question or an assumption you list.
 - After `--auto`: read the phase's DISCUSSION-LOG.md. Each `[auto]` choice is one GSD took without anyone; keep it only with evidence or when it is a style default.
 - Style default (keep, list as assumption): naming, file placement, test layout, log wording, the repo's usual pattern.
+- Never an assumption: behaviour the user sees that no source decides; ask it with `user_decides: true`.
 - Blocker (question, intent ask): business rules, limits and thresholds, data shapes from outside the repo, other teams' contracts, scope cuts, a backfill or any change to historic data.
 - One question per fact, with the options and GSD's recommendation; never a question `<existing-items>` already answers.
 

@@ -18,6 +18,7 @@ import { noteCheckedTask } from "../taskCreation/noteCheckedTask";
 import type { WorkerCallGuard } from "../taskCreation/models/WorkerCallGuard";
 import { PERSON, USER, allowedTargets, assigneeProblems } from "../taskCreation/taskTargets";
 import { earlierItemProblems, handoffProblems } from "./handoffProblems";
+import type { RefusedUserChoices } from "./RefusedUserChoices";
 import type { HandOffGuard } from "./models/HandOffGuard";
 
 const NEW_TASK = /^new:\d+$/;
@@ -42,9 +43,9 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // The one hand-off tool every agent gets (user decision 2026-10-28): it hands work on to an agent task type the config
 // allows or to a person (a human task or a question), with a package and what it asks. The run's commit creates the
 // item, records the hand-off and the dependency; the task's settlement follows the intent.
-export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard, joinGuard?: JoinGuard, writerGuard?: HandOffGuard): ToolDefinition<any> {
+export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard, joinGuard?: JoinGuard, writerGuard?: HandOffGuard, refusedChoices?: RefusedUserChoices): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
-  const handOff = async (input: Input, isLive: boolean) => {
+  const checkAndNote = async (input: Input, isLive: boolean) => {
     const form = checkedForm(input.form);
 
     if (!form.ok) {
@@ -61,6 +62,16 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     }
 
     return noteCheckedTask(task, problems, tasks, guard, workerGuard, joinGuard);
+  };
+
+  const handOff = async (input: Input, isLive: boolean) => {
+    const result = await checkAndNote(input, isLive);
+
+    if (input.user_decides) {
+      refusedChoices?.record(input.title, result.isError === true);
+    }
+
+    return result;
   };
 
   return defineTool({
@@ -100,6 +111,7 @@ function inputShape(targets: TaskTarget[]) {
     goal: z.string().min(1).describe(`The problem and the facts known so far; mark guesses (inferred). For item question: the question itself, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters; the facts go in the package`),
     options: z.array(z.string()).default([]).describe(`Questions: the choices you see, each at most ${ITEM_TEXT_LIMITS.option} characters`),
     recommended: z.string().nullable().default(null).describe("Questions: the option you recommend, copied exactly from options; null for none. On an Auto run a question with a suggested default (this option, or a form whose required fields all have a default) goes on with it at once: suggest only what is right to go on with, and nothing when only a person can decide"),
+    user_decides: z.boolean().default(false).describe("Questions: true for a choice only the user may make, such as behaviour the user sees that no source decides. Neither an Auto run nor a flow's Coordinator answers it; recommended is then only your advice. Needs blocking true"),
     steps: z.array(stepInput).default([]).describe("Tasks for a person: what to do, step by step; none with gate approve, whose answers are fixed"),
     form: optionalAnswerForm,
     doc_path: z.string().nullable().default(null).describe("Docs tasks: the note's path in the docs vault"),
@@ -157,6 +169,7 @@ function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
     dependsOn: [...madeInRun(input.depends_on), ...input.blocked_by],
     options: input.options,
     recommended: input.recommended,
+    userDecides: input.user_decides,
     steps: stepsOf(input),
     form: formOf(input, form),
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),

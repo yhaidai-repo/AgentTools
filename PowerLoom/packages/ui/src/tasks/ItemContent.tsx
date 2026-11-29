@@ -19,6 +19,7 @@ type ItemData = {
   why?: string;
   options?: string[];
   recommended?: string;
+  userDecides?: boolean;
   impact?: string;
   action?: string;
   url?: string;
@@ -89,6 +90,7 @@ function UserTaskContent(item: ItemRow, data: ItemData, editable: boolean, hrefs
 function QuestionContent(item: ItemRow, data: ItemData, _editable: boolean, hrefs: TaskHrefs) {
   return (
     <>
+      {data.userDecides && <p className="muted"><strong>You decide:</strong> Auto doesn't answer this question.</p>}
       <Section title="Question" text={item.body} hrefs={hrefs} />
       <Section title="Why it matters" text={data.why} hrefs={hrefs} />
       {!hasOwnForm(data) && <Bullets title="Options" items={data.options?.map((option) => withRecommended(option, data.recommended))} />}

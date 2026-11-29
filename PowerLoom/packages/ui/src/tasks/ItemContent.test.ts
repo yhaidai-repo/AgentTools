@@ -49,6 +49,14 @@ describe("ItemContent of a question or a finding of the template", () => {
     return { id: "Q-1", kind: "question", body, status: "open", data } as unknown as ItemDetail["item"];
   }
 
+  it("marks a question only the user decides", () => {
+    const marked = renderToStaticMarkup(createElement(ItemContent, { item: question({ userDecides: true }), hrefs }));
+    const plain = renderToStaticMarkup(createElement(ItemContent, { item: question({}), hrefs }));
+
+    assert.match(marked, /You decide:/);
+    assert.doesNotMatch(plain, /You decide:/);
+  });
+
   function finding(data: Record<string, unknown>): ItemDetail["item"] {
     return { id: "F-1", kind: "finding", body: "OrderArchiver skips orders without an expiry.", status: "open", data } as unknown as ItemDetail["item"];
   }

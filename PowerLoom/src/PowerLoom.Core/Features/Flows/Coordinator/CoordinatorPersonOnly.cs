@@ -29,6 +29,11 @@ public static class CoordinatorPersonOnly
         if (ItemData.Has(item.Data, ItemData.ActionApprovalKey))
             return "it asks a person's yes for a call of an action that needs it: only a person answers it";
 
+        if (ItemData.BoolOf(item.Data, ItemData.UserDecidesKey) == true)
+        {
+            return "it asks for a choice only the user makes, such as behaviour the user sees: only the user answers it";
+        }
+
         if (IsAccessRequest(item))
             return "it asks for access or a credential a tool was refused for: only a person can give it";
 

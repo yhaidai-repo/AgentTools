@@ -12,6 +12,9 @@ export interface HandoffRequest {
   reason: string;
   options: string[];
   recommended: string | null;
+  /** For a question: only the user may answer it. */
+  user_decides?: boolean;
+  blocking: boolean;
   steps: unknown[];
   form?: unknown | null;
   package: { results: string[]; items: string[] };

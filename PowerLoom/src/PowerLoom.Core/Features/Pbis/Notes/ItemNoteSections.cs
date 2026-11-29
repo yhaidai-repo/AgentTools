@@ -1,3 +1,4 @@
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Pbis.Notes.Models;
 using PowerLoom.Persistence.Items;
 
@@ -24,11 +25,19 @@ public static class ItemNoteSections
     {
         return new Dictionary<string, string>
         {
-            ["question"] = item.Body ?? "",
+            ["question"] = QuestionText(item),
             ["why"] = ItemNoteData.Text(item, "why"),
             ["options"] = Bullets(Options(item)),
             ["context"] = ItemNoteData.Text(item, "handoffContext"),
         };
+    }
+
+    // Part of the question's own text, so a vault's older question template shows it too.
+    private static string QuestionText(ItemNote item)
+    {
+        var body = item.Body ?? "";
+
+        return ItemNoteData.Text(item, ItemData.UserDecidesKey) == "true" ? $"{body}\n\n**You decide:** Auto doesn't answer this question." : body;
     }
 
     private static Dictionary<string, string> HumanTask(ItemNote item)

@@ -6,6 +6,7 @@ import { optionalEvidenceInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
 import { relevantPageProblems, relevantPagesInput } from "../relevantPages";
+import type { AcGap } from "../refinement/models/AcGap";
 import type { RefinementOutput } from "../refinement/models/RefinementOutput";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { BetterRefinementDraft } from "./models/BetterRefinementDraft";
@@ -24,7 +25,12 @@ const INPUT = {
   summary: z.string().min(1).describe("2-4 plain sentences: what the PBI asks for and why; a bug: symptoms, expected result, where seen"),
   scope_in: z.array(z.string()).describe("What is in scope"),
   scope_out: z.array(z.string()).describe("What is explicitly out of scope"),
-  ac_gaps: z.array(z.object({ gap: z.string(), suggestion: z.string() })).describe("Missing, ambiguous or untestable acceptance criteria, each with a suggested wording"),
+  ac_gaps: z.array(z.object({
+    gap: z.string(),
+    suggestion: z.string(),
+    user_visible: z.boolean().describe("true when the gap changes what a user sees: texts, labels, numbers and limits, which screens or rows show, validation messages"),
+    question: z.string().nullable().default(null).describe("The question that asks it: new:<n> of your user_decides hand_off, or the id of an existing question; required when user_visible"),
+  })).describe("Missing, ambiguous or untestable acceptance criteria, each with a suggested wording"),
   sources: z.array(evidencedItem).describe("Everything you collected (PBI, parent, attachments, linked documents, pages, docs, related PBIs, answers), one each, and what it gave"),
   repos: z.array(z.object({
     name: z.string().min(1).describe("A repo from list_repos"),
@@ -65,7 +71,7 @@ export function createRefinementTool(draft: BetterRefinementDraft, readLog: Read
     description: "Save the refinement. Write it once you know enough (status partial is fine) and call again to replace it. Every statement cites its sources; create the tasks your blockers point at before you name them here. The estimate goes to record_estimate: the run isn't complete without it.",
     input: INPUT,
     handler: async (input: Input) => {
-      const problems = refinementProblems(input, createdTasks.length, readLog, availableSkills);
+      const problems = refinementProblems(input, createdTasks, readLog, availableSkills);
 
       if (problems.length > 0) {
         return { text: `Not saved, fix and retry: ${problems.join("; ")}.`, isError: true };
@@ -80,12 +86,13 @@ export function createRefinementTool(draft: BetterRefinementDraft, readLog: Read
   });
 }
 
-function refinementProblems(input: Input, created: number, readLog: ReadLog, availableSkills: string[]): string[] {
+function refinementProblems(input: Input, createdTasks: readonly CreatedTask[], readLog: ReadLog, availableSkills: string[]): string[] {
   return [
     ...evidenceProblems(citedEvidence(input), readLog),
     ...pbiSkillProblems(input.skills.map((skill) => skill.name), availableSkills),
     ...relevantPageProblems(input.relevant_pages),
-    ...input.blockers.filter((blocker) => !isKnownTask(blocker.resolved_by, created)).map((blocker) => `blocker "${blocker.what}" is resolved by "${blocker.resolved_by}", which is neither an item id nor a task you created (new:<n>)`),
+    ...input.ac_gaps.filter((gap) => gap.user_visible && !isUserQuestion(gap.question, createdTasks)).map((gap) => `ac gap "${gap.gap}" changes what a user sees: ask it first (hand_off to person, item question, user_decides true) and name that question in its question field`),
+    ...input.blockers.filter((blocker) => !isKnownTask(blocker.resolved_by, createdTasks.length)).map((blocker) => `blocker "${blocker.what}" is resolved by "${blocker.resolved_by}", which is neither an item id nor a task you created (new:<n>)`),
   ];
 }
 
@@ -101,6 +108,21 @@ function isKnownTask(ref: string, created: number): boolean {
   return match ? Number(match[1]) >= 1 && Number(match[1]) <= created : ITEM_ID.test(ref);
 }
 
+// An existing question was asked by an earlier run; one made in this run must be marked as the user's to decide.
+function isUserQuestion(ref: string | null | undefined, createdTasks: readonly CreatedTask[]): boolean {
+  if (!ref) {
+    return false;
+  }
+
+  const match = NEW_TASK.exec(ref);
+
+  return match ? createdTasks[Number(match[1]) - 1]?.userDecides === true : ITEM_ID.test(ref);
+}
+
+function readableGap({ gap, suggestion, question }: Input["ac_gaps"][number]): AcGap {
+  return { gap, suggestion: question ? `${suggestion} (asked in ${question})` : suggestion };
+}
+
 // The columns every reader already shows (research, design, the PBI page and note); blockers join the dependencies and
 // each repo says whether code proves it, so nothing is lost before the readers learn the details.
 function readableRefinement(input: Input): RefinementOutput {
@@ -108,7 +130,7 @@ function readableRefinement(input: Input): RefinementOutput {
     summary: input.summary,
     scopeIn: input.scope_in,
     scopeOut: input.scope_out,
-    acGaps: input.ac_gaps,
+    acGaps: input.ac_gaps.map(readableGap),
     dependencies: [...input.dependencies.map((item) => item.what), ...input.blockers.map((blocker) => `Blocker: ${blocker.what} (resolved by ${blocker.resolved_by})`)],
     repos: input.repos.map((repo) => ({ name: repo.name, reason: repo.evidence.length > 0 ? `${repo.reason} (code: ${repo.evidence.map((item) => item.ref).join(", ")})` : `${repo.reason} (unverified)` })),
     assumptions: input.assumptions,
