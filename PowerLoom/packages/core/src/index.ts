@@ -2,6 +2,8 @@ export * from "./settings";
 export * from "./vaults";
 export * from "./repos";
 export type { RepoRow } from "./models/RepoRow";
+export { pcCheckoutChoices } from "./pcCheckoutChoices";
+export type { PcCheckoutChoice } from "./models/PcCheckoutChoice";
 export type { Vault } from "./models/Vault";
 export * from "./currentSprint";
 export type { CurrentSprintDates } from "./models/CurrentSprintDates";

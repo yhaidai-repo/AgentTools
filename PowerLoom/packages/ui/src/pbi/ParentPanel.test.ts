@@ -115,7 +115,7 @@ describe("the parent picker", () => {
   it("closes the list on Esc and leaves Enter alone while it is closed", async () => {
     const panel = await parentPanel();
 
-    await opened(panel);
+    await opened(panel, "102");
     await panel.press("Escape");
 
     assert.equal(panel.listbox(), undefined);
@@ -125,7 +125,7 @@ describe("the parent picker", () => {
   it("closes the list on Enter with nothing highlighted and lets the form submit", async () => {
     const panel = await parentPanel();
 
-    await opened(panel);
+    await panel.focus();
 
     const enter = await panel.press("Enter");
 
@@ -165,6 +165,41 @@ describe("the parent picker's typed text", () => {
     assert.equal(panel.input().value, "rep");
     assert.equal(panel.parent(), "");
     assert.deepEqual(panel.problem(), ["Pick a PBI from the list."]);
+  });
+
+  it("does not submit on Enter with nothing highlighted and other text typed: it says to pick and keeps the text", async () => {
+    const panel = await parentPanel();
+
+    await opened(panel, "rep");
+
+    const enter = await panel.press("Enter");
+
+    assert.equal(enter.prevented, true);
+    assert.equal(panel.input().value, "rep");
+    assert.equal(panel.listbox(), undefined);
+    assert.deepEqual(panel.problem(), ["Pick a PBI from the list."]);
+  });
+
+  it("does not submit on Enter after Esc either, while other text stands", async () => {
+    const panel = await parentPanel();
+
+    await opened(panel, "rep");
+    await panel.press("Escape");
+
+    assert.equal((await panel.press("Enter")).prevented, true);
+  });
+
+  it("submits on Enter for a whole number, as the id, and for an empty field", async () => {
+    const withNumber = await parentPanel();
+    const empty = await parentPanel();
+
+    await opened(withNumber, "102");
+    await empty.focus();
+
+    assert.equal((await withNumber.press("Enter")).prevented, false);
+    assert.equal(withNumber.parent(), "102");
+    assert.equal((await empty.press("Enter")).prevented, false);
+    assert.equal(empty.parent(), "");
   });
 });
 

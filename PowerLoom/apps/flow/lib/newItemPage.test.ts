@@ -112,6 +112,53 @@ describe("Flow's task form", () => {
     assert.deepEqual(names.slice(0, 3), ["title", "description", "type"]);
   });
 
+  it("says once, quietly, that the flow decides approval, and makes the footer say what Create and run does", async () => {
+    const screen = componentScreen();
+    const nodes = await screen.render(newItemPage(screen.reactPort, { flow: "FL-1" })());
+    const footer = find(nodes, "span", (node) => node.props.className === "form-footer-note");
+
+    assert.equal(shown(nodes).filter((node) => node.tag === "small" && textOf(node) === "The flow decides approval.").length, 1);
+    assert.equal(textOf(footer), "Creates the task and runs FL-1");
+    assert.ok(find(nodes, "button", (button) => textOf(button) === "Create and run"));
+  });
+
+  it("shows Approval on Task when no flow is chosen, as Management does", async () => {
+    const screen = componentScreen();
+    const element = newItemPage(screen.reactPort);
+
+    find(await screen.render(element()), "button", (button) => textOf(button) === "Task").props.onClick();
+
+    const task = await screen.render(element());
+
+    assert.ok(fieldNames(task).includes("approval"));
+    assert.equal(shown(task).some((node) => node.tag === "small" && textOf(node) === "The flow decides approval."), false);
+    assert.equal(textOf(find(task, "span", (node) => node.props.className === "form-footer-note")), "Creates one task now");
+  });
+
+  it("is titled, crumbed and footed as Management's New item: the list is the only app difference", async () => {
+    const screen = componentScreen();
+    const nodes = await screen.render(newItemPage(screen.reactPort)());
+
+    assert.equal(textOf(find(nodes, "h1", () => true)), "New item");
+    assert.equal(textOf(find(nodes, "nav", (node) => node.props["aria-label"] === "Breadcrumb")), "Tasks/New item");
+    assert.equal(textOf(find(nodes, "span", (node) => node.props.className === "form-footer-note")), "Creates a PowerLoom PBI in synthetic · no Azure DevOps item");
+  });
+
+  it("keeps the Flow select in one place under the Item pills, on Task only, so the form does not jump", async () => {
+    const screen = componentScreen();
+    const element = newItemPage(screen.reactPort);
+    const pbi = await screen.render(element());
+
+    find(pbi, "button", (button) => textOf(button) === "Task").props.onClick();
+
+    const task = await screen.render(element());
+    const panels = shown(task).filter((node) => node.props.className === "panel new-pbi-side");
+
+    assert.equal(shown(pbi).some((node) => node.tag === "select" && node.props.name === undefined && textOf(node).includes("No flow")), false);
+    assert.ok(textOf(panels[0]).startsWith("Item"));
+    assert.ok(textOf(panels[1]).startsWith("Flow"));
+  });
+
   it("opens on the PBI form without a flow, and has the Schedule field on Task", async () => {
     const screen = componentScreen();
     const element = newItemPage(screen.reactPort);
@@ -232,5 +279,49 @@ describe("Flow's flow choice on the PBI form", () => {
     assert.deepEqual(page.pushed, ["/tasks/new?flow=FL-2"]);
     assert.equal(page.chosen(), "FL-2");
     assert.deepEqual(page.runs, ["FL-2"]);
+  });
+});
+
+describe("Flow's approval for a new task", () => {
+  // What createTaskAction is given for each form: the steps run as the real createAndRun would, here only creating the task.
+  function approvalGiven() {
+    const given: { runConfig: unknown }[] = [];
+    const actions = source("../app/tasks/new/actions.ts", {
+      "@powerloom/core": core, "next/navigation": { redirect(href: string) { throw new Redirect(href); } },
+      "@/app/actions": { runFlowServerAction: async () => null },
+      "@/lib/actionContext": { flowActionContext: () => ({}), runFlowAction: async (_action: unknown, input: { runConfig: unknown }) => (given.push(input), { ok: true, value: { taskId: "T-1" } }) },
+      "@/lib/createAndRun": { createAndRun: async (steps: { createTask(): Promise<unknown> }) => (await steps.createTask(), { ok: true, executionId: "FX-1" }), createTaskWithFiles: async (steps: { createTask(): Promise<unknown> }) => (await steps.createTask(), { ok: true, taskId: "T-1" }) },
+      "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/saveFlowSchedule": {},
+      "@/lib/webUrl": { executionUrl: () => "/x", taskUrl: () => "/t" },
+    });
+
+    return { actions, given };
+  }
+
+  function taskForm(approval: string): FormData {
+    const form = new FormData();
+
+    for (const [name, value] of [["title", "Plan it"], ["description", "Plan"], ["type", "planning"], ["approval", approval]]) {
+      form.append(name, value);
+    }
+
+    return form;
+  }
+
+  it("is the one chosen on the form for a plain task, as in Management; ask unless auto was chosen", async () => {
+    const { actions, given } = approvalGiven();
+
+    await assert.rejects(actions.createTaskServerAction(null, taskForm("auto")), { message: "/t" });
+    await assert.rejects(actions.createTaskServerAction(null, taskForm("ask")), { message: "/t" });
+
+    assert.deepEqual(JSON.parse(JSON.stringify(given.map((input) => input.runConfig))), [{ approval: "auto" }, { approval: "ask" }]);
+  });
+
+  it("is the flow's for a task made for a flow, whatever the form posted", async () => {
+    const { actions, given } = approvalGiven();
+
+    await assert.rejects(actions.createTaskAndRunAction("FL-1", null, taskForm("auto")), { message: "/x" });
+
+    assert.deepEqual(given.map((input) => input.runConfig), [null]);
   });
 });

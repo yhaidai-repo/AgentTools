@@ -4,15 +4,18 @@ import Link from "next/link";
 import { actionLabel } from "@powerloom/core/src/tasks/taskActions";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { useActionState, useState, type FormEvent } from "react";
-import { CronField } from "../components/CronField";
-import { Field } from "../components/Field";
 import { missingTaskFields } from "../lib/missingTaskFields";
 import type { TaskActionResult } from "../models/TaskActionResult";
+import type { TaskFlowChoice } from "../models/TaskFlowChoice";
 import type { TaskFormProps } from "../models/TaskFormProps";
+import { PbiPicker } from "../pbi/PbiPicker";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { GuideFields } from "./GuideFields";
 import { ModelPanel } from "./ModelPanel";
+import { PcCheckoutField } from "./PcCheckoutField";
 import { TaskContentFields } from "./TaskContentFields";
+import { TaskFlowPanel } from "./TaskFlowPanel";
+import { TaskSchedulePanel } from "./TaskSchedulePanel";
 
 const PBI_HINTS: Record<string, string> = {
   refinement: "optional; without one, the agent reads the repositories",
@@ -35,7 +38,7 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
 // Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
-export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, showSchedule, scheduleNote, submitLabel = "Create", showApproval = true, models, topPanel, text }: TaskFormProps) {
+export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, searchPbi, pcCheckouts = [], flow, models, topPanel, text }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(fixedType ?? values.type);
@@ -82,33 +85,43 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
                 <div className="pill-switch">
                   {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{actionLabel(name)}</button>)}
                 </div>
-                {pbiHint && <Field label="PBI" hint={pbiHint}><input name="pbi" value={pbi} onChange={(event) => setPbi(event.target.value)} placeholder="id or Azure DevOps link" /></Field>}
-                {namesPcCheckout && <Field label="PC checkout (optional)" hint="a checkout under the repos folder; Better Review and Autotest read it read-only"><input name="pcCheckout" defaultValue={shown.pcCheckout ?? ""} placeholder="D:\Projects\Repo\.claude\worktrees\branch" /></Field>}
+                {pbiHint && <PbiPicker search={searchPbi} name="pbi" label="PBI" hint={pbiHint} initial={values.pbi} onChange={setPbi} />}
+                {namesPcCheckout && <PcCheckoutField choices={pcCheckouts} value={shown.pcCheckout ?? ""} />}
               </div>
             </>
           )}
           sideBottom={(
             <>
-              {showSchedule && (
-                <div className="panel new-pbi-side">
-                  <CronField label="Schedule" value={cron} onChange={setCron} required={false} placeholder="0 7 * * 1" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"} />
-                  {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Run now&quot;)</label>}
-                </div>
-              )}
-              {!showSchedule && scheduleNote && <p className="panel new-pbi-side"><Link href={scheduleNote.href}>{scheduleNote.text}</Link></p>}
-              {!isScheduled && showApproval && <ApprovalPanel value={approval} onChange={setApproval} />}
+              {flow ? <TaskFlowPanel flow={flow} /> : <TaskSchedulePanel cron={cron} onCron={setCron} isEditing={isEditing} enabled={shown.enabled} />}
+              {!isScheduled && !flow && <ApprovalPanel value={approval} onChange={setApproval} />}
               {!isScheduled && models && <ModelPanel picker={models} type={type} value={shown.model ?? ""} />}
             </>
           )}
         />
       </div>
       <div className="form-footer">
-        <span className="form-footer-note">{result ? <span className={result.ok ? "text-ok" : "text-error"}>{result.message}{result.link && <> <Link href={result.link.href}>{result.link.label}</Link></>}</span> : isScheduled ? "Saves a schedule" : "Creates one task now"}</span>
+        <span className="form-footer-note">{result ? <span className={result.ok ? "text-ok" : "text-error"}>{result.message}{result.link && <> <Link href={result.link.href}>{result.link.label}</Link></>}</span> : footerNote(isScheduled, flow)}</span>
         <Link className="button secondary" href={cancelHref}>Cancel</Link>
-        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : isScheduled ? "Save schedule" : submitLabel}</button>
+        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : buttonLabel(isScheduled, flow)}</button>
       </div>
     </form>
   );
+}
+
+function footerNote(isScheduled: boolean, flow?: TaskFlowChoice): string {
+  if (isScheduled) {
+    return "Saves a schedule";
+  }
+
+  return flow ? `Creates the task and runs ${flow.name}` : "Creates one task now";
+}
+
+function buttonLabel(isScheduled: boolean, flow?: TaskFlowChoice): string {
+  if (isScheduled) {
+    return "Save schedule";
+  }
+
+  return flow ? "Create and run" : "Create";
 }
 
 // A demonstration's guide inputs are all required: the first empty one is pointed at.

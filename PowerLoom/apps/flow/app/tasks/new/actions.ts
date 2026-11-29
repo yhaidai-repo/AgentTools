@@ -1,6 +1,6 @@
 "use server";
 
-import { createTaskAction, isScheduleForm, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
+import { createTaskAction, formApproval, isScheduleForm, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
 import type { TaskActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
 import { runFlowServerAction } from "@/app/actions";
@@ -52,13 +52,18 @@ function stepsOf(form: FormData, flowId: string | null): NewTaskSteps {
 }
 
 async function createTask(form: FormData, flowId: string | null): Promise<Outcome<string>> {
-  const created = await runFlowAction(createTaskAction, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: null, cron: null, flowId });
+  const created = await runFlowAction(createTaskAction, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: runConfigOf(form, flowId), cron: null, flowId });
 
   if (!created.ok) {
     return created;
   }
 
   return created.value.taskId === null ? { ok: false, error: created.value.message } : { ok: true, value: created.value.taskId };
+}
+
+// A plain task takes the approval chosen on the form, as Management's does; a task for a flow takes the flow's.
+function runConfigOf(form: FormData, flowId: string | null) {
+  return flowId === null ? { approval: formApproval(form) } : null;
 }
 
 async function attachFiles(taskId: string, files: Upload[]): Promise<string | null> {

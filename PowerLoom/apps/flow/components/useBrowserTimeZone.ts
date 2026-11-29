@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { browserTimeZone } from "@/lib/schedulePreset";
+import { browserTimeZone } from "@powerloom/core/src/schedulePreset";
 
 const subscribe = () => () => undefined;
 

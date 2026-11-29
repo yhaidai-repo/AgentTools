@@ -157,7 +157,7 @@ export async function createPbiServerAction(_previous: ActionResult | null, form
   redirect(createdPbiHref(`/pbis/${created.value.adoId}`, created.value.problem));
 }
 
-// The New PBI form's parent picker: the selected vault's PBIs matching what was typed.
+// The parent picker of New item and the PBI picker of its task form: the selected vault's PBIs matching what was typed.
 export async function searchParentPbisAction(text: string): Promise<PbiChoice[]> {
   return searchPbis(getDb(), await requireVault(), text, PBI_CHOICE_LIMIT);
 }

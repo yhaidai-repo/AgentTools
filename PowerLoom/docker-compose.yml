@@ -198,6 +198,7 @@ services:
       DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # … DevHub too, which is no profile
       VAULTS_DIR: /vaults  # the Vaults dialog offers the folders of the vaults root
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
+      REPOS_ROOT: ${REPOS_ROOT:-}  # the repos folder as the PC sees it: New item's PC checkout list builds its paths from it
     ports:
       - "127.0.0.1:${FLOW_PORT:-3120}:3000"
     volumes:

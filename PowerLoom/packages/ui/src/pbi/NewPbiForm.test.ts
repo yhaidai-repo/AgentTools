@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { createElement } from "react";
 import { modelPickerOf } from "@powerloom/core/src/forms/modelPicker";
 import { NEW_TASK_VALUES } from "@powerloom/core/src/forms/newTaskForm";
@@ -10,15 +10,19 @@ import { all, componentScreen, fieldNames, find, linkPort, namesOf, shown, textO
 import { loadModule } from "../testing/moduleLoader";
 import { BUG_FIELDS, PBI_FIELDS } from "../testing/newPbiScreen";
 
+// The PBI picker searches 200 ms after the last keystroke.
+beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+afterEach(() => mock.timers.reset());
+
 const TASK_FIELDS = ["title", "description", "type", "pbi", "pcCheckout", "repos", "file", "cron", "approval", "model"];
 
-const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, types: ["research", "planning"], repos: ["repo-one"], accept: ".txt", cancelHref: "/tasks", showSchedule: true, models: modelPickerOf({ research: "claude-opus-5-5" }) };
-const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), searchParent: async () => [], accept: ".txt", cancelHref: "/pbis", note: "Creates a PBI", repos: ["repo-one"], task };
+const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, types: ["research", "planning"], repos: ["repo-one"], accept: ".txt", cancelHref: "/tasks", models: modelPickerOf({ research: "claude-opus-5-5" }) };
+const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), searchParent: async () => [], accept: ".txt", cancelHref: "/pbis", listCrumb: { label: "Backlog", href: "/pbis" }, vault: "synthetic", repos: ["repo-one"], task };
 
-async function newPbiForm() {
+async function newPbiForm(over: Partial<NewPbiFormProps> = {}) {
   const screen = componentScreen();
   const { NewPbiForm } = loadModule(new URL("./NewPbiForm.tsx", import.meta.url), { react: screen.reactPort, "next/link": linkPort });
-  const render = () => screen.render(createElement(NewPbiForm, props));
+  const render = () => screen.render(createElement(NewPbiForm, { ...props, ...over }));
   let nodes: ScreenNode[] = await render();
 
   return {
@@ -40,6 +44,18 @@ async function newPbiForm() {
       find(nodes, "form", () => true).props.onSubmit({ preventDefault() {} });
       nodes = await render();
     },
+    async typeInPicker(value: string) {
+      find(nodes, "input", (input) => input.props.role === "combobox").props.onChange({ target: { value } });
+      nodes = await render();
+    },
+    async typeInto(placeholder: string, value: string) {
+      find(nodes, "input", (input) => input.props.placeholder === placeholder).props.onChange({ target: { value } });
+      nodes = await render();
+    },
+    async choose(optionValue: unknown, value: string) {
+      find(nodes, "select", (select) => optionsOf(select).includes(optionValue)).props.onChange({ target: { value } });
+      nodes = await render();
+    },
   };
 }
 
@@ -47,6 +63,10 @@ function valueOf(nodes: ScreenNode[], name: string): unknown {
   const field = shown(nodes).find((node) => node.props.name === name);
 
   return field?.props.value ?? field?.props.defaultValue;
+}
+
+function optionsOf(select: ScreenNode): unknown[] {
+  return select.children.map((option) => option.props.value);
 }
 
 function problems(nodes: ScreenNode[]): string[] {
@@ -163,7 +183,7 @@ describe("the task form inside New PBI", () => {
     const form = await newPbiForm();
 
     await form.press("Task", actionLabel("planning"));
-    await form.type("pbi", "102");
+    await form.typeInPicker("102");
     await form.press("Bug", "PBI", "Task");
 
     assert.deepEqual([valueOf(form.nodes(), "type"), valueOf(form.nodes(), "pbi")], ["planning", "102"]);
@@ -221,5 +241,199 @@ describe("New PBI's wording", () => {
 
     assert.ok(find(form.nodes(), "button", (button) => textOf(button) === "Create PBI"));
     assert.deepEqual(problems(form.nodes()), ["Give the PBI a title."]);
+  });
+});
+
+function noteOf(nodes: ScreenNode[]): string {
+  return textOf(find(nodes, "span", (node) => node.props.className === "form-footer-note"));
+}
+
+function buttonsOf(nodes: ScreenNode[], label: string): ScreenNode[] {
+  return shown(nodes).filter((node) => node.tag === "button" && textOf(node) === label);
+}
+
+function crumbsOf(nodes: ScreenNode[]): string {
+  return textOf(find(nodes, "nav", (node) => node.props["aria-label"] === "Breadcrumb"));
+}
+
+describe("New item's title, breadcrumb and footer", () => {
+  it("are New item with the app's list first, whichever Item is chosen", async () => {
+    const form = await newPbiForm();
+    const heading = () => textOf(find(form.nodes(), "h1", () => true));
+
+    for (const label of ["PBI", "Bug", "Task"]) {
+      await form.press(label);
+
+      assert.deepEqual([crumbsOf(form.nodes()), heading()], ["Backlog/New item", "New item"]);
+    }
+  });
+
+  it("name the vault in the footer the same way for a PBI and a bug, with no per-app text", async () => {
+    const form = await newPbiForm();
+
+    assert.equal(noteOf(form.nodes()), "Creates a PowerLoom PBI in synthetic · no Azure DevOps item");
+
+    await form.press("Bug");
+
+    assert.equal(noteOf(form.nodes()), "Creates a PowerLoom bug in synthetic · no Azure DevOps item");
+  });
+});
+
+describe("the task form's PBI picker", () => {
+  it("is the parent's picker: a PBI is chosen from the list or typed as an id, never as a link", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task", actionLabel("planning"));
+
+    assert.equal(find(form.nodes(), "input", (input) => input.props.role === "combobox").props.placeholder, "Search by title or id");
+    assert.equal(valueOf(form.nodes(), "pbi"), "");
+
+    await form.typeInPicker("102");
+
+    assert.equal(valueOf(form.nodes(), "pbi"), "102");
+
+    await form.typeInPicker("https://dev.azure.com/org/p/_workitems/edit/102");
+
+    assert.equal(valueOf(form.nodes(), "pbi"), "");
+    assert.deepEqual(problems(form.nodes()), ["Pick a PBI from the list."]);
+  });
+
+  it("starts from a saved schedule's PBI as the chosen one", async () => {
+    const form = await newPbiForm({ task: { ...task, values: { ...NEW_TASK_VALUES, type: "planning", pbi: "77" } } });
+
+    await form.press("Task");
+
+    assert.equal(valueOf(form.nodes(), "pbi"), 77);
+    assert.ok(shown(form.nodes()).some((node) => node.props.className === "chip-field-chip" && textOf(node).startsWith("#77")));
+  });
+});
+
+describe("the task form's PC checkout", () => {
+  const checkouts = [{ name: "repo-one", path: "D:/Projects/repo-one" }, { name: "repo-two", path: "D:/Projects/repo-two" }];
+  const checkoutField = (nodes: ScreenNode[]) => shown(nodes).find((node) => node.props.name === "pcCheckout");
+
+  it("is a select of the checkouts PowerLoom knows, with None first", async () => {
+    const form = await newPbiForm({ task: { ...task, pcCheckouts: checkouts } });
+
+    await form.press("Task");
+
+    const field = checkoutField(form.nodes())!;
+
+    assert.equal(field.tag, "select");
+    assert.deepEqual(field.children.map((option) => [option.props.value, textOf(option)]), [["", "None"], ["D:/Projects/repo-one", "repo-one"], ["D:/Projects/repo-two", "repo-two"]]);
+  });
+
+  it("stays a typed path with one hint where PowerLoom knows no checkout", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+
+    assert.equal(checkoutField(form.nodes())!.tag, "input");
+    assert.ok(shown(form.nodes()).some((node) => node.tag === "small" && textOf(node).includes("add a local repository in Settings")));
+  });
+});
+
+describe("the task form's Schedule", () => {
+  const cronOf = (nodes: ScreenNode[]) => valueOf(nodes, "cron");
+  const repeatOf = (nodes: ScreenNode[]) => find(nodes, "select", (select) => optionsOf(select).includes("weekdays"));
+
+  it("offers Once, now first and the presets of Flow's Schedule trigger, posting no cron until one is chosen", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+
+    assert.deepEqual(optionsOf(repeatOf(form.nodes())), ["off", "daily", "weekdays", "weekly", "hours", "custom"]);
+    assert.deepEqual(repeatOf(form.nodes()).children.map(textOf), ["Once, now", "Every day", "Weekdays", "Every week", "Every N hours", "Custom"]);
+    assert.equal(cronOf(form.nodes()), "");
+    assert.equal(noteOf(form.nodes()), "Creates one task now");
+  });
+
+  it("posts the cron of a preset with its time named UTC, and turns the footer into Save schedule", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+    await form.choose("weekdays", "weekdays");
+
+    assert.equal(cronOf(form.nodes()), "0 9 * * 1-5");
+    assert.ok(shown(form.nodes()).some((node) => node.tag === "span" && textOf(node) === "At (UTC)"));
+    assert.equal(noteOf(form.nodes()), "Saves a schedule");
+    assert.equal(buttonsOf(form.nodes(), "Save schedule").length, 1);
+    assert.ok(fieldNames(form.nodes()).includes("enabled"));
+  });
+
+  it("builds a weekly day and every N hours from a time, and goes back to one task now", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+    await form.choose("weekly", "weekly");
+    await form.choose(3, "3");
+
+    assert.equal(cronOf(form.nodes()), "0 9 * * 3");
+
+    await form.choose("hours", "hours");
+    await form.choose(12, "12");
+
+    assert.equal(cronOf(form.nodes()), "0 9/12 * * *");
+
+    await form.choose("off", "off");
+
+    assert.equal(cronOf(form.nodes()), "");
+    assert.equal(noteOf(form.nodes()), "Creates one task now");
+  });
+
+  it("keeps a Custom cron as typed, with no floor on how often it ticks", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+    await form.choose("custom", "custom");
+    await form.typeInto("0 9 * * 1-5", "*/5 * * * *");
+
+    assert.equal(cronOf(form.nodes()), "*/5 * * * *");
+    assert.equal(shown(form.nodes()).some((node) => textOf(node).includes("15 minutes")), false);
+  });
+});
+
+describe("the task form's Approval and flow", () => {
+  const flow = { name: "Demo flow", scheduleHref: "/?flow=FL-1" };
+
+  it("shows Approval with no flow chosen", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+
+    assert.ok(fieldNames(form.nodes()).includes("approval"));
+  });
+
+  it("hides Approval and the schedule for a flow, says once that the flow decides, and links its schedule", async () => {
+    const form = await newPbiForm({ task: { ...task, flow } });
+
+    await form.press("Task");
+
+    assert.equal(fieldNames(form.nodes()).includes("approval"), false);
+    assert.equal(fieldNames(form.nodes()).includes("cron"), false);
+    assert.equal(shown(form.nodes()).filter((node) => node.tag === "small" && textOf(node) === "The flow decides approval.").length, 1);
+    assert.equal(find(form.nodes(), "a", (link) => textOf(link) === "To run this flow on a timetable, set its Schedule trigger.").props.href, "/?flow=FL-1");
+  });
+
+  it("makes the footer say what the button does: it creates the task and runs the flow", async () => {
+    const form = await newPbiForm({ task: { ...task, flow } });
+
+    await form.press("Task");
+
+    assert.equal(noteOf(form.nodes()), "Creates the task and runs Demo flow");
+    assert.equal(buttonsOf(form.nodes(), "Create and run").length, 1);
+  });
+
+  it("puts the app's flow picker right under the Item panel, there from the first Task click", async () => {
+    const picker = createElement("div", { className: "flow-picker panel new-pbi-side" });
+    const form = await newPbiForm({ taskIntro: picker });
+    const panelsOf = () => shown(form.nodes()).filter((node) => String(node.props.className ?? "").includes("new-pbi-side"));
+
+    assert.equal(panelsOf().some((node) => node.props.className.includes("flow-picker")), false);
+
+    await form.press("Task");
+
+    assert.deepEqual(panelsOf().slice(0, 2).map((node) => node.props.className), ["panel new-pbi-side", "flow-picker panel new-pbi-side"]);
+    assert.ok(textOf(panelsOf()[0]).startsWith("Item"));
   });
 });

@@ -89,7 +89,9 @@ export function componentScreen() {
 
   // A form's action stays the one it was given, so a test can call it and see which action the form posts to.
   const useActionState = (action: unknown) => [null, action, false];
-  const reactPort = { useState, useActionState, useRef: () => ({ current: null }), useEffect: () => {} };
+  // A store read gives the server's snapshot: the screen is a first render, before anything hydrates.
+  const useSyncExternalStore = (_subscribe: unknown, _snapshot: unknown, serverSnapshot: () => unknown) => serverSnapshot();
+  const reactPort = { useState, useActionState, useRef: () => ({ current: null }), useEffect: () => {}, useSyncExternalStore };
 
   return { reactPort, render };
 }

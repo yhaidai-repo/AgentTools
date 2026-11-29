@@ -21,29 +21,17 @@ describe("a schedule's time zone", () => {
 });
 
 describe("the Schedule trigger's line in the menu", () => {
-  it("shows how often, the time and the time zone for a weekday schedule", () => {
+  it("is the shared preset fields, in the menu's own look, with the time zone under them", () => {
     const html = render("30 7 * * 1-5");
 
+    assert.match(html, /<div class="mail-filter" role="group" aria-label="Schedule">/);
     assert.match(html, /<option value="weekdays" selected="">Weekdays<\/option>/);
     assert.match(html, /<input type="time" value="07:30"/);
     assert.match(html, /Time zone: Europe\/Kyiv/);
-    assert.doesNotMatch(html, /placeholder="0 9 \* \* 1-5"/);
   });
 
-  it("adds the day for a weekly schedule and the step, without a time, for every N hours", () => {
-    const weekly = render("0 9 * * 3");
-    const hours = render("0 */6 * * *");
-
-    assert.match(weekly, /<option value="3" selected="">Wednesday<\/option>/);
-    assert.match(hours, /<option value="6" selected="">6 hours<\/option>/);
-    assert.match(hours, /<span>Starting at<\/span><input type="time" value="00:00"/);
-    assert.match(render("30 9/6 * * *"), /<input type="time" value="09:30"/);
-  });
-
-  it("shows the raw cron for a custom one, and says when it is not five fields", () => {
-    assert.match(render("0 9 1 * *"), /<option value="custom" selected="">Custom<\/option>/);
-    assert.match(render("0 9 1 * *"), /<input [^>]*value="0 9 1 \* \*"\/>/);
-    assert.doesNotMatch(render("0 9 1 * *"), /Five fields/);
+  it("says a custom cron is not five fields yet, in place of the time zone", () => {
     assert.match(render("0 9 1 *"), /Five fields: minute hour day month weekday\./);
+    assert.doesNotMatch(render("0 9 1 *"), /Time zone/);
   });
 });

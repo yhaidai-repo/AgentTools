@@ -3,7 +3,7 @@
 import { Dropdown } from "@powerloom/ui";
 import { MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowSchedule, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 import { isMailboxRemoved } from "@/lib/mailFilter";
-import { defaultSchedule } from "@/lib/schedulePreset";
+import { defaultSchedule } from "@powerloom/core/src/schedulePreset";
 import { approvalToggleTitle, FLOW_TRIGGERS, sharedTriggerNote, triggerName, triggerSummary } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";

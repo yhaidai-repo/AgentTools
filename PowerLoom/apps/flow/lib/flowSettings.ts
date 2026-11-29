@@ -2,7 +2,7 @@ import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { scheduleSummary } from "./schedulePreset";
+import { scheduleSummary } from "@powerloom/core/src/schedulePreset";
 
 export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, schedule: null };
 
