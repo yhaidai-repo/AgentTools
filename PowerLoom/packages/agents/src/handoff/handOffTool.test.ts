@@ -8,8 +8,10 @@ import { ReadLog } from "../evidence/ReadLog";
 import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { commitCreatedTasks } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
+import type { TaskCommitContext } from "../taskCreation/models/TaskCommitContext";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
 import { createHandOffTool } from "./handOffTool";
+import { RefusedUserChoices } from "./RefusedUserChoices";
 
 const LIMITS: TaskCreationLimits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
@@ -48,9 +50,9 @@ function handOff(overrides: Record<string, unknown> = {}) {
 type SentItem = Record<string, any>;
 
 // Commits the tasks through a PowerLoom that records the items it is sent and numbers them ID-1, ID-2, ...
-async function commitRecorded(tasks: CreatedTask[]) {
+async function commitRecorded(tasks: CreatedTask[], context: TaskCommitContext = CONTEXT) {
   const { steps, fetcher } = fakePowerLoom({ results: [{ ids: tasks.map((_, index) => `ID-${index + 1}`), created: tasks.map(() => true) }] });
-  const ids = await commitCreatedTasks({} as PowerLoomDb, "http://powerloom.test", { rootRunId: 812, stepKey: "created" }, CONTEXT, tasks, fetcher);
+  const ids = await commitCreatedTasks({} as PowerLoomDb, "http://powerloom.test", { rootRunId: 812, stepKey: "created" }, context, tasks, fetcher);
   const items = steps.flatMap((step) => step.outputs.flatMap((output) => (output.kind === "items" ? (output.payload as { items: SentItem[] }).items : [])));
   const handoffs = items.flatMap((item) => (item.handoff ? [item.handoff as SentItem] : []));
 
@@ -120,6 +122,42 @@ describe("hand_off", () => {
     assert.match(toAgent.text, /gate approve needs to: person, item: task, intent: review/);
     assert.match(asQuestion.text, /gate approve needs to: person, item: task, intent: review/);
     assert.match(ownSteps.text, /gate approve has fixed answers/);
+    assert.equal(tasks.length, 0);
+  });
+
+  it("commits an Auto run's user-visible gap question unanswered, while its other recommended questions are answered", async () => {
+    const { tasks, tool } = setup();
+    const gap = { item: "question", intent: "ask", gate: "none", options: ["Largest limit", "Smallest limit"], recommended: "Largest limit" };
+
+    await tool.handler(handOff({ ...gap, title: "Which limit shows?", goal: "Which limit shows for several facilities?", user_decides: true }));
+    await tool.handler(handOff({ ...gap, title: "Which limit is logged?", goal: "Which limit is logged?" }));
+    const { items } = await commitRecorded(tasks, { ...CONTEXT, approval: "auto" });
+
+    assert.deepEqual(items.map((item) => [item.data.userDecides ?? false, item.autoAnswer === null]), [[true, true], [false, false]]);
+  });
+
+  it("keeps a refused user choice open until a call with its title is noted", async () => {
+    const refused = new RefusedUserChoices();
+    const tool = createHandOffTool([], [], noDuplicates, new ReadLog("PBI 34881: expired orders stay open"), LIMITS, undefined, undefined, undefined, undefined, refused);
+    const gap = { item: "question", intent: "ask", gate: "none", title: "Which limit shows?", goal: "Which limit shows?", user_decides: true };
+
+    await tool.handler(handOff({ ...gap, blocking: false }));
+    const afterRefusal = refused.any;
+    await tool.handler(handOff(gap));
+
+    assert.deepEqual([afterRefusal, refused.any], [true, false]);
+  });
+
+  it("refuses user_decides on anything but a blocking question to a person", async () => {
+    const { tasks, tool } = setup();
+
+    const onTask = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep], user_decides: true }));
+    const toAgent = await tool.handler(handOff({ to: "research", intent: "ask", gate: "none", user_decides: true }));
+    const nonBlocking = await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", blocking: false, user_decides: true }));
+
+    assert.match(onTask.text, /user_decides is for a question to a person/);
+    assert.match(toAgent.text, /user_decides is for a question to a person/);
+    assert.match(nonBlocking.text, /needs blocking true/);
     assert.equal(tasks.length, 0);
   });
 

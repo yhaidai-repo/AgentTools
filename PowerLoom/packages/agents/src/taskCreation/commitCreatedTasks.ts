@@ -195,7 +195,7 @@ export async function insertHumanTask(powerloomUrl: string, step: RunStep, conte
 // Every question with options is answered with controls (KI-027): one without a form of its own gets its options as one.
 function questionItem(context: TaskCommitContext, created: CreatedTask, alias: string): ItemSpecInput {
   const task = { ...created, form: questionFormOf(created.form, created.options) };
-  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...actionApprovalData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
+  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...userDecidesData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...actionApprovalData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
   return {
     alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data, output: true, createdByRun: true,
@@ -235,6 +235,10 @@ function handoffContextData(context: TaskCommitContext, task: CreatedTask): { ha
 
 function recommendedData(task: CreatedTask): { recommended?: string } {
   return task.recommended ? { recommended: task.recommended } : {};
+}
+
+function userDecidesData(task: CreatedTask): { userDecides?: true } {
+  return task.userDecides ? { userDecides: true } : {};
 }
 
 // The hand-off a task carries, sent by the creating task's run.

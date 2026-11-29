@@ -11,15 +11,30 @@ const HAND_OFF_ADVICE = "Shorten it: keep the point and move the background into
 // What only a hand-off can get wrong; the task fields are checked as task_create checks them. A gate is a person's
 // decision, so only a person's item carries one, and approve has fixed answers the backend reads.
 export function handoffProblems(request: HandoffRequest, createdInRun: number): string[] {
-  return [...gateProblems(request), reviewProblem(request), formProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun), ...blockedByProblems(request)].filter((problem): problem is string => problem !== null);
+  return [...gateProblems(request), reviewProblem(request), formProblem(request), userDecidesProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun), ...blockedByProblems(request)].filter((problem): problem is string => problem !== null);
+}
+
+function userDecidesProblem(request: HandoffRequest): string | null {
+  if (!request.user_decides) {
+    return null;
+  }
+
+  if (!isPersonQuestion(request)) {
+    return "user_decides is for a question to a person: to person, item question";
+  }
+
+  // A non-blocking question holds no later agent, so the work would be built without the user's choice.
+  return request.blocking ? null : "a user_decides question needs blocking true: the work waits for the user's choice";
+}
+
+function isPersonQuestion(request: HandoffRequest): boolean {
+  return request.to === PERSON && request.item === "question";
 }
 
 // A question for a person is short and templated like create_question's: the goal is the question and the reason is why it
 // matters; the background goes in the package, which the person sees apart from them.
 function questionProblems(request: HandoffRequest): string[] {
-  const isPersonQuestion = request.to === PERSON && request.item === "question";
-
-  return isPersonQuestion ? questionTextProblems({ question: request.goal, why: request.reason, options: request.options, recommended: request.recommended }, HAND_OFF_ADVICE).map(inHandOff) : [];
+  return isPersonQuestion(request) ? questionTextProblems({ question: request.goal, why: request.reason, options: request.options, recommended: request.recommended }, HAND_OFF_ADVICE).map(inHandOff) : [];
 }
 
 function inHandOff(problem: string): string {

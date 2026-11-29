@@ -122,6 +122,9 @@ tasks such a run creates.
   question's options), or, for a question with a form, the answers its field defaults and the recommendation give, when
   every required field has one. The recommendation replaces the default of the one choice field that offers it. Wording
   and risk play no part.
+- **A question only the user decides** waits for them, whatever it recommends (user decision 2026-11-29): `hand_off` with
+  `user_decides: true` (blocking, to a person), stored as `data.userDecides`. Refinement, planning and implementation ask
+  every behaviour the user sees that no source decides this way.
 - A review that gates what follows (`hand_off` with `gate: approve`) is closed as done, approved.
 - The answer is recorded as an assumption (`data.assumption`, `data.answer.by: "auto"`).
 - Outside an Auto orchestrated flow, a question without a suggested default, and any other task for a person, waits. Inside
@@ -175,7 +178,7 @@ tool, with no Config switch, source "Coordinator of an Auto flow" (also on Only 
   refused.
 
 **What still waits for a person** (`CoordinatorPersonOnly`; `resolve_item` refuses it, the open-items list marks it
-`person-only`): access or a credential a tool was refused for, a document to attach (`data.url`), a fact proposal (knowledge
+`person-only`): a choice only the user makes (`data.userDecides`), access or a credential a tool was refused for, a document to attach (`data.url`), a fact proposal (knowledge
 acceptance, holds nothing), a worker approval (never asked on Auto), and the approval of a user action's call
 ([user actions in runs](actions/runs.md)). A person's task for a physical step (review and push,
 git identity) has no marker: the prompt and skill tell the Coordinator to leave it. Such a wait never stalls the rest: the item

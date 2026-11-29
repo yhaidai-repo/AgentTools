@@ -22,6 +22,8 @@ const BULLET = /^\s*(?:[-*]|\d+[.)])\s+(.*\S)\s*$/;
 export interface MissingFactsQuestion {
   summary: string;
   facts: string[];
+  /** Only the user may answer it: the run left a choice of theirs open. */
+  userDecides?: boolean;
 }
 
 /** The one-line summary of a result: its first line without a heading mark or a leading "Blocked:" (the reason shows once). */
@@ -82,6 +84,6 @@ export function missingFactsTask(task: Pick<ItemRow, "id">, missing: MissingFact
     doneWhen: "The choice is answered", outOfScope: null, effort: "lookup",
     reason: `Missing: ${listed}`.slice(0, ITEM_TEXT_LIMITS.why),
     evidence: [], blocking: true, dependsOn: [], options: [GO_ON, WAIT], recommended: mayRecommend ? GO_ON : null,
-    steps: [], form: null, docPath: null, handoff: null,
+    steps: [], form: null, docPath: null, handoff: null, userDecides: missing.userDecides,
   };
 }

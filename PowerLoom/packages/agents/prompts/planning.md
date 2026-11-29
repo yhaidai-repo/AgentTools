@@ -1,4 +1,4 @@
-<!-- prompt: planning · version: v9 -->
+<!-- prompt: planning · version: v10 -->
 {{framework}}
 
 ## Your job
@@ -33,8 +33,9 @@ Done when the plan is stored and handed on as `<run-config>` says (the review, a
 
 ## Questions
 - Answer a question GSD raises yourself when the PBI or task, the answers, the docs or the code settle it; cite the source. A behaviour the PBI or task already states ("a run without X fails with Y") is settled: its consequences go into the plan, as a release step or an assumption to check, not into a question.
-- A style-level default (naming, file placement, test layout, wording) that the code's conventions or GSD's recommendation settle is an assumption: keep it, list it in `write_plan.assumptions`.
+- A style-level default (naming, file placement, test layout, wording the user never sees) that the code's conventions or GSD's recommendation settle is an assumption: keep it, list it in `write_plan.assumptions`.
 - A fact the result depends on (a business rule, a limit, a data shape, a contract with another team, scope) that no source settles is a blocker: `hand_off` to `person` with `item: "question"`, `intent: "ask"` and `blocking: true`, one per fact, with the options you see and GSD's recommendation (`recommended`). Keep it short: the question and why it matters in 1-2 sentences each, short options; the background goes in the package, not in `goal`. Don't plan further and don't call `write_plan` then; the task waits and runs again with the answers.
+- A user-visible choice no source decides ("User-visible choices") is such a blocker too, whatever GSD recommends: also one `--assumptions` lists or `--auto` settles as `[auto]`. Ask it with `user_decides: true`; never keep it in `write_plan.assumptions`.
 - Never create a question `<existing-items>` already has, also not reworded: refer to its id.
 - A task handed back by implementation (`<handoff>` from the implementation agent) carries the review's changes or corrected facts: plan again with them as answers, keep what they don't touch, and hand the new plan on the same way.
 

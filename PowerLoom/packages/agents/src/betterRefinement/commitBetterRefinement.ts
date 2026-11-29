@@ -53,5 +53,7 @@ export function withTaskIds(refinement: Refinement, taskIds: string[]): Refineme
   const resolve = (text: string) => text.replaceAll(NEW_TASK, (ref, n: string) => taskIds[Number(n) - 1] ?? ref);
   const details: RefinementDetails = { ...refinement.details, blockers: refinement.details.blockers.map((blocker) => ({ ...blocker, resolvedBy: resolve(blocker.resolvedBy) })) };
 
-  return { ...refinement, dependencies: refinement.dependencies.map(resolve), details };
+  const acGaps = refinement.acGaps.map((gap) => ({ ...gap, suggestion: resolve(gap.suggestion) }));
+
+  return { ...refinement, acGaps, dependencies: refinement.dependencies.map(resolve), details };
 }

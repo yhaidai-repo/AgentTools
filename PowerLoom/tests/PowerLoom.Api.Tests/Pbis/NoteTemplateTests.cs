@@ -243,6 +243,26 @@ public sealed class NoteTemplateTests(PowerLoomHost host)
         Assert.DoesNotContain("<details>", seed.ReadText(await ItemPathAsync(plain)));
     }
 
+    [Fact]
+    public async Task A_question_only_the_user_decides_says_so_in_its_note()
+    {
+        var seed = new BacklogSeed(host);
+        await SeedAsync(seed);
+        var question = $"Q-{seed.Parent}-009";
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.LocalItems.Add(Person(seed, question, ItemKinds.Question, "Which limit shows?", """{"userDecides":true}"""));
+            await db.SaveChangesAsync();
+        }
+
+        await RenderAsync(seed);
+
+        Assert.Contains("Which limit shows?\n\n**You decide:** Auto doesn't answer this question.", seed.ReadText(await ItemPathAsync(question)));
+    }
+
     private async Task<(string Question, string OldQuestion, string Finding)> SeedPersonItemsAsync(BacklogSeed seed)
     {
         await SeedAsync(seed);

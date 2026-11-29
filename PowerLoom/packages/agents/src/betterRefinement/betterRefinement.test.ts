@@ -61,6 +61,22 @@ describe("write_refinement (Better Refinement)", () => {
     assert.match(tool.description, /record_estimate: the run isn't complete without it/);
   });
 
+  it("refuses a user-visible gap without a question only the user answers, and keeps a technical one as a note", async () => {
+    const draft = emptyDraft();
+    const gap = { gap: "Which limit shows for several facilities?", suggestion: "Show the largest", user_visible: true, question: "new:1" };
+    const unasked = createRefinementTool(draft, new ReadLog("PBI-36756"), [], [userTask]);
+
+    const withoutQuestion = await unasked.handler(input({ ac_gaps: [{ ...gap, question: null }] }));
+    const unmarkedQuestion = await unasked.handler(input({ ac_gaps: [gap] }));
+    const asked = await createRefinementTool(draft, new ReadLog("PBI-36756"), [], [{ ...userTask, userDecides: true }])
+      .handler(input({ ac_gaps: [gap, { gap: "No index is named", suggestion: "Name it", user_visible: false, question: null }] }));
+
+    assert.match(withoutQuestion.text, /changes what a user sees: ask it first/);
+    assert.match(unmarkedQuestion.text, /changes what a user sees: ask it first/);
+    assert.equal(asked.isError, undefined);
+    assert.deepEqual(withTaskIds(draft.refinement!, ["Q-36756-001"]).acGaps.map((row) => row.suggestion), ["Show the largest (asked in Q-36756-001)", "Name it"]);
+  });
+
   it("refuses a blocker whose task wasn't created and evidence the run never read", async () => {
     const draft = emptyDraft();
     const tool = createRefinementTool(draft, new ReadLog("PBI-36756"), [], []);
@@ -107,9 +123,19 @@ describe("better-refinement prompt", () => {
   it("starts with the shared framework and records both versions", async () => {
     const prompt = await loadPrompt("better-refinement", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v15+framework.v17");
+    assert.equal(prompt.version, "v16+framework.v18");
     assert.match(prompt.text, /^## How you work/);
     assert.match(prompt.text, /You are Better Refinement for one PBI or one task of the Catalog team/);
+  });
+
+  it("asks every acceptance-criteria gap a user would see as a question only the user answers", async () => {
+    const prompt = await loadPrompt("better-refinement", { team: "Catalog" });
+
+    assert.match(prompt.text, /Which acceptance-criteria gaps change what a user sees: ask each one \("User-visible choices"\), also when it blocks nothing else/);
+    assert.match(prompt.text, /## User-visible choices/);
+    assert.match(prompt.text, /texts, labels, numbers and limits, which screens or rows\s+show, validation messages/);
+    assert.match(prompt.text, /`user_decides: true`,\s+`blocking: true`, short options and `recommended`/);
+    assert.match(prompt.text, /purely technical choice, one the user never sees, stays a note or an assumption/);
   });
 
   it("asks for human hours and stages with record_estimate, before write_refinement", async () => {

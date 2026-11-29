@@ -77,6 +77,15 @@ describe("the question a blocked run with nothing to wait for becomes (KI-016, W
     assert.deepEqual(item.data.form.fields.map((field: { kind: string; options: string[] }) => [field.kind, field.options]), [["buttons", ["Go on with stated assumptions", "Stop until I provide the facts"]]]);
   });
 
+  it("answers nothing on Auto when the run left a choice only the user makes open", async () => {
+    const { db, powerloom } = questionsDb("open");
+
+    await askAboutMissingFacts({ db, powerloomUrl: "http://powerloom.test" }, { ...row, data: { runConfig: { approval: "auto" } } } as ItemRow, 11, { ...missingFactsOf(BLOCKED), userDecides: true });
+    const [item] = sentItems(powerloom);
+
+    assert.deepEqual([item.autoAnswer, item.data.userDecides], [null, true]);
+  });
+
   it("leaves the question open for a person on an Ask flow", async () => {
     const { db, powerloom } = questionsDb("open");
 

@@ -19,6 +19,10 @@ public static class ItemData
     // The keys of the questions that ask a person's permission for what an agent or a chat wants to do: whoever asked can't answer them.
     public static readonly IReadOnlyList<string> PermissionKeys = [WorkerApprovalKey, ActionApprovalKey];
 
+    // A question only the user answers carries this key of its data (hand_off's user_decides, e.g. behaviour the user sees that no
+    // source decides).
+    public const string UserDecidesKey = "userDecides";
+
     // The checklist and decisions a task keeps for its later runs (CoordinationData).
     public const string CoordinationKey = "coordination";
 
