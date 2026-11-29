@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { configUrl } from "@/lib/configUrl";
-import { notInstalledHref } from "@powerloom/ui";
+import { hostnameOfHostHeader, notInstalledHref, withBrowserHost } from "@powerloom/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,9 @@ export async function GET(request: NextRequest, { params }: { params: Params }) 
   const { path = [] } = await params;
   const rest = path.map(encodeURIComponent).join("/");
 
-  return NextResponse.redirect(`${configUrl()}/settings${rest ? `/${rest}` : ""}${request.nextUrl.search}`);
+  const target = `${configUrl()}/settings${rest ? `/${rest}` : ""}${request.nextUrl.search}`;
+
+  return NextResponse.redirect(withBrowserHost(target, hostnameOfHostHeader(request.headers.get("host"))));
 }
 
 // A relative Location keeps the browser on the host it came from: Next's request URL names 127.0.0.1 as localhost, where
