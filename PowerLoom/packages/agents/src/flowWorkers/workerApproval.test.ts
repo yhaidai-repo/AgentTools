@@ -16,8 +16,8 @@ import { readWorkerApprovals } from "./readWorkerApprovals";
 import { workerApprovalTask } from "./workerApprovalTask";
 
 const MARK = { executionId: "FX-1", nodeId: "lead", workerId: "reviewer" };
-const ONE_EDGE = [{ to: "plan", mode: "task" }];
-const TWO_EDGES = [{ to: "plan", mode: "task", maxCalls: 1 }, { to: "plan", mode: "task", maxCalls: 1 }];
+const ONE_EDGE = [{ to: "plan" }];
+const TWO_EDGES = [{ to: "plan" }, { to: "plan" }];
 const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const FIRST_MESSAGE = "PBI 12: orders past their expiry stay open";
@@ -44,18 +44,26 @@ async function taskRun(edges: Record<string, unknown>[], approval: "ask" | "auto
   return { flow, tasks, assignable, create: (input: object) => create.handler(input as never), handOff: (input: object) => handOff.handler(input as never) };
 }
 
-describe("task-mode workers of an orchestrated flow", () => {
-  it("lets the entry, whose Config creates nothing, create tasks for its task-mode workers only", async () => {
-    const run = await taskRun([{ to: "plan", mode: "task" }, { to: "review" }]);
+describe("the tasks of an orchestrated flow's workers", () => {
+  it("can be made by the entry, whose Config creates nothing, for every worker of its edges and no other, whatever mode they were saved with", async () => {
+    const run = await taskRun([{ to: "plan", mode: "task" }, { to: "review", mode: "live" }]);
 
-    const created = await run.create(inputFor("planner", "Plan the fix"));
-    const live = await run.create(inputFor("reviewer", "Review the fix"));
+    const planned = await run.create(inputFor("planner", "Plan the fix"));
+    const reviewed = await run.create(inputFor("reviewer", "Review the fix"));
+    const other = await run.create(inputFor("writer", "Write the note"));
 
-    assert.deepEqual(run.assignable, ["planner"]);
-    assert.equal(created.isError, undefined);
-    assert.equal(live.isError, true);
-    assert.match(live.text, /^assignee: .*"planner"/);
-    assert.deepEqual(run.tasks.map((task) => task.assignee), ["planner"]);
+    assert.deepEqual(run.assignable, ["planner", "reviewer"]);
+    assert.deepEqual([planned.isError, reviewed.isError], [undefined, undefined]);
+    assert.equal(other.isError, true);
+    assert.match(other.text, /^assignee: .*"planner"/);
+    assert.deepEqual(run.tasks.map((task) => task.assignee), ["planner", "reviewer"]);
+  });
+
+  it("are offered next to a live session for every worker edge", async () => {
+    const run = await taskRun([{ to: "plan", mode: "task" }, { to: "review", mode: "live" }]);
+
+    assert.deepEqual(run.flow.sessionRules.map((rule) => [rule.workerId, rule.refusal]), [["planner", null], ["reviewer", null]]);
+    assert.deepEqual(run.assignable, ["planner", "reviewer"]);
   });
 
   it("is not held back by the shipped Coordinator's own caps, for a flow's first task or one the flow took over", () => {
@@ -64,19 +72,6 @@ describe("task-mode workers of an orchestrated flow", () => {
 
     assert.ok(Number(options.maxDepth) > claimedTaskDepth);
     assert.deepEqual([options.maxTasksPerRun, options.maxTasksPerPbi], [5, 15]);
-  });
-
-  it("stops at the edges' calls in one run, task_create and hand_off together", async () => {
-    const run = await taskRun([{ to: "plan", mode: "task", maxCalls: 2 }]);
-
-    await run.create(inputFor("planner", "Plan the fix"));
-    await run.create(inputFor("planner", "Plan the tests"));
-
-    const third = await run.create(inputFor("planner", "Plan the rollout"));
-
-    assert.equal(third.isError, true);
-    assert.match(third.text, /most task calls this flow allows it in one flow execution, earlier runs included \(2\)/);
-    assert.equal(run.tasks.length, 2);
   });
 
   it("asks the user before the first task of an Ask flow, and creates nothing", async (test) => {
@@ -96,7 +91,7 @@ describe("task-mode workers of an orchestrated flow", () => {
 
   it("creates the tasks of an Auto flow without a question, whatever approval an edge was saved with", async (test) => {
     const written = fakeOutputsApi(test);
-    const run = await taskRun([{ to: "plan", mode: "task", approval: "ask" }]);
+    const run = await taskRun([{ to: "plan", approval: "ask" }]);
 
     const created = await run.create(inputFor("planner", "Plan the fix"));
 
@@ -104,17 +99,15 @@ describe("task-mode workers of an orchestrated flow", () => {
     assert.deepEqual([run.tasks.length, written.length, run.flow.approvalWaits()], [1, 0, []]);
   });
 
-  it("allows every edge's tasks of an Ask flow once approved, and none after a rejection", async () => {
+  it("allows a worker's tasks of an Ask flow once approved, and none after a rejection", async () => {
     const approved = await taskRun(TWO_EDGES, "ask", [approvalRow("planner", "answered", "Approve")]);
     const rejected = await taskRun(TWO_EDGES, "ask", [approvalRow("planner", "answered", "Reject")]);
 
     const first = await approved.create(inputFor("planner", "Plan the fix"));
     const added = await approved.create(inputFor("planner", "Plan the tests"));
-    const past = await approved.create(inputFor("planner", "Plan the rollout"));
     const refused = await rejected.create(inputFor("planner", "Plan the fix"));
 
     assert.deepEqual([first.isError, added.isError], [undefined, undefined]);
-    assert.match(past.text, /most task calls this flow allows it.*\(2\)/);
     assert.match(refused.text, /the user did not approve it/);
     assert.deepEqual([approved.tasks.length, rejected.tasks.length], [2, 0]);
   });

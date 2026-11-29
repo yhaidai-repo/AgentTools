@@ -3,8 +3,6 @@ import { detectedLoopsOf } from "@powerloom/core/src/flowLoops";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { FlowDefinition as SavedDefinition, FlowEdge as SavedEdge, FlowEdgeKind, FlowNode as SavedNode } from "@powerloom/core/src/models/FlowDefinition";
 import type { FlowKind } from "@powerloom/core/src/models/FlowKind";
-import { callSettingsOf } from "@/lib/callSettings";
-import type { CallSettings } from "./CallSettings";
 
 // The canvas types of the Flow app, over the one definition contract (@powerloom/core's FlowDefinition, what
 // PowerLoom's `flow.definition` holds). `toSavedDefinition` and `fromSavedDefinition` map the canvas to the contract
@@ -28,8 +26,8 @@ export type AgentNodeData = {
   entry?: boolean;
 };
 
-/** The call limits count only out of an orchestrated flow's entry; they are kept as saved on every connection. */
-export type FlowEdgeData = CallSettings & {
+/** `maxCalls` and `mode` are call settings of earlier versions: nothing reads them, and a stored one goes back into the save as it came. */
+export type FlowEdgeData = Pick<SavedEdge, "maxCalls" | "mode"> & {
   kind: EdgeKind;
   /** On the call that closes a loop: the loop's maximum passes (the chip in the loop's middle edits it). Saved as `loops[].max`. */
   loopMax?: number;
@@ -67,7 +65,7 @@ export function savedShape(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): S
   const maxima = edges.flatMap((edge) => (edge.data?.loopMax === undefined ? [] : [{ closingEdge: bare(edge.id), max: edge.data.loopMax }]));
   const definition: SavedDefinition = {
     nodes: nodes.map((node): SavedNode => ({ id: bare(node.id), type: "agent", agent: node.data.agentId, kind: node.data.kind, title: node.data.titleTemplate.trim() || DEFAULT_TITLE, runs: Math.max(1, node.data.runs), ...(node.data.approval ? { approval: node.data.approval } : {}), position: node.position, ...(node.data.entry === undefined ? {} : { entry: node.data.entry }) })),
-    edges: edges.map((edge): SavedEdge => ({ id: bare(edge.id), from: bare(edge.source), to: bare(edge.target), kind: edge.data?.kind ?? "required", ...callSettingsOf(edge.data) })),
+    edges: edges.map((edge): SavedEdge => ({ id: bare(edge.id), from: bare(edge.source), to: bare(edge.target), kind: edge.data?.kind ?? "required", ...ignoredSettingsOf(edge.data) })),
   };
 
   return maxima.length === 0 ? definition : { ...definition, loops: maxima };
@@ -77,9 +75,14 @@ export function savedShape(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): S
 export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[] }>, prefix = ""): { nodes: FlowNode[]; edges: FlowEdge[] } {
   const nodes = definition.nodes.map((node): FlowNode => ({ id: prefix + node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1, ...(node.approval ? { approval: node.approval } : {}), ...(node.entry === undefined ? {} : { entry: node.entry }) } }));
   const maxima = new Map((definition.loops ?? []).flatMap((loop) => (loop.max === undefined ? [] : [[loop.closingEdge, loop.max] as const])));
-  const edges = definition.edges.map((edge): FlowEdge => ({ id: prefix + edge.id, source: prefix + edge.from, target: prefix + edge.to, type: "flow", data: { kind: edge.kind, ...callSettingsOf(edge), ...(maxima.has(edge.id) ? { loopMax: maxima.get(edge.id) } : {}) } }));
+  const edges = definition.edges.map((edge): FlowEdge => ({ id: prefix + edge.id, source: prefix + edge.from, target: prefix + edge.to, type: "flow", data: { kind: edge.kind, ...ignoredSettingsOf(edge), ...(maxima.has(edge.id) ? { loopMax: maxima.get(edge.id) } : {}) } }));
 
   return { nodes, edges };
+}
+
+// Only what the connection holds: a setting it never had is not written in.
+function ignoredSettingsOf({ maxCalls, mode }: Pick<SavedEdge, "maxCalls" | "mode"> = {}): Pick<SavedEdge, "maxCalls" | "mode"> {
+  return { ...(maxCalls === undefined ? {} : { maxCalls }), ...(mode === undefined ? {} : { mode }) };
 }
 
 // A saved kind the agent no longer handles stays selectable, so the node shows what was saved (the API refuses it on Save).

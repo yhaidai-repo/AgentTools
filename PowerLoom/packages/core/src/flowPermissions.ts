@@ -1,17 +1,13 @@
 import type { FlowAgentNode, FlowDefinition, FlowEdge } from "./models/FlowDefinition";
 import { flowKindOf } from "./models/FlowKind";
 import type { FlowPermission } from "./models/FlowPermission";
-import type { FlowWorkerMode } from "./models/FlowWorkerMode";
 
 // The permissions of an orchestrated flow (PowerLoom Flow, coordinator stage 3b), mirrored by the backend's FlowGraph.PermissionsFrom.
 // Its edges are what its one entry node (the Coordinator) may call, never an order: only the entry's own edges grant anything, so a
 // worker's edges and a node no edge reaches grant nothing and no worker calls another. Each edge is a permission of its own, even next
-// to an edge with the same worker and settings, and what it leaves out takes the agreed defaults: 5 calls (live: messages per Coordinator
-// run, the start and follow-ups included, Q-9000016-002; task: tasks per flow execution) and a live session (Q-9000016-003). These are
-// what the run time limits the Coordinator to (its workers and their limits), not its admission: the agent sessions and the task tools
-// count the calls, and in an Ask flow a person approves them (flowApprovalOf).
-const DEFAULT_EDGE_CALLS = 5;
-const DEFAULT_WORKER_MODE: FlowWorkerMode = "live";
+// to an edge to the same worker. An edge says only whom the Coordinator may call: it chooses a live session or a task per call, and no
+// count caps the calls (user decision 2026-11-29; the run limits and budgets do). In an Ask flow a person approves each worker
+// (flowApprovalOf).
 
 /** The permissions of the node `fromNodeId`, one per edge out of it in edge order: the entry of an orchestrated flow has them, no other node and no other kind does. */
 export function permissionsOf(definition: FlowDefinition, fromNodeId: string): FlowPermission[] {
@@ -61,5 +57,5 @@ function permissionOf(definition: FlowDefinition, edge: FlowEdge): FlowPermissio
     return [];
   }
 
-  return [{ edgeId: edge.id, node, maxCalls: edge.maxCalls ?? DEFAULT_EDGE_CALLS, mode: edge.mode ?? DEFAULT_WORKER_MODE }];
+  return [{ edgeId: edge.id, node }];
 }

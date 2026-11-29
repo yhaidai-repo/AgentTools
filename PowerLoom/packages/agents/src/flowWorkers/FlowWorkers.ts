@@ -10,14 +10,13 @@ import { isAutoEntry } from "./isAutoEntry";
 import type { FlowWorkerRule } from "./models/FlowWorkerRule";
 import type { OrchestratedCaller } from "./models/OrchestratedCaller";
 import type { WorkerApproval } from "./models/WorkerApproval";
-import type { WorkerCall } from "./models/WorkerCall";
 import type { WorkerApprovalDesk } from "./WorkerApprovalDesk";
 import { workerRuleOf } from "./workerRuleOf";
 
 // What one run of a task in an orchestrated flow may do with its workers, in live sessions and through tasks, and the approvals it
 // asks for. The user's answers are read once, when the run begins: an approval counts from the task's next run.
 export class FlowWorkers implements WorkerCallGuard {
-  /** One task call is checked and noted at a time, so calls made together can't all pass the last allowed one. */
+  /** One task call is checked and noted at a time, so each one sees the calls noted before it. */
   readonly inTurn = inTurns();
 
   constructor(
@@ -26,7 +25,6 @@ export class FlowWorkers implements WorkerCallGuard {
     private readonly approvals: WorkerApproval[],
     private readonly desk: WorkerApprovalDesk,
     private readonly readSlot: (assignee: string) => Promise<NodeTaskSlot | null>,
-    private readonly countStoredCalls: (nodeId: string) => Promise<number>,
     private readonly readOpenCalls: () => Promise<string[]>,
     /** The worker tasks of the run's task that were not settled when the run began. */
     private readonly openAtStart: readonly string[] = [],
@@ -65,22 +63,22 @@ export class FlowWorkers implements WorkerCallGuard {
     return questionId === null ? NOBODY_ASKED_REASON : waitingReason(questionId);
   }
 
-  /** Why a task must not be created now for the worker it is for, or null. `noted`: what the run noted before. */
-  async taskRefusalOf(task: CreatedTask, noted: readonly CreatedTask[]): Promise<string | null> {
-    const call = this.workerCallOf(task.assignee);
+  /** Why a task must not be created now for the worker it is for, or null. */
+  async taskRefusalOf(task: CreatedTask): Promise<string | null> {
+    const rule = this.workerRuleFor(task.assignee);
 
-    if (!call) {
+    if (!rule) {
       return null;
     }
 
-    const refusal = this.ownWaitRefusalOf(task) ?? await this.limitRefusalOf(call, task, noted);
+    const refusal = this.ownWaitRefusalOf(task) ?? await this.approvalRefusalOf(rule, task);
 
-    return refusal === null ? null : `no task for "${call.rule.workerId}": ${refusal}`;
+    return refusal === null ? null : `no task for "${rule.workerId}": ${refusal}`;
   }
 
   /** The tasks the run called a worker with, as its commit wrote them (`taskIds` in the order of `tasks`), each once. */
   workerTasksOf(tasks: readonly CreatedTask[], taskIds: readonly string[]): string[] {
-    const called = tasks.flatMap((task, index) => (taskIds[index] && this.workerCallOf(task.assignee) ? [taskIds[index]] : []));
+    const called = tasks.flatMap((task, index) => (taskIds[index] && this.workerRuleFor(task.assignee) ? [taskIds[index]] : []));
 
     return [...new Set(called)];
   }
@@ -95,8 +93,8 @@ export class FlowWorkers implements WorkerCallGuard {
     return this.desk.waits();
   }
 
-  // The node a task of the kind is for (callNodeFor), with the rule of the task-mode edges to it; null when no edge leads to such a node.
-  private workerCallOf(kind: string): WorkerCall | null {
+  // The rule of the worker a task of the kind is for (callNodeFor); null when no edge leads to such a node.
+  private workerRuleFor(kind: string): FlowWorkerRule | null {
     const { definition, markers } = this.caller;
     const node = definition ? callNodeFor(definition, markers.flowNodeId, kind) : null;
 
@@ -104,9 +102,7 @@ export class FlowWorkers implements WorkerCallGuard {
       return null;
     }
 
-    const permissions = permissionsOf(definition, markers.flowNodeId).filter((permission) => permission.mode === "task" && permission.node.id === node.id);
-
-    return { nodeId: node.id, rule: workerRuleOf(node.agent, permissions, flowApprovalOf(definition), this.approvals.find((approval) => approval.workerId === node.agent)) };
+    return workerRuleOf(node.agent, flowApprovalOf(definition), this.approvals.find((approval) => approval.workerId === node.agent));
   }
 
   // The caller waits for every task it calls a worker with, so one that waited for the caller in turn would never start.
@@ -116,19 +112,12 @@ export class FlowWorkers implements WorkerCallGuard {
     return task.dependsOn.includes(taskId) ? `depends_on names your own task ${taskId}, which waits for the task you create: leave it out` : null;
   }
 
-  // The bound holds across the caller's runs: the tasks earlier runs made are counted with the calls this one noted.
-  private async limitRefusalOf({ nodeId, rule }: WorkerCall, task: CreatedTask, noted: readonly CreatedTask[]): Promise<string | null> {
-    const made = await this.countStoredCalls(nodeId) + noted.filter((earlier) => earlier.assignee === task.assignee).length;
-
-    return made < rule.maxCalls ? null : this.usedUpReasonOf(rule, task);
-  }
-
-  private async usedUpReasonOf(rule: FlowWorkerRule, task: CreatedTask): Promise<string> {
+  private async approvalRefusalOf(rule: FlowWorkerRule, task: CreatedTask): Promise<string | null> {
     if (rule.needsApproval) {
       return this.askToCall(rule.workerId, taskMessageOf(task));
     }
 
-    return rule.refusal ?? `you have made the most task calls this flow allows it in one flow execution, earlier runs included (${rule.maxCalls})`;
+    return rule.refusal;
   }
 }
 

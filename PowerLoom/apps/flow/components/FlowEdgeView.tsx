@@ -1,14 +1,12 @@
 "use client";
 
-import { useCallback, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useCallback, type CSSProperties, type MouseEvent } from "react";
 import { BaseEdge, EdgeLabelRenderer, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import type { CallSettings } from "@/models/CallSettings";
 import type { EdgeKind, FlowEdge } from "@/models/FlowDefinition";
-import { callSettingsPlace, routeControlsPlace } from "@/lib/edgeControls";
+import { routeControlsPlace } from "@/lib/edgeControls";
 import { ROLE_TIPS } from "@/lib/edgeKind";
 import { edgeRoute } from "@/lib/loopArc";
 import { edgeRole } from "@/lib/orchestration";
-import { CallSettingsPanel } from "./CallSettingsPanel";
 import { CrossIcon } from "./CrossIcon";
 
 // The invisible band around the line that takes the click, so a thin line is easy to select.
@@ -28,8 +26,7 @@ const KIND_TIPS: Record<EdgeKind, string> = {
 // (the workspace's onEdgeClick, and Enter or Space on the focused line). A selected edge shows its × at the midpoint, above
 // the line so it never sits on it or on a card (on an edge too short to hold it between its cards, above both cards; on a
 // backwards edge, which lib/loopArc draws as an arc around both cards, outside the arc's outermost point; lib/edgeControls):
-// it removes the edge (Delete works too). In an orchestrated flow the edges are no order: every one is dashed, and a
-// selected one out of the entry shows the call's limits beside its ×, over both cards.
+// it removes the edge (Delete works too). In an orchestrated flow the edges are no order: every one is dashed.
 export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
   const role = useStore(useCallback((state: ReactFlowState) => edgeRole(source, state.nodeLookup), [source]));
   const kind = role === "order" ? (data?.kind ?? "required") : "optional";
@@ -37,9 +34,8 @@ export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, ta
   const from = { x: sourceX, y: sourceY };
   const to = { x: targetX, y: targetY };
   const route = edgeRoute({ source: from, target: to, sourcePosition, targetPosition });
-  const isCall = role === "call";
-  const spot = isCall ? callSettingsPlace(route, from, to) : routeControlsPlace(route, from, to);
-  const place: CSSProperties = { transform: `translate(-50%, ${isCall ? "-100%" : "0"}) translate(${spot.x}px, ${spot.y}px)`, zIndex: layer + EDGE_CONTROLS_RAISE };
+  const spot = routeControlsPlace(route, from, to);
+  const place: CSSProperties = { transform: `translate(-50%, 0) translate(${spot.x}px, ${spot.y}px)`, zIndex: layer + EDGE_CONTROLS_RAISE };
 
   return (
     <>
@@ -47,28 +43,20 @@ export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, ta
       <BaseEdge id={id} path={route.path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--xy-edge-stroke-selected)" } : undefined} />
       {selected && (
         <EdgeLabelRenderer>
-          <EdgeControls id={id} style={place}>
-            {isCall && <CallLimits id={id} settings={data ?? {}} />}
-          </EdgeControls>
+          <EdgeControls id={id} style={place} />
         </EdgeLabelRenderer>
       )}
     </>
   );
 }
 
-function EdgeControls({ id, style, children }: { id: string; style: CSSProperties; children: ReactNode }) {
+/** What a selected connection shows: the × that removes it, and no call settings. */
+export function EdgeControls({ id, style }: { id: string; style: CSSProperties }) {
   return (
     <div className="edge-label nodrag nopan" style={style}>
-      {children}
       <RemoveButton id={id} />
     </div>
   );
-}
-
-function CallLimits({ id, settings }: { id: string; settings: CallSettings }) {
-  const { updateEdgeData } = useReactFlow();
-
-  return <CallSettingsPanel settings={settings} onChange={(changes) => updateEdgeData(id, changes)} />;
 }
 
 function RemoveButton({ id }: { id: string }) {

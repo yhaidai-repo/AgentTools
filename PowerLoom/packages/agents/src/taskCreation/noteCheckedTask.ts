@@ -14,7 +14,7 @@ export function noteCheckedTask(task: CreatedTask, problems: string[], tasks: Cr
 }
 
 async function checkAndNote(task: CreatedTask, problems: string[], tasks: CreatedTask[], guard: DuplicateGuard, workers: WorkerCallGuard | undefined, joins: JoinGuard | undefined) {
-  const checked = await workerCallProblems(task, tasks, problems, workers);
+  const checked = await workerCallProblems(task, problems, workers);
 
   if (checked.length > 0) {
     return noteCreatedTask(task, checked, tasks, guard);

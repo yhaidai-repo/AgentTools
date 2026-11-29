@@ -1,12 +1,11 @@
 import { agentRun, flowExecution, localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, count, eq, inArray, like, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, like, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { workerNodeIdsOf } from "./flowPermissions";
 import { executionTaskConditions, readExecutionSnapshot } from "./flows";
 import type { ExecutionWorkerTask } from "./models/ExecutionWorkerTask";
 import type { FlowWorkerTask } from "./models/FlowWorkerTask";
 import type { OpenWorkerApproval } from "./models/OpenWorkerApproval";
-import type { WorkerCallsQuery } from "./models/WorkerCallsQuery";
 import { RESULT_KINDS } from "./tasks/items";
 
 // The workers of one execution as the database holds them (PowerLoom Flow, coordinator): the tasks of its worker nodes, the approval
@@ -14,7 +13,6 @@ import { RESULT_KINDS } from "./tasks/items";
 
 // A single-table select leaves a column reference unqualified, which the subquery would read as its own: the outer id is named.
 const OUTER_ITEM_ID = sql.raw('"local_item"."id"');
-const OUTER_CREATED_BY_RUN = sql.raw('"local_item"."created_by_run"');
 
 const flowNodeId = sql<string>`${localItem.data}->>'flowNodeId'`;
 
@@ -82,25 +80,6 @@ export async function isTaskInProgress(db: PowerLoomDb, taskId: string): Promise
   const [task] = await db.select({ status: localItem.status }).from(localItem).where(eq(localItem.id, taskId));
 
   return task?.status === "in-progress";
-}
-
-/**
- * How many tasks the calling task's runs have made for one worker node in the execution, whatever became of them (a deleted one was a
- * call too). What the current run's own commit chain wrote is left out: a resumed run makes those same calls again.
- */
-export async function countWorkerCalls(db: PowerLoomDb, query: WorkerCallsQuery): Promise<number> {
-  const [row] = await db
-    .select({ calls: count() })
-    .from(localItem)
-    .where(and(
-      eq(localItem.flowExecutionId, query.executionId),
-      eq(localItem.parentId, query.callerTaskId),
-      like(localItem.assignee, "agent:%"),
-      sql`${flowNodeId} = ${query.nodeId}`,
-      sql`not exists (select 1 from agent_run made where made.id = ${OUTER_CREATED_BY_RUN} and made.commit_root_run_id = ${query.commitRootRunId})`,
-    ));
-
-  return Number(row?.calls ?? 0);
 }
 
 /**

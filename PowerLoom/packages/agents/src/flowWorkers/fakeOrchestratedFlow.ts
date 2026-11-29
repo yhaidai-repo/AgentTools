@@ -18,15 +18,11 @@ export function orchestrated(edges: Row[], approval = "auto") {
 }
 
 /** A database that holds the execution's snapshot (none for null), the stored approval questions, as their query answers them, the
- *  task a node already has, as a node key's query finds it (`nodeTasks`: one node's per test), how many tasks earlier runs made
- *  for a worker, as their count reads it (`stored`, read at each query), and the entry's worker tasks not settled yet (`openCalls`). */
-export function orchestratedDb(definition: unknown, approvals: Row[] = [], nodeTasks: Row[] = [], stored: { calls: number } = { calls: 0 }, openCalls: string[] = []): PowerLoomDb {
+ *  task a node already has, as a node key's query finds it (`nodeTasks`: one node's per test), and the entry's worker tasks not
+ *  settled yet (`openCalls`). */
+export function orchestratedDb(definition: unknown, approvals: Row[] = [], nodeTasks: Row[] = [], openCalls: string[] = []): PowerLoomDb {
   const rows = definition ? [{ flowId: "FL-1", flowVersion: 1, definition }] : [];
   const rowsOf = (fields?: Row) => {
-    if (isCallCountRead(fields)) {
-      return [{ calls: stored.calls }];
-    }
-
     if (isOpenCallsRead(fields)) {
       return openCalls.map((id) => ({ id }));
     }
@@ -45,10 +41,6 @@ export function orchestratedDb(definition: unknown, approvals: Row[] = [], nodeT
     select: (fields?: Row) => ({ from: () => from(fields) }),
     selectDistinctOn: () => ({ from: () => ({ where: () => ({ orderBy: async () => approvals }) }) }),
   } as unknown as PowerLoomDb;
-}
-
-function isCallCountRead(fields: Row | undefined): boolean {
-  return fields !== undefined && "calls" in fields;
 }
 
 // The open calls read asks for the ids alone.

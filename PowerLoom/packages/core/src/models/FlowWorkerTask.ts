@@ -1,6 +1,6 @@
 import type { localItem } from "@powerloom/db";
 
-// One task of a worker node of an orchestrated execution (a task-mode call of its entry), with how its latest run ended.
+// One task of a worker node of an orchestrated execution (a task its entry called the worker with), with how its latest run ended.
 export interface FlowWorkerTask {
   taskId: string;
   /** The worker node the task is for. */

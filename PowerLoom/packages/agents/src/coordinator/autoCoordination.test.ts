@@ -152,7 +152,7 @@ describe("what a Coordinator's run waits for once it has committed", () => {
   it("waits for the worker tasks earlier runs called that are not settled yet, as well as for its own calls", async (test) => {
     fakeOutputsApi(test);
 
-    const db = orchestratedDb(definitionOf("auto"), [], [], { calls: 0 }, ["XT-12-002", "XT-12-003"]);
+    const db = orchestratedDb(definitionOf("auto"), [], [], ["XT-12-002", "XT-12-003"]);
     const flow = (await openFlowWorkers(coordinatorContext(db), flowTaskOf(), 7))!;
     const writable = { ...db, update: () => ({ set: () => ({ where: async () => undefined }) }) } as unknown as PowerLoomDb;
     const context = { ...coordinatorContext(writable), skills: { skills: [] } };
@@ -166,7 +166,7 @@ describe("what a Coordinator's run waits for once it has committed", () => {
   });
 
   it("names the worker tasks that closed while it ran, so its task runs again to read them instead of ending blocked", async () => {
-    const flow = new FlowWorkers("coordinator", { taskId: "XT-12-001", markers: MARKERS, key: ENTRY_KEY, definition: definitionOf("auto") }, [], new WorkerApprovalDesk([], async () => null), async () => null, async () => 0, async () => ["XT-12-003"], ["XT-12-002", "XT-12-003"]);
+    const flow = new FlowWorkers("coordinator", { taskId: "XT-12-001", markers: MARKERS, key: ENTRY_KEY, definition: definitionOf("auto") }, [], new WorkerApprovalDesk([], async () => null), async () => null, async () => ["XT-12-003"], ["XT-12-002", "XT-12-003"]);
     const released = decideSettlement({ outcome: "success", result: { status: "partial", body: "# Waiting", data: null, evidence: [], waitingFor: [] }, handoffs: [], openWaitingFor: [], writers: [], closedWaitingFor: flow.closedSinceStart(await flow.openCalls()) });
 
     assert.deepEqual(flow.closedSinceStart(await flow.openCalls()), ["XT-12-002"]);

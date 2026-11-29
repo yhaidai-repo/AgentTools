@@ -45,16 +45,6 @@ export function routeControlsPlace(route: EdgeRoute, source: Point, target: Poin
   return edgeControlsPlace(source, target);
 }
 
-/**
- * The bottom centre of an orchestrated call's limits: over the line's middle and above both cards (and above an arc over them),
- * since the panel is wider than the gap between two cards.
- */
-export function callSettingsPlace(route: EdgeRoute, source: Point, target: Point): Point {
-  const highest = Math.min(source.y - NODE_HEIGHT / 2, target.y - NODE_HEIGHT / 2, route.midpoint.y);
-
-  return { x: route.midpoint.x, y: highest - EDGE_CONTROLS_GAP };
-}
-
 function hasRoomBetweenCards(source: Point, target: Point): boolean {
   return target.x - source.x >= EDGE_CONTROLS_SIZE.width + EDGE_CONTROLS_MARGIN;
 }

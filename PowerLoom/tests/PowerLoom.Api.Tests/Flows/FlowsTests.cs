@@ -266,8 +266,8 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(explicitFixed.Id);
     }
 
-    // Saving a fixed flow again as orchestrated, its entry after the workers on the canvas, is the next version: the row keeps the edge
-    // settings given and writes no default for those left out, keeps none of the fixed loops, and an execution started before keeps its
+    // Saving a fixed flow again as orchestrated, its entry after the workers on the canvas, is the next version: the row keeps the call
+    // settings an edge was sent with and writes none into the others, keeps none of the fixed loops, and an execution started before keeps its
     // snapshot as it was.
     [Fact]
     public async Task Saving_a_fixed_flow_as_orchestrated_keeps_the_settings_given_drops_its_loops_and_leaves_a_running_snapshot_alone()
@@ -276,14 +276,14 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var running = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId, "Plan before the switch")), $"/api/flows/{looped!.Id}/run").Receive<FlowExecutionView>();
         var orchestrated = Orchestrated(
             [Agent("build", Builder, "implementation"), Agent("review", Builder, "review"), Entry(Agent("plan", Planner, "planning"))],
-            [Edge("e2", "plan", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task }, Edge("e4", "plan", "review"), Edge("e5", "build", "review", "optional")]);
+            [Edge("e2", "plan", "build", "optional") with { MaxCalls = 3, Mode = "task" }, Edge("e4", "plan", "review"), Edge("e5", "build", "review", "optional")]);
         var switched = await host.Host.PutJson(Input(looped.Id, "Looped then orchestrated", orchestrated), "/api/flows").Receive<SavedFlow>();
         using var row = JsonDocument.Parse((await LoadFlowAsync(looped.Id)).Definition);
         var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{running!.Id}/cancel").Receive<FlowExecutionView>();
         var permission = switched!.Definition.Edges[0];
 
         Assert.Equal((2, FlowKinds.Orchestrated), (switched.Version, switched.Definition.Kind));
-        Assert.Equal(((int?)3, FlowWorkerModes.Task), (permission.MaxCalls, permission.Mode));
+        Assert.Equal(((int?)3, "task"), (permission.MaxCalls, permission.Mode));
         Assert.False(row.RootElement.TryGetProperty("loops", out _));
         Assert.Equal(["entry", "maxCalls", "mode"], NewFieldsOf(row.RootElement));
         Assert.Equal((1, (string?)null, "e3"), (cancelled!.FlowVersion, cancelled.Definition.Kind, Assert.Single(cancelled.Definition.Loops!).ClosingEdge));
@@ -292,8 +292,8 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(looped.Id);
     }
 
-    // Saving the same orchestrated definition twice and reading it back twice (the answers and the row) keeps every edge with its own
-    // settings, merges none (two edges have the same limits) and writes no default for those left out; each save is the next version.
+    // A definition saved by an earlier version, saved twice and read back twice (the answers and the row), keeps every edge with its call
+    // settings, merges none (two edges have the same ones) and writes none into the others; each save is the next version.
     [Fact]
     public async Task An_orchestrated_flow_saved_and_read_twice_keeps_every_edge_and_its_settings_and_each_save_is_the_next_version()
     {
@@ -312,7 +312,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(first.Id);
     }
 
-    // A save PowerLoom refuses (an invalid definition or edge setting, an entry agent that isn't configured, a name another flow has)
+    // A save PowerLoom refuses (an invalid definition, an entry agent that isn't configured, a name another flow has)
     // changes nothing: the row keeps its definition, its version and its saved time, and the next good save is version 2.
     [Fact]
     public async Task A_refused_save_of_an_orchestrated_flow_leaves_its_definition_and_version_as_they_were()
@@ -321,13 +321,9 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var other = await host.Host.PutJson(Input(null, "Another flow"), "/api/flows").Receive<SavedFlow>();
         var before = await LoadFlowAsync(saved!.Id);
         var twoEntries = Permissions() with { Nodes = Permissions().Nodes.Select(Entry).ToList() };
-        var noCalls = Permissions() with { Edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 0, FlowWorkerModes.Live)] };
-        var unknownMode = Permissions() with { Edges = [Edge("e1", "coordinate", "build", "optional") with { Mode = "batch" }] };
         var unconfigured = Permissions() with { Nodes = [.. Permissions().Nodes.SkipLast(1), Entry(Agent("coordinate", "nobody", "planning"))] };
 
         Assert.Contains("exactly one entry node, but 4 are marked", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", twoEntries), 400));
-        Assert.Contains("Edge \"e1\": maxCalls is at least 1.", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", noCalls), 400));
-        Assert.Contains("Edge \"e1\": mode \"batch\" isn't \"live\" or \"task\".", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", unknownMode), 400));
         Assert.Contains("agent \"nobody\" is not configured", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", unconfigured), 400));
         Assert.Contains("already has a flow named \"Another flow\"", await RefusedAsync(Input(saved.Id, "Another flow", Permissions()), 409));
 
@@ -367,12 +363,12 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
 
     private static FlowDefinitionInput AsFixed(FlowDefinitionInput definition) => definition with { Kind = FlowKinds.Fixed };
 
-    // The entry (the Coordinator) last on the canvas; a live and a task edge with their own call limits, a second task edge with the same
-    // limits as the first, and one edge that leaves every limit to its default (5 calls, a live session).
+    // A definition saved by an earlier version: the entry (the Coordinator) last on the canvas, two edges with their own call settings, a
+    // third with the same ones as the second, and one without any.
     private static FlowDefinitionInput Permissions()
     {
         List<FlowNodeInput> nodes = [Agent("build", Builder, "implementation"), Agent("review", Builder, "review"), Agent("check", Builder, "review"), Entry(Agent("coordinate", Planner, "planning"))];
-        List<FlowEdgeInput> edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 1, FlowWorkerModes.Live), Limited(Edge("e2", "coordinate", "review", "optional"), 7, FlowWorkerModes.Task), Limited(Edge("e3", "coordinate", "check", "optional"), 7, FlowWorkerModes.Task), Edge("e4", "coordinate", "build")];
+        List<FlowEdgeInput> edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 1, "live"), Limited(Edge("e2", "coordinate", "review", "optional"), 7, "task"), Limited(Edge("e3", "coordinate", "check", "optional"), 7, "task"), Edge("e4", "coordinate", "build")];
 
         return Orchestrated(nodes, edges);
     }

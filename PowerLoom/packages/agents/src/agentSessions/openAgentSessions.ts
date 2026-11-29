@@ -55,19 +55,20 @@ async function availableWorkers(context: TaskContext, flowRules: FlowWorkerRule[
     .map((worker) => ({ id: worker.id, label: worker.label, description: describedWithin(worker, flowRules) }));
 }
 
-// In a flow the description says the worker's own limit, so the caller plans within it.
+// In a flow the description says what holds a worker back, so the caller plans around it.
 function describedWithin(worker: AgentDefinition, flowRules: FlowWorkerRule[] | null): string {
   const rule = flowRules?.find((candidate) => candidate.workerId === worker.id);
+  const holdBack = rule ? holdBackTextOf(rule) : null;
 
-  return rule ? `${worker.description} ${limitText(rule)}` : worker.description;
+  return holdBack === null ? worker.description : `${worker.description} ${holdBack}`;
 }
 
-function limitText(rule: FlowWorkerRule): string {
+function holdBackTextOf(rule: FlowWorkerRule): string | null {
   if (rule.needsApproval) {
     return "The user approves it first: your first start_agent asks them and sends nothing.";
   }
 
-  return rule.maxCalls === 0 ? `Not startable here: ${rule.refusal}.` : `At most ${rule.maxCalls} messages in this run.`;
+  return rule.refusal === null ? null : `Not startable here: ${rule.refusal}.`;
 }
 
 function callerOf(context: TaskContext, session: AgentRunSession): SessionCaller {

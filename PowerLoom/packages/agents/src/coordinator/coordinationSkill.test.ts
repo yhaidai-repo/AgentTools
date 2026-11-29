@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { listSkills, loadSkills } from "@agenttools/runtime";
@@ -46,6 +47,24 @@ describe("the shipped coordination skill", () => {
     assert.deepEqual(createCoordinatorTools(agent, () => {
       throw new Error("a selected skill must not enable budget sources");
     }), []);
+  });
+
+  it("says how to call a worker: a live session or a task, and how often, in a section of at most 15 lines", async () => {
+    const [skill] = await loadSkills(FOLDERS, [NAME]);
+    const section = skill.body.split(/^## /m).find((part) => part.startsWith("How to call a worker"))!;
+
+    assert.ok(section.trim().split(/\r?\n/).length <= 15);
+    assert.match(section, /\*\*Live session\*\*.*short, interactive work.*back and forth.*review or follow-ups.*steer turn by turn.*A live worker only answers: it changes nothing and creates no tasks/);
+    assert.match(section, /\*\*Task\*\*.*anything that changes code or data.*long, independent or parallel work.*branch or worktree.*survive your run ending/);
+    assert.match(section, /\*\*How many calls:\*\* as many as the done criteria need.*fewer, larger, well-briefed calls.*stop when the result is verified.*Never call again only to retry the same brief unchanged: change the brief, or call a different worker/);
+    assert.doesNotMatch(section, /do it yourself|person may need to approve/);
+    assert.match(section, /free parallel slots and budgets \(execution_budget\)/);
+  });
+
+  it("is what the shipped Coordinator's prompt points to", async () => {
+    const prompt = await readFile(new URL("../../prompts/coordinator.md", import.meta.url), "utf8");
+
+    assert.match(prompt, /`powerloom-coordination` skill.*"How to call a worker" section/);
   });
 
   it("covers delegation, result validation, Auto defaults and shared resource limits", async () => {

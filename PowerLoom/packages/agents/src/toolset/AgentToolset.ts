@@ -185,7 +185,7 @@ export class AgentToolset {
     const webDocuments = await webDocumentRun(context, task, session.runId);
     const guard = input.guard ?? (task.pbiId === null ? DuplicateGuard.none() : await DuplicateGuard.load(context.deps.db, task.pbiId));
     const limits = await taskLimits(context, task.pbiId, depth);
-    const flowWorkers = input.isAgentSession ? null : await openFlowWorkers(context, task, session.runId, session.commitRootRunId);
+    const flowWorkers = input.isAgentSession ? null : await openFlowWorkers(context, task, session.runId);
     const sessions = await openAgentSessions(context, session, task, input, flowWorkers);
     const autoCoordination = flowWorkers?.isAutoEntry ? await AutoCoordination.open(context.deps.db, { powerloomUrl: context.deps.powerloomUrl, runId: session.runId }, flowWorkers.executionId) : null;
 

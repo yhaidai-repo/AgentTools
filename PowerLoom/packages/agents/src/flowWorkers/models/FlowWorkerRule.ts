@@ -1,9 +1,8 @@
-// What an orchestrated flow lets a run do with one worker agent in one mode (live sessions or tasks): `maxCalls` calls now, counted per
-// run for live sessions and per flow execution for tasks, and what a call past them gets.
+// Whether an orchestrated flow lets a run call one worker agent of its edges now, in a live session or through a task. No count caps the
+// calls: only a missing approval holds one back.
 export interface FlowWorkerRule {
   workerId: string;
-  maxCalls: number;
-  /** With 0 calls, why none is allowed, when it is for more than the number. */
+  /** Why no call is allowed, when the user was asked and did not approve; null otherwise. */
   refusal: string | null;
   /** A call asks the user to approve the worker (an Ask flow): nobody asked yet, so none is allowed. */
   needsApproval?: boolean;

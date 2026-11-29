@@ -33,7 +33,7 @@ public static class FlowRunConfig
         return new RunConfig(approval, kinds, required, new RunConfigLoop(round, loop.Max, decider));
     }
 
-    // An orchestrated flow's edges are what its entry may call (FlowGraph.PermissionsFrom): the entry may create the tasks of its task-mode
+    // An orchestrated flow's edges are what its entry may call (FlowGraph.PermissionsFrom): the entry may create the tasks of its
     // workers (its optional kinds) and must hand off to none. A worker creates nothing, since only the entry delegates and no worker starts
     // another, and nothing hands back or goes round a loop. A flow of an unknown kind grants nothing.
     private static RunConfig Permitted(FlowGraph graph, FlowNodeInput node)

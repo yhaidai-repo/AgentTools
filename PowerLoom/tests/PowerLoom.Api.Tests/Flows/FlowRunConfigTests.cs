@@ -18,12 +18,12 @@ public sealed class FlowRunConfigTests
         [Node("plan"), Node("build") with { Approval = "auto" }, Node("review"), Node("scout")],
         [Edge("e1", "plan", "build", "required"), Edge("e2", "build", "review", "required"), Edge("e3", "plan", "scout", "optional"), Edge("e4", "review", "build", "optional")]);
 
-    // The entry (coordinate) is last on the canvas. It may call build, scout and build-2 (build's kind) through tasks, one of those edges
-    // saying required (no order in an orchestrated flow), and advise in a live session. build → review → build is a circle of workers'
-    // edges with a loop setting, which an orchestrated flow never reads.
+    // The entry (coordinate) is last on the canvas. It may call build, scout, build-2 (build's kind) and advise, one of those edges
+    // saying required (no order in an orchestrated flow); o1 to o3 carry the call settings of earlier versions, o4 a live mode.
+    // build → review → build is a circle of workers' edges with a loop setting, which an orchestrated flow never reads.
     private static readonly FlowDefinitionInput Orchestrated = new(
         [Node("build"), Node("build-2") with { Kind = "build" }, Node("review"), Node("scout"), Node("advise"), Node("coordinate") with { Entry = true }],
-        [Edge("o1", "coordinate", "build", "required") with { Mode = "task" }, Edge("o2", "coordinate", "scout", "optional") with { Mode = "task", MaxCalls = 2 }, Edge("o3", "coordinate", "build-2", "optional") with { Mode = "task" }, Edge("o4", "coordinate", "advise", "required"), Edge("o5", "build", "review", "required"), Edge("o6", "review", "build", "optional")],
+        [Edge("o1", "coordinate", "build", "required") with { Mode = "task" }, Edge("o2", "coordinate", "scout", "optional") with { Mode = "task", MaxCalls = 2 }, Edge("o3", "coordinate", "build-2", "optional") with { Mode = "task" }, Edge("o4", "coordinate", "advise", "required") with { Mode = "live" }, Edge("o5", "build", "review", "required"), Edge("o6", "review", "build", "optional")],
         "auto",
         [new FlowLoopInput("o6")],
         FlowKinds.Orchestrated);
@@ -69,19 +69,17 @@ public sealed class FlowRunConfigTests
     }
 
     [Fact]
-    public void An_orchestrated_entry_may_create_the_kinds_of_its_task_mode_workers_once_each_and_must_hand_off_none_whatever_word_its_edges_carry()
+    public void An_orchestrated_entry_may_create_the_kinds_of_all_its_workers_once_each_and_must_hand_off_none_whatever_its_edges_carry()
     {
         Assert.Null(FlowDefinitionRules.Check(Orchestrated));
-        Assert.Equal("""{"approval":"auto","createTasks":["build","scout"],"mustHandOff":[]}""", JsonOf(Orchestrated, "coordinate"));
+        Assert.Equal("""{"approval":"auto","createTasks":["build","scout","advise"],"mustHandOff":[]}""", JsonOf(Orchestrated, "coordinate"));
     }
 
     [Fact]
-    public void An_orchestrated_entry_with_live_workers_only_or_none_may_create_nothing()
+    public void An_orchestrated_entry_with_no_worker_may_create_nothing()
     {
-        var live = Orchestrated with { Edges = [.. Orchestrated.Edges.Where(edge => edge.Id == "o4")] };
         var alone = Orchestrated with { Edges = [] };
 
-        Assert.Equal(Nothing, JsonOf(live, "coordinate"));
         Assert.Equal(Nothing, JsonOf(alone, "coordinate"));
     }
 
@@ -102,11 +100,11 @@ public sealed class FlowRunConfigTests
     }
 
     [Fact]
-    public void An_orchestrated_entrys_config_is_the_same_whatever_order_the_edges_are_in_with_no_call_it_must_make()
+    public void An_orchestrated_entry_may_create_the_same_kinds_whatever_order_the_edges_are_in_with_no_call_it_must_make()
     {
         var reordered = Orchestrated with { Edges = [.. Enumerable.Reverse(Orchestrated.Edges)] };
 
-        Assert.Equal(JsonOf(Orchestrated, "coordinate"), JsonOf(reordered, "coordinate"));
+        Assert.Equal(ConfigOf(Orchestrated, "coordinate").CreateTasks!.Order(), ConfigOf(reordered, "coordinate").CreateTasks!.Order());
         Assert.Empty(ConfigOf(reordered, "coordinate").MustHandOff!);
     }
 
