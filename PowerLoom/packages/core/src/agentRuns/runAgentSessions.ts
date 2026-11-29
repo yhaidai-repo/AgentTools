@@ -1,6 +1,7 @@
 import type { UsageStore } from "@agenttools/usage";
 import { agentRun, runResult, type PowerLoomDb } from "@powerloom/db";
 import { asc, eq, inArray } from "drizzle-orm";
+import { modelLabelOf } from "../modelLabel";
 import type { RunAgentSessionView } from "../models/RunAgentSessionView";
 import { sessionMessageOf, summaryOf } from "./sessionMessage";
 
@@ -32,6 +33,7 @@ export async function loadRunAgentSessions(db: PowerLoomDb, usage: UsageStore, c
     parentRunId: row.parentRunId!,
     worker: row.stage,
     model: row.model,
+    modelLabel: row.model ? modelLabelOf(row.model) : null,
     startedAt: row.startedAt,
     endedAt: row.endedAt,
     isFollowUp: row.continuesRunId !== null,

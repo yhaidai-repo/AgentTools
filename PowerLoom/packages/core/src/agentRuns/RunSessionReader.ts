@@ -10,6 +10,7 @@ type Payload = Record<string, any>;
 
 const MAIN_STATUS_OF_REASON: Record<string, RunSessionStatus> = { success: "completed", aborted: "stopped" };
 const SUBAGENT_TOOL = "Agent";
+const SUBAGENT_TOOL_NAMES = [SUBAGENT_TOOL, "Task"];
 
 // Reads a run's trace event by event into its sessions. The runtime opens a sub-session from its first frame when that
 // frame came before the session's start message (`inferred`), and the complete start replaces it; an event of a session
@@ -105,7 +106,7 @@ export class RunSessionReader {
   }
 
   private noteAsk(call: Payload): void {
-    const ask = call.name === SUBAGENT_TOOL ? sessionAskOf(call) : null;
+    const ask = SUBAGENT_TOOL_NAMES.includes(call.name) ? sessionAskOf(call) : null;
 
     if (ask) {
       this.asks.set(String(call.callId), ask);
@@ -188,6 +189,7 @@ function newSession(id: string, parentId: string | null, kind: RunSessionKind): 
     ask: null,
     model: null,
     modelLabel: null,
+    estimatedCostUsd: null,
     background: null,
     depth: 0,
     startedAt: null,

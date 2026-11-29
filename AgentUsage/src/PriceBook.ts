@@ -1,9 +1,8 @@
-import { readFileSync } from "node:fs";
+import bundledPrices from "./prices.json" with { type: "json" };
 import type { ModelPrice } from "./models/ModelPrice";
 import type { TokenTotals } from "./models/TokenTotals";
 
 const PER_MILLION = 1_000_000;
-const BUNDLED_PRICES = new URL("./prices.json", import.meta.url);
 
 // Prices are data: the bundled file plus host overrides; a newer `from` date wins for runs after it.
 export class PriceBook {
@@ -38,7 +37,7 @@ export function baseModel(model: string): string {
 }
 
 function readBundledPrices(): ModelPrice[] {
-  return (JSON.parse(readFileSync(BUNDLED_PRICES, "utf8")) as { prices: ModelPrice[] }).prices;
+  return (bundledPrices as { prices: ModelPrice[] }).prices;
 }
 
 function costOf(tokens: TokenTotals, price: ModelPrice): number {

@@ -1,22 +1,13 @@
 import Link from "next/link";
-import type { StoredTraceEvent } from "@agenttools/usage";
 import type { RunAgentSessionView } from "@powerloom/core";
-import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import type { ReactNode } from "react";
 import { LocalTime } from "../components/LocalTime";
 import { MarkdownBlock } from "../components/MarkdownBlock";
 import { Panel } from "../components/Panel";
 import { formatDuration } from "../lib/format";
 import { outcomeDot } from "../lib/runOutcomes";
-import type { RunHrefs } from "../models/RunHrefs";
+import type { RunAgentSessionsProps } from "../models/RunAgentSessionsProps";
 import { AgentTurnTrace } from "./AgentTurnTrace";
-
-interface RunAgentSessionsProps {
-  agentSessions: RunAgentSessionView[];
-  hrefs: RunHrefs;
-  /** The app's server action that loads a run's events; without it a session shows no trace. */
-  loadRunEvents?: (runId: number) => Promise<StoredTraceEvent[]>;
-}
 
 // The live sessions the agent started with other agents (start_agent, send_to_agent), one conversation per worker session, oldest first, each message
 // in order: what it told them and the whole answer, a few lines each until opened, with the model, start, duration, status, cost and a link to the worker's own run,
@@ -33,7 +24,7 @@ export function RunAgentSessions({ agentSessions, hrefs, loadRunEvents }: RunAge
   );
 }
 
-function AgentConversation({ turns, hrefs, loadRunEvents }: { turns: RunAgentSessionView[]; hrefs: RunHrefs; loadRunEvents: RunAgentSessionsProps["loadRunEvents"] }) {
+function AgentConversation({ turns, hrefs, loadRunEvents }: { turns: RunAgentSessionView[] } & Omit<RunAgentSessionsProps, "agentSessions">) {
   return (
     <section className="agent-conversation">
       <h4 className="agent-conversation-head">{turns[0].worker} <small>{turns.length === 1 ? "1 message" : `${turns.length} messages`}</small></h4>
@@ -44,7 +35,7 @@ function AgentConversation({ turns, hrefs, loadRunEvents }: { turns: RunAgentSes
   );
 }
 
-function AgentTurn({ turn, hrefs, loadRunEvents }: { turn: RunAgentSessionView; hrefs: RunHrefs; loadRunEvents: RunAgentSessionsProps["loadRunEvents"] }) {
+function AgentTurn({ turn, hrefs, loadRunEvents }: { turn: RunAgentSessionView } & Omit<RunAgentSessionsProps, "agentSessions">) {
   return (
     <li className="agent-turn">
       <div className="agent-turn-meta">
@@ -68,7 +59,7 @@ function AgentTurn({ turn, hrefs, loadRunEvents }: { turn: RunAgentSessionView; 
 function AgentTurnFacts({ turn }: { turn: RunAgentSessionView }) {
   return (
     <>
-      {turn.model && <span className="file-meta mono">{modelLabelOf(turn.model)}</span>}
+      {turn.modelLabel && <span className="file-meta mono">{turn.modelLabel}</span>}
       <span className="file-meta"><LocalTime date={turn.startedAt} shows="time" /></span>
       {turn.endedAt && <span className="file-meta">{formatDuration(new Date(turn.endedAt).getTime() - new Date(turn.startedAt).getTime())}</span>}
     </>

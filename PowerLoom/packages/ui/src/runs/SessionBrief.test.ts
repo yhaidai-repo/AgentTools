@@ -16,6 +16,7 @@ function subAgent(overrides: Partial<RunSession> = {}): RunSession {
     ask: "Execute plan 02 of phase 01 and commit each task.",
     model: "claude-sonnet-5-5",
     modelLabel: "Claude Sonnet 5.5",
+    estimatedCostUsd: 0.0412,
     background: false,
     depth: 1,
     startedAt: new Date("2026-11-25T07:23:17Z"),
@@ -39,14 +40,14 @@ describe("SessionBrief", () => {
     assert.match(html, /<dt>Asked<\/dt><dd><span class="session-ask">Execute plan 02 of phase 01 and commit each task\.<\/span>/);
     assert.match(html, /<dt>Model<\/dt><dd><span class="mono">Claude Sonnet 5\.5<\/span>/);
     assert.match(html, /<dt>Started<\/dt><dd><time/);
-    assert.match(html, /<dt>Cost<\/dt><dd>included in this run<\/dd>/);
+    assert.match(html, /<dt>Cost<\/dt><dd>≈ \$0\.04, estimated from tokens, tends high; included in this run&#x27;s cost<\/dd>/);
   });
 
   it("names only what the trace told: no ask or model for an older trace", () => {
-    const html = briefOf(subAgent({ ask: null, model: null, modelLabel: null }));
+    const html = briefOf(subAgent({ ask: null, model: null, modelLabel: null, estimatedCostUsd: null }));
 
     assert.doesNotMatch(html, /Asked|Model/);
-    assert.match(html, /<dt>Cost<\/dt>/);
+    assert.match(html, /<dt>Cost<\/dt><dd>unknown, its model isn&#x27;t recorded/);
   });
 
   it("falls back to the recorded model id when the page did not label it", () => {

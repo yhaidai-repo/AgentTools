@@ -17,8 +17,10 @@ export interface RunSession {
   ask: string | null;
   /** The model its replies named; null before its first reply and in traces from before it was recorded. */
   model: string | null;
-  /** The model as people read it, from the catalog: filled by the server (labelSessionModels), since the browser cannot read the catalog; null until then. */
+  /** The model as people read it, from the catalog: filled by the server (labelSessionModels), since importing the catalog (@agenttools/config) into the browser bundle pulls in Node modules; null until then. */
   modelLabel: string | null;
+  /** What a sub-agent spent, estimated from its progress (SubSessionSpend) and its model: the SDK books its tokens only into the run's total. Filled by the server (estimateSessionCosts); null without a model or for a background task. */
+  estimatedCostUsd: number | null;
   background: boolean | null;
   /** 0 for the main session, 1 for its sub-sessions, and so on. */
   depth: number;

@@ -7,6 +7,8 @@ export interface RunAgentSessionView {
   worker: string;
   /** The model the worker's run used; null while unknown. */
   model: string | null;
+  /** The model as the catalog labels it (the id when the catalog doesn't list it); null while unknown. */
+  modelLabel: string | null;
   startedAt: Date;
   /** When the worker's run ended; null while it works. */
   endedAt: Date | null;

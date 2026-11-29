@@ -3,7 +3,7 @@ import { MAIN_SESSION_ID, sessionDurationMs, sessionOfOutput } from "@powerloom/
 import type { RunSession } from "@powerloom/core/src/models/RunSession";
 import type { RunSessionStatus } from "@powerloom/core/src/models/RunSessionStatus";
 import type { RunSessionTrace } from "@powerloom/core/src/models/RunSessionTrace";
-import { formatDuration, formatTokens } from "./format";
+import { formatDuration, formatTokens, formatUsd } from "./format";
 
 // The dots of run outcomes (runOutcomes): pulsing while it runs, rose when it failed, amber when it ended early or its
 // end never reached the trace.
@@ -33,6 +33,15 @@ export function sessionFacts(session: RunSession): string {
   ];
 
   return facts.filter((fact) => fact !== null).join(" · ");
+}
+
+// A sub-agent's spend as far as it is known: the budget guard's estimate from its tokens and model, which errs high (on run 7385 the estimates summed past the run's whole cost); the run's own cost already includes it.
+export function sessionCostText(session: RunSession): string {
+  if (session.estimatedCostUsd === null) {
+    return "unknown, its model isn't recorded; included in this run's cost";
+  }
+
+  return `≈ ${formatUsd(session.estimatedCostUsd)}, estimated from tokens, tends high; included in this run's cost`;
 }
 
 // The sub-session that made each output, by its label; outputs of the main session are left out.

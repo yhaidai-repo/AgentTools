@@ -75,7 +75,7 @@ it("lists the run's agent sessions oldest first: who, the caller's own words, th
     const listed = await loadRunAgentSessions(db, usage, 10);
 
     assert.deepEqual(listed.map((item) => item.runId), [11, 12, 13]);
-    assert.deepEqual(listed[0], { runId: 11, parentRunId: 10, worker: "reviewer", model: "claude-opus-5-5", startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: new Date("2026-11-29T18:17:58Z"), isFollowUp: false, continuesRunId: null, threadRootRunId: 11, message: "Is the cut-off 30 days?", answer: "Yes, 30 days.", fullAnswer: CUT_OFF_ANSWER, status: "complete", outcome: "success", error: null, costUsd: 0.04 });
+    assert.deepEqual(listed[0], { runId: 11, parentRunId: 10, worker: "reviewer", model: "claude-opus-5-5", modelLabel: "Claude Opus 5.5", startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: new Date("2026-11-29T18:17:58Z"), isFollowUp: false, continuesRunId: null, threadRootRunId: 11, message: "Is the cut-off 30 days?", answer: "Yes, 30 days.", fullAnswer: CUT_OFF_ANSWER, status: "complete", outcome: "success", error: null, costUsd: 0.04 });
     assert.equal(listed[1].isFollowUp, true);
     assert.equal(listed[1].message, "And for refunds?");
     assert.equal(listed[1].status, "partial");
@@ -207,7 +207,7 @@ describe("the agent session read without a database: one query, one cost read an
     assert.equal(usage.reads.length, 1);
     assert.deepEqual(usage.reads[0].runIds, ["11", "12", "21"]);
     assert.deepEqual(listed.map((item) => [item.runId, item.parentRunId, item.costUsd]), [[11, 10, 0.04], [12, 10, 0], [21, 20, null]]);
-    assert.deepEqual([listed[0].model, listed[0].startedAt, listed[0].endedAt], ["claude-opus-5-5", new Date("2026-11-29T18:17:40Z"), null]);
+    assert.deepEqual([listed[0].model, listed[0].modelLabel, listed[0].startedAt, listed[0].endedAt], ["claude-opus-5-5", "Claude Opus 5.5", new Date("2026-11-29T18:17:40Z"), null]);
   });
 
   it("asks nothing for no runs, and reads no costs for a run that asked nobody", async () => {

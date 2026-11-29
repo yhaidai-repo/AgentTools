@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { UsageStore } from "@agenttools/usage";
 import type { TaskCoordinationRecord } from "@powerloom/core";
+import type { RunEventsLoader } from "@powerloom/ui";
 import { wrapSessionMessage } from "@powerloom/core/src/agentRuns/sessionMessage";
 import type { PowerLoomDb } from "@powerloom/db";
 import React, { createElement } from "react";
@@ -70,11 +71,11 @@ function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
 }
 
 // The page's Results and Coordination for these runs, loaded as the page loads them, with the version `chosen` named in the page's address.
-async function executionPage(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string, workers: CoordinationWorker[] = [], records: TaskCoordinationRecord[] = []): Promise<string> {
+async function executionPage(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string, workers: CoordinationWorker[] = [], records: TaskCoordinationRecord[] = [], loadRunEvents?: RunEventsLoader): Promise<string> {
   const coordination = await loadExecutionCoordination(dbReturning(rows), usage, runs);
   const tasks = [...runsByTask(runs)].map(([taskId, taskRuns]) => ({ taskId, runs: taskRuns, sets: [] }));
 
-  return renderToStaticMarkup(createElement(ExecutionResultsContent, { executionId: "FX-3", tasks, workers, records, coordination, chosen, agentColors: AGENT_COLORS }));
+  return renderToStaticMarkup(createElement(ExecutionResultsContent, { executionId: "FX-3", tasks, workers, records, coordination, chosen, agentColors: AGENT_COLORS, loadRunEvents }));
 }
 
 function sectionsOf(html: string): string[] {
@@ -245,5 +246,12 @@ describe("the execution page's Results and Coordination, structure and edges", (
     assert.match(answer.body, /order 200: kept 30 days[\s\S]*LONG-ANSWER-TAIL/);
     assert.match(opened.body, /Message line 120: check the archive rule\.\nMessage ends here: LONG-MESSAGE-TAIL/);
     assert.doesNotMatch(coordination, /<details[^>]*\sopen/);
+  });
+  it("folds each worker message's own trace under it only when the page can load a run's events", async () => {
+    const withTrace = await executionPage(SESSION_ROWS, RUNS, undefined, [], [], async () => []);
+    const without = await executionPage(SESSION_ROWS);
+
+    assert.match(withTrace, /agent-turn-label">Trace/);
+    assert.doesNotMatch(without, /agent-turn-label">Trace/);
   });
 });
