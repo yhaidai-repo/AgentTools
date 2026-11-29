@@ -1,5 +1,6 @@
 import type { ActionApprovalMark, AnswerForm, HumanTaskStep, RunModel, WorkerApprovalMark, Evidence } from "@powerloom/core";
 import type { HandoffDraft } from "./HandoffDraft";
+import type { PartialResultMark } from "./PartialResultMark";
 import type { TaskEffort } from "./TaskEffort";
 
 // A task or question an agent created with task_create or hand_off; written only when its run succeeds.
@@ -33,6 +34,8 @@ export interface CreatedTask {
   workerApproval?: WorkerApprovalMark;
   /** Set only by the code that asks the user to approve a user action's call, never from an agent's input. */
   actionApproval?: ActionApprovalMark;
+  /** Set only by the code that asks the user about a partial result, never from an agent's input. */
+  partialResult?: PartialResultMark;
   /** The model its creator chose for the child (`data.runModel`); left out or null: the child takes the creating task's, if it has one. */
   runModel?: RunModel | null;
 }

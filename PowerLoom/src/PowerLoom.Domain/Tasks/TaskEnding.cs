@@ -40,23 +40,24 @@ public static class TaskEnding
     {
         var released = kind switch
         {
-            TaskEndKind.Done => await FinishAsync(db, task, runId, cancellation),
+            TaskEndKind.Done => await FinishAsync(db, task, Actor, runId, cancellation),
             TaskEndKind.Released => await ReleaseAsync(db, task, reason!, cancellation),
-            TaskEndKind.Blocked => await BlockAsync(db, task, reason!, runId, cancellation),
+            TaskEndKind.Blocked => await BlockAsync(db, task, reason!, Actor, runId, cancellation),
             _ => await CountFailureAsync(db, task, reason!, maxFailures, runId, cancellation),
         };
 
         return new TaskEnded(true, task.Status, released);
     }
 
-    private static async Task<List<string>> FinishAsync(PowerLoomDbContext db, LocalItem task, long? runId, CancellationToken cancellation)
+    // Everything a finished task brings, also when a person accepts its partial result (PartialResultAnswers).
+    public static async Task<List<string>> FinishAsync(PowerLoomDbContext db, LocalItem task, string actor, long? runId, CancellationToken cancellation)
     {
-        await ItemStatusChange.SetAsync(db, task, ItemStatus.Done, Actor, runId, cancellation);
+        await ItemStatusChange.SetAsync(db, task, ItemStatus.Done, actor, runId, cancellation);
 
         if (IsStandalone(task) && await PersonTasks.IsFromPersonAsync(db, task, cancellation))
             await TimeSpentQuestion.AskAsync(db, TimeSpentSubject.OfTask(task), cancellation);
 
-        return await TaskDependents.ReleaseAsync(db, task.Id, Actor, runId, cancellation);
+        return await TaskDependents.ReleaseAsync(db, task.Id, actor, runId, cancellation);
     }
 
     // A flow's task is asked about when its execution ends; a PBI's or a parent's task is part of that work (assumption).
@@ -73,10 +74,11 @@ public static class TaskEnding
         return [];
     }
 
-    private static async Task<List<string>> BlockAsync(PowerLoomDbContext db, LocalItem task, string reason, long? runId, CancellationToken cancellation)
+    // Also when a person closes the question about a partial result without a choice (PartialResultAnswers).
+    public static async Task<List<string>> BlockAsync(PowerLoomDbContext db, LocalItem task, string reason, string actor, long? runId, CancellationToken cancellation)
     {
         task.HeldBy = JsonSerializer.Serialize(new[] { reason });
-        await ItemStatusChange.SetAsync(db, task, ItemStatus.Blocked, Actor, runId, cancellation);
+        await ItemStatusChange.SetAsync(db, task, ItemStatus.Blocked, actor, runId, cancellation);
 
         return [];
     }
@@ -86,7 +88,7 @@ public static class TaskEnding
         task.Attempts++;
 
         if (task.Attempts >= maxFailures)
-            return await BlockAsync(db, task, $"Failed {task.Attempts} times; the last error: {error}", runId, cancellation);
+            return await BlockAsync(db, task, $"Failed {task.Attempts} times; the last error: {error}", Actor, runId, cancellation);
 
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, Actor, runId, cancellation);
 

@@ -82,6 +82,7 @@ public static class ItemClosing
 
         await RepoConfirmation.ApplyAsync(db, item, request, cancellation);
         await ItemStatusChange.SetAsync(db, item, status, actor, null, cancellation);
+        await PartialResultAnswers.ApplyAsync(db, item, actor, cancellation);
 
         return status;
     }

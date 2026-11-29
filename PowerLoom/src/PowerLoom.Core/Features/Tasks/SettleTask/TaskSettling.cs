@@ -45,6 +45,12 @@ public static class TaskSettling
             case SettleKind.Wait:
                 await WaitAsync(db, task, request, cancellation);
                 break;
+            case SettleKind.Rerun:
+                await RerunAsync(db, task, request, cancellation);
+                break;
+            case SettleKind.Partial:
+                await KeepPartialResultsAsync(db, task, request, cancellation);
+                break;
             default:
                 await ReleaseAsync(db, task, request, cancellation);
                 break;
@@ -76,7 +82,32 @@ public static class TaskSettling
     {
         var released = $"Nothing to wait for: {string.Join(", ", request.Ids)} closed already; the task runs again";
 
-        await RunOutputLines.AppendAsync(db, request.RunId ?? 0, [released], cancellation);
+        await ReopenAsync(db, task, request, released, cancellation);
+    }
+
+    // The one automatic re-run of a partial result: no attempt is counted, and the dispatcher starts it as any open task.
+    private static async Task RerunAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
+    {
+        task.Data = WithPartialResults(task, request);
+
+        await ReopenAsync(db, task, request, "The run ended partial with nothing to wait for: the task runs once more to finish it", cancellation);
+    }
+
+    private static Task KeepPartialResultsAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
+    {
+        task.Data = WithPartialResults(task, request);
+
+        return db.SaveChangesAsync(cancellation);
+    }
+
+    private static string WithPartialResults(LocalItem task, SettleTaskRequest request)
+    {
+        return ItemDataEdits.With(task.Data, ItemData.PartialResultsKey, new { runId = request.RunId, count = request.PartialResults });
+    }
+
+    private static async Task ReopenAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, string line, CancellationToken cancellation)
+    {
+        await RunOutputLines.AppendAsync(db, request.RunId ?? 0, [line], cancellation);
 
         task.HeldBy = "[]";
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, TaskEnding.Actor, null, cancellation);

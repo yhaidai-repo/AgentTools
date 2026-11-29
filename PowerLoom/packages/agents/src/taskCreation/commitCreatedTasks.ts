@@ -13,6 +13,7 @@ import { explicitRunModelData, runModelData } from "./runModelData";
 import { flowData, flowExecutionIdOf, inheritedRound } from "./taskFlowData";
 import { flowSpecOf, placementKindOf, type FlowPlacementPlan } from "./flowPlacement";
 import type { CreatedTask } from "./models/CreatedTask";
+import type { PartialResultMark } from "./models/PartialResultMark";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskTarget } from "./models/TaskTarget";
 import { bodyWithDoneWhen } from "./taskBody";
@@ -195,7 +196,7 @@ export async function insertHumanTask(powerloomUrl: string, step: RunStep, conte
 // Every question with options is answered with controls (KI-027): one without a form of its own gets its options as one.
 function questionItem(context: TaskCommitContext, created: CreatedTask, alias: string): ItemSpecInput {
   const task = { ...created, form: questionFormOf(created.form, created.options) };
-  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...userDecidesData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...actionApprovalData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
+  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...userDecidesData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...actionApprovalData(task), ...partialResultData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
   return {
     alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data, output: true, createdByRun: true,
@@ -219,6 +220,10 @@ function workerApprovalData(task: CreatedTask): { workerApproval?: WorkerApprova
 
 function actionApprovalData(task: CreatedTask): { actionApproval?: ActionApprovalMark } {
   return task.actionApproval ? { actionApproval: task.actionApproval } : {};
+}
+
+function partialResultData(task: CreatedTask): { partialResult?: PartialResultMark } {
+  return task.partialResult ? { partialResult: task.partialResult } : {};
 }
 
 function humanTaskBodyOf(task: CreatedTask, human: HumanTaskData): string {

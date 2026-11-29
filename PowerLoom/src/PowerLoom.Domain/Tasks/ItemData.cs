@@ -23,6 +23,13 @@ public static class ItemData
     // source decides).
     public const string UserDecidesKey = "userDecides";
 
+    // On a task: how many of its runs in a row ended partial with nothing to wait for, and the last of them (TaskSettling writes
+    // it, a person's re-run drops it).
+    public const string PartialResultsKey = "partialResults";
+
+    // The question that asks a person what to do with a task's partial result carries this key (PartialResultAnswers).
+    public const string PartialResultKey = "partialResult";
+
     // The checklist and decisions a task keeps for its later runs (CoordinationData).
     public const string CoordinationKey = "coordination";
 
