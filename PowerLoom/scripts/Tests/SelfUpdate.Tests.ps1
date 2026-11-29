@@ -967,7 +967,7 @@ Describe 'Local changes the update checks' {
 
 Describe 'Installing on the release branch' {
     BeforeEach {
-        $script:ReleaseBranch = 'release'; $script:SkipUpdateTask = $false
+        $script:ReleaseBranch = 'release'; $script:SkipUpdateTask = $false; $script:ExistingInstall = $false
         Mock Write-Host {}
     }
     It 'switches a fresh clone and reports it' {
@@ -1004,6 +1004,41 @@ Describe 'Installing on the release branch' {
         Switch-ToReleaseBranch -WarningAction SilentlyContinue | Should -BeFalse
 
         Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+    }
+    It 'keeps an existing install on main, and registers its missing updater task' {
+        $folder = Join-Path $TestDrive 'existing-main'
+        $repos = New-ReleaseRepos $folder
+        Invoke-TestGit $folder @('clone', '-q', (Join-Path $folder 'origin.git'), 'clone')
+        $script:PowerLoomRoot = Join-Path $folder 'clone/PowerLoom'
+        $script:ExistingInstall = $true
+        Mock Get-UpdaterTaskScript { '' }
+        Mock Add-UpdaterTask {}
+
+        Switch-ToReleaseBranch | Should -BeFalse
+        Register-Updater
+
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'main'
+        Should -Invoke Add-UpdaterTask -Times 1 -Exactly
+    }
+    It 'keeps an updater task that runs this checkout''s script, with its settings' {
+        $ours = (Join-Path $scripts 'Update-PowerLoom.ps1').Replace('\', '/')
+        Mock Get-UpdaterTaskScript { $ours }
+        Mock Add-UpdaterTask {}
+
+        Register-Updater
+
+        Should -Invoke Add-UpdaterTask -Times 0
+    }
+    It 'replaces an updater task that runs another checkout''s script, and says so' {
+        $script:said = [Collections.Generic.List[string]]::new()
+        Mock Get-UpdaterTaskScript { 'D:/old-checkout/PowerLoom/scripts/Update-PowerLoom.ps1' }
+        Mock Add-UpdaterTask {}
+        Mock Write-Host { $script:said.Add("$Object") }
+
+        Register-Updater
+
+        Should -Invoke Add-UpdaterTask -Times 1 -Exactly
+        $said | Should -Contain "PowerLoom Updater task ran D:/old-checkout/PowerLoom/scripts/Update-PowerLoom.ps1: replaced with this checkout's."
     }
     It 'keeps a developer''s branch or local changes' -ForEach @(@{ Case = 'branch' }, @{ Case = 'changes' }) {
         $folder = Join-Path $TestDrive "keep-$Case"

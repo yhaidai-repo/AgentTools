@@ -1,12 +1,13 @@
 # The install's part in the self-update (README "Updates"): a fresh clone moves to the release branch before anything is
 # built, an .env from an earlier install gets the updater's key, and the "PowerLoom Updater" task is registered. Loaded by
-# install.ps1, whose variables ($PowerLoomRoot, $ReleaseBranch, $SkipUpdateTask, $EnvFile) these functions read; needs
-# Deployment.Release.ps1.
+# install.ps1, whose variables ($PowerLoomRoot, $ReleaseBranch, $SkipUpdateTask, $ExistingInstall, $EnvFile) these
+# functions read; needs Deployment.Release.ps1.
 
-# True when it switched. A developer's checkout (another branch, or local changes) is never switched:
-# Register-UpdateTask.ps1 warns instead.
+# True when it switched. Only a first install is switched: an existing install keeps its branch, and the Update button
+# moves it to the release (user decision 2026-11-29). A developer's checkout (another branch, or local changes) is never
+# switched: Register-UpdateTask.ps1 warns instead.
 function Switch-ToReleaseBranch {
-    if ($SkipUpdateTask -or -not (Test-FreshClone)) {
+    if ($SkipUpdateTask -or $ExistingInstall -or -not (Test-FreshClone)) {
         return $false
     }
 
@@ -61,10 +62,45 @@ function Test-UpdaterGitClone {
     return $false
 }
 
+# A task that runs this checkout's Update-PowerLoom.ps1 keeps its settings (interval, signature check); a missing one is
+# registered, and one that runs another checkout's script is replaced.
 function Register-Updater {
     if ($SkipUpdateTask) {
         return
     }
 
+    $script = Get-UpdaterTaskScript
+
+    if ($script -and (Test-SamePath $script (Join-Path $PSScriptRoot "Update-PowerLoom.ps1"))) {
+        Write-Host "PowerLoom Updater task exists: kept."
+
+        return
+    }
+
+    if ($script) {
+        Write-Host "PowerLoom Updater task ran ${script}: replaced with this checkout's."
+    }
+
+    Add-UpdaterTask
+}
+
+function Add-UpdaterTask {
     & (Join-Path $PSScriptRoot "Register-UpdateTask.ps1") -Branch $ReleaseBranch
+}
+
+# The script the task runs ("" without a task): its action is conhost --headless pwsh ... -File "<script>" ...
+function Get-UpdaterTaskScript {
+    $task = Get-ScheduledTask -TaskName "PowerLoom Updater" -ErrorAction SilentlyContinue
+
+    if (-not $task) {
+        return ""
+    }
+
+    $arguments = "$($task.Actions[0].Arguments)"
+
+    return $arguments -match '-File "([^"]+)"' ? $Matches[1] : $arguments
+}
+
+function Test-SamePath([string]$Path, [string]$Other) {
+    return [IO.Path]::GetFullPath($Path) -ieq [IO.Path]::GetFullPath($Other)
 }
