@@ -27,7 +27,7 @@ export function factProposalHelp(check: string): string {
 // button, with the next number of that register. Nothing is written by this call.
 export const proposeFactAction: Action<ProposeFactInput, ProposedFact & { text?: string }> = {
   name: "fact.propose",
-  description: `Propose a fact for a project: ${factProposalHelp("vault_registers (kind facts)")} PowerLoom asks the user (a question with the buttons Add as fact, Add as known issue, Add as open question and Reject, answered on its page or with item_close); the register they pick records it as FACT-, KI- or OQ-nnn, Reject writes nothing. Answers with the question's id.`,
+  description: `Propose a fact for a project: ${factProposalHelp("vault_registers (kind facts)")} PowerLoom asks the user (a question with the buttons Add as fact, Add as known issue, Add as open question and Reject, answered on its page or with item_close); the register they pick records it as FACT-, KI- or OQ-nnn, Reject writes nothing. If the fact isn't clearly about one project, ask the user which project it is for before proposing. Answers with the question's id.`,
   input: z.object({ context: recordContextInput, vault: vaultInput, ...claimFields }),
   inRun: {
     description: `Propose a fact for a project's facts register. ${factProposalHelp("the project's facts register with read_doc (<key>/<key>-facts.md; vault_registers where you have it)")} The user is asked and nothing is written until they pick a register; a proposal still waiting is not asked twice. Answers with the question's id.`,

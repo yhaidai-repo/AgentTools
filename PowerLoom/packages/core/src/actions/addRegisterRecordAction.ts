@@ -9,7 +9,7 @@ import { recordContextFields, recordContextInput } from "./recordContext";
 // record_finding for a chat (stage 5, MCPQ-008): the user is here to say yes, so the record goes into the register at once.
 export const addRegisterRecordAction: Action<Omit<RegisterRecordInput, "text"> & { text?: string; vault: string }, { id: string }> = {
   name: "register.add",
-  description: "Record something only a person can settle in a project's register: an open question (business rule, missing spec, docs vs code), a known issue (a likely defect) or a fact (a short claim proven right), in the vault rules' format. Check vault_registers first so it isn't recorded twice. Show the user the record (title, text, defaults, options; for a fact the claim, where it was checked and the re-check period) and add it after their yes. Without the user's yes in this conversation, propose a fact with fact_propose instead.",
+  description: "Record something only a person can settle in a project's register: an open question (business rule, missing spec, docs vs code), a known issue (a likely defect) or a fact (a short claim proven right), in the vault rules' format. Check vault_registers first so it isn't recorded twice. Show the user the record (title, text, defaults, options; for a fact the claim, where it was checked and the re-check period) and add it after their yes. If the record isn't clearly about one project, ask the user which project and register it goes to before writing. Without the user's yes in this conversation, propose a fact with fact_propose instead.",
   input: z.object({
     context: recordContextInput,
     vault: vaultInput,
