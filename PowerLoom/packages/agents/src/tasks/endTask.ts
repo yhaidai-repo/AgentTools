@@ -10,6 +10,7 @@ import { forgetConversations } from "../resume/forgetConversations";
 import { holdProviderUntil, limitEnd } from "../limits/providerLimit";
 import { numberOption } from "../stage";
 import { MAX_LIMIT_RELEASES, isLimitLoop } from "./limitLoop";
+import { DEFAULT_MAX_FAILURES } from "./maxFailuresFor";
 import { endTaskVia } from "./taskStatusApi";
 import { askUserAboutBlockedDraft } from "../techWriter/blockedDraft";
 
@@ -67,7 +68,7 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
     return;
   }
 
-  const status = await countFailure(deps.powerloomUrl, task, numberOption(agent, "maxFailures", 3), result.runId, result.error || "the run failed");
+  const status = await countFailure(deps.powerloomUrl, task, numberOption(agent, "maxFailures", DEFAULT_MAX_FAILURES), result.runId, result.error || "the run failed");
 
   if (status === "blocked") {
     await askUserAboutBlockedDraft(deps.db, task, result.error || "It failed too often.");
@@ -109,15 +110,22 @@ export async function blockTask(powerloomUrl: string, task: ItemRow, reason: str
 
 // An unexpected error (e.g. before the run started, so no run records it): counted like a failed run, unless the task
 // was already ended. No run keeps its error, so the error log does, on the task (task_get and logs_read show it).
-export async function failAfterError(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, maxFailures: number, error: unknown): Promise<void> {
+// `readStatus` is the task's status when the caller has just read it; otherwise it is read here.
+export async function failAfterError(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, maxFailures: number, error: unknown, readStatus?: ItemRow["status"]): Promise<void> {
   const message = error instanceof Error ? error.message : String(error);
-  const [current] = await deps.db.select({ status: localItem.status }).from(localItem).where(eq(localItem.id, task.id));
+  const status = readStatus ?? await statusOf(deps.db, task.id);
 
   await recordLogEntry(deps.db, { service: "runner", level: "error", message: `${task.id} failed before its run could start: ${message}`, taskId: task.id, pbiId: task.pbiId, vault: task.vault }).catch(() => undefined);
 
-  if (current?.status === "in-progress") {
+  if (status === "in-progress") {
     await countFailure(deps.powerloomUrl, task, maxFailures, undefined, message);
   }
+}
+
+async function statusOf(db: PowerLoomDb, taskId: string): Promise<ItemRow["status"] | undefined> {
+  const [current] = await db.select({ status: localItem.status }).from(localItem).where(eq(localItem.id, taskId));
+
+  return current?.status;
 }
 
 // One more attempt: back to open, or blocked with the last error once `maxFailures` is reached (user, 2026-10-21: a

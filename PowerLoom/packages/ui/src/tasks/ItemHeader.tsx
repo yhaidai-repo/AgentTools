@@ -1,7 +1,7 @@
 import { isCancellableTask } from "@powerloom/core/src/cancelTask";
 import { isDeletableItem } from "@powerloom/core/src/deleteItem";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
-import { isRerunnableTask } from "@powerloom/core/src/rerunTask";
+import { isRerunnableTask, isStoppableTask } from "@powerloom/core/src/rerunTask";
 import { taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -82,6 +82,7 @@ function Actions({ item, parts }: { item: Item; parts: ItemParts }) {
     <>
       {waitsForYou && <a className="button" href="#answer">{item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : "Close the task"}</a>}
       {parts.continueAction}
+      {isStoppableTask(item) && <parts.StopButton adoId={item.pbiId} itemId={item.id} />}
       {(isRerunnableTask(item) || isCancellableTask(item) || isDeletableItem(item)) && (
         <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
           {isRerunnableTask(item) && <parts.RerunButton adoId={item.pbiId} itemId={item.id} inMenu />}

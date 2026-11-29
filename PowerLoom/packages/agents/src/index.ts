@@ -6,6 +6,7 @@ export { AgentRunSession } from "./AgentRunSession";
 export { recoverInterruptedRuns, recoverInterruptedRunsWithRetry } from "./recoverInterruptedRuns";
 export { hasPromptFile, loadAgentPrompt, loadPrompt } from "./prompts";
 export { runAgentTask } from "./tasks/runAgentTask";
+export { endingTaskOnError } from "./tasks/endingTaskOnError";
 export { AGENT_DEFAULTS, GLOBAL_DEFAULTS } from "./agentDefaults";
 export { CONFLUENCE_INTEGRATION } from "./confluenceTools";
 export { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";

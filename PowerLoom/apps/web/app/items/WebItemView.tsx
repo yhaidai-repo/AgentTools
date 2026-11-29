@@ -12,6 +12,7 @@ import { CancelTaskButton } from "./CancelTaskButton";
 import { ContinueItem } from "./ContinueItem";
 import { DeleteItemButton } from "./DeleteItemButton";
 import { RerunTaskButton } from "./RerunTaskButton";
+import { StopTaskButton } from "./StopTaskButton";
 
 // The task kinds whose agents record the browser (autotest, demonstration); the page reads the volume only for them.
 const RECORDING_KINDS = new Set(["test", "demonstration"]);
@@ -23,6 +24,7 @@ const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, setPriori
 export async function WebItemView({ page, chosen }: { page: ItemPage; chosen: string | undefined }) {
   const parts: ItemParts = {
     RerunButton: RerunTaskButton,
+    StopButton: StopTaskButton,
     CancelButton: CancelTaskButton,
     DeleteButton: DeleteItemButton,
     accept: ACCEPT_ANY_FILE,

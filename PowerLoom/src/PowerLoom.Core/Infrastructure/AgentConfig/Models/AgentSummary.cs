@@ -18,4 +18,10 @@ public sealed record AgentSummary(
     JsonElement Options,
     decimal DailyBudgetUsd,
     IReadOnlyList<string> Integrations,
-    string Provider = "");
+    string Provider = "")
+{
+    // The failed attempts after which a task of this agent is blocked (the agent-runner reads the same option).
+    public int MaxFailures => Options.TryGetProperty("maxFailures", out var option) && option.ValueKind == JsonValueKind.Number && option.TryGetInt32(out var max)
+        ? max
+        : AgentSummaryDefaults.MaxFailures;
+}

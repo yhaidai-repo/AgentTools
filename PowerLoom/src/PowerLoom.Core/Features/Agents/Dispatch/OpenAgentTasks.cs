@@ -79,7 +79,9 @@ public static class OpenAgentTasks
 
     private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun)
     {
-        return OpenTasksOfAgent(db, agentId, handles, explicitRun).Where(HasNoLiveSaga(db, sagaLiveSince));
+        var open = OpenTasksOfAgent(db, agentId, handles, explicitRun).Where(HasNoLiveSaga(db, sagaLiveSince));
+
+        return explicitRun ? open : open.Where(RetryBackoff.IsDue(DateTime.UtcNow));
     }
 
     private static IQueryable<LocalItem> OpenTasksOfAgent(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun)

@@ -10,6 +10,8 @@ export interface ItemParts {
   CancelButton: ComponentType<TaskButtonProps>;
   /** An entry of the header's ⋯ menu. */
   DeleteButton: ComponentType<TaskButtonProps>;
+  /** The header's Stop, for a task in progress. */
+  StopButton: ComponentType<TaskButtonProps>;
   /** The upload fields' accept attribute. */
   accept: string;
   /** Beside Re-run: the web app's "Continue with <agent>". */
