@@ -88,14 +88,6 @@
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
-.pipeline-header .unsaved-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warn);
-}
-
 .pipeline-header .badge {
   flex: none;
   text-decoration: none;
@@ -272,6 +264,12 @@
    .reveal and stay hidden at rest). */
 .pipeline.collapsed .pipeline-header .pipeline-controls,
 .pipeline.collapsed .pipeline-header .collapse {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A flow with unsaved changes keeps its Save button in view: it is the flow's unsaved mark. */
+.pipeline-header .pipeline-controls:has(.save) {
   opacity: 1;
   pointer-events: auto;
 }

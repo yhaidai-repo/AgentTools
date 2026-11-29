@@ -7,18 +7,17 @@ import type { RunningExecution } from "@/models/RunningExecution";
 import { PipelineSettings } from "./PipelineSettings";
 import { RunningExecutionChip } from "./RunningExecutionChip";
 
-// The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
-// the execution that runs now. The trigger and the Auto toggle (user, 2026-11-29), Collapse (a chevron: down when open,
-// right when folded), Save (only when changed), Run (a play icon opening the Run popover under it) and delete show on hover, on focus or while
-// one of its nodes is selected; the chevron of a folded pipeline always shows, as the way to unfold it. The bar moves the
-// group like the rest of the frame; its controls are `nodrag`.
+// The header of a pipeline's group: its name, while folded how many agents it holds, and a chip linking to the execution
+// that runs now. The trigger and the Auto toggle (user, 2026-11-29), Collapse (a chevron: down when open, right when
+// folded), Run (a play icon opening the Run popover under it) and delete show on hover, on focus or while one of its nodes
+// is selected; Save shows whenever the flow has changes, as its unsaved mark, and the chevron of a folded pipeline always
+// shows, as the way to unfold it. The bar moves the group like the rest of the frame; its controls are `nodrag`.
 export function PipelineHeader({ view, actions }: HeaderPartProps) {
   return (
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
       {view.collapsed && <AgentSummary count={view.agentCount} />}
       {!view.collapsed && <div className="pipeline-settings reveal"><PipelineSettings view={view} actions={actions} /></div>}
-      {view.dirty && <UnsavedDot saved={view.saved} />}
       {view.running && <RunningExecutionChip running={view.running} className="nodrag" />}
       <div className="pipeline-controls reveal">
         <CollapseButton view={view} actions={actions} />
@@ -62,20 +61,23 @@ function AgentSummary({ count }: { count: number }) {
   return <span className="agent-summary">· {count} {count === 1 ? "agent" : "agents"}</span>;
 }
 
-function UnsavedDot({ saved }: { saved: boolean }) {
-  const text = saved ? "Unsaved changes" : "Not saved yet";
-
-  return <span className="unsaved-dot" role="img" title={text} aria-label={text} />;
-}
-
 function SaveButton({ view, actions }: HeaderPartProps) {
-  const label = view.busy ? "Saving…" : "Save";
+  const label = saveLabel(view);
 
   return (
-    <button type="button" className="icon-button save reveal nodrag" onClick={() => actions.save(view.id)} disabled={view.busy} title={label} aria-label={label}>
+    <button type="button" className="icon-button save nodrag" onClick={() => actions.save(view.id)} disabled={view.busy} title={label} aria-label={label}>
       <SaveIcon />
     </button>
   );
+}
+
+// The Save button is the flow's unsaved mark (user, 2026-11-29: a separate dot repeated it), so it says which kind.
+function saveLabel(view: PipelineView): string {
+  if (view.busy) {
+    return "Saving…";
+  }
+
+  return view.saved ? "Save the changes" : "Save the new flow";
 }
 
 function SaveIcon() {
