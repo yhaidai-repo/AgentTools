@@ -494,6 +494,11 @@ The cache volume is `powerloom-packages-<vault>-<hash>` (label `powerloom.packag
 a vault's next run builds without fetching again, and restores into it take turns. Remove it with `docker volume rm` to
 start the cache over. A package a repo doesn't reference yet is fetched with `sandbox_restore`'s `packages` (the restore
 runs `dotnet add package`); `run_command` refuses `dotnet add package`, having no network.
+A restore uses the repo's unchanged files. A .NET project added in the run's worktree is found at each restore and sent
+as a stand-in with its Sdk, target frameworks and references only (not in a repo with its own
+`.powerloom/sandbox.json` restore); a ProjectReference of it is kept only when it names a project of the repo or of a
+sibling repo. A project that needs Windows (NETSDK1100) does not fail the restore: the step runs once more with
+`-p:EnableWindowsTargeting=true` and the answer names the project, which can't be built here.
 
 ## Mail sync
 Connected mailboxes (Gmail, Microsoft 365 / Outlook, IMAP; read only; per vault) are read on the vault's import schedule (Settings,

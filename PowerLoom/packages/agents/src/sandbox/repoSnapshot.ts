@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import type { PinnedSource } from "./models/PinnedSource";
 import type { RepoSnapshot } from "./models/RepoSnapshot";
 import type { RunWorktree } from "./models/RunWorktree";
 import type { SubmoduleSurvey } from "./models/SubmoduleSurvey";
+import type { WrittenFile } from "./models/WrittenFile";
 import { submoduleArchive, surveySubmodules } from "./submoduleArchives";
 import { repoMembers } from "./worktreeMembers";
 
@@ -139,6 +140,23 @@ export async function restoreSnapshotOf(cacheRoot: string, repo: string): Promis
   const survey = await surveyOrNone(join(cacheRoot, repo));
 
   return followedBySubmodules(repoSnapshot(join(cacheRoot, repo), [".git"], submoduleFoldersOf(survey)), survey, "");
+}
+
+/** The archive followed by one of files written for it; the sandbox extracts the two in turn. */
+export function followedByFiles(archive: ReadableStream<Uint8Array>, files: WrittenFile[]): ReadableStream<Uint8Array> {
+  return files.length === 0 ? archive : archivesFollowing(archive, [() => tarOfWritten(files)]);
+}
+
+// Written to a folder of their own, removed when their archive has been read or abandoned.
+function tarOfWritten(files: WrittenFile[]): ReadableStream<Uint8Array> {
+  const folder = mkdtempSync(join(tmpdir(), "written-files-"));
+
+  for (const file of files) {
+    mkdirSync(dirname(join(folder, file.path)), { recursive: true });
+    writeFileSync(join(folder, file.path), file.text);
+  }
+
+  return removedAfter(tarOf(folder, files.map((file) => `./${file.path}`)), async () => rmSync(folder, { recursive: true, force: true }));
 }
 
 // A tar of the members (`./`-prefixed paths under `root`), listed in a file so a long list fits any command line.

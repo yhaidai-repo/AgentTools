@@ -12,6 +12,7 @@ import type { RepoAccess } from "../models/RepoAccess";
 import type { RunWorktree } from "./models/RunWorktree";
 import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import { SANDBOX_INTEGRATION, createSandboxTools } from "./sandboxTools";
+import { tarMembersOf } from "./tarMembersOf";
 
 const feed = { urlPrefixes: ["https://pkgs.dev.azure.com/acme/"], username: "powerloom", password: "pat" };
 const context = { vault: "work-projects", agentId: "tester", runId: 7, owner: "powerloom-run-7", taskId: "AT-1-001", pbiId: 1 };
@@ -313,6 +314,34 @@ describe("createSandboxTools", () => {
 
     assert.match(restored[0], /cached\.cs/);
     assert.match(tool("sandbox_restore").description, /unchanged files at the run's commit, not your edits/);
+  });
+
+  it("restores a project the run added on the next restore, as a stand-in beside the unchanged files", async () => {
+    const sent: Array<{ target: string; members: string[] }> = [];
+    const client: Partial<SandboxClient> = {
+      ...fakeClient([]),
+      restore: async (id, repo, target, tar) => {
+        sent.push({ target, members: await tarMembersOf(tar) });
+
+        return { ok: true, value: { ok: true, steps: [], skipped: [], packagesPath: "/packages" } };
+      },
+    };
+    const own = mkdtempSync(join(tmpdir(), "sandbox-added-"));
+    const tool = toolsOf(depsWith(client, { current: { repo: "orders-api", path: own } }).deps);
+
+    await tool("sandbox_open").handler({});
+    await tool("sandbox_restore").handler({ repo: "orders-api" });
+
+    mkdirSync(join(own, "tests"));
+    writeFileSync(join(own, "tests", "New.csproj"), '<Project Sdk="Microsoft.NET.Sdk"></Project>');
+    writeFileSync(join(own, "edited.cs"), "");
+
+    const result = await tool("sandbox_restore").handler({ repo: "orders-api" });
+
+    assert.deepEqual(sent.map((restore) => restore.target), ["", "", "tests/New.csproj"]);
+    assert.deepEqual(sent[0].members, ["cached.cs"]);
+    assert.deepEqual(sent[2].members, ["cached.cs", "tests/New.csproj"]);
+    assert.match(result.text, /- tests\/New\.csproj is new in your worktree/);
   });
 
   it("sends the packages to add with the restore and names the versions it chose", async () => {

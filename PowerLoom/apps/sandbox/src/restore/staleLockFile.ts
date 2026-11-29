@@ -16,12 +16,12 @@ export async function runWithStaleLockFallback(step: RestoreStep, run: (step: Re
   const locked = await run(step);
 
   if (!failedOnStaleLockFile(step, locked)) {
-    return { result: locked, note: null };
+    return { result: locked, notes: [] };
   }
 
   const unlocked = await run(withoutLockedMode(step));
 
-  return { result: { ...unlocked, durationMs: locked.durationMs + unlocked.durationMs }, note: staleLockFileNote(step) };
+  return { result: { ...unlocked, durationMs: locked.durationMs + unlocked.durationMs }, notes: [staleLockFileNote(step)] };
 }
 
 function failedOnStaleLockFile(step: RestoreStep, result: RestoreStepResult): boolean {
