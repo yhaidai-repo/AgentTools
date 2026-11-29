@@ -1,8 +1,12 @@
-import type { SkillFolder } from "@/models/SkillFolder";
-import { categoryColorOf } from "@/lib/categoryColors";
 import type { SkillGroup } from "./models/SkillGroup";
 import type { SkillListRow } from "./models/SkillListRow";
 import { NO_CATEGORY } from "./skillList";
+
+const GROUPS: readonly Omit<SkillGroup, "rows">[] = [
+  { audience: "agent", label: "Agent playbooks", note: "The job one agent follows on every run", color: "var(--accent)" },
+  { audience: "powerloom", label: "PowerLoom tools", note: "How any agent works inside PowerLoom", color: "var(--accent-2)" },
+  { audience: "external", label: "External", note: "General engineering, your skills and DevHub's", color: "var(--faint)" },
+];
 
 // The categories in use, by name, with the skills that have none last.
 export function categoriesOf(rows: SkillListRow[]): string[] {
@@ -16,13 +20,13 @@ export function matchingSkills(rows: SkillListRow[], search: string, category: s
   return rows.filter((row) => (category === "" || row.category === category) && `${row.name} ${row.description}`.toLowerCase().includes(sought));
 }
 
-// By folder, in the order runs search them, then by category; `categories` are all those in use, for the colours.
-export function skillGroups(rows: SkillListRow[], folders: SkillFolder[], categories: string[]): SkillGroup[] {
-  return folders.flatMap((folder) => folderGroups(folder, rows.filter((row) => row.folder === folder.path), categories));
+// By who the skills are for, each group's skills by category and name; a group without skills isn't shown.
+export function skillGroups(rows: SkillListRow[]): SkillGroup[] {
+  return GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => row.audience === group.audience).sort(compareSkills) })).filter((group) => group.rows.length > 0);
 }
 
-function folderGroups(folder: SkillFolder, rows: SkillListRow[], categories: string[]): SkillGroup[] {
-  return categoriesOf(rows).map((category) => ({ folderLabel: folder.label, category, color: categoryColorOf(categories, category, NO_CATEGORY), rows: rows.filter((row) => row.category === category) }));
+function compareSkills(a: SkillListRow, b: SkillListRow): number {
+  return compareCategories(a.category, b.category) || a.name.localeCompare(b.name);
 }
 
 function compareCategories(a: string, b: string): number {

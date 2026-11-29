@@ -1,6 +1,8 @@
 ---
 name: powerloom-planning-checklist
 description: "How the PowerLoom planning agent plans a PBI or a task with GSD: answering GSD's questions from evidence, telling assumptions from blockers, checking the plan, write_plan, the review hand-off and estimates (record_estimate). Use when starting a planning task, before the first GSD command."
+metadata:
+  audience: agent
 ---
 
 # Planning checklist

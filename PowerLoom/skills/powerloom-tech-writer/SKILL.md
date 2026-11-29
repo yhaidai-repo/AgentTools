@@ -2,6 +2,7 @@
 name: powerloom-tech-writer
 description: The PowerLoom tech-writer's job - move one draft out of draft/ into verified docs-vault notes, or bring an outdated note up to date (actualize tasks from the vault review), checked against the code, following the vault's AGENTS.md. Use at the start of every tech-writer run.
 metadata:
+  audience: agent
   category: docs
 ---
 # Moving a draft into the docs vault

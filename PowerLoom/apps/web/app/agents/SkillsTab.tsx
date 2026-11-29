@@ -16,7 +16,7 @@ import { SkillsTable } from "./skills/SkillsTable";
 
 type SkillsParams = { range?: string; q?: string; category?: string };
 
-// The skills agents can load, by folder and category, with who uses each, how often it was loaded and what it costs
+// The skills agents can load, by who they are for, with who uses each, how often it was loaded and what it costs
 // (user decision 2026-11-27).
 export async function SkillsTab({ vault, params, tabs }: { vault: string; params: SkillsParams; tabs: ReactNode }) {
   const range = periodOf(params.range);
@@ -44,7 +44,7 @@ export async function SkillsTab({ vault, params, tabs }: { vault: string; params
       <AddSkills categories={categories.filter((choice) => choice !== NO_CATEGORY)} hasUserFolder={userSkillsRoot() !== null} />
       {shown.length === 0
         ? <p className="quiet-line">{rows.length === 0 ? "No skills in any skill folder." : "No skill matches."}</p>
-        : <SkillsTable groups={skillGroups(shown, folders, categories)} palette={await loadAgentColors()} />}
+        : <SkillsTable groups={skillGroups(shown)} categories={categories} palette={await loadAgentColors()} />}
     </>
   );
 }

@@ -2,6 +2,7 @@
 name: powerloom-delegate-work
 description: "Coordinate multi-part work across models: an advanced model plans every piece, cheaper models implement them in separate sessions or sub-agents, and the coordinator reviews each result. Use before starting any session or sub-agent that builds or fixes code, whether you chose to start it or the user asked, and when the user asks to delegate or split work by complexity, or to plan on an expensive model and build on cheaper ones. For Claude Code, Codex and PowerLoom runs."
 metadata:
+  audience: powerloom
   category: planning
 ---
 

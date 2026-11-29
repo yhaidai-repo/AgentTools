@@ -8,6 +8,7 @@ const SKILL = [
   "description: Use when reviewing a change.",
   "metadata:",
   "  category: review",
+  "  audience: agent",
   "---",
   "",
   "# Reviews",
@@ -22,8 +23,8 @@ describe("skillParts", () => {
   it("splits the frontmatter from the body", () => {
     const parts = skillParts(SKILL);
 
-    assert.deepEqual(parts.frontmatter, { from: 1, to: 6 });
-    assert.deepEqual(parts.body, { from: 7, to: 9 });
+    assert.deepEqual(parts.frontmatter, { from: 1, to: 7 });
+    assert.deepEqual(parts.body, { from: 8, to: 10 });
     assert.equal(parts.bodyText.startsWith("\n# Reviews"), true);
     assert.equal(parts.isUnclosed, false);
   });
@@ -34,6 +35,8 @@ describe("skillParts", () => {
     assert.equal(parts.name, "reviews");
     assert.equal(parts.description, "Use when reviewing a change.");
     assert.equal(parts.category, "review");
+    assert.equal(parts.audience, "agent");
+    assert.equal(parts.replacedBy, null);
     assert.equal(parts.nameLine, 2);
     assert.equal(parts.descriptionLine, 3);
   });
@@ -41,9 +44,9 @@ describe("skillParts", () => {
   it("reads the same from Windows line ends", () => {
     const parts = skillParts(SKILL.replaceAll("\n", "\r\n"));
 
-    assert.deepEqual(parts.frontmatter, { from: 1, to: 6 });
+    assert.deepEqual(parts.frontmatter, { from: 1, to: 7 });
     assert.equal(parts.category, "review");
-    assert.deepEqual(parts.links.map((link) => link.line), [9, 9]);
+    assert.deepEqual(parts.links.map((link) => link.line), [10, 10]);
   });
 
   it("takes a text without frontmatter as body", () => {
@@ -53,6 +56,13 @@ describe("skillParts", () => {
     assert.equal(parts.isUnclosed, false);
     assert.deepEqual(parts.body, { from: 1, to: 1 });
     assert.equal(parts.category, null);
+  });
+
+  it("reads the skill an old name hands over to", () => {
+    const parts = skillParts("---\nname: old\nmetadata:\n  replaced-by: new\n---\n");
+
+    assert.equal(parts.replacedBy, "new");
+    assert.equal(parts.audience, null);
   });
 
   it("says when the frontmatter is never closed", () => {
@@ -72,9 +82,9 @@ describe("skillParts", () => {
 
   it("lists relative links with their line, place and file", () => {
     const [rules, script] = skillParts(SKILL).links;
-    const line = SKILL.split("\n")[8];
+    const line = SKILL.split("\n")[9];
 
-    assert.equal(rules.line, 9);
+    assert.equal(rules.line, 10);
     assert.equal(rules.target, "references/rules.md");
     assert.equal(rules.path, "references/rules.md");
     assert.equal(line.slice(rules.start, rules.end), "[the rules](references/rules.md#naming)");

@@ -2,6 +2,7 @@
 name: powerloom-autotest-checklist
 description: How the PowerLoom Autotest agent validates or creates local test cases, checks data readiness, hands missing information to Refinement, runs end-to-end cases on a DevHub stack and reports verdicts and bugs. Use when starting or continuing a test task of a PBI or of a task without a PBI, before writing the test report.
 metadata:
+  audience: agent
   category: testing
 ---
 

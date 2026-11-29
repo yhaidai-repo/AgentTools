@@ -4,22 +4,28 @@ import { Fragment } from "react";
 import { AgentDots } from "@/components/AgentDots";
 import { Panel } from "@/components/Panel";
 import { TableBandRow, bandStyle } from "@/components/TableBandRow";
-import { TableSectionRow } from "@/components/TableSectionRow";
 import { TimeAgo } from "@/components/TimeAgo";
+import { categoryColorOf } from "@/lib/categoryColors";
 import { formatTokens } from "@/lib/format";
-import { countText, sectionSize, startsSection } from "@/lib/tableBands";
+import { countText } from "@/lib/tableBands";
 import type { SkillGroup } from "./models/SkillGroup";
 import type { SkillListRow } from "./models/SkillListRow";
+import { NO_CATEGORY } from "./skillList";
 
 const COLUMNS = 5;
 
-const folderOf = (group: SkillGroup) => group.folderLabel;
+interface SkillsTableProps {
+  groups: SkillGroup[];
+  /** Every category in use, so a category's tag keeps its colour whatever the filter. */
+  categories: string[];
+  palette: AgentColorSource[];
+}
 
-// Each folder is named once and each category is a coloured band with its skills under it (user, 2026-11-28: categories
-// must stand apart, the text be readable and no row repeat what its group says).
-export function SkillsTable({ groups, palette }: { groups: SkillGroup[]; palette: AgentColorSource[] }) {
+// A band per audience (user, 2026-11-29: agent playbooks, PowerLoom tools, external), each skill with its category as a
+// coloured tag and, outside PowerLoom's folder, the folder it comes from.
+export function SkillsTable({ groups, categories, palette }: SkillsTableProps) {
   return (
-    <Panel title={<span>Skills <small>by folder and category; tokens are estimates</small></span>} table>
+    <Panel title={<span>Skills <small>by who they are for; tokens are estimates</small></span>} table>
       <table className="data-table skills-table">
         <thead>
           <tr>
@@ -31,11 +37,10 @@ export function SkillsTable({ groups, palette }: { groups: SkillGroup[]; palette
           </tr>
         </thead>
         <tbody>
-          {groups.map((group, index) => (
-            <Fragment key={`${group.folderLabel}/${group.category}`}>
-              {startsSection(groups, index, folderOf) && <TableSectionRow label={group.folderLabel} count={countText(sectionSize(groups, group.folderLabel, folderOf), "skill")} colSpan={COLUMNS} />}
-              <TableBandRow name={group.category} count={countText(group.rows.length, "skill")} color={group.color} colSpan={COLUMNS} />
-              {group.rows.map((row) => <SkillRow key={row.name} row={row} color={group.color} palette={palette} />)}
+          {groups.map((group) => (
+            <Fragment key={group.audience}>
+              <TableBandRow name={group.label} count={countText(group.rows.length, "skill")} note={group.note} color={group.color} colSpan={COLUMNS} />
+              {group.rows.map((row) => <SkillRow key={row.name} row={row} color={group.color} categories={categories} palette={palette} />)}
             </Fragment>
           ))}
         </tbody>
@@ -44,11 +49,13 @@ export function SkillsTable({ groups, palette }: { groups: SkillGroup[]; palette
   );
 }
 
-function SkillRow({ row, color, palette }: { row: SkillListRow; color: string; palette: AgentColorSource[] }) {
+function SkillRow({ row, color, categories, palette }: { row: SkillListRow; color: string; categories: string[]; palette: AgentColorSource[] }) {
   return (
     <tr className="table-band-member" style={bandStyle(color)}>
       <td className="title">
         <Link href={`/skills/${encodeURIComponent(row.name)}`} className="skill-name">{row.name}</Link>
+        {row.category !== NO_CATEGORY && <span className="skill-category" style={bandStyle(categoryColorOf(categories, row.category, NO_CATEGORY))}>{row.category}</span>}
+        {row.folderSource !== "powerloom" && <span className="skill-folder">{row.folderLabel}</span>}
         <p className={row.description ? "skill-description" : "skill-description missing"} title={row.description}>{row.description || "No description"}</p>
       </td>
       <td className="col-agents"><AgentDots agents={row.agents} palette={palette} /></td>

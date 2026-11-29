@@ -2,6 +2,7 @@
 name: powerloom-better-review
 description: Compatibility name for the merged PowerLoom code-review skill. Use only when an older configuration or saved prompt still requests this name.
 metadata:
+  replaced-by: powerloom-code-review
   category: review
 ---
 

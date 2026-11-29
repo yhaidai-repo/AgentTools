@@ -1,10 +1,13 @@
+import type { SkillAudience } from "./SkillAudience";
 import type { SkillListRow } from "./SkillListRow";
 
-// The Skills tab's rows of one folder and category.
+// The Skills tab's skills for one audience.
 export interface SkillGroup {
-  folderLabel: string;
-  category: string;
-  /** The category's CSS colour, the same wherever the category shows. */
+  audience: SkillAudience;
+  label: string;
+  /** What the group holds, beside its name. */
+  note: string;
+  /** The band's CSS colour. */
   color: string;
   rows: SkillListRow[];
 }

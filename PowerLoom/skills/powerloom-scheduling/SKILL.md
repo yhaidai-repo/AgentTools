@@ -1,6 +1,8 @@
 ---
 name: powerloom-scheduling
 description: "How a PowerLoom agent plans the work schedule with workSchedule_forecast and workSchedule_save: when to forecast, reading the differences, saving or proposing, and what to tell the user. Use after recording an estimate, or when asked when work gets done. Only for agents with the workSchedule tools."
+metadata:
+  audience: powerloom
 ---
 
 # Work schedule

@@ -312,6 +312,11 @@
   color: var(--muted);
 }
 
+.table-band-note {
+  font-size: 12px;
+  color: var(--faint);
+}
+
 .table-band-member td:first-child {
   border-left: 3px solid color-mix(in srgb, var(--category) 45%, transparent);
   border-radius: 0;

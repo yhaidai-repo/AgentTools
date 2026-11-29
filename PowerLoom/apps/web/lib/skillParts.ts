@@ -23,6 +23,7 @@ export function skillParts(content: string): SkillParts {
   const bodyFrom = frontmatter ? frontmatter.to + 1 : 1;
   const bodyLines = lines.slice(bodyFrom - 1);
   const fields = frontmatter ? yamlFields(lines.slice(1, frontmatter.to - 1)) : null;
+  const metadata = mapField(fields, "metadata");
 
   return {
     frontmatter,
@@ -32,7 +33,9 @@ export function skillParts(content: string): SkillParts {
     isValidYaml: frontmatter === null || fields !== null,
     name: textField(fields, "name"),
     description: textField(fields, "description"),
-    category: textField(mapField(fields, "metadata"), "category") || null,
+    category: textField(metadata, "category") || null,
+    audience: textField(metadata, "audience") || null,
+    replacedBy: textField(metadata, "replaced-by") || null,
     nameLine: fieldLine(lines, frontmatter, "name"),
     descriptionLine: fieldLine(lines, frontmatter, "description"),
     links: skillLinks(bodyLines, bodyFrom),

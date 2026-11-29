@@ -14,6 +14,10 @@ export interface SkillParts {
   name: string;
   description: string;
   category: string | null;
+  /** metadata audience: whom the skill is for, as written; null when it declares none. */
+  audience: string | null;
+  /** metadata replaced-by: the skill an old name hands over to; null for a skill of its own. */
+  replacedBy: string | null;
   /** The lines the name: and description: fields are on; 1 when they are missing. */
   nameLine: number;
   descriptionLine: number;

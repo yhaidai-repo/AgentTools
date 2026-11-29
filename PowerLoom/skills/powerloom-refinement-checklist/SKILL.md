@@ -2,6 +2,7 @@
 name: powerloom-refinement-checklist
 description: Checklist the PowerLoom refinement agent applies to a PBI or a task before deciding what to research or ask. Use when refining a PBI or a task, checking acceptance criteria, or deciding whether the work is ready for implementation.
 metadata:
+  audience: agent
   category: planning
 ---
 

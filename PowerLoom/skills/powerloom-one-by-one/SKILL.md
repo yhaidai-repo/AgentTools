@@ -2,6 +2,7 @@
 name: powerloom-one-by-one
 description: "Walk the user through open items one at a time, each with a short plain description and options that resolve it: human tasks, questions, findings, open questions, known issues. Use when the user wants to go through, answer or clear many open items, or says one by one."
 metadata:
+  audience: powerloom
   category: planning
 ---
 

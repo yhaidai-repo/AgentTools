@@ -2,6 +2,7 @@
 name: powerloom-agent-author
 description: How a chat creates a PowerLoom agent or skill the user describes. Use when the user asks for a new agent, a new skill, or an agent that does something no agent does yet; ends in the agent_create / skill_create tools.
 metadata:
+  audience: powerloom
   category: authoring
 ---
 

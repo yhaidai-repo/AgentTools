@@ -2,6 +2,7 @@
 name: powerloom-research-checklist
 description: How the PowerLoom research agent answers one research question with evidence. Use when starting a research task, before writing the research result.
 metadata:
+  audience: agent
   category: planning
 ---
 
