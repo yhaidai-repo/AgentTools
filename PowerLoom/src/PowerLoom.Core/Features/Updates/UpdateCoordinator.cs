@@ -19,7 +19,8 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
     // Chat sessions report their end later and survive a restart, so an update doesn't wait for them (as deploy-web.ps1).
     private const string ChatStage = "chat";
 
-    private const int MaxChanges = 20;
+    private const int MaxNoteSections = 3;
+    private const int MaxNoteItems = 20;
     private const int MaxMessageLength = 2000;
 
     public async Task<UpdateStatus> StatusAsync(CancellationToken cancellation)
@@ -98,7 +99,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             record.CurrentCommit,
             record.LatestCommit,
             record.CommitsBehind,
-            record.Changes,
+            record.ReleaseNotes,
             record.CheckedAt,
             record.CheckProblem,
             record.CheckProblemSince,
@@ -135,10 +136,27 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         record.CurrentCommit = report.CurrentCommit;
         record.LatestCommit = report.LatestCommit;
         record.CommitsBehind = report.CommitsBehind;
-        record.Changes = (report.Changes ?? []).Take(MaxChanges).ToList();
+        record.ReleaseNotes = LimitNotes(report.ReleaseNotes ?? []);
         record.CheckedAt = clock.GetUtcNow().UtcDateTime;
         record.CheckProblem = null;
         record.CheckProblemSince = null;
+    }
+
+    // The updater sends at most this much; a report with more (a hand-made one) is cut the same way.
+    private static List<ReleaseNoteSection> LimitNotes(IReadOnlyList<ReleaseNoteSection> sections)
+    {
+        var itemsLeft = MaxNoteItems;
+        var limited = new List<ReleaseNoteSection>();
+
+        foreach (var section in sections.Take(MaxNoteSections))
+        {
+            var items = (section.Items ?? []).Take(itemsLeft).ToList();
+
+            itemsLeft -= items.Count;
+            limited.Add(section with { Items = items });
+        }
+
+        return limited.Where(section => section.Items.Count > 0).ToList();
     }
 
     // The last good check's commits stay: a fetch that fails offline doesn't make an offered update disappear.
@@ -167,6 +185,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         if (installsOffer)
         {
             MoveTo(record, UpdatePhase.Idle, $"Updated to {ShortCommit(record.CurrentCommit!)}.");
+            record.ReleaseNotes = [];
         }
         else if (record.Phase == UpdatePhase.Updating)
         {
@@ -184,7 +203,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
     {
         record.CurrentCommit = record.LatestCommit ?? record.CurrentCommit;
         record.CommitsBehind = 0;
-        record.Changes = [];
+        record.ReleaseNotes = [];
     }
 
     private static Problem? RequestRefusal(UpdateRecord record)

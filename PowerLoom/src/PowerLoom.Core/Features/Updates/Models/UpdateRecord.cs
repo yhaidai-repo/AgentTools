@@ -11,7 +11,7 @@ public sealed class UpdateRecord
 
     public int CommitsBehind { get; set; }
 
-    public List<ReleaseChange> Changes { get; set; } = [];
+    public List<ReleaseNoteSection> ReleaseNotes { get; set; } = [];
 
     public DateTime? CheckedAt { get; set; }
 

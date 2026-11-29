@@ -348,13 +348,16 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
 - The "PowerLoom Updater" Windows scheduled task (`scripts/Register-UpdateTask.ps1`, added by `install.ps1` unless
   `-SkipUpdateTask`; `-IntervalMinutes`, default 15; `-Remove`) runs `scripts/Update-PowerLoom.ps1` as the signed-in
   user, without a window (`conhost --headless`). It fetches `release` and reports to PowerLoom
-  (`PUT /api/update/check`) how many commits the checkout is behind, or why the check failed.
+  (`PUT /api/update/check`) how many commits the checkout is behind, the release notes it doesn't have yet, or why the
+  check failed. The notes come from `RELEASE-NOTES.md` (newest section first; each `## <date>`, optionally with a
+  title, then `- ` points): the sections `origin/release` has and this checkout doesn't, at most 3 sections and 20 points
+  (`scripts/Deployment.ReleaseNotes.ps1`). No file or no new section: no notes. Commit subjects are not sent.
 - Only the updater reports checks and progress: it sends `.env`'s `UPDATER_TOKEN`, which only the API container gets
   (`Updates__Token`), next to the service token every PowerLoom caller sends (the API refuses writes without it,
   `docs/service-token.md`). `install.ps1` and `Register-UpdateTask.ps1` generate it; the API reads it when it is recreated.
   `Register-UpdateTask.ps1 -RotateToken` replaces a leaked one (then recreate the API: `deploy-web.ps1 -WithApi -WithRunner`).
-- Management, Flow and Configuration each show a popup in the bottom-right corner with the new commits (`UpdatePopup`
-  from `@powerloom/ui`; each app serves `/api/update` and its own server action). **Update** asks for the update (a server
+- Management, Flow and Configuration each show a popup in the bottom-right corner titled by the newest notes' date,
+  with its points and the older sections folded under Earlier (`UpdatePopup` from `@powerloom/ui`; each app serves `/api/update` and its own server action). **Update** asks for the update (a server
   action, so another site's page can't); **Later** hides it until a newer release commit. Checks that have failed for
   an hour (no network, a revoked sign-in) show as such, until Later.
 - The task's next check fast-forwards the checkout, builds the images (`deploy-web.ps1 -BuildOnly`), then recreates

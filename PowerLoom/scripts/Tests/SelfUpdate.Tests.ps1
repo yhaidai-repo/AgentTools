@@ -16,6 +16,7 @@ BeforeAll {
     . (Join-Path $scripts 'Install.Updater.ps1')
     . (Join-Path $scripts 'Deployment.Maintenance.ps1')
     . (Join-Path $scripts 'Deployment.OptionServices.ps1')
+    . (Join-Path $scripts 'Deployment.ReleaseNotes.ps1')
 
     foreach ($script in @('deploy-web.ps1', 'Update-PowerLoom.ps1', 'install.ps1', 'Register-UpdateTask.ps1')) {
         foreach ($function in Get-ScriptFunctions (Join-Path $scripts $script)) {
@@ -512,7 +513,7 @@ Describe 'Updating a release checkout' {
     BeforeEach {
         $repos = New-ReleaseRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
         $script:PowerLoomRoot = $repos.Root
-        $script:Branch = 'release'; $script:MaxChanges = 20; $script:VerifySignatures = $false
+        $script:Branch = 'release'; $script:VerifySignatures = $false
         $script:LogFolder = Join-Path $repos.Root 'logs'
         $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
         $script:MaxPendingAge = New-TimeSpan -Hours 7
@@ -857,7 +858,7 @@ Describe 'Updating a checkout on main' {
     BeforeEach {
         $repos = New-MainRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
         $script:PowerLoomRoot = $repos.Root
-        $script:Branch = 'release'; $script:MainBranch = 'main'; $script:MaxChanges = 20; $script:VerifySignatures = $false
+        $script:Branch = 'release'; $script:MainBranch = 'main'; $script:VerifySignatures = $false
         $script:LogFolder = Join-Path $repos.Root 'logs'
         $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
         $PreviousImagesFile = Join-Path $LogFolder 'previous-images.json'

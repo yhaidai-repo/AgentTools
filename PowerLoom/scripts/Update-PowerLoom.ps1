@@ -28,7 +28,6 @@ $PendingFile = Join-Path $LogFolder "update-pending.json"
 $MaxPendingAge = New-TimeSpan -Hours 7
 $MigrationsFolder = "src/PowerLoom.Persistence/Migrations"
 $DefaultApiPort = "5180"
-$MaxChanges = 20
 # After a failed update the API may still be starting (or going back to its previous image): a report is tried for two
 # minutes before the updater gives up, and the API then settles the update at the next check.
 $ReportAttempts = 12
@@ -40,6 +39,7 @@ $ReportRetrySeconds = 10
 . "$PSScriptRoot/Deployment.SkillEdits.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
+. "$PSScriptRoot/Deployment.ReleaseNotes.ps1"
 
 function Get-ApiUrl {
     $port = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_PORT"
@@ -100,7 +100,7 @@ function Get-ReleaseCheck {
         currentCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
         latestCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "origin/$Branch") | Select-Object -First 1
         commitsBehind = [int](Invoke-GitIn $PowerLoomRoot @("rev-list", "--count", "HEAD..origin/$Branch") | Select-Object -First 1)
-        changes = @(Get-ReleaseChanges)
+        releaseNotes = @(Get-NewReleaseNotes $PowerLoomRoot $Branch)
     }
 }
 
@@ -112,20 +112,6 @@ function Get-CheckReport {
     catch {
         return @{ branch = $Branch; problem = $_.Exception.Message }
     }
-}
-
-# The commits this checkout doesn't have yet, newest first: what the popup lists as new.
-function Get-ReleaseChanges {
-    $lines = Invoke-GitIn $PowerLoomRoot @("log", "--max-count=$MaxChanges", "--format=%h%x09%s", "HEAD..origin/$Branch")
-
-    foreach ($line in @($lines | Where-Object { $_ })) {
-        $commit, $subject = $line -split "`t", 2
-        @{ commit = $commit; subject = $subject }
-    }
-}
-
-function Format-Changes([int]$count) {
-    return "$count new change$(if ($count -ne 1) { 's' })"
 }
 
 function Get-ShortCommit([string]$commit) {
@@ -466,7 +452,7 @@ function Invoke-Update([hashtable]$check) {
     $migrationWarning = Format-MigrationWarning (Get-UnsafeMigrations $check.latestCommit)
 
     Write-Host "Updating to $target."
-    Send-Report "/api/update/progress" @{ phase = "updating"; message = "Updating to $target ($(Format-Changes $check.commitsBehind))." } | Out-Null
+    Send-Report "/api/update/progress" @{ phase = "updating"; message = "Updating to $target." } | Out-Null
 
     try {
         Start-Update $check

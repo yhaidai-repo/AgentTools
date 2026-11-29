@@ -8,7 +8,7 @@ public sealed record UpdateStatus(
     string? CurrentCommit,
     string? LatestCommit,
     int CommitsBehind,
-    IReadOnlyList<ReleaseChange> Changes,
+    IReadOnlyList<ReleaseNoteSection> ReleaseNotes,
     DateTime? CheckedAt,
     string? CheckProblem,
     DateTime? CheckProblemSince,
