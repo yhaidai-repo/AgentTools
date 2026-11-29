@@ -25,7 +25,7 @@ export function AttachmentRow({ entry, href, itemHref, sourceNote }: AttachmentR
     <div className="item-row file-row">
       <span className="id">{attachmentRef(entry.id)}</span>
       <span className="item-title">
-        <a href={href}>{entry.fileName}</a>
+        <HrefLink plain href={href}>{entry.fileName}</HrefLink>
         <span className="file-meta">
           {ORIGINS[entry.origin]}{entry.sourceVersion ? ` v${entry.sourceVersion}` : ""}
           {entry.itemId && itemHref && <> · for <HrefLink href={itemHref}>{entry.itemId}</HrefLink></>}

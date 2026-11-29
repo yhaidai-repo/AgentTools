@@ -136,6 +136,7 @@ export type { TaskContentValues } from "./models/TaskContentValues";
 export { CopyButton } from "./components/CopyButton";
 export { NotInstalledPage } from "./components/NotInstalledPage";
 export { appHref, isPowerLoomApp, notInstalledHref } from "./lib/appHref";
+export { hostnameOfHostHeader, withBrowserHost } from "./lib/browserHost";
 export type { PowerLoomApp } from "./models/PowerLoomApp";
 export { EditorConflictNotice } from "./components/EditorConflictNotice";
 export { Field } from "./components/Field";
