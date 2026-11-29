@@ -2,10 +2,9 @@ import type { BuildCommands } from "@powerloom/db";
 import type { WorkSubject } from "../work/models/WorkSubject";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
+import { handOverInstructions } from "./handOverInstructions";
+import { PLANNING_TASK_TYPE } from "./planningTaskType";
 import { WORKTREE_SHELL_CONTRACT } from "./worktreeShellContract";
-
-// The task's type for planning: a planning task takes the review's changes back.
-export const PLANNING_TASK_TYPE = "planning";
 
 // What the first message says the run does, decided before it starts: build the approved plan in its worktree, hand the
 // changes back to planning, or stop.
@@ -58,7 +57,7 @@ function approvedBlock(prepared: PreparedImplementation, reviewId: string | null
 
   return [
     `<implementation outcome="approved">`,
-    reviewId ? `${reviewId} approved plan v${planVersion} (${planRef(prepared.subject)}): build it.` : `No review is required (approval auto): build the latest plan, v${planVersion} (${planRef(prepared.subject)}).`,
+    reviewId ? `${reviewId} approved plan v${planVersion} (${planRef(prepared.subject)}): build it.` : `No plan approval is required (approval auto): build the latest plan, v${planVersion} (${planRef(prepared.subject)}).`,
     `Repo: ${workspace?.repo.name ?? "-"}`,
     `Branch: ${workspace?.branch ?? "-"} (from ${workspace?.baseBranch ?? "-"}); commit locally only, never push.`,
     `Build command: ${commands.build ? `\`${commands.build}\`` : "none configured"}`,
@@ -67,6 +66,7 @@ function approvedBlock(prepared: PreparedImplementation, reviewId: string | null
     buildRule(commands),
     "A restore or build failure is a blocker to report (write_result, status blocked, with the exact error), never a reason to hand over unbuilt code; an earlier conversation's \"feed unreachable\" or sandbox failure is to be retried in this run, not assumed.",
     "Your working folder is this branch's worktree, with the plan in .planning/ and .planning/config.json set for this run.",
+    `Hand-over, after write_implementation: ${handOverInstructions(prepared.handOver)}`,
     WORKTREE_SHELL_CONTRACT,
     "</implementation>",
   ].join("\n");

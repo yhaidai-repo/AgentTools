@@ -2,6 +2,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import type { Action } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ReadLog } from "../../evidence/ReadLog";
+import type { CreatedTask } from "../../taskCreation/models/CreatedTask";
 import type { RepoSource } from "../../models/RepoSource";
 import type { OpenReposOptions } from "../../models/OpenReposOptions";
 import type { ResultFormat } from "../../result/models/ResultFormat";
@@ -35,6 +36,8 @@ export interface RunWriter {
   /** Why write_result may not say complete yet, told to the agent while it can still act; null when it may. Only for an
    *  output that exists before the commit: settlement() is the check after it. */
   completionProblem?(): string | null;
+  /** Why a hand_off the run is about to note can't be made for the writer's work, told to the agent; null when it may. */
+  handOffProblem?(task: CreatedTask, earlier: readonly CreatedTask[]): string | null;
   /** Blocks the writer adds to the first message: what its tools work on (a draft, a note, a PR checked out here). */
   contextBlocks?(task: typeof localItem.$inferSelect, run: WriterRunContext): Promise<string[]>;
   /** Sections the writer adds to the instructions (a vault's rules). */

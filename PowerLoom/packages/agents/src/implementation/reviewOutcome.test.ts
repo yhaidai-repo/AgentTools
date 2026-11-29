@@ -86,7 +86,7 @@ describe("decideReviewOutcome", () => {
     const unplanned = decideReviewOutcome(facts({ approval: "auto", reviews: [], plan: null }));
 
     assert.deepEqual([changed.kind, changed.kind === "replan" ? changed.reviewId : "-"], ["replan", null]);
-    assert.deepEqual(unplanned, { kind: "blocked", reason: "No review is required, but the PBI has no stored plan to implement." });
+    assert.deepEqual(unplanned, { kind: "blocked", reason: "No plan approval is required, but the PBI has no stored plan to implement." });
   });
 
   it("keeps waiting for the review of a run with approval ask", () => {

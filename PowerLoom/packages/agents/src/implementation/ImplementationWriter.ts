@@ -5,6 +5,7 @@ import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { USER } from "../taskCreation/taskTargets";
+import { owedHandoffOutput } from "../generic/requiredHandoffs";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
@@ -17,13 +18,17 @@ import { workStopRefusal } from "../work/workStop";
 import { settlementBlocker } from "./buildGate";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import { buildOutputs, holdReason } from "./commitBuild";
-import { PLANNING_TASK_TYPE, implementationBlock } from "./implementationBlock";
+import { implementationBlock } from "./implementationBlock";
+import { handOverRefusal } from "./handOverRefusal";
+import { PLANNING_TASK_TYPE } from "./planningTaskType";
+import { reviewWithoutPbiProblem } from "./reviewStep";
 import { createImplementationTools } from "./implementationTools";
 import { implementationPolicy } from "./implementationPolicy";
 import { IMPLEMENTATION_STOP } from "./implementationStop";
 import type { BuildDraft } from "./models/BuildDraft";
 import type { BuildSource } from "./models/BuildSource";
 import type { BuildTarget } from "./models/BuildTarget";
+import type { HandOver } from "./models/HandOver";
 import type { ImplementationHandoffs } from "./models/ImplementationHandoffs";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
@@ -36,12 +41,14 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const WRITE_IMPLEMENTATION_INTEGRATION = "writeImplementation";
 const NO_PLAN_YET = "The implementation can't start: the work has no plan to build yet. Run a Plan task on it and have a person review it, then Re-run.";
+const PERSON_HAND_OVER = "the hand-over (hand_off to a person, intent review: review the branch, push it, open the pull request)";
 const NO_PLAN_SUBJECT = "The implementation can't start: it builds the approved plan of a PBI or of a task, and this task has neither. Create it on a PBI that has a reviewed plan, then Re-run.";
 
 // The implementation agent's output (wave 3, user decisions 2026-10-28/29): the review outcome first; an approved plan is
 // executed by GSD on the work's branch (a PBI's or a task's) in the run's worktree, write_implementation stores what was
-// built, and the run hands the branch to a person who reviews it, pushes it and opens the pull request (the agent never
-// pushes). Changes go back to planning; a review that never approved stops the task for a person.
+// built, and the run hands the branch over as its approval says (handOverOf): to a person who reviews it, pushes it and
+// opens the pull request, or to the next agent step (the agent never pushes). Changes go back to planning; a review that
+// never approved stops the task for a person.
 export class ImplementationWriter implements RunWriter {
   readonly integration = WRITE_IMPLEMENTATION_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -49,7 +56,8 @@ export class ImplementationWriter implements RunWriter {
   private readonly draft: BuildDraft = { build: null };
   private prepared: Promise<PreparedImplementation> | null = null;
   private outcome: ReviewOutcome | null = null;
-  private handoffs: ImplementationHandoffs = { hasPlanning: false, handOverId: null };
+  private handOver: HandOver | null = null;
+  private handoffs: ImplementationHandoffs = { hasPlanning: false, handOverId: null, continuedTo: new Map() };
   private tasks: readonly CreatedTask[] = [];
   private baseQuestionId: string | null = null;
   private task: ItemRow | null = null;
@@ -65,6 +73,12 @@ export class ImplementationWriter implements RunWriter {
   async inputProblem(task: ItemRow): Promise<string | null> {
     if (task.pbiId === null && task.parentId === null) {
       return NO_PLAN_SUBJECT;
+    }
+
+    const reviewProblem = reviewWithoutPbiProblem(task);
+
+    if (reviewProblem) {
+      return reviewProblem;
     }
 
     const plan = await latestPlanOf(this.context.deps.db, await workOwnerOf(this.context.deps.db, task));
@@ -93,16 +107,22 @@ export class ImplementationWriter implements RunWriter {
     return workspace ? { workspace, toolPolicy: (call) => workStopRefusal(call, this.tasks, IMPLEMENTATION_STOP) ?? implementationPolicy(call) } : null;
   }
 
+  handOffProblem(task: CreatedTask, earlier: readonly CreatedTask[]): string | null {
+    return this.outcome?.kind === "approved" && this.handOver ? handOverRefusal(this.handOver, task, earlier) : null;
+  }
+
   async commit(target: WriterTarget): Promise<string[]> {
-    this.handoffs = implementationHandoffs(target);
+    this.handoffs = implementationHandoffs(target, this.handOver?.handedOn ?? new Map());
 
     if (!this.draft.build) {
       return [];
     }
 
-    const content = withHandOverItem(await this.withBranchAsTaken(this.draft.build.content), this.handoffs.handOverId);
+    const takingId = this.takingItemId();
+    const content = withHandOverItem(await this.withBranchAsTaken(this.draft.build.content), takingId);
+    const note = takingId ? { taskId: takingId, isHeld: takingId === this.handoffs.handOverId } : null;
 
-    await commitRunOutputs(target.deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "build" }, buildOutputs(await workOwnerOf(target.deps.db, target.task), { content, inspect: this.draft.build.inspect }, this.handoffs.handOverId));
+    await commitRunOutputs(target.deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "build" }, buildOutputs(await workOwnerOf(target.deps.db, target.task), { content, inspect: this.draft.build.inspect }, note));
     await this.holdHandOverWorktree(target, content);
 
     return [];
@@ -141,7 +161,26 @@ export class ImplementationWriter implements RunWriter {
       return { kind: "blocked", reason: blocker };
     }
 
-    return this.handoffs.handOverId ? null : { kind: "missing", output: "the hand-over (hand_off to a person, intent review: review the branch, push it, open the pull request)" };
+    const missing = this.missingHandOver();
+
+    return missing ? { kind: "missing", output: missing } : null;
+  }
+
+  private missingHandOver(): string | null {
+    if (this.handOver?.toPerson && !this.handoffs.handOverId) {
+      return PERSON_HAND_OVER;
+    }
+
+    const owed = this.handOver?.nextSteps.find((kind) => !this.handoffs.continuedTo.has(kind));
+
+    return owed ? owedHandoffOutput(owed) : null;
+  }
+
+  // The item the stored build names as its hand-over: the person's task, else the first next step's.
+  private takingItemId(): string | null {
+    const [nextStep] = this.handOver?.nextSteps ?? [];
+
+    return this.handoffs.handOverId ?? this.handoffs.continuedTo.get(nextStep) ?? null;
   }
 
   // The hand-over task gets the branch and the pull request, and the worktree is held until that task closes (user
@@ -171,6 +210,7 @@ export class ImplementationWriter implements RunWriter {
 
     this.task = task;
     this.outcome = prepared.outcome;
+    this.handOver = prepared.handOver;
 
     return prepared;
   }
@@ -183,9 +223,10 @@ export class ImplementationWriter implements RunWriter {
       return null;
     }
 
-    const { workspace, commands, outcome } = prepared;
+    const { workspace, commands, outcome, handOver } = prepared;
     const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands };
-    return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] } };
+
+    return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] }, handOver };
   }
 
   // Only a run that builds an approved plan hands over a commit; it is named on the run's slot, which exists before the worktree opens.
@@ -215,16 +256,19 @@ export class ImplementationWriter implements RunWriter {
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {
-  return prepareImplementation(context.deps, task, await loadWorkTarget(context.deps, task), context.agent.model.provider);
+  return prepareImplementation(context.deps, task, await loadWorkTarget(context.deps, task), context.agent);
 }
 
-// The run's planning task (the changes handed back) and its person's hand-over task.
-function implementationHandoffs(target: WriterTarget): ImplementationHandoffs {
+// The run's planning task (the changes handed back), its person's hand-over task, and the tasks it and earlier runs handed the work on to.
+function implementationHandoffs(target: WriterTarget, handedOn: ReadonlyMap<string, string>): ImplementationHandoffs {
+  const continued = target.tasks.flatMap((task, index) => (task.handoff?.intent === "continue" ? [[task.assignee, target.taskIds[index]] as const] : []));
+
   const handOverIndex = target.tasks.findIndex((task) => task.assignee === USER && task.handoff?.intent === "review");
 
   return {
     hasPlanning: target.tasks.some((task) => task.assignee === PLANNING_TASK_TYPE && task.handoff?.intent === "continue"),
     handOverId: handOverIndex < 0 ? null : target.taskIds[handOverIndex],
+    continuedTo: new Map([...handedOn, ...continued]),
   };
 }
 

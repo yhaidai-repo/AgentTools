@@ -398,13 +398,13 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   },
   // Wave 3 (user decisions 2026-10-28/29): takes the `implement` task the planning agent hands on behind its review. It reads
   // the review first; an approved plan is executed by GSD on the PBI branch in the run's worktree (its commits folded into
-  // one `#<id> <summary>` commit when the run ends, never pushed, no ship step), checked with verify-work, and handed to a person to review, push and open the pull
-  // request. Opus 5.5 at effort high orchestrates; executors and verifiers get their models per run from
+  // one `#<id> <summary>` commit when the run ends, never pushed, no ship step), checked with verify-work, and handed over as the run's approval says: to review (auto) or to a person to review,
+  // push and open the pull request (ask, and outside a flow after the review). Opus 5.5 at effort high orchestrates; executors and verifiers get their models per run from
   // .planning/config.json (implementationSeed). Builds and tests run in the sandbox, hence its grant.
   {
     id: "implementation",
     label: "Implementation",
-    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave, verifies the work, and hands the branch, its commits folded into one `#<id> <summary>` commit, with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
+    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave, verifies the work, and hands over the branch, its commits folded into one `#<id> <summary>` commit: on approval auto to review (or the flow's required next step; outside a flow a person still publishes after the review), on ask, with a ready pull request description, to a person to review, push and open the PR. Plan review changes go back to planning.",
     enabled: true,
     schedule: "15 */2 * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
@@ -415,7 +415,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 5, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(IMPLEMENTATION_OPTIONS),
     integrationSpecs: INTEGRATIONS,
-    canAssign: ["planning"],
+    canAssign: ["planning", "review"],
     handles: ["implement", "fix"],
     waitFor: ["humanItems", "linkedDocuments", "otherAgentTasks"],
   },

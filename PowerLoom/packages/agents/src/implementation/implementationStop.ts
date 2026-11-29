@@ -1,7 +1,7 @@
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { WorkStop } from "../work/models/WorkStop";
 import { isBlockingQuestion } from "../work/workStop";
-import { PLANNING_TASK_TYPE } from "./implementationBlock";
+import { PLANNING_TASK_TYPE } from "./planningTaskType";
 
 // An implementation run that handed the plan back to planning, or asked a blocking question, builds no further: the next
 // build starts from the new plan or the answer.

@@ -19,10 +19,10 @@ export function pullRequestBody(build: BuildContent): string {
 
 // What PowerLoom puts at the top of the hand-over task: where the branch and its worktree are, the state, and the pull
 // request ready to paste.
-export function handOverBlock(build: BuildContent): string {
+export function handOverBlock(build: BuildContent, isHeld: boolean): string {
   return [
     `**Branch:** \`${build.branch}\` in ${build.repo}, from \`${build.baseBranch}\`, head \`${build.headSha ?? "-"}\`, ${commitsText(build)}; nothing is pushed.`,
-    `**Worktree:** \`${build.worktree}\` (kept for this task until it closes).`,
+    `**Worktree:** \`${build.worktree}\`${isHeld ? " (kept for this task until it closes)" : ""}.`,
     `**Hand-over:** ${build.handOver.state}: ${build.handOver.verdict}`,
     `**Build in the sandbox:** ${checksText(build)}`,
     "### Pull request",

@@ -58,7 +58,7 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v12\+framework\./);
+    assert.match(prompt.version, /^v13\+framework\./);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
     assert.match(prompt.text, /A hand-back to planning or a blocking question ends the build/);
     assert.match(prompt.text, /Never hand over unbuilt code .* a restore or build failure the code can't fix is a blocker/);
@@ -69,7 +69,10 @@ describe("loadPrompt", () => {
     assert.match(prompt.text, /`outcome="replan"`: build nothing\. `hand_off` to `planning` with `intent: "continue"`/);
     assert.match(prompt.text, /Skill `gsd-execute-phase` with `<phase>`/);
     assert.match(prompt.text, /answer `skip: needs a person: <why>`/);
-    assert.match(prompt.text, /`intent: "review"`, `gate: "none"`/);
+    assert.match(prompt.text, /Hand over exactly as the `Hand-over` line of `<implementation>` says/);
+    assert.match(prompt.text, /each next step it names with `intent: \"continue\"`/);
+    assert.match(prompt.text, /says not to hand the branch to a person, don't/);
+    assert.match(prompt.text, /needs no plan approval/);
     assert.match(prompt.text, /Never `git push`, never open a pull request, never run GSD's ship step/);
     assert.match(prompt.text, /PowerLoom folds them into one commit `#<id> <commit_summary>`.*never squash, amend, reset or rebase the branch yourself/);
     assert.match(prompt.text, /a task without a PBI/);
