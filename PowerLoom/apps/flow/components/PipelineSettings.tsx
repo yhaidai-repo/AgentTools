@@ -1,14 +1,17 @@
 "use client";
 
 import { Dropdown } from "@powerloom/ui";
-import { MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
+import { MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowSchedule, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 import { isMailboxRemoved } from "@/lib/mailFilter";
+import { defaultSchedule } from "@/lib/schedulePreset";
 import { approvalToggleTitle, FLOW_TRIGGERS, sharedTriggerNote, triggerName, triggerSummary } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
 import { useMailboxes } from "./PipelineContext";
+import { ScheduleFields } from "./ScheduleFields";
 import { TriggerIcon } from "./TriggerIcon";
+import { useBrowserTimeZone } from "./useBrowserTimeZone";
 
 const TRIGGER_CHOICES: readonly (FlowTrigger | null)[] = [null, ...FLOW_TRIGGERS];
 
@@ -37,9 +40,10 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   const note = sharedTriggerNote(view.sharedTrigger);
   const mailboxes = useMailboxes();
   const mailboxRemoved = trigger === MAIL_TRIGGER && isMailboxRemoved(view.settings.triggerFilter, mailboxes);
-  const summary = triggerSummary(view.settings, mailboxRemoved);
+  const summary = triggerSummary(view.settings, mailboxRemoved, useBrowserTimeZone());
   const title = note === null ? `Trigger: ${summary}` : `Trigger: ${summary}. ${note}`;
   const changeFilter = (triggerFilter: MailTriggerFilter) => actions.setSettings(view.id, { triggerFilter });
+  const changeSchedule = (schedule: FlowSchedule) => actions.setSettings(view.id, { schedule });
 
   return (
     <div className="trigger-menu nodrag ui-views" title={title}>
@@ -48,6 +52,7 @@ function TriggerMenu({ view, actions }: SettingsProps) {
           <>
             {TRIGGER_CHOICES.map((choice) => <TriggerItem key={choice ?? "none"} choice={choice} current={trigger} disabled={view.busy} onChoose={(picked) => chooseTrigger(view, actions, picked, close)} />)}
             {trigger === MAIL_TRIGGER && <MailTriggerFilterFields filter={view.settings.triggerFilter} disabled={view.busy} onChange={changeFilter} />}
+            {trigger === SCHEDULE_TRIGGER && <ScheduleFields schedule={view.settings.schedule} disabled={view.busy} onChange={changeSchedule} />}
           </>
         )}
       </Dropdown>
@@ -55,11 +60,12 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   );
 }
 
-// New mail keeps the menu open for its filter; any other pick closes it. A filter belongs to New mail only.
+// New mail and Schedule keep the menu open for their settings; any other pick closes it. A filter belongs to New mail only, a schedule
+// to Schedule only (every day at 09:00 until it is changed).
 function chooseTrigger(view: PipelineView, actions: PipelineActions, choice: FlowTrigger | null, close: () => void): void {
-  actions.setSettings(view.id, { trigger: choice, triggerFilter: choice === MAIL_TRIGGER ? view.settings.triggerFilter : null });
+  actions.setSettings(view.id, { trigger: choice, triggerFilter: choice === MAIL_TRIGGER ? view.settings.triggerFilter : null, schedule: choice === SCHEDULE_TRIGGER ? view.settings.schedule ?? defaultSchedule() : null });
 
-  if (choice !== MAIL_TRIGGER) {
+  if (choice !== MAIL_TRIGGER && choice !== SCHEDULE_TRIGGER) {
     close();
   }
 }

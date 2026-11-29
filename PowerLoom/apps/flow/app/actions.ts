@@ -32,7 +32,7 @@ export interface SavedFlowResult {
 /** `position` is where a new flow's group sits: it is stored right after the first save, so the group stays where it was drawn. */
 export async function saveFlowServerAction(input: { id: string | null; name: string; definition: SavedDefinition; settings: FlowSettings; position?: FlowPosition }): Promise<Outcome<SavedFlowResult>> {
   const vault = await requireVault();
-  const outcome = await runFlowAction(saveFlowAction, { id: input.id, vault, name: input.name, definition: input.definition, trigger: input.settings.trigger ?? "none", approval: input.settings.approval, triggerFilter: input.settings.triggerFilter });
+  const outcome = await runFlowAction(saveFlowAction, { id: input.id, vault, name: input.name, definition: input.definition, trigger: input.settings.trigger ?? "none", approval: input.settings.approval, triggerFilter: input.settings.triggerFilter, schedule: input.settings.schedule });
 
   if (!outcome.ok) {
     return outcome;

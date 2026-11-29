@@ -23,7 +23,7 @@ public sealed class SchedulesStatusProbe(IEnumerable<ICronSource> sources)
         {
             var entries = await source.EntriesAsync(cancellation);
 
-            return entries.Select(entry => new ScheduleStatus(entry.Key, entry.Cron, entry.Message.GetType().Name, CronDue.NextAfter(entry.Cron, now)));
+            return entries.Select(entry => new ScheduleStatus(entry.Key, entry.Cron, entry.Message.GetType().Name, CronDue.NextAfter(entry.Cron, now, entry.TimeZone)));
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {

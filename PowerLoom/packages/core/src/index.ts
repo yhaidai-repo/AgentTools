@@ -272,7 +272,7 @@ export { flowLoopRoundsOf } from "./flowLoopRounds";
 export type { FlowLoopRounds } from "./models/FlowLoopRounds";
 export type { FlowDefinition, FlowNode, FlowAgentNode, FlowEdge, FlowEdgeKind, FlowCall, FlowLoopSetting } from "./models/FlowDefinition";
 export type { Flow } from "./models/Flow";
-export { FLOW_TRIGGERS, MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
+export { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowSchedule, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 export type { FlowPosition } from "./models/FlowPosition";
 export type { FlowExecution } from "./models/FlowExecution";
 export type { ExecutionAttention } from "./models/ExecutionAttention";

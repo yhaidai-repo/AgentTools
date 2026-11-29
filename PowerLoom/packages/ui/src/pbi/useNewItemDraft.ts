@@ -12,8 +12,8 @@ const NO_BUG: BugText = { reproSteps: "", expectedResult: "", actualResult: "" }
 // The task's description starts from the work item last shown: a bug's headed sections when it says something, else the
 // PBI description, which edits on the task form then change too. Edits to a bug's sections stay the task's own, as they
 // can't be split back into the bug's fields.
-export function useNewItemDraft(): NewItemDraft {
-  const [isTask, setIsTask] = useState(false);
+export function useNewItemDraft(startsAsTask = false): NewItemDraft {
+  const [isTask, setIsTask] = useState(startsAsTask);
   const [workKind, setWorkKind] = useState<WorkKind>(BACKLOG_ITEM_TYPE);
   const [text, setText] = useState<TaskText>({ title: "", description: "" });
   const [bug, setBug] = useState<BugText>(NO_BUG);

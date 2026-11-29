@@ -24,6 +24,9 @@ public partial class Flow
     // The trigger's own setting, as JSON: for New mail the sender and subject filter (MailTriggerFilter); null = none.
     public string? TriggerFilter { get; set; }
 
+    // The Schedule trigger's own setting, as JSON (FlowSchedule: cron and IANA time zone); null for any other trigger.
+    public string? Schedule { get; set; }
+
     // Whether a person approves before the next step, for every execution of the flow, run by hand or by a trigger: `ask` or `auto`.
     public string Approval { get; set; } = "ask";
 

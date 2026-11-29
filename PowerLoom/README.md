@@ -257,6 +257,16 @@ always published, and an event no flow listens to is only recorded.
     added and by the first draft scan of a vault that has none (`vault:<name>:docsFromDraftsFlowSeeded`; none when the vault already has a
     New draft flow; not made again after the user edits or deletes it; tried again at each scan while the Tech-writer is not configured).
     See `docs/new-draft-trigger.md`.
+  - `schedule` (the flow's own timetable, user decision 2026-11-29: one more choice in the trigger menu, no panel or node): the flow's
+    `schedule` (`flow.schedule` jsonb: `cron`, five fields, at most one run per 15 minutes, `timeZone`, the browser's IANA zone when the
+    schedule was made, and `savedAt`; the menu builds the cron from Every day, Weekdays, Every week on a day or Every N hours from a time,
+    or takes a raw one as Custom). `FlowScheduleCronSource` reads the flows with the trigger on every tick, finds the latest occurrence of
+    each cron up to the tick, in its zone, and publishes an event (key `flowId:occurrence minute`) when it is newer than the flow's last
+    recorded schedule event and not from before `savedAt`: a normal tick and a catch-up after downtime are one path, so the latest missed
+    occurrence runs once when the API is back, never a burst, and a recorded one never twice. The run is on a new task named after the
+    flow and the occurrence's date (and time, for a schedule that fires more than once a day; no PBI). It is left out (outcome `skipped`)
+    while the flow's previous scheduled execution is still active, so runs never pile up. Approval is the flow's own. Task schedules are
+    separate and unchanged.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. `pr.newComment` is one batch
     per PR and sync (user decision 2026-11-14): every comment that check found new is in the one event, and its payload lists them

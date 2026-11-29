@@ -10,8 +10,8 @@ import { useNewItemDraft } from "./useNewItemDraft";
 // New PBI, the same in Management and in Flow (user decision 2026-11-29): a PBI or a bug is the work item form; Task is
 // the agent task form, so a task is created one way everywhere. The form not chosen only hides, so switching back finds
 // what was typed, chosen and attached.
-export function NewPbiForm({ task, taskKey, taskIntro, ...pbi }: NewPbiFormProps) {
-  const draft = useNewItemDraft();
+export function NewPbiForm({ task, taskKey, taskIntro, startsAsTask = false, ...pbi }: NewPbiFormProps) {
+  const draft = useNewItemDraft(startsAsTask);
 
   return (
     <>

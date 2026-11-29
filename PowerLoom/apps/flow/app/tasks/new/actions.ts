@@ -1,12 +1,13 @@
 "use server";
 
-import { createTaskAction, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
+import { createTaskAction, isScheduleForm, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
 import type { TaskActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
 import { runFlowServerAction } from "@/app/actions";
 import { flowActionContext, runFlowAction } from "@/lib/actionContext";
 import { createAndRun, createTaskWithFiles } from "@/lib/createAndRun";
 import { requireVault } from "@/lib/currentVault";
+import { saveFlowSchedule } from "@/lib/saveFlowSchedule";
 import { executionUrl, taskUrl } from "@/lib/webUrl";
 import type { NewTaskSteps } from "@/models/NewTaskSteps";
 import type { Upload } from "@/models/Upload";
@@ -24,8 +25,13 @@ export async function createTaskAndRunAction(flowId: string, _previous: TaskActi
   redirect(executionUrl(result.executionId));
 }
 
-// Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens.
+// Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens. With a cron it saves a task schedule
+// instead; a flow has its own Schedule trigger, so the form with a flow has no cron.
 export async function createTaskServerAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
+  if (isScheduleForm(form)) {
+    return saveFlowSchedule(form);
+  }
+
   const created = await createTaskWithFiles(stepsOf(form, null), await readUploads(form, "file"));
 
   if (!created.ok) {

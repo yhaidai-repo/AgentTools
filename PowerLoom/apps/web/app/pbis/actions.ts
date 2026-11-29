@@ -1,6 +1,6 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiAction, createPbiFromForm, createdPbiHref, planPbisAction, preparePbisAction, reopenPbiAction, readSyncSettings, saveSyncSettings, syncPbisAction, type Outcome } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiAction, createPbiFromForm, createdPbiHref, planPbisAction, preparePbisAction, reopenPbiAction, readSyncSettings, saveSyncSettings, searchPbis, syncPbisAction, PBI_CHOICE_LIMIT, type Outcome, type PbiChoice } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runWebAction, webActionContext } from "@/lib/actionContext";
@@ -155,6 +155,11 @@ export async function createPbiServerAction(_previous: ActionResult | null, form
 
   revalidatePath("/pbis");
   redirect(createdPbiHref(`/pbis/${created.value.adoId}`, created.value.problem));
+}
+
+// The New PBI form's parent picker: the selected vault's PBIs matching what was typed.
+export async function searchParentPbisAction(text: string): Promise<PbiChoice[]> {
+  return searchPbis(getDb(), await requireVault(), text, PBI_CHOICE_LIMIT);
 }
 
 function selectedIds(form: FormData): number[] {

@@ -14,7 +14,7 @@ import type { FlowSettings } from "@/models/FlowSettings";
 import type { SavedSnapshot } from "@/models/SavedSnapshot";
 import type { Size } from "@/models/Size";
 import type { WorkspaceView } from "@/models/WorkspaceView";
-import { triggerFilterKey } from "./flowSettings";
+import { scheduleKey, triggerFilterKey } from "./flowSettings";
 import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
 
 // The workspace is one React Flow canvas holding every pipeline of the vault. A pipeline is a group node (a frame with
@@ -215,7 +215,7 @@ export function snapshotOf(name: string, definition: SavedDefinition, settings: 
 
 /** A pipeline never saved is always dirty; a saved one when its name, its definition or its settings differ from the snapshot. */
 export function isDirty(saved: SavedSnapshot | null, name: string, definition: SavedDefinition, settings: FlowSettings): boolean {
-  return saved === null || name.trim() !== saved.name || JSON.stringify(definition) !== JSON.stringify(saved.definition) || settings.trigger !== saved.settings.trigger || settings.approval !== saved.settings.approval || triggerFilterKey(settings) !== triggerFilterKey(saved.settings);
+  return saved === null || name.trim() !== saved.name || JSON.stringify(definition) !== JSON.stringify(saved.definition) || settings.trigger !== saved.settings.trigger || settings.approval !== saved.settings.approval || triggerFilterKey(settings) !== triggerFilterKey(saved.settings) || scheduleKey(settings) !== scheduleKey(saved.settings);
 }
 
 /** Where each pipeline sits: its own position, else below the lowest one in the order given. */

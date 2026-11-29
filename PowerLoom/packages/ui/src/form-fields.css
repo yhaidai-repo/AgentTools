@@ -322,6 +322,21 @@ form.close-item > .actions > .answer-buttons + button {
   margin-left: auto;
 }
 
+/* The New PBI form's parent picker (ParentPanel): the matches open under the search field. */
+.parent-search {
+  position: relative;
+  display: block;
+}
+
+.parent-choices {
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: block;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
 /* A list edited as chips (ChipListField): each entry a pill with ×, then the entry and its + button. */
 .chip-field-list {
   display: flex;

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, TRIGGER_LABELS, sharedTriggerCount, sharedTriggerNote, startedByLabel, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, sharedTriggerNote, startedByLabel, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
-    assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "PR assigned", "New PR comment", "New mail", "New draft"]);
+    assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "PR assigned", "New PR comment", "New mail", "New draft", "Schedule"]);
   });
 
   it("names no trigger Manual and a trigger by its label", () => {
@@ -19,6 +19,36 @@ describe("a flow's trigger and approval", () => {
     assert.equal(startedByLabel({ trigger: "pr.newComment", subject: "9" }), "New PR comment 9");
     assert.equal(startedByLabel(null, "FX-1"), "Start over of FX-1");
     assert.equal(startedByLabel({ trigger: "ado.newBug", subject: "12345" }, null), "New bug 12345");
+    assert.equal(startedByLabel({ trigger: "schedule", subject: "Report 2026-12-02" }), "Schedule Report 2026-12-02");
+  });
+
+  it("sums a Schedule trigger up by how often it runs, and shares no event with other scheduled flows", () => {
+    const schedule = (cron: string): FlowSettings => ({ ...NO_SETTINGS, trigger: "schedule", schedule: { cron, timeZone: "Europe/Kyiv" } });
+
+    assert.equal(triggerSummary(schedule("0 9 * * 1-5")), "Schedule · Weekdays at 09:00");
+    assert.equal(triggerSummary(schedule("30 7 * * 3")), "Schedule · Every Wednesday at 07:30");
+    assert.equal(triggerSummary(schedule("0 */6 * * *")), "Schedule · Every 6 hours");
+    assert.equal(triggerSummary(schedule("0 9 1 * *")), "Schedule · Cron 0 9 1 * *");
+    assert.equal(triggerSummary({ ...NO_SETTINGS, trigger: "schedule" }), "Schedule");
+    assert.equal(triggerSummary(schedule("0 9/6 * * *")), "Schedule · Every 6 hours from 09:00");
+    assert.equal(sharedTriggerCount("schedule", [schedule("0 9 * * *"), schedule("0 7 * * *")]), 0);
+  });
+
+  it("names the schedule's time zone on the pill only when this browser is in another one", () => {
+    const kyiv: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } };
+
+    assert.equal(triggerSummary(kyiv, false, "Europe/Kyiv"), "Schedule · Weekdays at 09:00");
+    assert.equal(triggerSummary(kyiv, false, "Asia/Tokyo"), "Schedule · Weekdays at 09:00 (Europe/Kyiv)");
+    assert.equal(triggerSummary(kyiv, false, null), "Schedule · Weekdays at 09:00");
+  });
+
+  it("keys the schedule by what a save sends, so a change of time, day or zone is a change, and only a Schedule flow has one", () => {
+    const schedule = (cron: string, timeZone = "Europe/Kyiv"): FlowSettings => ({ ...NO_SETTINGS, trigger: "schedule", schedule: { cron, timeZone } });
+
+    assert.equal(scheduleKey(schedule(" 0 9 * * * ")), scheduleKey(schedule("0 9 * * *")));
+    assert.notEqual(scheduleKey(schedule("0 9 * * *")), scheduleKey(schedule("30 9 * * *")));
+    assert.notEqual(scheduleKey(schedule("0 9 * * *")), scheduleKey(schedule("0 9 * * *", "Asia/Tokyo")));
+    assert.equal(scheduleKey({ ...schedule("0 9 * * *"), trigger: "ado.newPbi" }), scheduleKey(NO_SETTINGS));
   });
 
   it("counts the other flows that share the trigger and notes the paid run per flow", () => {

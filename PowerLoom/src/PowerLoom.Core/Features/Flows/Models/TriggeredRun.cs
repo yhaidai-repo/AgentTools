@@ -13,4 +13,7 @@ public sealed record TriggeredRun(long EventId, string Trigger, SyncTriggerPaylo
 
     // A draft makes its own docs task, one draft per task (it names no PBI).
     public bool IsDraft => FlowTriggers.IsDraft(Trigger);
+
+    // A tick makes a task named after the flow and the date (no PBI).
+    public bool IsSchedule => FlowTriggers.IsSchedule(Trigger);
 }

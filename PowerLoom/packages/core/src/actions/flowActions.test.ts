@@ -70,7 +70,7 @@ describe("the flow actions", () => {
     const broken = saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition: { ...definition, edges: [{ id: "e1", from: "plan", to: "gone", kind: "required" }] } });
 
     assert.deepEqual(saved, { ok: true, value: flow });
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, triggerFilter: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, triggerFilter: null, schedule: null }]);
     assert.equal(broken.success, false);
     assert.match(broken.success ? "" : broken.error.issues.map((issue) => issue.message).join("\n"), /no such node/);
   });
@@ -83,7 +83,7 @@ describe("the flow actions", () => {
 
     await saveFlowAction.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, triggerFilter: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, triggerFilter: null, schedule: null }]);
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition, approval: "auto" }).approval, "auto");
     assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, approval: "never" }).success, false);
     assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "ado.newPbi" }).success, true);
@@ -101,8 +101,23 @@ describe("the flow actions", () => {
 
     await saveFlowAction.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, triggerFilter: { sender: "vendor.test", subject: "invoice" } }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, triggerFilter: { sender: "vendor.test", subject: "invoice" }, schedule: null }]);
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition }).triggerFilter, null);
+  });
+
+  it("save the Schedule trigger with its cron and time zone, and read it back from flow_get's shape", async () => {
+    const sent: unknown[] = [];
+    const flow = { id: "FL-004", vault: "work", name: "Plan", version: 1, definition, trigger: "schedule", schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" }, approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
+    const context = { powerloom: { saveFlow: async (input: unknown) => (sent.push(input), { ok: true, value: flow }) } } as unknown as ActionContext;
+    const input = saveFlowAction.input.parse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: " 0 9 * * 1-5 ", timeZone: " Europe/Kyiv " } });
+
+    const saved = await saveFlowAction.run(context, input);
+
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "schedule", approval: null, triggerFilter: null, schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } }]);
+    assert.deepEqual(saved, { ok: true, value: flow });
+    assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition }).schedule, null);
+    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: "", timeZone: "UTC" } }).success, false);
+    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: "0 9 * * *" } }).success, false);
   });
 
   it("delete, run and cancel through PowerLoom and pass its refusal on", async () => {

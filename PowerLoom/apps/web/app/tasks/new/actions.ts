@@ -1,11 +1,11 @@
 "use server";
 
-import { createTaskAction, filesNotAttachedMessage, formApproval, newTaskFromForm, saveScheduleAction, submittedTaskValues, uploadsProblem, uploadTaskFiles } from "@powerloom/core";
+import { createTaskAction, filesNotAttachedMessage, formApproval, isScheduleForm, newTaskFromForm, saveScheduleFromForm, submittedTaskValues, uploadsProblem, uploadTaskFiles } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { runWebAction, webActionContext } from "@/lib/actionContext";
 import { requireVault } from "@/lib/currentVault";
-import { formText, readUploads } from "@/lib/formFields";
+import { readUploads } from "@/lib/formFields";
 import { itemPath } from "@/lib/items";
 import type { ActionResult } from "@/models/ActionResult";
 import type { TaskActionResult } from "@/models/TaskActionResult";
@@ -13,9 +13,8 @@ import type { TaskActionResult } from "@/models/TaskActionResult";
 // One task now, or with a cron a schedule by task type (user decision 2026-10-14). PowerLoom checks the task against its
 // type (PBI, repos) either way; a refusal returns what was typed, so the form keeps it.
 export async function saveTaskAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
-  const scheduled = formText(form, "scheduleId") !== null || formText(form, "cron") !== null;
   let saved: ActionResult;
-  try { saved = scheduled ? await saveSchedule(form) : await createTask(form); }
+  try { saved = isScheduleForm(form) ? await saveSchedule(form) : await createTask(form); }
   catch (error) {
     unstable_rethrow(error);
     return { ok: false, message: errorText(error), values: submittedTaskValues(form) };
@@ -57,9 +56,7 @@ async function createTask(form: FormData): Promise<ActionResult> {
 
 // A schedule keeps its vault; a new one belongs to the vault selected in the top bar.
 async function saveSchedule(form: FormData): Promise<ActionResult> {
-  const id = formText(form, "scheduleId") === null ? null : Number(formText(form, "scheduleId"));
-  const task = newTaskFromForm(form);
-  const saved = await runWebAction(saveScheduleAction, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, pbi: task.pbi, repos: task.repos, demonstration: task.demonstration });
+  const saved = await saveScheduleFromForm(runWebAction, await requireVault(), form);
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };

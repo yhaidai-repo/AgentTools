@@ -77,6 +77,21 @@ describe("flowWorkPort.saveFlow", () => {
     assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
   });
 
+  it("sends the Schedule trigger with its cron and time zone and reads them back; any other save sends none", async () => {
+    const sent: { body?: any } = {};
+    const scheduling = { PUT: async (_url: string, options: { body: any }) => (sent.body = options.body, { data: { id: "FL-1", vault: "work", name: "Flow", version: 1, definition: options.body.definition, trigger: options.body.trigger, schedule: options.body.schedule, createdAt: "2026-11-29T10:00:00Z", updatedAt: "2026-11-29T10:00:00Z" } }) } as unknown as PowerLoomClient;
+    const schedule = { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" };
+
+    const saved = await flowWorkPort(scheduling).saveFlow({ id: null, vault: "work", name: "Flow", definition, trigger: "schedule", schedule });
+
+    assert.deepEqual([sent.body.trigger, sent.body.schedule], ["schedule", schedule]);
+    assert.deepEqual(saved.ok ? [saved.value.trigger, saved.value.schedule] : null, ["schedule", schedule]);
+
+    await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition });
+
+    assert.equal(sent.body.schedule, null);
+  });
+
   it("sends a loop's maximum with the definition and reads the loops back; a flow without loops sends none", async () => {
     const sent: { body?: any } = {};
     const looping: FlowDefinition = { ...definition, edges: [...definition.edges, { id: "e3", from: "build", to: "plan", kind: "optional" }], loops: [{ closingEdge: "e3", max: 5 }] };

@@ -25,7 +25,7 @@ import type { HandoffStatus } from "./models/HandoffStatus";
 import type { HandoffTargetKind } from "./models/HandoffTargetKind";
 import type { FlowExecutionStatus } from "./models/FlowExecutionStatus";
 import type { FlowTargetKind } from "./models/FlowTargetKind";
-import type { FlowTrigger, MailTriggerFilter, RecordedFlowTrigger } from "./models/FlowTrigger";
+import type { FlowSchedule, FlowTrigger, MailTriggerFilter, RecordedFlowTrigger } from "./models/FlowTrigger";
 import type { FlowTriggerOutcome } from "./models/FlowTriggerOutcome";
 import type { PlanContent } from "./models/PlanContent";
 import type { BuildContent } from "./models/BuildContent";
@@ -744,6 +744,7 @@ export const flow = pgTable("flow", {
   approval: text("approval").$type<"ask" | "auto">().notNull().default("ask"), // whether a person approves before the next step, for every execution of the flow (user decision 2026-11-09)
   trigger: text("trigger").$type<FlowTrigger>(), // the sync event that starts the flow (sync triggers, user decision 2026-11-09); null = by hand only
   triggerFilter: jsonb("trigger_filter").$type<MailTriggerFilter>(), // the trigger's own setting: for mail.new the sender (address or domain) and subject ("contains") filter; null = none
+  schedule: jsonb("schedule").$type<FlowSchedule>(), // the schedule trigger's setting: the cron and the IANA time zone it is read in; null for any other trigger
   description: text("description"), // the flow's one-line purpose (at most 200 characters), shown on the Flows list; null = none
   createdAt: createdAt(),
   updatedAt: updatedAt(),

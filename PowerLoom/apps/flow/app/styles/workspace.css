@@ -157,6 +157,23 @@
   color: var(--warn);
 }
 
+/* The zone a schedule's times are read in, with the one button that moves it to this browser's. */
+.pipeline-header .trigger-menu .mail-filter .schedule-zone {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pipeline-header .trigger-menu .mail-filter .schedule-zone button {
+  padding: 0;
+  font-size: 12px;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
 .pipeline-header .trigger-menu .mail-filter label.check {
   display: flex;
   align-items: center;

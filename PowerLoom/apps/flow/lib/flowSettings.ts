@@ -1,9 +1,10 @@
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
-import { FLOW_TRIGGERS, MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
+import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
+import { scheduleSummary } from "./schedulePreset";
 
-export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null };
+export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, schedule: null };
 
 export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "ado.newBug": "New bug",
@@ -14,6 +15,7 @@ export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "pr.newComment": "New PR comment",
   "mail.new": "New mail",
   "vault.newDraft": "New draft",
+  schedule: "Schedule",
 };
 
 const SUMMARY_MAX_LENGTH = 28;
@@ -35,8 +37,12 @@ export function triggerName(trigger: FlowTrigger | null): string {
   return trigger === null ? "Manual" : TRIGGER_LABELS[trigger];
 }
 
-/** The trigger's pill: its name, and for New mail the sender (else the subject text) it waits for, so the pill says what starts the flow; "mailbox removed" when the filter names a mailbox that is gone. */
-export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false): string {
+/** The trigger's pill: its name, and for New mail the sender (else the subject text) it waits for, for Schedule how often, so the pill says what starts the flow; "mailbox removed" when the filter names a mailbox that is gone. */
+export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false, browserZone: string | null = null): string {
+  if (settings.trigger === SCHEDULE_TRIGGER && settings.schedule !== null) {
+    return `${triggerName(settings.trigger)} · ${scheduleSummary(settings.schedule.cron)}${zoneSuffix(settings.schedule.timeZone, browserZone)}`;
+  }
+
   if (settings.trigger !== MAIL_TRIGGER) {
     return triggerName(settings.trigger);
   }
@@ -45,6 +51,11 @@ export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false)
   const parts = [triggerName(settings.trigger), wanted === "" ? "" : shortened(wanted), isMailboxRemoved ? "mailbox removed" : ""];
 
   return parts.filter((part) => part !== "").join(" · ");
+}
+
+// The zone is named only when this browser is elsewhere (or not known yet): "09:00" then isn't the reader's own 09:00.
+function zoneSuffix(timeZone: string, browserZone: string | null): string {
+  return browserZone === null || browserZone === timeZone ? "" : ` (${timeZone})`;
 }
 
 function mailFilterWanted(filter: MailTriggerFilter | null): string {
@@ -62,9 +73,14 @@ export function triggerFilterKey(settings: FlowSettings): string {
   return JSON.stringify([filter?.mailbox?.trim() || null, filter?.sender?.trim() || null, filter?.subject?.trim() || null, filter?.requireDmarcPass === true]);
 }
 
-/** How many of the other saved flows have the trigger (none has no sharing). */
+/** The schedule as a save would send it: only a Schedule flow has one. Two settings with the same key save the same. */
+export function scheduleKey(settings: FlowSettings): string {
+  return JSON.stringify(settings.trigger === SCHEDULE_TRIGGER ? [settings.schedule?.cron.trim() ?? null, settings.schedule?.timeZone ?? null] : null);
+}
+
+/** How many of the other saved flows have the trigger (none has no sharing, and a schedule is each flow's own timetable: no event is shared). */
 export function sharedTriggerCount(trigger: FlowTrigger | null, others: readonly (FlowSettings | null)[]): number {
-  return trigger === null ? 0 : others.filter((other) => other?.trigger === trigger).length;
+  return trigger === null || trigger === SCHEDULE_TRIGGER ? 0 : others.filter((other) => other?.trigger === trigger).length;
 }
 
 /** The note under a shared trigger: each event starts a paid run per flow. */

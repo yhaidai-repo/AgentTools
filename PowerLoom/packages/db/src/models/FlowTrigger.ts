@@ -3,11 +3,20 @@
 // pull request newly listed for the user, new comments of other reviewers on a reviewed PR, a mail in a connected mailbox that matches the
 // flow's own filter (one event per mail and flow; plan AD). The backend's FlowTriggers spells the same words.
 // A draft the draft scan has not seen before is `vault.newDraft` (one event per vault, draft name and capture id; plan AI).
-export const FLOW_TRIGGERS = ["ado.newBug", "ado.newPbi", "pr.assigned", "pr.newComment", "mail.new", "vault.newDraft"] as const;
+// A flow's own timetable is the `schedule` trigger (its setting: FlowSchedule).
+export const FLOW_TRIGGERS = ["ado.newBug", "ado.newPbi", "pr.assigned", "pr.newComment", "mail.new", "vault.newDraft", "schedule"] as const;
 
 export type FlowTrigger = typeof FLOW_TRIGGERS[number];
 
 export const MAIL_TRIGGER = "mail.new" as const;
+
+export const SCHEDULE_TRIGGER = "schedule" as const;
+
+/** The Schedule trigger's setting (`flow.schedule`): `cron` is five fields read on the wall clock of the IANA time zone `timeZone` (the browser's when the flow was saved). */
+export interface FlowSchedule {
+  cron: string;
+  timeZone: string;
+}
 
 /** The New mail trigger's setting (`flow.trigger_filter`): `mailbox` is one mailbox's id (empty = any), `sender` an address or a domain, `subject` a case-insensitive "contains"; both, when set, must match; `requireDmarcPass` adds the receiving server's DMARC verdict. */
 export interface MailTriggerFilter {

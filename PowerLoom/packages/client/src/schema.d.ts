@@ -4247,6 +4247,7 @@ export interface components {
             approval?: null | string;
             triggerFilter?: null | components["schemas"]["MailTriggerFilter"];
             description?: null | string;
+            schedule?: null | components["schemas"]["FlowSchedule"];
         };
         FlowLoopInput: {
             closingEdge: string;
@@ -4282,6 +4283,10 @@ export interface components {
             x: number;
             /** Format: double */
             y: number;
+        };
+        FlowSchedule: {
+            cron: string;
+            timeZone: string;
         };
         FlowStepView: {
             nodeId: string;
@@ -5034,6 +5039,7 @@ export interface components {
             approval: string;
             triggerFilter?: null | components["schemas"]["MailTriggerFilter"];
             description?: null | string;
+            schedule?: null | components["schemas"]["FlowSchedule"];
         };
         SavedRepos: {
             /** Format: int32 */
