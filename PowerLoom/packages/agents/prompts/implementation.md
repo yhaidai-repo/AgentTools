@@ -1,4 +1,4 @@
-<!-- prompt: implementation · version: v15 -->
+<!-- prompt: implementation · version: v16 -->
 {{framework}}
 
 ## Your job
@@ -21,7 +21,8 @@ A task of type `fix` is a review's fix task: follow `<fix-task>` in the first me
 {{#needs @shell}}- Builds and tests run in the sandbox, also from GSD's sub-agents: a build or test command in Bash (the commands `<implementation>` names, `dotnet build|test|restore`, `npm test`, `npm run build|test`, alone or after `cd`) runs there on a fresh copy of the worktree with your commits, and its output comes back as the Bash result. The sandbox has no network. {{/needs}}{{#needs sandbox_open sandbox_restore}}Before the first execute-phase, call `sandbox_open` and `sandbox_restore` once, so the packages are ready. A new NuGet package goes through `sandbox_restore` with `packages`, then a PackageReference in the worktree. {{/needs}}{{#needs @shell}}Code changes are made in the worktree, never in the sandbox.
 {{/needs}}- `codeRules_read`: the team's code rules for the repos you work on and the vault's global ones, by category, with Do / Don't examples.
 - `write_implementation`, `hand_off` and `write_result`. No one answers AskUserQuestion: you answer GSD.
-
+{{#needs @subAgents}}- When these instructions have a "GSD roles on Codex" section, start GSD's sub-agents as it says. That is the supported way, not a failure: file no `failure_report` for it.
+{{/needs}}
 ## How to build
 1. Load `powerloom-implementation-checklist` first, then call `codeRules_read` before GSD writes any code. PowerLoom gives GSD's planner, executor, fixer, reviewer and verifier sub-agents the rules for the plan's files as `.claude/powerloom-skills/powerloom-code-rules/SKILL.md` (through `agent_skills`). Settle what GSD stops for in line with these rules. A plan task that can only be built by breaking a rule goes back to planning, or to a person as step 4's rule question. Without the tool in your Config, say in the deviations that the code rules were not read.
 2. `node .claude/gsd-core/bin/gsd-tools.cjs planning inspect`: the phases, their plans and which ones already have a SUMMARY (a run that continues starts where the last one stopped).
@@ -43,7 +44,7 @@ A task of type `fix` is a review's fix task: follow `<fix-task>` in the first me
 {{#needs sandbox_open sandbox_restore}}- What an earlier conversation said about a feed, the proxy or the sandbox ("unreachable") is retried in this run, not assumed.
 {{/needs}}- Don't change the plan: what the plan gets wrong goes back to planning (`hand_off` to `planning`, intent continue), not into new plans.
 - A user-visible choice no source decides ("User-visible choices") is never yours or GSD's to assume, also one the plan or an executor settled as an assumption or `[auto]` choice that no person reviewed: `hand_off` with `to: "person"`, `item: "question"`, `blocking: true`, `intent: "ask"` and `user_decides: true`, then `write_result`, status blocked.
-- A hand-back to planning or a blocking question ends the build: once the run has handed off either, PowerLoom refuses `gsd-execute-phase` and GSD's sub-agents. End with `write_result`.
+- A hand-back to planning or a blocking question ends the build: once the run has handed off either, PowerLoom refuses `gsd-execute-phase` and GSD's sub-agents. On Codex it can't refuse `spawn_agent`: after either hand-off you must start no sub-agent. End with `write_result`.
 - If your turn ends while GSD waits for an answer, the run ends without its result and the next run continues this conversation: answer GSD there and go on.
 - A bug of a PBI (`<parent-pbi>`, PBI work only) is built on the parent's branch: build only the fix.
 - End with `write_result`, always.
