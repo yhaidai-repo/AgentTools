@@ -3,6 +3,7 @@ import { and, desc, eq, gte, type SQL } from "drizzle-orm";
 import type { ConfiguredResource } from "../models/ConfiguredResource";
 import type { DataAccessCall } from "../models/DataAccessCall";
 import type { ResourceUsage } from "../models/ResourceUsage";
+import { CHAT_HOLDER } from "./toolGrants";
 import { readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings } from "../settings";
 
 export const ALL_ACCESS_AGENTS = "all";
@@ -19,11 +20,16 @@ export function callsInPeriod(vault: string, since: Date, agent: string): SQL | 
   return and(eq(dataAccess.vault, vault), gte(dataAccess.startedAt, since), ...byAgent);
 }
 
-// Agents in the vault's log, for the filter.
-export async function dataAccessAgents(db: PowerLoomDb, vault: string): Promise<string[]> {
+// The filter's agents: every configured agent, the chat, and any agent in the vault's log (one since removed).
+export async function dataAccessAgents(db: PowerLoomDb, vault: string, configured: string[]): Promise<string[]> {
   const rows = await db.selectDistinct({ agentId: dataAccess.agentId }).from(dataAccess).where(eq(dataAccess.vault, vault));
 
-  return [ALL_ACCESS_AGENTS, ...rows.map((row) => row.agentId).sort()];
+  return accessAgentChoices([...configured, ...rows.map((row) => row.agentId)]);
+}
+
+/** "All" first, then the chat and the given agents once each, by name. */
+export function accessAgentChoices(agentIds: string[]): string[] {
+  return [ALL_ACCESS_AGENTS, ...[...new Set([CHAT_HOLDER, ...agentIds])].sort()];
 }
 
 // Every resource the vault can read today (Settings), so the Tools tab can list the ones nobody used. Confluence is

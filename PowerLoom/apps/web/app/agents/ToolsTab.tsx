@@ -5,10 +5,11 @@ import { PeriodPicker } from "@/components/PeriodPicker";
 import { SegLinks } from "@/components/SegLinks";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { toolSortOf } from "@/lib/capabilityView";
+import { getAgentConfig } from "@/lib/agentConfig";
 import { getDb } from "@/lib/db";
 import { periodStart } from "@/lib/periodStart";
 import { periodOf } from "@/lib/ranges";
-import { ALL_AGENTS, agentChoices } from "@/lib/toolUsage";
+import { ALL_AGENTS, agentChoices, agentSelection } from "@/lib/toolUsage";
 import { CallsView } from "./CallsView";
 import { CapabilitiesView } from "./CapabilitiesView";
 
@@ -25,8 +26,9 @@ type ToolsParams = { range?: string; agent?: string; page?: string; size?: strin
 // the reported problems as a view of their own, so neither crowds the other.
 export async function ToolsTab({ vault, params, tabs }: { vault: string; params: ToolsParams; tabs: ReactNode }) {
   const range = periodOf(params.range);
-  const agents = await agentChoices(getDb(), vault);
-  const agent = agents.find((choice) => choice === params.agent) ?? ALL_AGENTS;
+  const configured = (await getAgentConfig().list()).map((definition) => definition.id);
+  const agents = await agentChoices(getDb(), vault, configured);
+  const { agent, unknown } = agentSelection(agents, params.agent);
   const since = await periodStart(range, vault);
   const view = params.view === CALLS_VIEW ? CALLS_VIEW : VIEWS[0].key;
   const palette = await loadAgentColors();
@@ -42,6 +44,7 @@ export async function ToolsTab({ vault, params, tabs }: { vault: string; params:
           <LinkPicker label="Agent" value={agent} choices={agents.map((choice) => ({ key: choice, label: choice === ALL_AGENTS ? "All agents" : choice, href: agentsUrl({ ...keep, agent: choice }) }))} />
         </div>
       </div>
+      {unknown && <p className="hint">No agent {unknown}. Showing all agents.</p>}
       {view === CALLS_VIEW
         ? <CallsView vault={vault} since={since} agent={agent} palette={palette} page={params.page} size={params.size} keep={keep} />
         : <CapabilitiesView vault={vault} since={since} agent={agent} palette={palette} sort={toolSortOf(params.sort)} group={params.group} keep={keep} />}

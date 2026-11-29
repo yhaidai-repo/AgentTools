@@ -21,6 +21,8 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "devhub", name: "DevHub", purpose: "Start, check and stop local service stacks through DevHub, and its secret names." },
   { key: "tasks", name: "Tasks and flows", purpose: "Create, hand off and follow tasks and flows." },
   { key: "diagnostics", name: "Diagnostics", purpose: "Read PowerLoom's own logs, traces and performance, and report its failures." },
+  { key: "admin", name: "PowerLoom administration", purpose: "Manage agents, skills, settings, dead letters and usage, and chat sessions." },
+  { key: "builtin", name: "Built-in (Claude, Codex)", purpose: "The coding CLIs' own tools (shell, files, web, planning); every agent run has them." },
   { key: "custom", name: "Custom actions", purpose: "The vaults' own actions, offered where an agent's Config grants them." },
   { key: "actions", name: "Actions", purpose: "Tools that belong to one agent's work; always on for that agent" },
   { key: "other", name: "Other", purpose: "Tools that fit no group." },
@@ -46,7 +48,9 @@ const SOURCE_RULES: [RegExp, CapabilityKey][] = [
 // Tools whose service differs from the grant that gives them go by name, whatever their source: the Read Azure source
 // gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names. A user
 // action's tool carries its prefix, so it keeps its group when it is only seen in calls.
-const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("devhub", "list_secret_names")];
+const BUILT_IN_TOOLS = ["Bash", "BashOutput", "KillShell", "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Task", "Agent", "ExitPlanMode", "Skill", "ToolSearch", "SlashCommand", "shell", "local_shell", "update_plan"];
+
+const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("builtin", ...BUILT_IN_TOOLS), ...words("devhub", "list_secret_names")];
 
 // The sources that give many kinds of tools (every agent, the PowerLoom actions, a writer grant): their tools go by
 // name, the first group whose word starts the name. An action's tool is its name with "_" for "." (task.create →
@@ -54,17 +58,18 @@ const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_
 const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("sandbox", "run_command"),
   ...words("workItems", "request_document"),
-  ...words("tasks", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "workSchedule", "result", "write_result", "write_plan", "write_implementation", "write_refinement", "write_fix_result"),
-  ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "read_code_rules", "search_vault", "read_note", "write_note", "list_notes", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "fix_link", "keep_record", "close_record", "list_register", "list_open_records", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www", "codeRules"),
+  ...words("tasks", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "workSchedule", "result", "write_result", "write_plan", "write_implementation", "write_refinement", "write_fix_result", "write_research_result", "write_test_report", "execution_budget", "plan_update", "record_decision", "resolve_item"),
+  ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "list_docs", "search_docs", "read_code_rules", "search_vault", "read_note", "write_note", "list_notes", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "fix_link", "keep_record", "close_record", "list_register", "list_open_records", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www", "codeRules"),
   ...words("confluence", "read_confluence_page", "search_confluence"),
   ...words("drive", "drive"),
-  ...words("workItems", "read_attachment", "pbi", "get_pbi", "read_pbi", "item", "testcase", "record_estimate", "fetch_document", "save_document_notes", "bug", "read_ref", "ref"),
+  ...words("workItems", "read_attachment", "pbi", "get_pbi", "read_pbi", "item", "testcase", "record_estimate", "estimates_calibration", "fetch_document", "save_document_notes", "bug", "read_ref", "ref"),
   ...words("azureDevOps", "query_work_items", "read_work_item", "list_pull_requests", "read_pull_request", "read_pr_threads", "read_test_cases", "ado"),
   ...words("github", "github"),
   ...words("code", "list_repos", "read_file", "get_pr_diff", "add_review_comment", "write_review_summary", "assess_reviewer_comment", "update_comment", "repo", "review", "pullRequests"),
   ...words("data", "sql", "mongo"),
   ...words("azure", "azure", "cosmos", "servicebus", "monitor", "applicationinsights", "group", "subscription"),
-  ...words("diagnostics", "logs", "telemetry", "trace", "traces", "performance", "report_failure", "failure"),
+  ...words("diagnostics", "logs", "telemetry", "trace", "traces", "performance", "report_failure", "failure", "tool_calls", "access_list", "problem"),
+  ...words("admin", "agent", "start_agent", "stop_agent", "send_to_agent", "deadletter", "skill", "settings", "operations", "sensitive", "workHours", "usage", "status", "actions_list", "chat_open", "cleanup_run", "mail_reply"),
   ...words("browser", "search_web", "read_web_page", "http_request", "browser"),
   ...words("sandbox", "exec_command", "write_stdin", "apply_patch", "edit_file", "write_file", "sandbox"),
   ...words("devhub", "list_services", "list_secret_names", "stack", "start_stack", "stop_stack", "start_service", "stop_service", "restart_service", "switch_dependency"),

@@ -10,6 +10,8 @@ import { ToolDetail } from "./ToolDetail";
 
 interface ToolRowsProps {
   tools: ToolCatalogRow[];
+  /** The tools belong to every agent run, so the Agents column says so instead of listing holders. */
+  everyAgent: boolean;
   /** The owning agent's name of each owned tool (the Actions group). */
   owners: Map<string, string>;
   connections: Map<string, ToolConnectionCount[]>;
@@ -18,7 +20,7 @@ interface ToolRowsProps {
 
 // The chosen group's tools: name, what it does, MCP when chats get it, calls in the period by outcome, and the agents
 // whose Config grants it; a row opens its parameters and the connections it reached.
-export function ToolRows({ tools, owners, connections, palette }: ToolRowsProps) {
+export function ToolRows({ tools, everyAgent, owners, connections, palette }: ToolRowsProps) {
   if (tools.length === 0) {
     return <p className="hint">No tool of this group for the agent chosen.</p>;
   }
@@ -32,12 +34,12 @@ export function ToolRows({ tools, owners, connections, palette }: ToolRowsProps)
         <span className="num">Calls</span>
         <span>Agents</span>
       </div>
-      {tools.map((tool) => <ToolRow key={tool.name} tool={tool} owner={owners.get(tool.name)} connections={connections.get(tool.name) ?? []} palette={palette} />)}
+      {tools.map((tool) => <ToolRow key={tool.name} tool={tool} everyAgent={everyAgent} owner={owners.get(tool.name)} connections={connections.get(tool.name) ?? []} palette={palette} />)}
     </div>
   );
 }
 
-function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; owner: string | undefined; connections: ToolConnectionCount[]; palette: AgentColorSource[] }) {
+function ToolRow({ tool, everyAgent, owner, connections, palette }: { tool: ToolCatalogRow; everyAgent: boolean; owner: string | undefined; connections: ToolConnectionCount[]; palette: AgentColorSource[] }) {
   return (
     <details className="tool-row">
       <summary>
@@ -45,7 +47,7 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
-        <span className="tool-agents"><AgentDots agents={tool.holders} palette={palette} /></span>
+        <span className="tool-agents">{everyAgent ? <span className="muted">every agent</span> : <AgentDots agents={tool.holders} palette={palette} />}</span>
       </summary>
       <ToolDetail source={tool.source} parameters={tool.parameters} connections={connections} />
     </details>

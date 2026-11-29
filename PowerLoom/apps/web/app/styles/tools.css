@@ -178,13 +178,16 @@
   margin: 0;
 }
 
-/* The agents' dots and count stay in their column: cut, never over the next one. */
+/* The agents' dots and count wrap inside their column, never cut and never over the next one. */
 :where(.ui-views) .tool-agents {
   min-width: 0;
-  overflow: hidden;
   font-size: 12px;
-  white-space: nowrap;
   color: var(--muted);
+}
+
+:where(.ui-views) .tool-agents .agent-dots {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 
 :where(.ui-views) .tool-calls {
