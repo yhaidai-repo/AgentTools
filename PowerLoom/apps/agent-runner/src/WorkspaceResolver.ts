@@ -1,6 +1,7 @@
 import { MissingGitIdentityError, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { finishedHoldsOf, releaseFinishedHold } from "./finishedHolds";
 import { removeGsdExtensions } from "./gsdExtensions";
+import { codexGsdRolesSection } from "./codexGsdRolesSection";
 import { gsdRuntimeOf } from "./gsdRuntimeConfig";
 import { projectInstructionsSection } from "./projectInstructions";
 import { RunImportRefusedError, gitShellConfig, lockControlFiles, unlockControlFiles, worktreeFolderName, type AgentExtensions, type AgentRequest, type AgentWorkspace, type OpenedRunRepo, type WorktreeGitDirs } from "@agenttools/runtime";
@@ -86,7 +87,7 @@ export class WorkspaceResolver {
         await this.repos.recordForeignRefs(workspace.repo, request.runId, workspace.branch);
       }
 
-      const instructions = workspace.gsd ? await projectInstructionsSection(this.repos, workspace) : "";
+      const instructions = workspace.gsd ? await this.gsdInstructions(request, workspace, worktree) : "";
       const opened: OpenedWorkspace = { run: prepared.run, extensions: prepared.extensions, startTip: await this.startTipOf(worktree, workspace, prepared.run) };
 
       return { request: inWorktree(request, worktree, { ...prepared.env, ...(prepared.run ? gitEnvOf(prepared.dirs, worktree) : {}) }, this.shellRoute, prepared.extensions, instructions, prepared.run !== null), release: (isQuiet = true, hasFinished = false) => this.finish(request.runId, workspace, opened, { isQuiet, hasFinished }) };
@@ -95,6 +96,13 @@ export class WorkspaceResolver {
       this.repos.release([workspace.repo]);
       throw error;
     }
+  }
+
+  private async gsdInstructions(request: AgentRequest, workspace: AgentWorkspace, worktree: string): Promise<string> {
+    const project = await projectInstructionsSection(this.repos, workspace);
+    const roles = startsSubagentsOnCodex(request) ? await codexGsdRolesSection(worktree) : "";
+
+    return `${project}${roles}`;
   }
 
   // The tip the run starts from, which its squash folds from: a sandboxed run's git dir was made for it; a run on the shared clone reads it now.
@@ -352,6 +360,10 @@ export class WorkspaceResolver {
 
 function isCodex(request: AgentRequest): boolean {
   return gsdRuntimeOf(request.model.provider) === "codex";
+}
+
+function startsSubagentsOnCodex(request: AgentRequest): boolean {
+  return isCodex(request) && request.capabilities?.subAgents === true;
 }
 
 // A host that cannot end its processes (or does not answer within QUIESCE_LIMIT_MS) does not stop the run from ending, but the run's branch is not taken then.

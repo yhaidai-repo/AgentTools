@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -514,6 +514,35 @@ describe("WorkspaceResolver", () => {
 
     assert.match(lines.join("\n"), /no project instructions for app: CLAUDE.md in origin\/develop is 70000 bytes/);
     assert.match(lines.join("\n"), /no project instructions for app: reading it failed: git failed/);
+  });
+
+  it("tells a Codex GSD run that may start sub-agents how to start GSD's roles, from the files of its worktree, and no other run", async () => {
+    const root = mkdtempSync(join(tmpdir(), "codex-roles-run-"));
+    const gsd = new FakeGsd();
+
+    gsd.prepare = async (options) => {
+      mkdirSync(join(options.worktree, ".codex", "agents"), { recursive: true });
+      writeFileSync(join(options.worktree, ".codex", "agents", "gsd-planner.toml"), "x");
+
+      return gsdEnv;
+    };
+
+    const promptOf = async (provider: "anthropic" | "openai-codex", subAgents: boolean): Promise<string> => {
+      const runs = new WorkspaceResolver(new FakeRepos(), gsd, { worktreeRoot: root, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep() }, { current: null }, { current: null });
+      const resolved = await runs.resolve({ ...workspaceRequest(true), model: { provider, model: "m", effort: "high" }, capabilities: { subAgents } });
+
+      await resolved.release();
+
+      return resolved.request.systemPrompt;
+    };
+
+    try {
+      assert.match(await promptOf("openai-codex", true), /# GSD roles on Codex[\s\S]*- gsd-planner: \.codex\/agents\/gsd-planner\.toml/);
+      assert.equal(await promptOf("openai-codex", false), "system");
+      assert.equal(await promptOf("anthropic", true), "system");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("removes the commands made for a GSD run when the run fails to start after they were made, and the repo is given back", async () => {

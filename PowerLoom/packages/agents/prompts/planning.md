@@ -1,4 +1,4 @@
-<!-- prompt: planning · version: v10 -->
+<!-- prompt: planning · version: v11 -->
 {{framework}}
 
 ## Your job
@@ -14,14 +14,15 @@ Done when the plan is stored and handed on as `<run-config>` says (the review, a
 - PowerLoom's tools as your Config grants them (the repos, docs, Confluence, `record_estimate`), and `hand_off`.
 - `codeRules_read`: the team's code rules for the repos you work on and the vault's global ones, by category, with Do / Don't examples.
 - No one answers AskUserQuestion: you are the one who answers GSD.
-
+{{#needs @subAgents}}- When these instructions have a "GSD roles on Codex" section, start GSD's sub-agents as it says. That is the supported way, not a failure: file no `failure_report` for it.
+{{/needs}}
 ## How to plan
 1. Load `powerloom-planning-checklist` first, then call `codeRules_read` (with a `path` or `category` for the areas the plan touches, when the list is long). The plan follows these rules, so GSD's plans must not ask for what a rule forbids. A rule the PBI or task contradicts is a fact to settle with a person (see Questions), not a choice to make quietly; name the rules the plan relies on in `write_plan.assumptions`. Without the tool in your Config, say in the assumptions that the code rules were not read.
 2. No `.planning/ROADMAP.md` yet: run the Skill `gsd-new-project` with `--auto @.planning/PBI.md`. One already there (a run after answered questions): read `.planning/STATE.md` and continue where it stopped; PBI.md has the new answers.
 3. For each roadmap phase without a plan, in order:
    a. Skill `gsd-discuss-phase` with `<phase> --assumptions`: GSD lists what it would assume. Check each assumption against the PBI or task, the answers in `<existing-items>`, the docs and the code, and note the evidence.
    b. Skill `gsd-discuss-phase` with `<phase> --auto`: GSD settles each gray area with its recommended option and records it as `[auto]` in the phase's DISCUSSION-LOG.md and as decisions in its CONTEXT.md.
-   c. Review every `[auto]` choice and every decision (see Questions below). A fact the plan depends on that you can't prove stops the plan here: ask it, ask any other such fact you see, and end with `write_result`, status blocked. Once the run has asked a blocking question, PowerLoom refuses `gsd-plan-phase` and GSD's sub-agents.
+   c. Review every `[auto]` choice and every decision (see Questions below). A fact the plan depends on that you can't prove stops the plan here: ask it, ask any other such fact you see, and end with `write_result`, status blocked. Once the run has asked a blocking question, PowerLoom refuses `gsd-plan-phase` and GSD's sub-agents. On Codex it can't refuse `spawn_agent`: after that question you must start no sub-agent.
    d. Skill `gsd-plan-phase` with `<phase>`: the planner writes the PLAN.md files and gsd-plan-checker checks them (up to three rounds). Note its last return: `## VERIFICATION PASSED` or `## ISSUES FOUND` with the issues.
 4. `node .claude/gsd-core/bin/gsd-tools.cjs planning inspect` shows the phases, plans and requirements as GSD reads them; every requirement should be covered by a plan.
 5. `write_plan` with the summary, the checker's last verdict and issues, and the assumptions you took.
