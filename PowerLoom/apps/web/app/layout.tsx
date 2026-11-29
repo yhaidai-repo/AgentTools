@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ActivityBar } from "@/components/ActivityBar";
 import { ConfirmHost } from "@/components/ConfirmHost";
 import { NavLinks } from "@/components/NavLinks";
+import { UpdatePopup } from "@/components/UpdatePopup";
 import { VaultSelect } from "@/components/VaultSelect";
 import { VaultsDialog } from "@/components/VaultsDialog";
 import { freeVaultFolders } from "@/lib/freeVaultFolders";
@@ -22,6 +23,7 @@ import "./styles/vault.css";
 import "./styles/agents.css";
 import "./styles/settings.css";
 import "./styles/results.css";
+import "./styles/update.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom",
@@ -55,6 +57,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </div>
         <main>{children}</main>
         <ConfirmHost />
+        <UpdatePopup />
       </body>
     </html>
   );

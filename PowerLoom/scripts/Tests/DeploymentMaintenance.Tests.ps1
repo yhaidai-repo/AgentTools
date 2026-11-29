@@ -1,5 +1,11 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Compose.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Release.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.ShippedSkills.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Maintenance.ps1')
+    # Every deployment below records its runner lease and saved images here, never in the checkout's logs/.
+    $DeploymentLeaseFile = Join-Path ([IO.Path]::GetTempPath()) "powerloom-test-lease-$([guid]::NewGuid().ToString('N')).json"
+    $PreviousImagesFile = Join-Path ([IO.Path]::GetTempPath()) "powerloom-test-images-$([guid]::NewGuid().ToString('N')).json"
     # Load only the actual Docker/query wrappers for mocking; do not execute deployment.
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'deploy-web.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
@@ -9,6 +15,8 @@ BeforeAll {
 Describe 'The disruptive deployment interval' {
     BeforeEach {
         $script:WithApi = $true; $script:WithRunner = $true; $script:Force = $false
+        $DeploymentLeaseFile = Join-Path $TestDrive 'deployment-lease.json'
+        Remove-Item -LiteralPath $DeploymentLeaseFile -ErrorAction SilentlyContinue
         $script:events = [Collections.Generic.List[string]]::new()
         $script:held = $false; $script:runningTask = $null; $script:dbRuns = @()
         Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
@@ -88,6 +96,8 @@ Describe 'The disruptive deployment interval' {
 Describe 'Starting services without a container' {
     BeforeEach {
         $script:WithApi = $false; $script:WithRunner = $false; $script:Force = $false
+        $DeploymentLeaseFile = Join-Path $TestDrive 'deployment-lease.json'
+        Remove-Item -LiteralPath $DeploymentLeaseFile -ErrorAction SilentlyContinue
         $script:events = [Collections.Generic.List[string]]::new()
         Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
         Mock Write-Host {}

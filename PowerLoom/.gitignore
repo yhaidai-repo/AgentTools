@@ -13,6 +13,7 @@ next-env.d.ts
 /vault/
 *.log
 /backups/
+/logs/
 /import-inbox/
 /local-skills/
 /agent-homes/

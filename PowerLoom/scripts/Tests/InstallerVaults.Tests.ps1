@@ -1,4 +1,5 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Install.Updater.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -20,6 +21,7 @@ Describe 'Required installer vault outcomes' {
             if ($outcomes[$path] -ne 200) { throw (New-HttpFailure $outcomes[$path]) }
         }
         Mock Set-Providers {}
+        Mock Register-Updater {}
         Mock Show-NextSteps {}
     }
     It 'completes after successful required vault creation' {

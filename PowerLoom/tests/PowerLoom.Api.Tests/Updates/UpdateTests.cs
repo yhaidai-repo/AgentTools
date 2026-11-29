@@ -1,0 +1,295 @@
+using System.Net;
+using Alba;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Updates;
+using PowerLoom.Features.Updates.Models;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Settings;
+
+namespace PowerLoom.Api.Tests.Updates;
+
+[Collection(PowerLoomCollection.Name)]
+public sealed class UpdateTests(PowerLoomHost host) : IAsyncLifetime
+{
+    private const string StatusPath = "/api/update";
+    private const string RequestPath = "/api/update/request";
+    private const string CheckPath = "/api/update/check";
+    private const string ProgressPath = "/api/update/progress";
+    private const string Current = "1111111";
+    private const string Latest = "2222222";
+    private const string TestStage = "update-test";
+    private const string TestRunMarker = "update-test-run";
+
+    private static readonly ReleaseChange[] Changes = [new(Latest, "Faster backlog"), new("3333333", "Fix the vault review")];
+
+    public Task InitializeAsync() => ResetAsync();
+
+    public Task DisposeAsync() => ResetAsync();
+
+    [Fact]
+    public async Task Nothing_is_available_before_the_host_s_updater_has_reported()
+    {
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(status!.Available);
+        Assert.Null(status.CheckedAt);
+        Assert.Equal(UpdatePhase.Idle, status.Phase);
+    }
+
+    [Fact]
+    public async Task A_check_behind_the_release_branch_offers_the_update_but_does_not_start_it()
+    {
+        var instruction = await ReportCheckAsync(2);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(instruction!.Update);
+        Assert.True(status!.Available);
+        Assert.Equal("release", status.Branch);
+        Assert.Equal(Current, status.CurrentCommit);
+        Assert.Equal(Latest, status.LatestCommit);
+        Assert.Equal(2, status.CommitsBehind);
+        Assert.Equal(Changes, status.Changes);
+        Assert.NotNull(status.CheckedAt);
+    }
+
+    [Fact]
+    public async Task A_requested_update_is_started_by_the_next_check_and_its_progress_is_shown()
+    {
+        await ReportCheckAsync(2);
+
+        var requested = await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+        var instruction = await ReportCheckAsync(2);
+        var updating = await ReportProgressAsync(UpdatePhase.Updating, "Pulling 2 changes");
+
+        Assert.Equal(UpdatePhase.Requested, requested!.Phase);
+        Assert.True(instruction!.Update);
+        Assert.Equal(UpdatePhase.Updating, updating!.Phase);
+        Assert.Equal("Pulling 2 changes", updating.Message);
+    }
+
+    [Fact]
+    public async Task An_update_is_refused_while_PowerLoom_is_up_to_date_or_another_update_is_in_progress()
+    {
+        await ReportCheckAsync(0);
+        var upToDate = await RequestRefusedAsync();
+
+        await ReportCheckAsync(2);
+        await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+        var twice = await RequestRefusedAsync();
+
+        Assert.Contains("up to date", upToDate);
+        Assert.Contains("already in progress", twice);
+    }
+
+    [Fact]
+    public async Task A_failed_update_can_be_requested_again()
+    {
+        await ReportCheckAsync(2);
+        await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+        await ReportProgressAsync(UpdatePhase.Failed, "docker compose build agent-runner failed.");
+
+        var again = await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+
+        Assert.Equal(UpdatePhase.Requested, again!.Phase);
+        Assert.Null(again.Message);
+    }
+
+    [Fact]
+    public async Task A_check_that_still_finds_an_update_running_reports_it_as_cut_off()
+    {
+        await ReportCheckAsync(2);
+        await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+        await ReportProgressAsync(UpdatePhase.Updating, null);
+
+        var instruction = await ReportCheckAsync(2);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(instruction!.Update);
+        Assert.Equal(UpdatePhase.Failed, status!.Phase);
+        Assert.Contains("stopped before it finished", status.Message);
+    }
+
+    [Fact]
+    public async Task A_request_overtaken_by_a_deploy_by_hand_is_settled()
+    {
+        await ReportCheckAsync(2);
+        await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+
+        var instruction = await ReportCheckAsync(0);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(instruction!.Update);
+        Assert.Equal(UpdatePhase.Idle, status!.Phase);
+    }
+
+    [Fact]
+    public async Task A_failure_overtaken_by_a_deploy_by_hand_is_settled()
+    {
+        await ReportCheckAsync(2);
+        await host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+        await ReportProgressAsync(UpdatePhase.Failed, "build failed");
+
+        await ReportCheckAsync(0);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Equal(UpdatePhase.Idle, status!.Phase);
+        Assert.Null(status.Message);
+    }
+
+    [Fact]
+    public async Task A_failing_check_keeps_the_offered_update_and_says_since_when_checks_fail()
+    {
+        await ReportCheckAsync(2);
+
+        var first = await ReportCheckProblemAsync("git fetch origin release failed.");
+        var since = (await host.Host.GetAsJson<UpdateStatus>(StatusPath))!.CheckProblemSince;
+        await ReportCheckProblemAsync("git fetch origin release failed again.");
+        var failing = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+        await ReportCheckAsync(2);
+        var recovered = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(first!.Update);
+        Assert.True(failing!.Available);
+        Assert.Equal(Latest, failing.LatestCommit);
+        Assert.Equal("git fetch origin release failed again.", failing.CheckProblem);
+        Assert.Equal(since, failing.CheckProblemSince);
+        Assert.Null(recovered!.CheckProblem);
+        Assert.Null(recovered.CheckProblemSince);
+    }
+
+    [Fact]
+    public async Task Full_SHA_256_commit_ids_are_accepted()
+    {
+        var current = new string('a', 64);
+        var latest = new string('b', 64);
+
+        await SendAsUpdaterAsync(new UpdateCheckReport("release", current, latest, 1, []), CheckPath, HttpStatusCode.OK);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Equal(latest, status!.LatestCommit);
+    }
+
+    [Theory]
+    [InlineData(null, Current, Latest, 0)]
+    [InlineData("release", "not-a-commit", Latest, 0)]
+    [InlineData("release", Current, null, 0)]
+    [InlineData("release", Current, Latest, -1)]
+    public async Task A_broken_check_is_refused(string? branch, string? current, string? latest, int behind)
+    {
+        await SendAsUpdaterAsync(new UpdateCheckReport(branch, current, latest, behind, []), CheckPath, HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("wrong-token")]
+    public async Task Only_the_host_updater_reports_checks_and_progress(string? token)
+    {
+        var check = await SendAsync(new UpdateCheckReport("release", Current, Latest, 2, Changes), CheckPath, token, HttpStatusCode.Unauthorized);
+        var progress = await SendAsync(new UpdateProgressReport(UpdatePhase.Failed, "fake"), ProgressPath, token, HttpStatusCode.Unauthorized);
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Contains("updater token", check);
+        Assert.Contains("updater token", progress);
+        Assert.Null(status!.CheckedAt);
+        Assert.Equal(UpdatePhase.Idle, status.Phase);
+    }
+
+    [Fact]
+    public async Task Only_the_web_requests_an_update()
+    {
+        await SendAsUpdaterAsync(new UpdateProgressReport(UpdatePhase.Requested, null), ProgressPath, HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task The_status_counts_the_agent_runs_an_update_waits_for_but_not_chat_sessions()
+    {
+        var before = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        await AddRunAsync(TestStage, RunOutcome.Running);
+        await AddRunAsync("chat", RunOutcome.Running);
+        await AddRunAsync(TestStage, RunOutcome.Success);
+        var after = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Equal(before!.RunsInProgress + 1, after!.RunsInProgress);
+    }
+
+    private async Task<UpdateInstruction?> ReportCheckAsync(int behind)
+    {
+        var report = new UpdateCheckReport("release", Current, behind == 0 ? Current : Latest, behind, behind == 0 ? [] : Changes);
+        var result = await SendAsUpdaterAsync(report, CheckPath, HttpStatusCode.OK);
+
+        return result.ReadAsJson<UpdateInstruction>();
+    }
+
+    private async Task<UpdateInstruction?> ReportCheckProblemAsync(string problem)
+    {
+        var result = await SendAsUpdaterAsync(new UpdateCheckReport("release", null, null, 0, null, problem), CheckPath, HttpStatusCode.OK);
+
+        return result.ReadAsJson<UpdateInstruction>();
+    }
+
+    private async Task<UpdateStatus?> ReportProgressAsync(UpdatePhase phase, string? message)
+    {
+        var result = await SendAsUpdaterAsync(new UpdateProgressReport(phase, message), ProgressPath, HttpStatusCode.OK);
+
+        return result.ReadAsJson<UpdateStatus>();
+    }
+
+    private Task<IScenarioResult> SendAsUpdaterAsync(object body, string path, HttpStatusCode expected)
+    {
+        return host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(body).ToUrl(path);
+            scenario.WithRequestHeader(UpdaterToken.Header, PowerLoomHost.UpdaterToken);
+            scenario.StatusCodeShouldBe(expected);
+        });
+    }
+
+    private async Task<string> SendAsync(object body, string path, string? token, HttpStatusCode expected)
+    {
+        var result = await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(body).ToUrl(path);
+
+            if (token is not null)
+                scenario.WithRequestHeader(UpdaterToken.Header, token);
+
+            scenario.StatusCodeShouldBe(expected);
+        });
+
+        return await result.ReadAsTextAsync();
+    }
+
+    private async Task<string> RequestRefusedAsync()
+    {
+        var refused = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { }).ToUrl(RequestPath);
+            scenario.StatusCodeShouldBe(HttpStatusCode.Conflict);
+        });
+
+        return await refused.ReadAsTextAsync();
+    }
+
+    private Task AddRunAsync(string stage, RunOutcome outcome) => WithDbAsync(async db =>
+    {
+        db.AgentRuns.Add(new AgentRun { Stage = stage, Outcome = outcome, Model = TestRunMarker });
+        await db.SaveChangesAsync();
+    });
+
+    private Task ResetAsync() => WithDbAsync(async db =>
+    {
+        await GlobalSettings.DeleteAsync(db, UpdateCoordinator.Key, CancellationToken.None);
+        await db.AgentRuns.Where(run => run.Model == TestRunMarker).ExecuteDeleteAsync();
+    });
+
+    private async Task WithDbAsync(Func<PowerLoomDbContext, Task> action)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await action(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>());
+    }
+}

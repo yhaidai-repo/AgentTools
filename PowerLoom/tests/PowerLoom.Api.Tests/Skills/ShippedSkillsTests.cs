@@ -114,6 +114,50 @@ public sealed class ShippedSkillsTests(PowerLoomHost host)
         await new ShippedSkillsRefresher(db, new SkillFiles(options), options, NullLogger<ShippedSkillsRefresher>.Instance).RefreshAsync(CancellationToken.None);
     }
 
+    [Fact]
+    public async Task The_first_start_on_skills_from_git_keeps_an_edit_a_folder_build_had_shipped()
+    {
+        await ResetAsync();
+        await WriteAsync(Shipped, "shipped-checklist", Edited);
+        await WriteAsync(Own, "shipped-checklist", Edited);
+        await RefreshAsync();
+        var folderBuilt = (await SettingAsync()).Skills["shipped-checklist"];
+
+        await WriteAsync(Shipped, "shipped-checklist", Checklist);
+        await MarkShippedFromGitAsync();
+        await RefreshAsync();
+        var fromGit = (await SettingAsync()).Skills["shipped-checklist"];
+        await RefreshAsync();
+
+        Assert.False(folderBuilt.FromGit);
+        Assert.Equal(Edited, await ReadAsync("shipped-checklist"));
+        Assert.Equal([Checklist], await RevisionsAsync("shipped-checklist"));
+        Assert.True(fromGit.FromGit);
+        Assert.Equal(SkillEditing.ContentHash(Checklist), fromGit.Hash);
+        Assert.Null(fromGit.ReplacedRevisionId);
+    }
+
+    [Fact]
+    public async Task After_the_first_start_from_git_a_new_shipped_text_replaces_an_edit_as_before()
+    {
+        await ResetAsync();
+        await WriteAsync(Shipped, "shipped-checklist", Checklist);
+        await MarkShippedFromGitAsync();
+        await RefreshAsync();
+        await WriteAsync(Own, "shipped-checklist", Edited);
+
+        await WriteAsync(Shipped, "shipped-checklist", ChecklistV2);
+        await RefreshAsync();
+
+        Assert.Equal(ChecklistV2, await ReadAsync("shipped-checklist"));
+        Assert.Equal([Edited], await RevisionsAsync("shipped-checklist"));
+    }
+
+    private Task MarkShippedFromGitAsync()
+    {
+        return File.WriteAllTextAsync(Path.Combine(Shipped, SkillFiles.ShippedFromGitMarker), "commit");
+    }
+
     private async Task ResetAsync()
     {
         using var scope = host.Host.Services.CreateScope();

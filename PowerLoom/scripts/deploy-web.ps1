@@ -5,14 +5,27 @@
 # a run in progress reports its end to it; it goes first, so a new web and runner find the migrated schema.
 # Last, it starts every service the current profiles enable that has no container yet (a service added to the compose
 # file, or a profile switched on in .env, such as observability), without recreating any existing container.
+# The self-update (Update-PowerLoom.ps1) adds: -WaitForRuns, which lets agent runs in progress finish (the maintenance
+# lease starts no new one) for up to -WaitMinutes instead of refusing; -BuildOnly, then -SkipBuild, to split the build
+# from the recreation; -RollbackOnFailure, which keeps the running images and goes back to them when a step fails.
 param(
     [switch]$WithApi,
     [switch]$WithRunner,
-    [switch]$Force
+    [switch]$Force,
+    [switch]$WaitForRuns,
+    [int]$WaitMinutes = 240,
+    [switch]$BuildOnly,
+    [switch]$SkipBuild,
+    [switch]$RollbackOnFailure,
+    # The updater moving a checkout from main to the release branch: the release's compose file mounts other folders.
+    [switch]$BranchSwitch
 )
 
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot/Deployment.Compose.ps1"
 . "$PSScriptRoot/Deployment.Checkout.ps1"
+. "$PSScriptRoot/Deployment.Release.ps1"
+. "$PSScriptRoot/Deployment.ShippedSkills.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.Observability.ps1"
 # Chat sessions (the MCP server's runs, stage chat) don't hold the guard: they report their end later and survive a restart.
@@ -39,24 +52,6 @@ function Show-RunningRuns([string[]]$runs) {
     $runs | ForEach-Object { Write-Host "  RUN-$_" }
 }
 
-function Invoke-Compose([string[]]$arguments) {
-    docker compose @arguments
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "docker compose $($arguments -join ' ') failed."
-    }
-}
-
-function Get-ComposeServices([string[]]$arguments) {
-    $services = docker compose @arguments
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "docker compose $($arguments -join ' ') failed."
-    }
-
-    return @($services | Where-Object { $_ })
-}
-
 # Services the current profiles enable whose container doesn't exist, not even stopped.
 function Get-ServicesWithoutContainer {
     $enabled = Get-ComposeServices @('config', '--services')
@@ -66,11 +61,15 @@ function Get-ServicesWithoutContainer {
 }
 
 function Invoke-PowerLoomDeployment {
-    # A failed monitoring cutover must abort before the app receives a new exporter hostname.
-    Set-TelemetryDashboard
+    # A failed monitoring cutover must abort before the app receives a new exporter hostname. A build alone recreates
+    # nothing, so it leaves the viewer to the recreation.
+    if (-not $BuildOnly) {
+        Set-TelemetryDashboard
+    }
+
     Invoke-Deployment
 }
 
 Set-Location (Join-Path $PSScriptRoot "..")
-Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
+Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..') -AcceptBindChanges:$BranchSwitch
 Invoke-PowerLoomDeployment

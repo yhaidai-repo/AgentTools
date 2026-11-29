@@ -33,6 +33,13 @@ Describe 'Deployment checkout and bind identity' {
         $containers.web.Mounts[0].Source = '/run/desktop/mnt/host/d/synthetic/AgentTools/PowerLoom/skills'
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
     }
+    It 'accepts other binds when the updater switches branches, still refusing another checkout' {
+        ($containers['agent-runner'].Mounts | Where-Object Destination -eq '/codex-home').Source = 'D:/other-location'
+
+        { Assert-DeploymentCheckout $deploymentRoot -AcceptBindChanges } | Should -Not -Throw
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind differs*'
+        { Assert-DeploymentCheckout 'D:/synthetic/other-worktree/PowerLoom' -AcceptBindChanges } | Should -Throw '*checkout differs*'
+    }
     It 'refuses missing container checkout metadata rather than guessing ownership' {
         $containers.mcp.Config.Labels.Clear()
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*checkout differs*'

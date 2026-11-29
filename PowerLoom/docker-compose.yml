@@ -241,6 +241,9 @@ services:
   powerloom:
     build:
       context: .
+      additional_contexts:
+        # The skills the image ships: deploy-web.ps1 and install.ps1 point this at the commit's own skills/ (git archive).
+        shipped-skills: ${SHIPPED_SKILLS_CONTEXT:-./skills}
     environment:
       ConnectionStrings__PowerLoom: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Vaults__Root: /vaults
@@ -257,6 +260,7 @@ services:
       Confluence__ApiToken: ${CONFLUENCE_API_TOKEN:-}
       Confluence__Site: ${CONFLUENCE_SITE:-}
       Repos__Mount: /repos  # Settings → Repositories checks a local repo's folder here
+      Updates__Token: ${UPDATER_TOKEN:-}  # the host updater's key (scripts/Update-PowerLoom.ps1); no other service has it
       Skills__Folders__0: /app/PowerLoom/skills  # the skill folders in the agent-runner's order (SKILL_FOLDERS)
       Skills__Folders__1: /skills
       Skills__Folders__2: /app/DevSecrets/skills

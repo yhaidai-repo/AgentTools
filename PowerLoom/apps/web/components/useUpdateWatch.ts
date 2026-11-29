@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { requestUpdateAction } from "@/app/updateActions";
+import type { UpdateStatus } from "@/lib/update";
+import { isUpdateActive, updateNotice } from "@/lib/updateNotice";
+import type { UpdateNotice } from "@/models/UpdateNotice";
+import type { UpdateRequestAnswer } from "@/models/UpdateRequestAnswer";
+
+const IDLE_POLL_MS = 60_000;
+const ACTIVE_POLL_MS = 5_000;
+const LATER_COMMIT_KEY = "powerloom.update.later";
+const LATER_PROBLEM_KEY = "powerloom.update.laterProblem";
+const UNREACHABLE = "PowerLoom can't be reached. Try again in a moment.";
+
+export interface UpdateWatch {
+  notice: UpdateNotice;
+  error: string | null;
+  isRequesting: boolean;
+  request: () => Promise<void>;
+  later: () => void;
+  close: () => void;
+}
+
+// The update popup's state: it asks for the update status every minute (only while the tab is visible) and every few
+// seconds while an update goes on, so it notices PowerLoom restarting and coming back. A failed answer keeps the last
+// status shown.
+export function useUpdateWatch(): UpdateWatch {
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [unreachableSinceMs, setUnreachableSinceMs] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [sawUpdate, setSawUpdate] = useState(false);
+  const [laterCommit, setLaterCommit] = useState<string | null>(null);
+  const [laterProblem, setLaterProblem] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isRequesting, setIsRequesting] = useState(false);
+  const notice = updateNotice({ status, unreachableSinceMs, sawUpdate, laterCommit, laterProblem, nowMs });
+  const isActive = isUpdateActive(notice);
+
+  const show = (next: UpdateStatus | null) => {
+    const now = Date.now();
+
+    setNowMs(now);
+
+    if (!next) {
+      setUnreachableSinceMs((since) => since ?? now);
+
+      return;
+    }
+
+    setUnreachableSinceMs(null);
+    setStatus(next);
+
+    if (isInProgress(next)) {
+      setSawUpdate(true);
+    }
+  };
+
+  useEffect(() => {
+    setLaterCommit(localStorage.getItem(LATER_COMMIT_KEY));
+    setLaterProblem(localStorage.getItem(LATER_PROBLEM_KEY));
+  }, []);
+  useEffect(() => pollUpdateStatus(isActive, show), [isActive]);
+
+  const request = async () => {
+    setIsRequesting(true);
+    const answer = await sendUpdateRequest();
+
+    setIsRequesting(false);
+    setError(answer.ok ? null : answer.message);
+
+    if (answer.status) {
+      show(answer.status);
+    }
+  };
+
+  const later = () => {
+    if (notice.kind === "check-failing") {
+      remember(LATER_PROBLEM_KEY, notice.since);
+      setLaterProblem(notice.since);
+
+      return;
+    }
+
+    const commit = status?.latestCommit ?? null;
+
+    remember(LATER_COMMIT_KEY, commit);
+    setLaterCommit(commit);
+  };
+
+  return { notice, error, isRequesting, request, later, close: () => setSawUpdate(false) };
+}
+
+function isInProgress(status: UpdateStatus): boolean {
+  return status.phase === "requested" || status.phase === "updating";
+}
+
+function remember(key: string, value: string | null): void {
+  if (value) {
+    localStorage.setItem(key, value);
+  }
+}
+
+function pollUpdateStatus(isActive: boolean, onStatus: (status: UpdateStatus | null) => void): () => void {
+  let isStopped = false;
+
+  const poll = async () => {
+    if (!isActive && document.visibilityState !== "visible") {
+      return;
+    }
+
+    const next = await fetchUpdateStatus();
+
+    if (!isStopped) {
+      onStatus(next);
+    }
+  };
+
+  void poll();
+  const timer = setInterval(poll, isActive ? ACTIVE_POLL_MS : IDLE_POLL_MS);
+
+  return () => {
+    isStopped = true;
+    clearInterval(timer);
+  };
+}
+
+// Null while the web or PowerLoom restarts.
+async function fetchUpdateStatus(): Promise<UpdateStatus | null> {
+  try {
+    const response = await fetch("/api/update", { cache: "no-store" });
+
+    return response.ok ? ((await response.json()) as { status: UpdateStatus | null }).status : null;
+  } catch {
+    return null;
+  }
+}
+
+// The web itself may be restarting, and then the action can't be reached at all.
+async function sendUpdateRequest(): Promise<UpdateRequestAnswer> {
+  try {
+    return await requestUpdateAction();
+  } catch {
+    return { ok: false, message: UNREACHABLE, status: null };
+  }
+}

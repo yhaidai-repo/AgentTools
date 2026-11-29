@@ -18,6 +18,7 @@ using PowerLoom.Features.Skills;
 using PowerLoom.Features.Status;
 using PowerLoom.Features.Status.Performance;
 using PowerLoom.Features.Tasks;
+using PowerLoom.Features.Updates;
 using PowerLoom.Features.Vaults;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.ChatLaunch;
@@ -72,6 +73,7 @@ public static class PowerLoomSetup
         builder.Services.AddWebSearchFeature();
         builder.Services.AddSandboxFeature();
         builder.Services.AddStatusFeature();
+        builder.Services.AddUpdatesFeature();
         builder.Services.AddOpenApi();
 
         return builder;

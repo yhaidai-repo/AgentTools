@@ -7,5 +7,7 @@ public sealed record Problem(int Status, string Detail)
 
     public static Problem Invalid(string detail) => new(400, detail);
 
+    public static Problem Unauthorized(string detail) => new(401, detail);
+
     public static Problem Conflict(string detail) => new(409, detail);
 }

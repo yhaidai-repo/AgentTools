@@ -93,6 +93,67 @@ docker compose up -d --build
 - `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`); keeps `BACKUP_KEEP_DAYS` (14).
 - Restore: `docker compose stop powerloom agent-runner web`, then `docker compose run --rm backup sh /scripts/restore.sh /backups/<file>.dump`, then `docker compose start powerloom agent-runner web`.
 
+## Updates
+PowerLoom updates itself from the `release` branch (user decision 2026-11-27). Publishing an update means pushing
+(or fast-forwarding) `release`; development stays on `main` and feature branches.
+- **Trust:** whoever can push `release` runs code on every PowerLoom that follows it. Limit who can push it; with
+  `Register-UpdateTask.ps1 -VerifySignatures` the updater takes only commits signed with a key the PC's git trusts.
+- The "PowerLoom Updater" Windows scheduled task (`scripts/Register-UpdateTask.ps1`, added by `install.ps1` unless
+  `-SkipUpdateTask`; `-IntervalMinutes`, default 15; `-Remove`) runs `scripts/Update-PowerLoom.ps1` as the signed-in
+  user, without a window (`conhost --headless`). It fetches `release` and reports to PowerLoom
+  (`PUT /api/update/check`) how many commits the checkout is behind, or why the check failed.
+- Only the updater reports checks and progress: it sends `.env`'s `UPDATER_TOKEN`, which only the API container gets
+  (`Updates__Token`). `install.ps1` and `Register-UpdateTask.ps1` generate it; the API reads it when it is recreated.
+  `Register-UpdateTask.ps1 -RotateToken` replaces a leaked one (then recreate the API: `deploy-web.ps1 -WithApi -WithRunner`).
+- The web shows a popup in the bottom-right corner with the new commits. **Update** asks for the update (a server
+  action, so another site's page can't); **Later** hides it until a newer release commit. Checks that have failed for
+  an hour (no network, a revoked sign-in) show as such, until Later.
+- The task's next check fast-forwards the checkout, builds the images (`deploy-web.ps1 -BuildOnly`), then recreates
+  the containers (`-SkipBuild -WaitForRuns`): no new agent run starts, the runs in progress finish (up to 4 hours,
+  `-WaitMinutes`), then the API, web, MCP server and runner are recreated. The popup follows it through the restart
+  and offers Reload; when PowerLoom stays away for 10 minutes it says so.
+- The Skills page's edits (`skills/`, a writable mount of the checkout) are never moved. The images ship the commit's
+  own skills from git (`deploy-web.ps1` and `install.ps1` export them with `git archive` as the build's
+  `shipped-skills` context), so an edit or a skill made on the page never counts as shipped. The fast-forward keeps
+  every edit the release doesn't touch; when the release changes, adds or deletes a file that was edited there, the
+  update stops before changing anything and names those files: keep a copy of the edit, restore the skill's shipped
+  text on its page, and update again.
+- A plain `docker compose build` or `up --build` has no `SHIPPED_SKILLS_CONTEXT` and ships the skills folder as it is,
+  edits included: deploy with `scripts/deploy-web.ps1`, or set `SHIPPED_SKILLS_CONTEXT` to a folder holding the commit's
+  `skills/`. Each image records where its skills came from (`.shipped-from-git`): the first start on skills from git
+  after one built from the folder keeps every local edit, since that build may have recorded the edit as shipped, and
+  keeps the shipped text as a revision on the skill's page instead.
+- Any other local change to tracked files blocks the update. A checkout on `release` or on `main` is checked against
+  `release`; any other (a developer's) is skipped. Updating a checkout on `main` switches it to a local `release` at
+  the release's commit, tracking `origin/release` (`main` needn't be its ancestor and stays where it was); a failed
+  update switches back to `main` at its old commit.
+- A failed update (`-RollbackOnFailure`): before building, the images the containers run are tagged
+  `<image>:previous` and listed with their ids in `logs/previous-images.json`; when a step fails, exactly those are
+  tagged back and whatever was recreated is recreated on them, the checkout moves back to that commit, and the popup
+  shows the reason with Try again. A database the new API already migrated stays migrated: the old API runs on it while
+  migrations only add, and a failure names the release's migrations that drop, rename or alter (restore the latest
+  backup if the old version doesn't start). The Skills page's edits survive the rollback too: the release touched none
+  of them, so the old API finds every shipped skill as it left it. Each update writes `logs/update-<time>.log`.
+- An update cut off by a restart, a logoff or the task's 6-hour limit: `logs/update-pending.json`, written before
+  anything changes, tells the next check to move the checkout back, put back the saved images (recreating only the
+  containers that already ran the new ones), report the update as failed, and offer it again.
+- A deployment killed while it held the runner's lease would leave the runner refusing jobs: once the lease is held,
+  `logs/deployment-lease.json` records its owner, and the next deployment or check releases it when that process is
+  gone. While it still runs, another deployment refuses to start.
+- Troubleshooting: if `logs/` is deleted while a rollback waits for the runner, every deploy fails with "Runner
+  maintenance was not acquired" and the runner takes no job. With no deployment running, clear it by hand:
+  `docker compose exec agent-runner rm /agent-sessions/.deployment-maintenance.json`.
+- The containers get no git or Docker access: the task does both on the host. State: the `update` config row.
+- New installs: `install.ps1` switches a fresh clone (the remote's default branch, no local changes) to `release`
+  before it builds anything and carries on with the release's own install script. Any other branch is kept, and the
+  registration warns that the updater skips it; so does a remote without `release`.
+- Switching an existing install, once per PC that runs PowerLoom: `git switch release` in its checkout, then
+  `pwsh scripts/Register-UpdateTask.ps1` (adds `UPDATER_TOKEN`), then deploy that version once
+  (`pwsh scripts/deploy-web.ps1 -WithApi -WithRunner`: the running API has neither the update endpoints nor the token
+  yet). Later updates come from the popup.
+- Each PC's Windows user needs git access to the remote (saved credentials for a private repo) and must stay signed in:
+  the task runs as that user.
+
 ## Backend commands (`dotnet run --project src/PowerLoom.Api -- <command>`)
 | Command | Does |
 |---|---|

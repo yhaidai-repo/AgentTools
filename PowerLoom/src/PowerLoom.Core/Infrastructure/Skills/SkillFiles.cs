@@ -77,6 +77,15 @@ public sealed partial class SkillFiles(IOptions<SkillsOptions> options)
             Directory.Delete(folder, recursive: true);
     }
 
+    // The marker scripts/Deployment.ShippedSkills.ps1 writes beside the skills it exports from git for the image.
+    public const string ShippedFromGitMarker = ".shipped-from-git";
+
+    // True when the image ships the commit's own skills (from git) rather than the skills folder as it was at the build.
+    public bool ShipsFromGit()
+    {
+        return options.Value.Shipped.Length > 0 && File.Exists(Path.Combine(options.Value.Shipped, ShippedFromGitMarker));
+    }
+
     // Every skill the image ships (Skills:Shipped), none when it has no shipped folder.
     public async Task<IReadOnlyList<ShippedSkillFile>> ShippedAsync(CancellationToken cancellation)
     {

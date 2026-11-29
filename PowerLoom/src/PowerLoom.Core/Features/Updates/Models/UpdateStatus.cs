@@ -1,0 +1,18 @@
+namespace PowerLoom.Features.Updates.Models;
+
+// What the web's update popup shows. `CheckedAt` is null until the host's updater has reported once; `CheckProblem`:
+// why the checks fail, since `CheckProblemSince`; `RunsInProgress` are the agent runs an update waits for.
+public sealed record UpdateStatus(
+    bool Available,
+    string? Branch,
+    string? CurrentCommit,
+    string? LatestCommit,
+    int CommitsBehind,
+    IReadOnlyList<ReleaseChange> Changes,
+    DateTime? CheckedAt,
+    string? CheckProblem,
+    DateTime? CheckProblemSince,
+    UpdatePhase Phase,
+    string? Message,
+    DateTime? PhaseChangedAt,
+    int RunsInProgress);

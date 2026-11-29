@@ -1,0 +1,196 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using PowerLoom.Contracts;
+using PowerLoom.Features.Updates.Models;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Settings;
+
+namespace PowerLoom.Features.Updates;
+
+// PowerLoom's self-update (user decision 2026-11-27): a Windows scheduled task on the host (scripts/Update-PowerLoom.ps1)
+// fetches the release branch every few minutes and reports here; the web's popup asks for an update, and the task's next
+// check pulls the branch and redeploys after the agent runs in progress have finished. The containers never run git
+// or Docker themselves.
+public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvider clock)
+{
+    public const string Key = "update";
+
+    // Chat sessions report their end later and survive a restart, so an update doesn't wait for them (as deploy-web.ps1).
+    private const string ChatStage = "chat";
+
+    private const int MaxChanges = 20;
+    private const int MaxMessageLength = 2000;
+
+    public async Task<UpdateStatus> StatusAsync(CancellationToken cancellation)
+    {
+        var record = await ReadAsync(cancellation);
+
+        return await StatusAsync(record, cancellation);
+    }
+
+    public async Task<Outcome<UpdateInstruction>> ReportCheckAsync(UpdateCheckReport report, CancellationToken cancellation)
+    {
+        var invalid = CheckProblem(report);
+
+        if (invalid is not null)
+            return Outcome<UpdateInstruction>.Failure(invalid);
+
+        var record = await ReadAsync(cancellation);
+
+        if (report.Problem is null)
+        {
+            SaveCheck(record, report);
+        }
+        else
+        {
+            SaveCheckProblem(record, report.Problem);
+        }
+
+        SettleStalePhase(record);
+        await SaveAsync(record, cancellation);
+
+        return Outcome<UpdateInstruction>.Success(new UpdateInstruction(record.Phase == UpdatePhase.Requested));
+    }
+
+    public async Task<Outcome<UpdateStatus>> RequestAsync(CancellationToken cancellation)
+    {
+        var record = await ReadAsync(cancellation);
+        var refusal = RequestRefusal(record);
+
+        if (refusal is not null)
+            return Outcome<UpdateStatus>.Failure(refusal);
+
+        MoveTo(record, UpdatePhase.Requested, null);
+        await SaveAsync(record, cancellation);
+
+        return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
+    }
+
+    public async Task<Outcome<UpdateStatus>> ReportProgressAsync(UpdateProgressReport report, CancellationToken cancellation)
+    {
+        if (report.Phase == UpdatePhase.Requested)
+            return Outcome<UpdateStatus>.Failure(Problem.Invalid("Only the web requests an update."));
+
+        var record = await ReadAsync(cancellation);
+
+        MoveTo(record, report.Phase, Shorten(report.Message));
+        await SaveAsync(record, cancellation);
+
+        return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
+    }
+
+    private async Task<UpdateStatus> StatusAsync(UpdateRecord record, CancellationToken cancellation)
+    {
+        var runs = await CountRunsInProgressAsync(cancellation);
+
+        return new UpdateStatus(
+            record.CommitsBehind > 0,
+            record.Branch,
+            record.CurrentCommit,
+            record.LatestCommit,
+            record.CommitsBehind,
+            record.Changes,
+            record.CheckedAt,
+            record.CheckProblem,
+            record.CheckProblemSince,
+            record.Phase,
+            record.Message,
+            record.PhaseChangedAt,
+            runs);
+    }
+
+    private Task<int> CountRunsInProgressAsync(CancellationToken cancellation)
+    {
+        return db.AgentRuns.CountAsync(run => run.Outcome == RunOutcome.Running && run.Stage != ChatStage, cancellation);
+    }
+
+    private static Problem? CheckProblem(UpdateCheckReport report)
+    {
+        if (string.IsNullOrWhiteSpace(report.Branch))
+            return Problem.Invalid("The release branch is missing.");
+
+        if (report.Problem is not null)
+            return string.IsNullOrWhiteSpace(report.Problem) ? Problem.Invalid("A failed check needs its reason.") : null;
+
+        if (!IsCommit(report.CurrentCommit) || !IsCommit(report.LatestCommit))
+            return Problem.Invalid("The current and latest commits must be git commit ids.");
+
+        return report.CommitsBehind < 0 ? Problem.Invalid("The number of new commits can't be negative.") : null;
+    }
+
+    private static bool IsCommit(string? value) => value is not null && CommitId().IsMatch(value);
+
+    private void SaveCheck(UpdateRecord record, UpdateCheckReport report)
+    {
+        record.Branch = report.Branch!.Trim();
+        record.CurrentCommit = report.CurrentCommit;
+        record.LatestCommit = report.LatestCommit;
+        record.CommitsBehind = report.CommitsBehind;
+        record.Changes = (report.Changes ?? []).Take(MaxChanges).ToList();
+        record.CheckedAt = clock.GetUtcNow().UtcDateTime;
+        record.CheckProblem = null;
+        record.CheckProblemSince = null;
+    }
+
+    // The last good check's commits stay: a fetch that fails offline doesn't make an offered update disappear.
+    private void SaveCheckProblem(UpdateRecord record, string problem)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        record.CheckedAt = now;
+        record.CheckProblem = Shorten(problem);
+        record.CheckProblemSince ??= now;
+    }
+
+    // The scheduled task runs one instance at a time and reports no check while it updates, so a check that still finds
+    // Updating means the last update was cut off (the PC restarted, the task was stopped). A request or a failure with
+    // nothing left to pull (someone deployed by hand) is over.
+    private void SettleStalePhase(UpdateRecord record)
+    {
+        if (record.Phase == UpdatePhase.Updating)
+        {
+            MoveTo(record, UpdatePhase.Failed, "The update stopped before it finished (the PC restarted or the updater was stopped). Try again.");
+        }
+        else if ((record.Phase is UpdatePhase.Requested or UpdatePhase.Failed) && record.CommitsBehind == 0)
+        {
+            MoveTo(record, UpdatePhase.Idle, null);
+        }
+    }
+
+    private static Problem? RequestRefusal(UpdateRecord record)
+    {
+        if (record.Phase is UpdatePhase.Requested or UpdatePhase.Updating)
+            return Problem.Conflict("An update is already in progress.");
+
+        return record.CommitsBehind == 0 ? Problem.Conflict("PowerLoom is up to date.") : null;
+    }
+
+    private void MoveTo(UpdateRecord record, UpdatePhase phase, string? message)
+    {
+        record.Phase = phase;
+        record.Message = message;
+        record.PhaseChangedAt = clock.GetUtcNow().UtcDateTime;
+    }
+
+    private static string? Shorten(string? message)
+    {
+        var text = message?.Trim();
+
+        if (string.IsNullOrEmpty(text))
+            return null;
+
+        return text.Length <= MaxMessageLength ? text : text[..MaxMessageLength];
+    }
+
+    private async Task<UpdateRecord> ReadAsync(CancellationToken cancellation)
+    {
+        return await GlobalSettings.ReadAsync<UpdateRecord>(db, Key, cancellation) ?? new UpdateRecord();
+    }
+
+    private Task SaveAsync(UpdateRecord record, CancellationToken cancellation) => GlobalSettings.SaveAsync(db, Key, record, cancellation);
+
+    // Abbreviated or full ids of SHA-1 (40) and SHA-256 (64) repositories.
+    [GeneratedRegex("^[0-9a-f]{7,64}$")]
+    private static partial Regex CommitId();
+}

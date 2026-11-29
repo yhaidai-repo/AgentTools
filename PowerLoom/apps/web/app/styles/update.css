@@ -1,0 +1,77 @@
+/* The self-update popup: a small card in the bottom-right corner, above the page and below dialogs. */
+.update-popup {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  display: grid;
+  gap: 8px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 14px 16px;
+  color: var(--text);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius);
+  box-shadow: var(--edge), 0 12px 40px rgb(0 0 0 / 0.45), 0 0 24px color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: update-rise var(--motion-base) var(--motion-out) backwards;
+}
+
+.update-popup p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.update-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.update-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin calc(var(--motion-base) * 1.5) linear infinite;
+}
+
+.update-changes summary {
+  color: var(--accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.update-changes ul {
+  margin: 6px 0 4px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.update-popup .update-error {
+  color: var(--error);
+}
+
+@keyframes update-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-popup,
+  .update-spinner {
+    animation: none;
+  }
+}
