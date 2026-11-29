@@ -37,7 +37,7 @@ function dbAnswering(tasks: FlowWorkerTask[], approvals: OpenWorkerApproval[]) {
 }
 
 function turn(runId: number, worker: string, overrides: Partial<RunAgentSessionView> = {}): RunAgentSessionView {
-  return { runId, parentRunId: 5, worker, isFollowUp: false, continuesRunId: null, threadRootRunId: runId, message: "m", answer: null, fullAnswer: null, status: null, outcome: "running", error: null, costUsd: null, ...overrides };
+  return { runId, parentRunId: 5, worker, model: null, startedAt: new Date(0), endedAt: null, isFollowUp: false, continuesRunId: null, threadRootRunId: runId, message: "m", answer: null, fullAnswer: null, status: null, outcome: "running", error: null, costUsd: null, ...overrides };
 }
 
 function groupsOf(...agentSessions: RunAgentSessionView[]): ExecutionCoordinationGroup[] {

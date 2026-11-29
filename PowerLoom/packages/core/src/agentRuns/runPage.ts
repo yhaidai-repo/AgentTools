@@ -8,6 +8,7 @@ import { loadRunOutputs } from "./runOutputs";
 import { loadRunAgentSessions } from "./runAgentSessions";
 import { loadRunCaptures, loadRunFailureReports } from "./runReports";
 import { runSessionsOf } from "./runSessions";
+import { labelSessionModels } from "./sessionModelLabels";
 
 // A run's page: null when the run isn't the vault's (every page shows only the vault picked at the top).
 export async function loadRunPage(db: PowerLoomDb, usage: UsageStore, runId: number, vault: string): Promise<RunPageData | null> {
@@ -25,7 +26,7 @@ export async function loadRunPage(db: PowerLoomDb, usage: UsageStore, runId: num
     task,
     usage: (await loadRunUsage(usage, run.id)) ?? undefined,
     trace,
-    sessions: runSessionsOf(trace, run.outcome !== "running"),
+    sessions: labelSessionModels(runSessionsOf(trace, run.outcome !== "running")),
     conversation: await loadConversationFacts(db, usage, run),
     outputs: await loadRunOutputs(db, run),
     captures: await loadRunCaptures(db, run.id),

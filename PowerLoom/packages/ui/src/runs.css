@@ -461,6 +461,45 @@
   overflow-wrap: anywhere;
 }
 
+.agent-turn-text > .agent-turn-trace {
+  margin-top: 6px;
+}
+
+/* A sub-agent's brief (SessionBrief): what it was asked, its model, start and cost, above its own lines. */
+.session-brief {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+}
+
+.session-brief-fact {
+  display: flex;
+  gap: 10px;
+}
+
+.session-brief dt {
+  flex: none;
+  width: 56px;
+  color: var(--faint);
+}
+
+.session-brief dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+}
+
+.session-ask {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
 /* The run page's body, as wide as its header: one column of panels. The panels' own bottom margins give way to the
    grid's gap. */
 .run-body {

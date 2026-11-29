@@ -14,7 +14,7 @@ export async function loadRunAgentSessions(db: PowerLoomDb, usage: UsageStore, c
   }
 
   const rows = await db
-    .select({ id: agentRun.id, stage: agentRun.stage, parentRunId: agentRun.parentRunId, continuesRunId: agentRun.continuesRunId, outcome: agentRun.outcome, error: agentRun.error, input: agentRun.input, status: runResult.status, body: runResult.body })
+    .select({ id: agentRun.id, stage: agentRun.stage, model: agentRun.model, startedAt: agentRun.startedAt, endedAt: agentRun.endedAt, parentRunId: agentRun.parentRunId, continuesRunId: agentRun.continuesRunId, outcome: agentRun.outcome, error: agentRun.error, input: agentRun.input, status: runResult.status, body: runResult.body })
     .from(agentRun)
     .leftJoin(runResult, eq(runResult.runId, agentRun.id))
     .where(inArray(agentRun.parentRunId, parentRunIds))
@@ -31,6 +31,9 @@ export async function loadRunAgentSessions(db: PowerLoomDb, usage: UsageStore, c
     runId: row.id,
     parentRunId: row.parentRunId!,
     worker: row.stage,
+    model: row.model,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt,
     isFollowUp: row.continuesRunId !== null,
     continuesRunId: row.continuesRunId,
     threadRootRunId: roots.get(row.id) ?? row.id,

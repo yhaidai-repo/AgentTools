@@ -13,6 +13,12 @@ export interface RunSession {
   /** The sub-agent's type (`gsd-planner`); null for the main session and a background task. */
   name: string | null;
   description: string;
+  /** What the session was asked: the prompt of the Agent call that started it, cut; null for a background task and for a call that carried none. */
+  ask: string | null;
+  /** The model its replies named; null before its first reply and in traces from before it was recorded. */
+  model: string | null;
+  /** The model as people read it, from the catalog: filled by the server (labelSessionModels), since the browser cannot read the catalog; null until then. */
+  modelLabel: string | null;
   background: boolean | null;
   /** 0 for the main session, 1 for its sub-sessions, and so on. */
   depth: number;

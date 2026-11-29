@@ -5,6 +5,11 @@ export interface RunAgentSessionView {
   /** The run that asked: its agent started or continued this session. */
   parentRunId: number;
   worker: string;
+  /** The model the worker's run used; null while unknown. */
+  model: string | null;
+  startedAt: Date;
+  /** When the worker's run ended; null while it works. */
+  endedAt: Date | null;
   /** A message that continued the session's earlier conversation (send_to_agent) rather than started it. */
   isFollowUp: boolean;
   /** The message this one continued; null for a conversation's first message. */

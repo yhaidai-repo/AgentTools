@@ -7,6 +7,7 @@ import { sessionLines } from "../lib/sessionLines";
 import { sessionDot, sessionFacts, sessionLabel } from "../lib/sessionLooks";
 import type { SessionTraceLine } from "../models/SessionTraceLine";
 import type { SessionTraceSource } from "../models/SessionTraceSource";
+import { SessionBrief } from "./SessionBrief";
 import { TraceLineView } from "./TraceView";
 
 // One session's trace lines, each sub-session folded under the call that started it.
@@ -55,7 +56,16 @@ function SubSessionFold({ session, source }: { session: RunSession; source: Sess
         <span className="trace-text">{session.description}{session.summary ? ` → ${session.summary}` : ""}</span>
         <span className="session-facts">{sessionFacts(session)}</span>
       </summary>
-      {isOpen && <div className="trace-session-lines"><SessionLines sessionId={session.id} source={source} /></div>}
+      {isOpen && <SubSessionBody session={session} source={source} />}
     </details>
+  );
+}
+
+function SubSessionBody({ session, source }: { session: RunSession; source: SessionTraceSource }) {
+  return (
+    <div className="trace-session-lines">
+      {session.kind === "subagent" && <SessionBrief session={session} />}
+      <SessionLines sessionId={session.id} source={source} />
+    </div>
   );
 }

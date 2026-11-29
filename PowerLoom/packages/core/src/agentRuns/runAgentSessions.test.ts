@@ -22,7 +22,7 @@ const REFUNDS_ANSWER = ["Refunds differ", "", "They keep 60 days."].join("\n");
 async function seed(pool: Pool): Promise<void> {
   await pool.query("create table work_item(ado_id integer primary key, vault text not null)");
   await pool.query("create table local_item(id text primary key, priority smallint, vault text not null)");
-  await pool.query("create table agent_run(id bigint primary key, stage text not null, pbi_id integer, item_id text, parent_run_id bigint references agent_run(id) on delete cascade, continues_run_id bigint, outcome text not null default 'running', error text, input text)");
+  await pool.query("create table agent_run(id bigint primary key, stage text not null, pbi_id integer, item_id text, parent_run_id bigint references agent_run(id) on delete cascade, continues_run_id bigint, model text, started_at timestamptz not null default now(), ended_at timestamptz, outcome text not null default 'running', error text, input text)");
   await pool.query("create table run_result(id serial primary key, run_id bigint unique, status text not null, body text not null)");
   await pool.query("insert into work_item(ado_id, vault) values (5, 'alpha')");
   await pool.query("insert into local_item(id, vault) values ('AT-1', 'beta')");
@@ -30,6 +30,7 @@ async function seed(pool: Pool): Promise<void> {
   await pool.query("insert into agent_run(id, stage, parent_run_id, continues_run_id, outcome, input) values (11, 'reviewer', 10, null, 'success', $1), (12, 'reviewer', 10, 11, 'success', $2), (21, 'reviewer', 20, null, 'failed', $3), (13, 'planner', 10, null, 'running', $4), (41, 'planner', 40, null, 'success', $5)", [wrapSessionMessage("coordinator", "Is the cut-off 30 days?"), wrapSessionMessage("coordinator", "And for refunds?"), wrapSessionMessage("coordinator", "q3"), wrapSessionMessage("coordinator", "q4"), wrapSessionMessage("coordinator", "not asked for")]);
   await pool.query("insert into run_result(run_id, status, body) values (11, 'complete', $1), (12, 'partial', $2)", [CUT_OFF_ANSWER, REFUNDS_ANSWER]);
   await pool.query("update agent_run set error = 'the provider refused' where id = 21");
+  await pool.query("update agent_run set model = 'claude-opus-5-5', started_at = '2026-11-29T18:17:40Z', ended_at = '2026-11-29T18:17:58Z' where id = 11");
 }
 
 async function withSchema(run: (db: PowerLoomDb) => Promise<void>): Promise<void> {
@@ -74,7 +75,7 @@ it("lists the run's agent sessions oldest first: who, the caller's own words, th
     const listed = await loadRunAgentSessions(db, usage, 10);
 
     assert.deepEqual(listed.map((item) => item.runId), [11, 12, 13]);
-    assert.deepEqual(listed[0], { runId: 11, parentRunId: 10, worker: "reviewer", isFollowUp: false, continuesRunId: null, threadRootRunId: 11, message: "Is the cut-off 30 days?", answer: "Yes, 30 days.", fullAnswer: CUT_OFF_ANSWER, status: "complete", outcome: "success", error: null, costUsd: 0.04 });
+    assert.deepEqual(listed[0], { runId: 11, parentRunId: 10, worker: "reviewer", model: "claude-opus-5-5", startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: new Date("2026-11-29T18:17:58Z"), isFollowUp: false, continuesRunId: null, threadRootRunId: 11, message: "Is the cut-off 30 days?", answer: "Yes, 30 days.", fullAnswer: CUT_OFF_ANSWER, status: "complete", outcome: "success", error: null, costUsd: 0.04 });
     assert.equal(listed[1].isFollowUp, true);
     assert.equal(listed[1].message, "And for refunds?");
     assert.equal(listed[1].status, "partial");
@@ -175,7 +176,7 @@ describe("the agent session read without a database: one query, one cost read an
 
   // One row as the session query returns it: a worker's run under the run that asked, its result already written unless overridden.
   function sessionRow(id: number, parentRunId: number, overrides: Record<string, unknown> = {}) {
-    return { id, stage: "reviewer", parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
+    return { id, stage: "reviewer", model: "claude-opus-5-5", startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: null, parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
   }
 
   it("reads one run's sessions in one projected query: their results joined in, only that run's, oldest first", async () => {
@@ -186,8 +187,9 @@ describe("the agent session read without a database: one query, one cost read an
     const where = dialect.sqlToQuery(asked.where!);
 
     assert.equal(asked.selects, 1);
-    assert.deepEqual(Object.keys(asked.columns), ["id", "stage", "parentRunId", "continuesRunId", "outcome", "error", "input", "status", "body"]);
+    assert.deepEqual(Object.keys(asked.columns), ["id", "stage", "model", "startedAt", "endedAt", "parentRunId", "continuesRunId", "outcome", "error", "input", "status", "body"]);
     assert.deepEqual([asked.columns.parentRunId, asked.columns.continuesRunId, asked.columns.body], [agentRun.parentRunId, agentRun.continuesRunId, runResult.body]);
+    assert.deepEqual([asked.columns.model, asked.columns.startedAt, asked.columns.endedAt], [agentRun.model, agentRun.startedAt, agentRun.endedAt]);
     assert.deepEqual([asked.from, asked.joined], [agentRun, runResult]);
     assert.equal(dialect.sqlToQuery(asked.joinOn!).sql, '"run_result"."run_id" = "agent_run"."id"');
     assert.deepEqual([where.sql, where.params], ['"agent_run"."parent_run_id" in ($1)', [10]]);
@@ -205,6 +207,7 @@ describe("the agent session read without a database: one query, one cost read an
     assert.equal(usage.reads.length, 1);
     assert.deepEqual(usage.reads[0].runIds, ["11", "12", "21"]);
     assert.deepEqual(listed.map((item) => [item.runId, item.parentRunId, item.costUsd]), [[11, 10, 0.04], [12, 10, 0], [21, 20, null]]);
+    assert.deepEqual([listed[0].model, listed[0].startedAt, listed[0].endedAt], ["claude-opus-5-5", new Date("2026-11-29T18:17:40Z"), null]);
   });
 
   it("asks nothing for no runs, and reads no costs for a run that asked nobody", async () => {

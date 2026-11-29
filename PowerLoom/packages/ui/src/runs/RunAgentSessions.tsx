@@ -1,38 +1,50 @@
 import Link from "next/link";
+import type { StoredTraceEvent } from "@agenttools/usage";
 import type { RunAgentSessionView } from "@powerloom/core";
+import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import type { ReactNode } from "react";
+import { LocalTime } from "../components/LocalTime";
 import { MarkdownBlock } from "../components/MarkdownBlock";
 import { Panel } from "../components/Panel";
+import { formatDuration } from "../lib/format";
 import { outcomeDot } from "../lib/runOutcomes";
 import type { RunHrefs } from "../models/RunHrefs";
+import { AgentTurnTrace } from "./AgentTurnTrace";
+
+interface RunAgentSessionsProps {
+  agentSessions: RunAgentSessionView[];
+  hrefs: RunHrefs;
+  /** The app's server action that loads a run's events; without it a session shows no trace. */
+  loadRunEvents?: (runId: number) => Promise<StoredTraceEvent[]>;
+}
 
 // The live sessions the agent started with other agents (start_agent, send_to_agent), one conversation per worker session, oldest first, each message
-// in order: what it told them and the whole answer, a few lines each until opened, with the status, the cost and a link to the worker's own run.
-// Their cost is counted in this run's budget.
-export function RunAgentSessions({ agentSessions, hrefs }: { agentSessions: RunAgentSessionView[]; hrefs: RunHrefs }) {
+// in order: what it told them and the whole answer, a few lines each until opened, with the model, start, duration, status, cost and a link to the worker's own run,
+// and, where the app can load a run's events, the worker's own messages and tool calls. Their cost is counted in this run's budget.
+export function RunAgentSessions({ agentSessions, hrefs, loadRunEvents }: RunAgentSessionsProps) {
   if (agentSessions.length === 0) {
     return null;
   }
 
   return (
     <Panel title={<span>Agent sessions <small>live</small></span>}>
-      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} />)}
+      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} loadRunEvents={loadRunEvents} />)}
     </Panel>
   );
 }
 
-function AgentConversation({ turns, hrefs }: { turns: RunAgentSessionView[]; hrefs: RunHrefs }) {
+function AgentConversation({ turns, hrefs, loadRunEvents }: { turns: RunAgentSessionView[]; hrefs: RunHrefs; loadRunEvents: RunAgentSessionsProps["loadRunEvents"] }) {
   return (
     <section className="agent-conversation">
       <h4 className="agent-conversation-head">{turns[0].worker} <small>{turns.length === 1 ? "1 message" : `${turns.length} messages`}</small></h4>
       <ol className="agent-turns">
-        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} />)}
+        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} loadRunEvents={loadRunEvents} />)}
       </ol>
     </section>
   );
 }
 
-function AgentTurn({ turn, hrefs }: { turn: RunAgentSessionView; hrefs: RunHrefs }) {
+function AgentTurn({ turn, hrefs, loadRunEvents }: { turn: RunAgentSessionView; hrefs: RunHrefs; loadRunEvents: RunAgentSessionsProps["loadRunEvents"] }) {
   return (
     <li className="agent-turn">
       <div className="agent-turn-meta">
@@ -40,13 +52,26 @@ function AgentTurn({ turn, hrefs }: { turn: RunAgentSessionView; hrefs: RunHrefs
         <Link href={hrefs.run(turn.runId)}>{turn.worker}</Link>
         {turn.isFollowUp && <span className="file-meta">next message</span>}
         <span className="agent-turn-status">{statusOf(turn)}</span>
+        <AgentTurnFacts turn={turn} />
         {turn.error && <span className="agent-turn-error">{turn.error}</span>}
         {isEmptyAnswer(turn) && <span className="file-meta">empty answer</span>}
         <span className="item-state">{costOf(turn.costUsd)}</span>
       </div>
       <TurnText label="Message" preview={turn.message}><div className="text-block">{turn.message}</div></TurnText>
       <TurnAnswer turn={turn} />
+      {loadRunEvents && <AgentTurnTrace runId={turn.runId} loadRunEvents={loadRunEvents} />}
     </li>
+  );
+}
+
+// The worker's model, when its run started and how long it worked (so far, while it runs).
+function AgentTurnFacts({ turn }: { turn: RunAgentSessionView }) {
+  return (
+    <>
+      {turn.model && <span className="file-meta mono">{modelLabelOf(turn.model)}</span>}
+      <span className="file-meta"><LocalTime date={turn.startedAt} shows="time" /></span>
+      {turn.endedAt && <span className="file-meta">{formatDuration(new Date(turn.endedAt).getTime() - new Date(turn.startedAt).getTime())}</span>}
+    </>
   );
 }
 
