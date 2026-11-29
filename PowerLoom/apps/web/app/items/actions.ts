@@ -52,7 +52,7 @@ export async function stopTaskServerAction(adoId: number | null, itemId: string)
   revalidatePath("/agents");
   revalidatePath("/agents/runs", "layout");
 
-  return { ok: true, message: "Stopping: the run keeps what it has, and the task waits for Re-run." };
+  return { ok: true, message: "Stopping: a run keeps what it has, and the task waits for Re-run." };
 }
 
 export async function rerunTaskServerAction(adoId: number | null, itemId: string, startOver: boolean): Promise<ActionResult> {

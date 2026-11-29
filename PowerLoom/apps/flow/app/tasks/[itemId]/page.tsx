@@ -7,6 +7,7 @@ import { ContinueTask } from "@/components/ContinueTask";
 import { DeleteItemButton } from "@/components/DeleteItemButton";
 import { NoVault } from "@/components/NoVault";
 import { RerunTaskButton } from "@/components/RerunTaskButton";
+import { StopTaskButton } from "@/components/StopTaskButton";
 import { loadAgentLabel } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { loadItemPage, loadResult } from "@/lib/itemPage";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, setPriority: setTaskPriority, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
 
-const PARTS: ItemParts = { RerunButton: RerunTaskButton, CancelButton: CancelTaskButton, DeleteButton: DeleteItemButton, accept: ACCEPT_ANY_FILE };
+const PARTS: ItemParts = { RerunButton: RerunTaskButton, StopButton: StopTaskButton, CancelButton: CancelTaskButton, DeleteButton: DeleteItemButton, accept: ACCEPT_ANY_FILE };
 
 // One task (ItemView), the same page as in the web app, whether or not it belongs to a PBI. A task of another vault is not
 // found: every page shows only the vault picked in the web app.

@@ -12,14 +12,14 @@ interface RunRerunProps {
   StopButton: ComponentType<TaskButtonProps>;
 }
 
-// Re-run for a run's task: offered when the task is finished or blocked; a task that already runs again says so. A run
-// still in progress offers Stop instead.
+// Re-run for a run's task: offered when the task is finished or blocked; a task that is queued again says so. A run or a
+// task still in progress offers Stop instead.
 export function RunRerun({ task, isRunning = false, RerunButton, StopButton }: RunRerunProps) {
   if (!task) {
     return null;
   }
 
-  if (isRunning) {
+  if (isRunning || task.status === "in-progress") {
     return <StopButton adoId={task.pbiId} itemId={task.id} />;
   }
 

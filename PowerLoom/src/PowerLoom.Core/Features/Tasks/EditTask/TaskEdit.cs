@@ -32,7 +32,7 @@ public static class TaskEdit
     private static Problem? StateProblem(LocalItem task)
     {
         if (task.Status == ItemStatus.InProgress)
-            return Problem.Conflict($"{task.Id} is running: stop it or wait for the run to end, then edit it.");
+            return Problem.Conflict($"{task.Id} is in progress: wait for its run to end, or stop it (Stop also frees it when no run is active), then edit it.");
 
         return Editable.Contains(task.Status) ? null : Problem.Conflict($"{task.Id} is {task.Status.ToString().ToLowerInvariant()}: only open, blocked or done tasks can be edited.");
     }

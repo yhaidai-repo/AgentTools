@@ -27,7 +27,8 @@ public sealed class AgentRunSaga : Saga
     // Dispatch skips a task while its saga row exists, so the task a run reopens is dispatched again after the saga has ended.
     // The delay covers the commit of the saga's deletion: the messaging setup has no auto-applied transactions or durable outbox
     // on sending endpoints, so nothing orders a message sent from the handler after that commit. A timeout does not re-dispatch (a run
-    // that always times out would loop); the next scheduled or manual dispatch picks the task up.
+    // that always times out would loop); the next scheduled or manual dispatch picks the task up. A task with failed attempts
+    // waits longer (RetryBackoff).
     private static readonly TimeSpan RedispatchDelay = TimeSpan.FromSeconds(5);
 
     // The saga's messages run on different queues (the runner queue, the timeout's and the callback's), so two of them can update
@@ -102,6 +103,12 @@ public sealed class AgentRunSaga : Saga
         // No hand-on: agents create the next tasks themselves (task_create; user decision 2026-10-13). A task of a flow
         // execution is the exception: the flow engine creates what the flow says follows it (PowerLoom Flow phase 2).
         logger.LogInformation("run {Task}: {Agent} ended with {Outcome}{Error}", Id, AgentId, message.Outcome, message.Error is null ? "" : $" ({message.Error})");
+
+        if (message.IsRunnerFailure)
+        {
+            await FailedRunEnding.EndAsync(db, agents, Id, AgentId, message.Error, logger, cancellation);
+        }
+
         await PbiChanges.PublishItemAsync(db, bus, PbiId, Id, Actor, cancellation);
 
         var task = await db.LocalItems.AsNoTracking().SingleOrDefaultAsync(item => item.Id == Id, cancellation);
@@ -145,8 +152,10 @@ public sealed class AgentRunSaga : Saga
         if (task is not { Status: ItemStatus.Open })
             return messages;
 
+        var delay = task.Attempts > 0 ? RetryBackoff.DelayAfter(task.Attempts) : RedispatchDelay;
+
         foreach (var agentId in await AssigneeAgentsAsync(task, agents, cancellation))
-            messages.Add(new DispatchAgent(agentId).DelayedFor(RedispatchDelay));
+            messages.Add(new DispatchAgent(agentId).DelayedFor(delay));
 
         return messages;
     }

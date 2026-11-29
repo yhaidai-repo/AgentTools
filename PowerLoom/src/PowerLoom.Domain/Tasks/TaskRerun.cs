@@ -55,6 +55,11 @@ public static class TaskRerun
         if (task is not null && FlowTasks.IsWaitingForFlow(task))
             return Problem.Conflict($"{itemId} waits for flow {FlowTasks.HeldForOf(task.Data)}; run it from that flow's Run popover.");
 
+        if (task is { Status: ItemStatus.InProgress } && IsAgentTask(task))
+        {
+            return Problem.Conflict($"{itemId} is in progress: wait for its run to end, or stop it (Stop also frees it when no run is active), then re-run it.");
+        }
+
         return Problem.Conflict($"{itemId} isn't a finished, cancelled or failed agent task of {ItemScope.PbiLabel(adoId)}.");
     }
 

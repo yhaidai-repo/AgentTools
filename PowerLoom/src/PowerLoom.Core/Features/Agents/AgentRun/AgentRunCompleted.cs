@@ -9,4 +9,7 @@ public sealed record AgentRunCompleted([property: SagaIdentity] string TaskId, l
     // The runner reports a task it handed back without starting a run (a provider's usage limit, a pause, the budget, a missing
     // connection) as aborted with no run id.
     public bool IsStartRefused => RunId is null && Outcome == RunOutcome.Aborted;
+
+    // The runner's job threw before it could report a run: its task may not have been ended.
+    public bool IsRunnerFailure => RunId is null && Outcome == RunOutcome.Failed;
 }

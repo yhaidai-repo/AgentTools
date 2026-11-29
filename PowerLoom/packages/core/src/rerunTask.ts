@@ -33,6 +33,11 @@ export function isEditableTask(item: ItemRow): boolean {
   return isAgentTask(item) && EDITABLE.includes(item.status);
 }
 
+// Stop on an agent task in progress: it ends the run, or frees a task no run is active for (StopTaskEndpoint decides).
+export function isStoppableTask(item: ItemRow): boolean {
+  return isAgentTask(item) && item.status === "in-progress";
+}
+
 const STILL_TO_DO: string[] = ["open", "in-progress", "blocked"];
 
 // A priority is set on an agent task that is still to do, running too (TaskPrioritySetting decides).

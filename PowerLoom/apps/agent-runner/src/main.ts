@@ -1,5 +1,5 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
-import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRunsWithRetry, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, pinnedSourceOrNone, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
+import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, endingTaskOnError, liveRunsOf, recoverInterruptedRunsWithRetry, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, pinnedSourceOrNone, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { createDb, localItem } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -108,9 +108,11 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
   let azure: AgentDeps["azure"] = null;
   let repoCache: AgentDeps["repoCache"] | null = null;
 
+  const taskEnding = { db, powerloomUrl: env.powerloomUrl, config: deps.config };
+
   await runAcceptedJob(job, {
     execute: async () => {
-      const runDeps = await deps.forVault(await vaultOfJob(job));
+      const runDeps = await endingTaskOnError(taskEnding, job, async () => deps.forVault(await vaultOfJob(job)));
       devHub = runDeps.devHub;
       azure = runDeps.azure;
       const runWorktree: RunWorktreeSlot = { current: null };
@@ -118,7 +120,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       const runSandbox = new RunSandboxHandle(runDeps.sandbox, runWorktree);
       repoCache = runDeps.repoCache;
       const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute, stop, runSandbox));
-      const pinned = await pinnedSourceOrNone(runDeps, job);
+      const pinned = await endingTaskOnError(taskEnding, job, () => pinnedSourceOrNone(runDeps, job));
       const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runSandbox, runBuildLog: { runs: [], restores: [] }, runPinnedSource: pinned, stop, devHubLeases, worktreeLeases, agentSessionSlots: { takeSlot: () => server.takeSessionSlot(), status: () => server.sessionSlotStatus() }, agentSessionStops: server.sessionRunStops }, job).finally(() => pinned?.dispose());
       return result ? { runId: result.runId, outcome: result.outcome, error: result.error ?? null } : null;
     },

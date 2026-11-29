@@ -8,9 +8,10 @@ import type { TaskContext } from "../models/TaskContext";
 import type { TaskExecutor } from "../models/TaskExecutor";
 import { runGenericTask } from "../generic/runGenericTask";
 import { loadAgentPrompt } from "../prompts";
-import { dailyGuard, loadStageSkills, numberOption } from "../stage";
+import { dailyGuard, loadStageSkills } from "../stage";
 import type { BudgetReservation } from "@agenttools/usage";
 import { blockTask, endTask, failAfterError, releaseTask } from "./endTask";
+import { maxFailuresFor } from "./maxFailuresFor";
 import { modelProblemOf } from "./modelProblemOf";
 import { taskInputProblem } from "./taskInputProblem";
 
@@ -154,10 +155,4 @@ export async function startDecision(context: TaskContext, agentId: string, task:
   const decision = await dailyGuard(context.deps, context.agent, context.global).reserve({ agent: agentId }, context.agent.budgets.perRunUsd);
 
   return decision.allowed ? { allowed: true, reservation: decision.reservation } : { allowed: false, reason: `budget: ${decision.reason}` };
-}
-
-async function maxFailuresFor(deps: AgentDeps, agentId: string): Promise<number> {
-  const agent = await deps.config.get(agentId);
-
-  return agent ? numberOption(agent, "maxFailures", 3) : 1;
 }

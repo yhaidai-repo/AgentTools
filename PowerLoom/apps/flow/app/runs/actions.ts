@@ -40,5 +40,5 @@ export async function stopTaskServerAction(_adoId: number | null, itemId: string
 
   revalidatePath("/", "layout");
 
-  return { ok: true, message: "Stopping: the run keeps what it has, and the task waits for Re-run." };
+  return { ok: true, message: "Stopping: a run keeps what it has, and the task waits for Re-run." };
 }

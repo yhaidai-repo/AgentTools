@@ -40,5 +40,5 @@ export function StopTaskButton({ adoId, itemId, stop, confirmStop = askToStop }:
 }
 
 function askToStop(itemId: string): Promise<boolean> {
-  return confirmDialog({ title: `Stop the run of ${itemId}?`, message: "It keeps what it has; Re-run continues from there.", confirmLabel: "Stop run", cancelLabel: "Keep", isDanger: true });
+  return confirmDialog({ title: `Stop the run of ${itemId}?`, message: "A run keeps what it has; the task waits for Re-run, which continues from there.", confirmLabel: "Stop run", cancelLabel: "Keep", isDanger: true });
 }
