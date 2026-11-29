@@ -40,8 +40,8 @@ interface RunDetailProps {
 }
 
 // One run, the same page in every app (KI-025): its header, then the body as wide as it (user, 2026-11-28: the header
-// was full width, the body a narrow column): a failure first, its outputs and first message side by side, the other
-// panels, and the trace across the page. A run whose agent started sub-agents shows its trace by session (user decision
+// was full width, the body a narrow column): a failure first, its outputs with the first message folded under them
+// (user, 2026-11-29: side by side left a lone box beside them), the other panels, and the trace across the page. A run whose agent started sub-agents shows its trace by session (user decision
 // 2026-10-28); one without looks as before.
 export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref, recordings = [] }: RunDetailProps) {
   const { run, task, usage, trace, sessions, conversation } = data;
@@ -56,13 +56,13 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       <RunHeader run={run} task={task} usage={usage} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="run-body">
         {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
-        <div className="run-summary">
-          <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
-          <details className="panel fold-panel">
+        <Panel title="Outputs">
+          <RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} />
+          <details className="run-input-fold">
             <summary><span className="fold-mark" aria-hidden="true">›</span>Input <small>{run.continuesRunId ? "continuation note" : "first message"}</small></summary>
             <pre className="run-input">{run.input ?? "–"}</pre>
           </details>
-        </div>
+        </Panel>
         <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
         <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />
         {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}

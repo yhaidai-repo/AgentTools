@@ -89,9 +89,45 @@
 }
 
 .run-input {
-  margin: 0 20px 16px;
+  margin: 10px 0 0;
   max-height: 420px;
   overflow-y: auto;
+}
+
+/* The run's first message, folded at the foot of its Outputs panel. */
+.run-input-fold {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.run-input-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  list-style: none;
+  cursor: pointer;
+}
+
+.run-input-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.run-input-fold > summary:hover {
+  color: var(--text);
+}
+
+.run-input-fold > summary small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.run-input-fold[open] .fold-mark {
+  transform: rotate(90deg);
 }
 
 /* A run's page. */
@@ -425,27 +461,13 @@
   overflow-wrap: anywhere;
 }
 
-/* The run page's body, as wide as its header: one column of panels with the outputs and the first message side by side
-   at the top. The panels' own bottom margins give way to the grid's gap. */
+/* The run page's body, as wide as its header: one column of panels. The panels' own bottom margins give way to the
+   grid's gap. */
 .run-body {
   display: grid;
   gap: 14px;
 }
 
-.run-body > *,
-.run-summary > * {
+.run-body > * {
   margin: 0;
-}
-
-.run-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 14px;
-  align-items: start;
-}
-
-@media (max-width: 1000px) {
-  .run-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
