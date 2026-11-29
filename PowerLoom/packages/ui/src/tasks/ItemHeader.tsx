@@ -170,9 +170,15 @@ function Stats({ detail, usage }: { detail: Detail; usage: ItemPageData["usage"]
       {steps !== null && <WorkStat label="Steps to report" value={String(steps)} tone={bucket === "you" ? "warn" : undefined} />}
       <WorkStat label={isClosed(bucket) ? "Took" : "Open for"} value={formatAge(ageOf(item, isClosed(bucket)))} />
       {/* The totals count only runs with a usage record, which a run in progress has not got yet. */}
-      <WorkEffortStats totals={{ ...usage, runs: detail.runs.length }} failed={failedRuns} />
+      {hasAgentWork(item.kind) && <WorkEffortStats totals={{ ...usage, runs: detail.runs.length }} failed={failedRuns} />}
     </>
   );
+}
+
+// A finding is a person's review of the tech-writer's draft: no agent runs on it, so its header shows no Runs, Agent time
+// or Cost, which would always be 0 (user, 2026-11-29).
+function hasAgentWork(kind: string): boolean {
+  return kind !== "finding";
 }
 
 // Held shows why the dispatcher hasn't started the task, blocked why the agents stopped trying.
