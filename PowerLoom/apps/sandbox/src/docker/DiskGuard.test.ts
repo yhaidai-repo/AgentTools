@@ -1,34 +1,27 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Outcome } from "../models/Outcome";
+import type { DiskReading } from "../models/DiskReading";
 import { DiskGuard } from "./DiskGuard";
 import type { DiskWatch } from "./DiskWatch";
 
 const EVERY_MS = 10;
+const UNKNOWN_LIMIT_MS = 200;
 
-// A disk whose measurements are `answers` in turn (the last one repeats): a verdict, or an error the exec failed with.
-function disk(...answers: (Outcome<null> | Error)[]): { watch: DiskWatch; measured: () => number } {
+// A disk whose measurements are `answers` in turn (the last one repeats).
+function disk(...answers: DiskReading[]): { watch: DiskWatch; measured: () => number } {
   let measured = 0;
   const watch = {
-    recheck: async (): Promise<Outcome<null>> => {
-      const answer = answers[Math.min(measured++, answers.length - 1)];
-
-      if (answer instanceof Error) {
-        throw answer;
-      }
-
-      return answer;
-    },
-    overCapReason: "the workspace uses 500 MB, over its 100 MB cap",
+    recheck: async (): Promise<DiskReading> => answers[Math.min(measured++, answers.length - 1)],
   };
 
   return { watch: watch as unknown as DiskWatch, measured: () => measured };
 }
 
-const UNDER: Outcome<null> = { ok: true, value: null };
-const OVER: Outcome<null> = { ok: false, reason: "over" };
+const UNDER: DiskReading = { kind: "within" };
+const OVER: DiskReading = { kind: "over", reason: "the workspace uses 500 MB, over its 100 MB cap" };
+const UNKNOWN: DiskReading = { kind: "unknown", reason: "du printed no total (exit code 126): Cannot fork" };
+const GONE: DiskReading = { kind: "gone" };
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const notFound = () => Object.assign(new Error("no such container"), { statusCode: 404 });
 
 describe("DiskGuard", () => {
   it("stops the sandbox, with the reason, the first time a measurement is over the cap", async () => {
@@ -64,33 +57,86 @@ describe("DiskGuard", () => {
     guard.unwatch();
   });
 
-  it("takes a measurement that fails (no process can be forked, du printed nothing) as over the cap, and stops the sandbox", async () => {
-    const reasons: string[] = [];
-    const guard = new DiskGuard(disk(UNDER, new Error("du printed no total (exit code 126): Cannot fork")).watch, async (reason) => { reasons.push(reason); }, EVERY_MS);
+  it("leaves the sandbox running while the size has not been unknown too long, and measures again", async () => {
+    const { watch, measured } = disk(UNKNOWN);
+    let stops = 0;
+    const guard = new DiskGuard(watch, async () => { stops++; }, EVERY_MS, undefined, 60_000);
 
     guard.watch();
     await pause(EVERY_MS * 8);
-
-    assert.ok(reasons.length >= 1);
-    assert.match(reasons[0], /could not be measured \(du printed no total.*Cannot fork\), which is taken as over the cap/);
     guard.unwatch();
+
+    assert.equal(stops, 0);
+    assert.ok(measured() >= 2);
   });
 
-  it("takes a measurement that never answers as one that failed, and stops the sandbox", async () => {
-    const hung = { recheck: () => new Promise(() => undefined), overCapReason: "" } as unknown as DiskWatch;
-    const reasons: string[] = [];
-    const guard = new DiskGuard(hung, async (reason) => { reasons.push(reason); }, EVERY_MS, EVERY_MS * 3);
+  it("counts the unknown time from the last good measurement", async () => {
+    const { watch, measured } = disk(...Array.from({ length: 100 }, (_, turn) => (turn % 3 === 2 ? UNDER : UNKNOWN)));
+    let stops = 0;
+    const guard = new DiskGuard(watch, async () => { stops++; }, EVERY_MS, undefined, UNKNOWN_LIMIT_MS);
 
     guard.watch();
-    await pause(EVERY_MS * 12);
-
-    assert.ok(reasons.length >= 1);
-    assert.match(reasons[0], /could not be measured \(the measurement took longer than 30 ms\)/);
+    await pause(UNKNOWN_LIMIT_MS * 2);
     guard.unwatch();
+
+    assert.ok(measured() >= 6);
+    assert.equal(stops, 0);
+  });
+
+  it("still stops the sandbox when a measurement after an unknown one is over the cap", async () => {
+    const reasons: string[] = [];
+    const guard = new DiskGuard(disk(UNKNOWN, OVER).watch, async (reason) => { reasons.push(reason); }, EVERY_MS);
+
+    guard.watch();
+    await pause(EVERY_MS * 8);
+    guard.unwatch();
+
+    assert.equal(reasons[0], "the workspace uses 500 MB, over its 100 MB cap");
+  });
+
+  it("stops the sandbox, with the reason, once the size has been unknown too long", async () => {
+    const reasons: string[] = [];
+    const guard = new DiskGuard(disk(UNKNOWN).watch, async (reason) => { reasons.push(reason); }, EVERY_MS, undefined, UNKNOWN_LIMIT_MS);
+
+    guard.watch();
+    await pause(UNKNOWN_LIMIT_MS / 2);
+
+    const early = reasons.length;
+
+    await pause(UNKNOWN_LIMIT_MS * 2);
+    guard.unwatch();
+
+    assert.equal(early, 0);
+    assert.match(reasons[0], /could not be measured for \d+ s \(du printed no total.*Cannot fork\), so its disk cap cannot be enforced/);
+  });
+
+  it("counts a measurement that never answers against the unknown time, and waits no longer than what is left of it", async () => {
+    const hung = { recheck: () => new Promise(() => undefined), unknown: (reason: string): DiskReading => ({ kind: "unknown", reason }) } as unknown as DiskWatch;
+    const reasons: string[] = [];
+    const guard = new DiskGuard(hung, async (reason) => { reasons.push(reason); }, EVERY_MS, 60_000, UNKNOWN_LIMIT_MS);
+
+    guard.watch();
+    await pause(UNKNOWN_LIMIT_MS * 2);
+    guard.unwatch();
+
+    assert.match(reasons[0] ?? "", /the measurement took longer than \d+ ms/);
+  });
+
+  it("tries a stop it decided again without measuring, until the sandbox is gone", async () => {
+    const { watch, measured } = disk(OVER, UNDER);
+    let attempts = 0;
+    const guard = new DiskGuard(watch, async () => { attempts++; }, EVERY_MS);
+
+    guard.watch();
+    await pause(EVERY_MS * 8);
+    guard.unwatch();
+
+    assert.ok(attempts >= 2);
+    assert.equal(measured(), 1);
   });
 
   it("gives up only when Docker says the container is gone", async () => {
-    const { watch, measured } = disk(UNDER, notFound());
+    const { watch, measured } = disk(UNDER, GONE);
     let stops = 0;
     const guard = new DiskGuard(watch, async () => { stops++; }, EVERY_MS);
 

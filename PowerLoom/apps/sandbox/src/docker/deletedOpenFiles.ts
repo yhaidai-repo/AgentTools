@@ -2,14 +2,13 @@
 // mapping in /proc/<pid>/maps for a file that is only mapped (descriptor closed, pages still written through the mapping).
 // One python3 process (the image's, like du an exec that needs no fork, so a full process table does not hide anything) adds up the allocated blocks of every such
 // regular file under the folders, each file once however many descriptors and mappings hold it (keyed by device and inode), and prints the bytes. A mapping's file is
-// read through /proc/<pid>/map_files when the kernel lets the sandbox user, else counted as the mapped length. A process it may not look into (root's init) holds none of
-// the sandbox user's files; any other failure ends it with a non-zero exit code, which the caller takes as a failed measurement.
+// read through /proc/<pid>/map_files when the kernel lets the sandbox user, else counted as the mapped length. A process, descriptor or mapping it cannot read (root's
+// init, one that ended or changed its credentials meanwhile) is skipped; a failure outside those ends it with a non-zero exit code, which the caller takes as a failed measurement.
 export const DELETED_OPEN_SCRIPT = `
 import os, stat, sys
 
 folders = tuple(folder.rstrip("/") + "/" for folder in sys.argv[1:])
 sizes = {}
-LOOKUP_ERRORS = (FileNotFoundError, ProcessLookupError, PermissionError)
 
 
 def key_of(info):
@@ -19,7 +18,7 @@ def key_of(info):
 def listing(path):
     try:
         return os.listdir(path)
-    except LOOKUP_ERRORS:
+    except OSError:
         return []
 
 
@@ -31,7 +30,7 @@ def held_file(path):
             return None
 
         info = os.stat(path)
-    except (FileNotFoundError, ProcessLookupError):
+    except OSError:
         return None
 
     return info if stat.S_ISREG(info.st_mode) else None
@@ -58,8 +57,8 @@ def mapped_size(pid, span, fallback):
 
 def mappings(pid):
     try:
-        lines = open(f"/proc/{pid}/maps").read().splitlines()
-    except LOOKUP_ERRORS:
+        lines = open(f"/proc/{pid}/maps", errors="surrogateescape").read().splitlines()
+    except OSError:
         return
 
     for line in lines:

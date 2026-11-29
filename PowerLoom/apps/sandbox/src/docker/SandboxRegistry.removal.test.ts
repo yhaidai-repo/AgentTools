@@ -74,6 +74,23 @@ describe("stopping a sandbox for its disk", () => {
     assert.doesNotMatch(found.ok ? "" : found.reason, /^No sandbox /);
   });
 
+  it("tells a call that arrives while the container is still being removed why", async () => {
+    let finishRemoval = () => undefined as void;
+    const { registry, sandbox } = registryWith(() => new Promise<void>((resolve) => { finishRemoval = resolve; }));
+    const stopping = registry.stopForDisk(sandbox, "the workspace uses 900 MB, over its 400 MB cap");
+
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const found = registry.find(info.id);
+    const listed = registry.list(info.owner);
+
+    finishRemoval();
+    await stopping;
+
+    assert.deepEqual(listed, []);
+    assert.match(found.ok ? "" : found.reason, /was stopped and removed because the workspace uses 900 MB/);
+  });
+
   it("removes the sandbox although killing the container failed", async () => {
     const { registry, removed, sandbox } = registryWith(async () => undefined, async () => { throw Object.assign(new Error("is not running"), { statusCode: 409 }); });
 
@@ -83,12 +100,17 @@ describe("stopping a sandbox for its disk", () => {
     assert.equal(registry.find(info.id).ok, false);
   });
 
-  it("keeps the sandbox, and says nothing about a stop, when the container could not be removed: the guard tries again", async () => {
-    const { registry, sandbox } = registryWith(async () => { throw Object.assign(new Error("device busy"), { statusCode: 500 }); });
+  it("keeps the stop reason, and the sandbox for the next try, when the container could not be removed", async () => {
+    const { registry, removed, sandbox } = registryWith(async () => { throw Object.assign(new Error("device busy"), { statusCode: 500 }); });
 
     await registry.stopForDisk(sandbox, "the workspace uses 900 MB, over its 400 MB cap");
 
-    assert.equal(registry.find(info.id).ok, true);
+    const found = registry.find(info.id);
+
+    await registry.removeWhere(() => true);
+
+    assert.match(found.ok ? "" : found.reason, /was stopped and removed because the workspace uses 900 MB/);
+    assert.deepEqual(removed, ["container-1", "container-1"]);
   });
 
   it("answers a sandbox that was never there as before", () => {

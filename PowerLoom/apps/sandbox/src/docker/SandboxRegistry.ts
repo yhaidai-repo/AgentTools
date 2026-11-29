@@ -95,13 +95,19 @@ export class SandboxRegistry {
   }
 
   find(id: string): Outcome<Sandbox> {
+    const stopReason = this.stopped.get(id);
+
+    if (stopReason !== undefined) {
+      return { ok: false, reason: stopReason };
+    }
+
     const sandbox = this.sandboxes.get(id);
 
-    return sandbox ? { ok: true, value: sandbox } : { ok: false, reason: this.stopped.get(id) ?? `No sandbox ${id}: it was closed, it expired, or the sandbox service restarted. Open a new one with sandbox_open.` };
+    return sandbox ? { ok: true, value: sandbox } : { ok: false, reason: `No sandbox ${id}: it was closed, it expired, or the sandbox service restarted. Open a new one with sandbox_open.` };
   }
 
   list(ownerPrefix: string): SandboxSummary[] {
-    return [...this.sandboxes.values()].filter((sandbox) => sandbox.info.owner.startsWith(ownerPrefix)).map(({ info }) => ({ id: info.id, owner: info.owner, expiresAt: info.expiresAt }));
+    return [...this.sandboxes.values()].filter(({ info }) => info.owner.startsWith(ownerPrefix) && !this.stopped.has(info.id)).map(({ info }) => ({ id: info.id, owner: info.owner, expiresAt: info.expiresAt }));
   }
 
   /** Removes the sandboxes `isGone` picks; returns the owners of those that are gone. One whose container could not be removed stays in the registry (the reaper
@@ -122,13 +128,13 @@ export class SandboxRegistry {
   /** The disk guard's way out: the container is killed through Docker (a process inside it cannot be told apart from the ones the guard must not miss, and may not even be able to
    *  fork), then the sandbox is removed as any other. The next call on its id is told why. The guard is still watching when the removal fails, and tries again. */
   async stopForDisk(sandbox: Sandbox, reason: string): Promise<void> {
+    // Remembered before the removal: Docker takes seconds to delete a full volume, and a call arriving meanwhile must be told why, not that the container is missing.
+    // It stays when the removal fails: the sandbox is condemned, and the guard tries again.
+    this.rememberStop(sandbox.info.id, `The sandbox ${sandbox.info.id} was stopped and removed because ${reason}; everything in it is gone. Open a new one with sandbox_open, and keep what it holds under the cap.`);
+
     await this.kill(sandbox);
 
-    const removed = await this.remove(sandbox);
-
-    if (removed.ok) {
-      this.rememberStop(sandbox.info.id, `The sandbox ${sandbox.info.id} was stopped and removed because ${reason}; everything in it is gone. Open a new one with sandbox_open, and keep what it holds under the cap.`);
-    }
+    await this.remove(sandbox);
   }
 
   /** Removes one sandbox. It fails, and the sandbox stays registered, when Docker could not remove its container: its processes may still be running. */
