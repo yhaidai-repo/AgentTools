@@ -3,8 +3,7 @@
 import { useActionState } from "react";
 import type { WorkHours } from "@powerloom/core";
 import { KeptForm, ResultLine, SettingsHead } from "@powerloom/ui";
-import type { ActionResult } from "@powerloom/ui";
-import type { TimeZoneChoice } from "@/models/TimeZoneChoice";
+import type { ActionResult, TimeZoneChoice } from "@powerloom/ui";
 import { saveWorkHoursAction } from "./actions";
 import { TimeZoneField } from "./TimeZoneField";
 

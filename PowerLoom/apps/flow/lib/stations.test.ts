@@ -30,7 +30,7 @@ function step(nodeId: string, agent: string, status: StepView["status"], itemId:
 }
 
 function run(runId: number, nodeId: string, seconds: number): RunView {
-  return { runId, agent: "a", taskId: "t", taskTitle: "t", nodeId, outcome: "success", error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds, taskUrl: "", runUrl: "" };
+  return { runId, parentRunId: null, agent: "a", taskId: "t", taskTitle: "t", nodeId, outcome: "success", error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds, taskUrl: "", runUrl: "" };
 }
 
 function execution(status: ExecutionView["status"], steps: StepView[], runs: RunView[] = []): ExecutionView {
@@ -61,7 +61,10 @@ describe("stationState", () => {
   it("is failed for a task that was cancelled or deleted while the execution did not stop on purpose", () => {
     assert.equal(stationState("cancelled", "failed"), "failed");
     assert.equal(stationState("deleted", "running"), "failed");
-    assert.equal(stationState("cancelled", "cancelled"), "skipped");
+  });
+
+  it("is cancelled for a task the execution's cancel stopped", () => {
+    assert.equal(stationState("cancelled", "cancelled"), "cancelled");
   });
 
   it("is skipped for a step an execution that is over never reached or did not finish", () => {
@@ -86,6 +89,12 @@ describe("stationsOf", () => {
     assert.equal(plan.detail, "2m 0s · 2 runs");
     assert.equal(build.detail, "20s · 1 run");
     assert.equal(research.detail, "skipped");
+  });
+
+  it("says cancelled, not skipped, for a step the execution's cancel stopped", () => {
+    const view = execution("cancelled", [step("plan", "planner", "cancelled"), step("build", "builder", "pending", null), step("research", "researcher", "skipped", null)]);
+
+    assert.deepEqual(stationsOf(view, agents).map((station) => [station.state, station.detail]), [["cancelled", "cancelled"], ["skipped", "skipped"], ["skipped", "skipped"]]);
   });
 
   it("notes a step that waits for a disabled agent, and a blocked one, only while the execution runs", () => {

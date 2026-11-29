@@ -49,7 +49,7 @@ function recordingUsage(costs: Record<string, number> = {}) {
 }
 
 function runView(runId: number, agent: string, taskId: string): RunView {
-  return { runId, agent, taskId, taskTitle: `Task ${taskId}`, outcome: "success", error: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, nodeId: null, startedAt: "2026-11-20T09:00:00Z", endedAt: "2026-11-20T09:05:00Z", seconds: 300, taskUrl: `/tasks/${taskId}`, runUrl: `/runs/${runId}` };
+  return { runId, parentRunId: null, agent, taskId, taskTitle: `Task ${taskId}`, outcome: "success", error: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, nodeId: null, startedAt: "2026-11-20T09:00:00Z", endedAt: "2026-11-20T09:05:00Z", seconds: 300, taskUrl: `/tasks/${taskId}`, runUrl: `/runs/${runId}` };
 }
 
 // One row as the session query returns it: a worker's run under the run that asked, its result already written unless overridden.

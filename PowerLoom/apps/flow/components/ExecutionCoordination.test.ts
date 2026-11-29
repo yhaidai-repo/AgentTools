@@ -20,7 +20,7 @@ Object.assign(globalThis, { React });
 const AGENT_COLORS = [{ id: "coordinator" }, { id: "developer", color: "#d97706" }];
 
 function runView(runId: number, agent: string, taskId: string, taskTitle: string): RunView {
-  return { runId, agent, taskId, taskTitle, outcome: "success", error: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, nodeId: null, startedAt: "2026-11-20T09:00:00Z", endedAt: "2026-11-20T09:05:00Z", seconds: 300, taskUrl: `/tasks/${taskId}`, runUrl: `/runs/${runId}` };
+  return { runId, parentRunId: null, agent, taskId, taskTitle, outcome: "success", error: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, nodeId: null, startedAt: "2026-11-20T09:00:00Z", endedAt: "2026-11-20T09:05:00Z", seconds: 300, taskUrl: `/tasks/${taskId}`, runUrl: `/runs/${runId}` };
 }
 
 // The execution's runs, oldest first: RUN-5 and RUN-10 worked on XT-1 (RUN-10, the newest, is the one Results shows), RUN-20 on XT-2.

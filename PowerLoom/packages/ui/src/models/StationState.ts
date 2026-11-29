@@ -1,1 +1,1 @@
-export type StationState = "passed" | "current" | "ahead" | "skipped" | "failed";
+export type StationState = "passed" | "current" | "ahead" | "skipped" | "cancelled" | "failed";

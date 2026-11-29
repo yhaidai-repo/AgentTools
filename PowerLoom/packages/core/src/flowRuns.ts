@@ -1,5 +1,6 @@
 import { agentRun, localItem, runResult, type PowerLoomDb } from "@powerloom/db";
 import { asc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { FlowExecutionRun } from "./models/FlowExecutionRun";
 import type { FlowRunEstimate } from "./models/FlowRunEstimate";
 import { RESULT_KINDS } from "./tasks/items";
@@ -24,7 +25,9 @@ const latestEstimate = sql<FlowRunEstimate | null>`coalesce(
 
 // Every run of the tasks carrying the execution's id, a task an agent created inside the execution too, oldest first, with
 // what each run produced (its run_result, the result items it made, its outputs) and its task's estimate; in one query.
+// A worker's agent session has no task: it belongs to the task of the run that asked (parent_run_id), so it is listed and costed with it.
 export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string): Promise<FlowExecutionRun[]> {
+  const asker = alias(agentRun, "asker");
   const rows = await db
     .select({
       runId: agentRun.id,
@@ -32,6 +35,7 @@ export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string
       taskId: localItem.id,
       taskTitle: localItem.title,
       flowNodeId: sql<string | null>`${localItem.data}->>'flowNodeId'`,
+      parentRunId: agentRun.parentRunId,
       outcome: agentRun.outcome,
       error: agentRun.error,
       startedAt: agentRun.startedAt,
@@ -43,7 +47,8 @@ export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string
       estimate: latestEstimate,
     })
     .from(agentRun)
-    .innerJoin(localItem, eq(agentRun.itemId, localItem.id))
+    .leftJoin(asker, eq(agentRun.parentRunId, asker.id))
+    .innerJoin(localItem, eq(sql`coalesce(${agentRun.itemId}, ${asker.itemId})`, localItem.id))
     .leftJoin(runResult, eq(runResult.runId, agentRun.id))
     .where(eq(localItem.flowExecutionId, executionId))
     .orderBy(asc(agentRun.startedAt), asc(agentRun.id));

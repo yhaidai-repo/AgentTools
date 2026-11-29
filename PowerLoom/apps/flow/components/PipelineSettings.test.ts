@@ -13,7 +13,7 @@ Object.assign(globalThis, { React });
 const actions = {} as PipelineActions;
 
 function view(changes: Partial<PipelineView>): PipelineView {
-  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask", triggerFilter: null, schedule: null }, kind: "fixed", sharedTrigger: 0, saved: true, dirty: false, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
+  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask", triggerFilter: null, schedule: null }, kind: "fixed", sharedTrigger: 0, saved: true, dirty: false, scheduleProblem: null, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
 }
 
 const render = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(PipelineSettings, { view: view(changes), actions }));
@@ -57,6 +57,13 @@ describe("a pipeline header's trigger and approval", () => {
     assert.match(html, /title="Trigger: Schedule · Weekdays at 09:00"/);
     assert.match(html, /class="trigger-icon on"/);
     assert.doesNotMatch(render({ settings: { trigger: "ado.newBug", approval: "ask", triggerFilter: null, schedule: null } }), /Weekdays/);
+  });
+
+  it("names a custom schedule it cannot put in words as Custom schedule, with its cron in smaller type", () => {
+    const html = render({ settings: { trigger: "schedule", approval: "ask", triggerFilter: null, schedule: { cron: "0 9 * 6 1-3", timeZone: "Europe/Kyiv" } } });
+
+    assert.match(html, /title="Trigger: Schedule · Custom schedule \(0 9 \* 6 1-3\)"/);
+    assert.match(html, /<small class="trigger-cron">0 9 \* 6 1-3<\/small>/);
   });
 
   it("says on the pill that a New mail filter's mailbox was removed, and not while the mailboxes could not be read", () => {

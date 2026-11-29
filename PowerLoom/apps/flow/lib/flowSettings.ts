@@ -2,7 +2,7 @@ import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { scheduleSummary } from "./schedulePreset";
+import { customCronNote, scheduleProblem, scheduleSummary } from "./schedulePreset";
 
 export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, schedule: null };
 
@@ -51,6 +51,16 @@ export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false,
   const parts = [triggerName(settings.trigger), wanted === "" ? "" : shortened(wanted), isMailboxRemoved ? "mailbox removed" : ""];
 
   return parts.filter((part) => part !== "").join(" · ");
+}
+
+/** The cron a Schedule pill could not put in words, for a smaller line after the summary; null for any other trigger or one the summary says in words. */
+export function triggerCronNote(settings: FlowSettings): string | null {
+  return settings.trigger === SCHEDULE_TRIGGER && settings.schedule !== null ? customCronNote(settings.schedule.cron) : null;
+}
+
+/** What keeps a Schedule flow from being saved: its cron is not one the server takes; null for any other flow or a good schedule. */
+export function scheduleProblemOf(settings: FlowSettings): string | null {
+  return settings.trigger === SCHEDULE_TRIGGER && settings.schedule !== null ? scheduleProblem(settings.schedule.cron) : null;
 }
 
 // The zone is named only when this browser is elsewhere (or not known yet): "09:00" then isn't the reader's own 09:00.
