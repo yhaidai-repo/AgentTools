@@ -32,7 +32,7 @@ test("a locked restore failing on a stale lock file runs again without --locked-
   assert.deepEqual(ran, [["dotnet", "restore", "App.sln", "--locked-mode"], ["dotnet", "restore", "App.sln"]]);
   assert.equal(step.result.exitCode, 0);
   assert.equal(step.result.durationMs, 2000);
-  assert.equal(step.note, "lock file out of date for dotnet restore App.sln (NU1004): restored without --locked-mode (regenerate packages.lock.json in the repo)");
+  assert.deepEqual(step.notes, ["lock file out of date for dotnet restore App.sln (NU1004): restored without --locked-mode (regenerate packages.lock.json in the repo)"]);
 });
 
 test("a locked restore failing on another error is not run again", async () => {
@@ -42,7 +42,7 @@ test("a locked restore failing on another error is not run again", async () => {
 
   assert.equal(ran.length, 1);
   assert.equal(step.result.exitCode, 1);
-  assert.equal(step.note, null);
+  assert.deepEqual(step.notes, []);
 });
 
 test("an unlocked restore is left as it ran, whatever its output", async () => {
@@ -52,5 +52,5 @@ test("an unlocked restore is left as it ran, whatever its output", async () => {
 
   assert.equal(ran.length, 1);
   assert.equal(step.result.exitCode, 1);
-  assert.equal(step.note, null);
+  assert.deepEqual(step.notes, []);
 });

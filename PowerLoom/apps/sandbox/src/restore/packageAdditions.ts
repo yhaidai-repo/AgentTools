@@ -1,12 +1,10 @@
 import { posix } from "node:path";
-import type { PackageAddition } from "@powerloom/sandbox";
+import { PACKAGE_ID, PROJECT_FILE, type PackageAddition } from "@powerloom/sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { RestoreStep } from "../models/RestoreStep";
 import { restoreTarget } from "./probeRepo";
 
-const PROJECT = /\.(csproj|fsproj|vbproj)$/i;
 // NuGet's own rules for an id and a version; nothing in them can start an option or leave the argument.
-const PACKAGE_ID = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
 const VERSION = /^[0-9][0-9A-Za-z.+-]{0,63}$/;
 
 // `dotnet add package` needs the network, so it runs only inside a restore (run_command refuses it): the package lands
@@ -37,7 +35,7 @@ function problemWith(repoRoot: string, addition: PackageAddition): string | null
 function isProjectInRepo(repoRoot: string, project: string | undefined): boolean {
   const trimmed = (project ?? "").trim();
 
-  return PROJECT.test(trimmed) && !trimmed.startsWith("-") && restoreTarget(repoRoot, trimmed).ok;
+  return PROJECT_FILE.test(trimmed) && !trimmed.startsWith("-") && restoreTarget(repoRoot, trimmed).ok;
 }
 
 function stepOf(repoRoot: string, addition: PackageAddition): RestoreStep {
