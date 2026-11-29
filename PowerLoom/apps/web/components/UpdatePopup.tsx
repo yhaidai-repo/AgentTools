@@ -45,6 +45,7 @@ function NoticeBody({ notice, watch }: { notice: UpdateNotice; watch: UpdateWatc
       return (
         <Notice title="Updating PowerLoom" isBusy>
           <p>{updatingText(notice.runsInProgress)}</p>
+          <p>On the PC that runs PowerLoom, a window shows the update&apos;s log.</p>
         </Notice>
       );
     case "restarting":
