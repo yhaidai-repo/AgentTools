@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using PowerLoom.Features.GoogleAccount.Models;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 
 namespace PowerLoom.GoogleDriveIntegration.Client;

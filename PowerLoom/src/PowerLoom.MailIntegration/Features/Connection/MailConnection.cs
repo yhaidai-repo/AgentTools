@@ -9,10 +9,10 @@ using PowerLoom.Persistence;
 
 namespace PowerLoom.MailIntegration.Features.Connection;
 
-// Configuration → integrations → Mail (plan AD): the OAuth apps, the vault's mailboxes (connect, change, disconnect), the test of a
+// Configuration → integrations → Mail (plan AD): the Microsoft app, the vault's mailboxes (connect, change, disconnect), the test of a
 // mailbox, and what the page may see (MailSummary: ids and flags, never a secret, token or password). Every change of the settings is one
 // MailSettingsStore.UpdateAsync, so it can't overwrite a concurrent change.
-public sealed class MailConnection(MailSettingsStore settings, MailStateStore states, MailLedger ledger, IMailboxReaders readers, MailTokenCache tokens, IOptions<MailOptions> options, PowerLoomDbContext db)
+public sealed class MailConnection(MailSettingsStore settings, MailStateStore states, MailLedger ledger, IMailboxReaders readers, MailTokenCache tokens, MailOAuthApps apps, IOptions<MailOptions> options, PowerLoomDbContext db)
 {
     public async Task<MailSummary> SummaryAsync(string vault, CancellationToken cancellation)
     {
@@ -23,7 +23,9 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         foreach (var mailbox in all.Mailboxes)
             mailboxes.Add(MailboxSummaryOf(mailbox, await states.ReadAsync(vault, mailbox.Id, cancellation), parked.GetValueOrDefault(mailbox.Id)));
 
-        return new MailSummary(OAuthSummary(all.OAuth), mailboxes, MailSignIn.RedirectUriOf(options.Value.PublicBaseUrl));
+        var hasGoogleClient = await apps.FindGoogleAsync(vault, cancellation) is not null;
+
+        return new MailSummary(OAuthSummary(all.OAuth), mailboxes, MailSignIn.RedirectUriOf(options.Value.PublicBaseUrl), hasGoogleClient);
     }
 
     public Task SaveOAuthAsync(string vault, SaveMailOAuthRequest request, CancellationToken cancellation)
@@ -85,8 +87,6 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
 
     private static bool ApplyOAuth(MailOAuthClients clients, SaveMailOAuthRequest request)
     {
-        clients.GoogleClientId = (request.GoogleClientId ?? "").Trim();
-        clients.GoogleClientSecret = KeptOr(clients.GoogleClientSecret, request.GoogleClientSecret);
         clients.MicrosoftClientId = (request.MicrosoftClientId ?? "").Trim();
         clients.MicrosoftClientSecret = KeptOr(clients.MicrosoftClientSecret, request.MicrosoftClientSecret);
         clients.MicrosoftTenant = string.IsNullOrWhiteSpace(request.MicrosoftTenant) ? "common" : request.MicrosoftTenant.Trim();
@@ -246,7 +246,7 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
 
     private static MailOAuthSummary OAuthSummary(MailOAuthClients clients)
     {
-        return new MailOAuthSummary(clients.GoogleClientId, clients.GoogleClientSecret.Length > 0, clients.MicrosoftClientId, clients.MicrosoftClientSecret.Length > 0, clients.MicrosoftTenant);
+        return new MailOAuthSummary(clients.MicrosoftClientId, clients.MicrosoftClientSecret.Length > 0, clients.MicrosoftTenant);
     }
 
     private static MailboxSummary MailboxSummaryOf(MailboxConnection mailbox, MailboxState? state, int parked)

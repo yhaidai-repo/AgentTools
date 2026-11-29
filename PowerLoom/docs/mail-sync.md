@@ -140,24 +140,32 @@ agents granted **Reply to mail** and the chats use `mail_reply` (`mail.reply`; a
   actor. What stops agents and chats is the tool layer (`mail.reply` and the person-only guard); an untrusted address gets nothing
   whoever asks.
 
-### Gmail and Microsoft 365: the OAuth apps
-Each install registers its own apps. Enter their client id and secret in Configuration's integration settings (API:
-`PUT /api/vaults/{vault}/mail/oauth`); the secrets are stored like the other integration secrets and never shown again.
+### Gmail and Microsoft 365: the OAuth clients
+**Gmail has no client of its own.** A Gmail mailbox of a vault signs in, and refreshes its token, with that vault's **Google account**
+client (Configuration → Integrations → Google account: a **Desktop app** client, shared with Google Drive and Calendar; user decision
+2026-11-29). Until that client is saved, Configuration offers no Add mailbox for Gmail and the API refuses a Gmail sign-in. Each mailbox
+keeps its own refresh token, so it may be another Google account than the one signed in for Drive. A Gmail mailbox signed in with the
+old separate Web client shows its failure on the next sync: use **Sign in again**.
 
-**Redirect URI.** Both apps must list `https://<where the browser reaches PowerLoom's API>/api/mail/oauth/callback`, for example
-`http://localhost:8080/api/mail/oauth/callback`. PowerLoom builds the same address from the setting **`Mail__PublicBaseUrl`**
+**Microsoft 365** uses the Entra app each install registers. Enter its client id and secret in Configuration's integration settings
+(API: `PUT /api/vaults/{vault}/mail/oauth`); the secret is stored like the other integration secrets and never shown again.
+
+**Redirect URI (Microsoft 365).** The Entra app must list `https://<where the browser reaches PowerLoom's API>/api/mail/oauth/callback`,
+for example `http://localhost:8080/api/mail/oauth/callback`. PowerLoom builds the same address from the setting **`Mail__PublicBaseUrl`**
 (`Mail:PublicBaseUrl`, for example `http://localhost:8080`); set it on the PowerLoom service (`docker-compose.yml`). It is the only
 source of the address: a sign-in request can't name another. The summary (`GET /api/vaults/{vault}/mail`) shows the address
 PowerLoom will send.
 
 #### Google Cloud (Gmail)
-1. Open the Google Cloud console, create or pick a project, and enable the **Gmail API** (APIs & Services → Library).
-2. APIs & Services → **OAuth consent screen**: choose *External* (or *Internal* for a Workspace), add yourself as a test user while
-   the app is in *Testing*, and add the scope `https://www.googleapis.com/auth/gmail.readonly` (read only).
-3. APIs & Services → Credentials → **Create credentials → OAuth client ID**, application type **Web application**. Under
-   *Authorised redirect URIs* add the redirect URI above.
-4. Copy the **client ID** and **client secret** into Configuration.
-5. A *Testing* app's refresh tokens expire after 7 days; publish the app (*In production*) for a lasting connection. The read-only
+Set up the Google account client once (its guide is on that card), with these for Gmail:
+1. Enable the **Gmail API** (APIs & Services → Library) next to the Drive and Calendar APIs.
+2. On the **OAuth consent screen** add the scope `https://www.googleapis.com/auth/gmail.readonly` (read only) to the Drive and Calendar ones.
+3. The client is a **Desktop app**: it needs no redirect URI listed (Google accepts the Configuration page's loopback address).
+   Like the Google Drive sign-in, a Gmail sign-in therefore needs **Configuration opened on this PC** (`http://127.0.0.1:3130` or
+   `http://localhost:3130`): PowerLoom accepts only a loopback return address with the path `/settings/mail/callback`, and the
+   callback accepts only the browser that started the sign-in (a short-lived cookie holds its state).
+   Replacing the Google account's client ID signs the vault's Gmail mailboxes out (their tokens belong to the old client): sign each in again.
+4. A *Testing* app's refresh tokens expire after 7 days; publish the app (*In production*) for a lasting connection. The read-only
    Gmail scope is a *restricted* scope: an app for your own account can stay unverified, with Google's warning screen on sign-in.
 
 #### Microsoft Entra (Microsoft 365 / Outlook)
@@ -172,9 +180,12 @@ PowerLoom will send.
 
 #### Signing in
 `POST /api/vaults/{vault}/mail/mailboxes/{id}/authorize` returns the provider's sign-in URL (authorisation code flow with PKCE,
-read-only scope). Open it in a browser; the provider returns to the callback, PowerLoom trades the code (the secret and the tokens
-never reach the browser) and keeps the refresh token. A sign-in works once and expires after 15 minutes. Access tokens are refreshed
-when they expire; Microsoft's rotated refresh tokens are saved.
+read-only scope). Its body is `{ "redirectUri": ... }`: for Gmail the address Configuration's own page returns to
+(`<Configuration's address>/settings/mail/callback`, which Google's Desktop client accepts); Microsoft 365 ignores it. Open the URL in a
+browser. Gmail returns to Configuration, which hands the answer to `POST /api/mail/oauth/complete` (`{ state, code, error }`, with the
+service token); Microsoft 365 returns to PowerLoom's own `GET /api/mail/oauth/callback`. Either way PowerLoom trades the code (the secret
+and the tokens never reach the browser) and keeps the refresh token. A sign-in works once and expires after 15 minutes. Access tokens are
+refreshed when they expire; Microsoft's rotated refresh tokens are saved.
 
 ## Moving from the Outlook exporter
 `tools/outlook-export` and the `outlook` import source are gone. Unregister the exporter's

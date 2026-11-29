@@ -61,9 +61,9 @@ public static class MailEndpoints
     }
 
     [WolverinePost("/api/vaults/{vault}/mail/mailboxes/{id}/authorize")]
-    public static async Task<Results<Ok<MailAuthorizeUrl>, ProblemHttpResult>> Authorize(string vault, string id, [FromServices] MailSignIn signIn, CancellationToken cancellation)
+    public static async Task<Results<Ok<MailAuthorizeUrl>, ProblemHttpResult>> Authorize(string vault, string id, AuthorizeMailboxRequest request, [FromServices] MailSignIn signIn, CancellationToken cancellation)
     {
-        var authorize = await signIn.AuthorizeAsync(vault, id, cancellation);
+        var authorize = await signIn.AuthorizeAsync(vault, id, request.RedirectUri, cancellation);
 
         return authorize.Ok ? TypedResults.Ok(authorize.Value) : authorize.Problem.ToProblemResult();
     }

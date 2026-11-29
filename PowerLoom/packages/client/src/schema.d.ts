@@ -3600,6 +3600,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/oauth/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_mail_oauth_complete
+         * @description POST_api_mail_oauth_complete
+         */
+        post: operations["POST_api_mail_oauth_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3743,6 +3763,9 @@ export interface components {
             component: string;
             severity: components["schemas"]["StateLevel"];
             message: string;
+        };
+        AuthorizeMailboxRequest: {
+            redirectUri: null | string;
         };
         AzureLoginStart: {
             flowId: string;
@@ -3964,6 +3987,11 @@ export interface components {
             status: string;
             error: null | string;
             output: string;
+        };
+        CompleteMailSignInRequest: {
+            state: null | string;
+            code: null | string;
+            error: null | string;
         };
         CompletedRunRequest: {
             /** Format: int64 */
@@ -4365,8 +4393,6 @@ export interface components {
             redirectUri: string;
         };
         MailOAuthSummary: {
-            googleClientId: string;
-            hasGoogleSecret: boolean;
             microsoftClientId: string;
             hasMicrosoftSecret: boolean;
             microsoftTenant: string;
@@ -4393,10 +4419,14 @@ export interface components {
             ok: boolean;
             detail: string;
         };
+        MailSignedIn: {
+            mailbox: string;
+        };
         MailSummary: {
             oAuth: components["schemas"]["MailOAuthSummary"];
             mailboxes: components["schemas"]["MailboxSummary"][];
             redirectUri: string;
+            hasGoogleClient: boolean;
         };
         MailTriggerFilter: {
             sender?: null | string;
@@ -4907,8 +4937,6 @@ export interface components {
             subjects: null | string[];
         };
         SaveMailOAuthRequest: {
-            googleClientId: null | string;
-            googleClientSecret: null | string;
             microsoftClientId: null | string;
             microsoftClientSecret: null | string;
             microsoftTenant: null | string;
@@ -11160,7 +11188,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeMailboxRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -11210,6 +11242,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    POST_api_mail_oauth_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteMailSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSignedIn"];
+                };
             };
         };
     };

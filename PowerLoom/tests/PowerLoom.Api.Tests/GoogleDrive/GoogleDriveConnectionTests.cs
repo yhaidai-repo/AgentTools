@@ -2,6 +2,7 @@ using System.Net;
 using Alba;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
+using PowerLoom.Features.GoogleAccount.Models;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 using PowerLoom.GoogleDriveIntegration.Features.Connection;
 using PowerLoom.GoogleDriveIntegration.Features.Connection.Models;

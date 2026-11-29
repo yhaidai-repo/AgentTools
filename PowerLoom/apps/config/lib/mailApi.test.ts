@@ -30,20 +30,20 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
-describe("the OAuth apps form", () => {
+describe("the Microsoft app form", () => {
   it("sends the ids and the tenant, and a secret left empty as null so PowerLoom keeps the saved one", () => {
-    const body = mailOAuthBody(form({ googleClientId: " g-id ", googleClientSecret: "", microsoftClientId: "m-id", microsoftClientSecret: " m-secret ", microsoftTenant: "" }));
+    const body = mailOAuthBody(form({ googleClientId: "old-web-client", microsoftClientId: "m-id", microsoftClientSecret: " m-secret ", microsoftTenant: "" }));
 
-    assert.deepEqual(body, { googleClientId: "g-id", googleClientSecret: null, microsoftClientId: "m-id", microsoftClientSecret: "m-secret", microsoftTenant: null });
+    assert.deepEqual(body, { microsoftClientId: "m-id", microsoftClientSecret: "m-secret", microsoftTenant: null });
   });
 
   it("saves for the vault and says so, or shows PowerLoom's refusal", async () => {
     const calls: Call[] = [];
-    const saved = await saveMailOAuth("work", form({ googleClientId: "g" }), answering(calls, { data: {} }));
+    const saved = await saveMailOAuth("work", form({ microsoftClientId: "m" }), answering(calls, { data: {} }));
     const refused = await saveMailOAuth("work", form({}), answering([], { error: { detail: "Nope." }, status: 400 }));
 
     assert.deepEqual([calls[0].method, calls[0].url, calls[0].options.params?.path], ["PUT", "/api/vaults/{vault}/mail/oauth", { vault: "work" }]);
-    assert.deepEqual(saved, { ok: true, message: "Saved. Gmail and Microsoft 365 mailboxes sign in with these apps." });
+    assert.deepEqual(saved, { ok: true, message: "Saved. Microsoft 365 mailboxes sign in with this app." });
     assert.deepEqual(refused, { ok: false, message: "Nope." });
   });
 });

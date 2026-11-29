@@ -5,7 +5,7 @@ callers**. Every request that is not a GET, HEAD or OPTIONS needs `Authorization
 token, the answer is `401` ProblemDetails (`Service token required`) with `WWW-Authenticate: Bearer`. The token is compared in
 constant time.
 
-**Open without the token:** every GET (reads, `/health`, `/health/runner`, `/openapi/v1.json`, the Gmail and Microsoft 365 OAuth
+**Open without the token:** every GET (reads, `/health`, `/health/runner`, `/openapi/v1.json`, the Microsoft 365 OAuth
 return page `GET /api/mail/oauth/callback`, which the browser calls). No write endpoint is a callback that cannot carry the token:
 the runner's one callback (`POST /api/agent-runs/{taskId}/completed`) sends it.
 

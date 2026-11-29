@@ -96,7 +96,7 @@ public sealed class MailLinkJobSettingsTests(PowerLoomHost host) : IAsyncLifetim
     public async Task A_change_before_the_first_read_keeps_the_old_subjects()
     {
         await StoreOldSettingsAsync(Old("mbx-only", "Grooming"));
-        await host.Host.PutJson(new SaveMailOAuthRequest("google-id", null, null, null, null), $"/api/vaults/{PowerLoomHost.Vault}/mail/oauth").Receive<MailSummary>();
+        await host.Host.PutJson(new SaveMailOAuthRequest("ms-id", null, null), $"/api/vaults/{PowerLoomHost.Vault}/mail/oauth").Receive<MailSummary>();
 
         var job = await ReadAsync();
 

@@ -6,7 +6,7 @@ import { loadLinkJob, loadMail, loadTrusted } from "./mailSettings";
 describe("Integrations → Mail's data", () => {
   it("reads the vault's mail summary, and null while PowerLoom can't answer", async () => {
     const asked: unknown[] = [];
-    const summary = { oAuth: { googleClientId: "g", hasGoogleSecret: true, microsoftClientId: "", hasMicrosoftSecret: false, microsoftTenant: "common" }, mailboxes: [], redirectUri: "http://127.0.0.1:8080/api/mail/oauth/callback" };
+    const summary = { oAuth: { microsoftClientId: "", hasMicrosoftSecret: false, microsoftTenant: "common" }, mailboxes: [], redirectUri: "http://127.0.0.1:8080/api/mail/oauth/callback", hasGoogleClient: true };
     const answering = { GET: async (url: string, options: unknown) => (asked.push([url, options]), { data: summary }) } as unknown as PowerLoomClient;
     const down = { GET: async () => ({ error: undefined }) } as unknown as PowerLoomClient;
 
