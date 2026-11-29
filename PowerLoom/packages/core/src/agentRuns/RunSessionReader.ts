@@ -189,7 +189,7 @@ function newSession(id: string, parentId: string | null, kind: RunSessionKind): 
     ask: null,
     model: null,
     modelLabel: null,
-    estimatedCostUsd: null,
+    costShare: null,
     background: null,
     depth: 0,
     startedAt: null,

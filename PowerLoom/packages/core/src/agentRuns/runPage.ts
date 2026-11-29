@@ -8,7 +8,7 @@ import { loadRunOutputs } from "./runOutputs";
 import { loadRunAgentSessions } from "./runAgentSessions";
 import { loadRunCaptures, loadRunFailureReports } from "./runReports";
 import { runSessionsOf } from "./runSessions";
-import { estimateSessionCosts } from "./sessionCosts";
+import { splitRunCostBySession } from "./sessionCostShares";
 import { labelSessionModels } from "./sessionModelLabels";
 
 // A run's page: null when the run isn't the vault's (every page shows only the vault picked at the top).
@@ -21,13 +21,14 @@ export async function loadRunPage(db: PowerLoomDb, usage: UsageStore, runId: num
 
   const { run, task } = found;
   const trace = await usage.trace(String(run.id));
+  const runUsage = (await loadRunUsage(usage, run.id)) ?? undefined;
 
   return {
     run,
     task,
-    usage: (await loadRunUsage(usage, run.id)) ?? undefined,
+    usage: runUsage,
     trace,
-    sessions: estimateSessionCosts(labelSessionModels(runSessionsOf(trace, run.outcome !== "running"))),
+    sessions: splitRunCostBySession(labelSessionModels(runSessionsOf(trace, run.outcome !== "running")), runUsage?.costUsd ?? null),
     conversation: await loadConversationFacts(db, usage, run),
     outputs: await loadRunOutputs(db, run),
     captures: await loadRunCaptures(db, run.id),

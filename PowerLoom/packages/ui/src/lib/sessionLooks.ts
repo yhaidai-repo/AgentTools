@@ -35,13 +35,14 @@ export function sessionFacts(session: RunSession): string {
   return facts.filter((fact) => fact !== null).join(" · ");
 }
 
-// A sub-agent's spend as far as it is known: the budget guard's estimate from its tokens and model, which errs high (on run 7385 the estimates summed past the run's whole cost); the run's own cost already includes it.
+// A sub-agent's cost as far as it is known: its share of the run's recorded cost, split by the tokens each part used. The runtime books a
+// sub-agent's spend only into the run's total, so without a recorded run cost or the sub-agent's model it is only said to be part of it.
 export function sessionCostText(session: RunSession): string {
-  if (session.estimatedCostUsd === null) {
-    return "unknown, its model isn't recorded; included in this run's cost";
+  if (session.costShare === null) {
+    return "included in this run's cost";
   }
 
-  return `≈ ${formatUsd(session.estimatedCostUsd)}, estimated from tokens, tends high; included in this run's cost`;
+  return `≈ ${formatUsd(session.costShare.usd)} of this run's ${formatUsd(session.costShare.ofRunUsd)} (share by tokens)`;
 }
 
 // The sub-session that made each output, by its label; outputs of the main session are left out.

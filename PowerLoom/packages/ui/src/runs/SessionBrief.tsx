@@ -4,7 +4,7 @@ import { LocalTime } from "../components/LocalTime";
 import { sessionCostText } from "../lib/sessionLooks";
 
 // What a sub-agent was asked and how it ran, above its own messages and tool calls: the prompt of the call that started it,
-// its model, when it started, and its cost: an estimate from its tokens, since the runtime books a sub-agent's spend only into the run's.
+// its model, when it started, and its cost: a share of the run's, since the runtime books a sub-agent's spend only into the run's.
 export function SessionBrief({ session }: { session: RunSession }) {
   return (
     <dl className="session-brief">
