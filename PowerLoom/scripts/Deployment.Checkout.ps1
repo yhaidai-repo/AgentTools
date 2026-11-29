@@ -47,28 +47,47 @@ function Get-DeploymentContainers([string]$Service) {
     }
 }
 
-function Assert-DeploymentCheckout([string]$Root) {
+# -AcceptBindChanges (the updater switching a checkout from main to the release branch): the new branch's compose file
+# mounts other folders, and every service is recreated from the new checkout anyway, so only the checkout is checked.
+function Assert-DeploymentCheckout([string]$Root, [switch]$AcceptBindChanges) {
     $config = Read-DeploymentJson @('compose', 'config', '--format', 'json')
     $expectedRoot = ConvertTo-DeploymentPath ([IO.Path]::GetFullPath($Root))
     # An app that is not installed is not in the configuration; its leftover container is removed by the deployment itself.
     foreach ($name in (@('powerloom', 'agent-runner', 'web', 'flow', 'config', 'mcp') | Where-Object { $config.services.ContainsKey($_) })) {
         foreach ($container in @(Get-DeploymentContainers $name)) {
-            $deployedRoot = $container.Config.Labels['com.docker.compose.project.working_dir']
-            if (-not $deployedRoot -or (ConvertTo-DeploymentPath $deployedRoot) -cne $expectedRoot) {
-                throw "Deployment checkout differs for $name. Use the currently deployed checkout ($deployedRoot), or explicitly migrate all service mounts and persistent homes before deploying."
-            }
-            $expectedBinds = @($config.services[$name].volumes | Where-Object type -eq 'bind')
-            $actualBinds = @($container.Mounts | Where-Object Type -eq 'bind')
-            if ($actualBinds.Count -ne $expectedBinds.Count) {
-                throw "Deployment bind differs for ${name}: existing and intended bind sets differ. Coordinate all shared source and persistent mounts before deploying."
-            }
-            foreach ($volume in $expectedBinds) {
-                $mounted = @($container.Mounts | Where-Object Destination -eq $volume.target)
-                if ($mounted.Count -ne 1 -or $mounted[0].Type -ne 'bind' -or
-                    (ConvertTo-DeploymentPath $mounted[0].Source) -cne (ConvertTo-DeploymentPath $volume.source)) {
-                    throw "Deployment bind differs for $name at $($volume.target). Restore the deployed bind configuration or explicitly coordinate a full mount migration; nothing was built or recreated."
-                }
-            }
+            Assert-ContainerDeployment $name $container $expectedRoot $config $AcceptBindChanges
+        }
+    }
+}
+
+function Assert-ContainerDeployment([string]$Name, $Container, [string]$ExpectedRoot, $Config, [bool]$AcceptBindChanges) {
+    Assert-ContainerCheckout $Name $Container $ExpectedRoot
+
+    if ($AcceptBindChanges) {
+        return
+    }
+
+    Assert-ContainerBinds $Name $Container $Config
+}
+
+function Assert-ContainerCheckout([string]$Name, $Container, [string]$ExpectedRoot) {
+    $deployedRoot = $Container.Config.Labels['com.docker.compose.project.working_dir']
+    if (-not $deployedRoot -or (ConvertTo-DeploymentPath $deployedRoot) -cne $ExpectedRoot) {
+        throw "Deployment checkout differs for $Name. Use the currently deployed checkout ($deployedRoot), or explicitly migrate all service mounts and persistent homes before deploying."
+    }
+}
+
+function Assert-ContainerBinds([string]$Name, $Container, $Config) {
+    $expectedBinds = @($Config.services[$Name].volumes | Where-Object type -eq 'bind')
+    $actualBinds = @($Container.Mounts | Where-Object Type -eq 'bind')
+    if ($actualBinds.Count -ne $expectedBinds.Count) {
+        throw "Deployment bind differs for ${Name}: existing and intended bind sets differ. Coordinate all shared source and persistent mounts before deploying."
+    }
+    foreach ($volume in $expectedBinds) {
+        $mounted = @($Container.Mounts | Where-Object Destination -eq $volume.target)
+        if ($mounted.Count -ne 1 -or $mounted[0].Type -ne 'bind' -or
+            (ConvertTo-DeploymentPath $mounted[0].Source) -cne (ConvertTo-DeploymentPath $volume.source)) {
+            throw "Deployment bind differs for $Name at $($volume.target). Restore the deployed bind configuration or explicitly coordinate a full mount migration; nothing was built or recreated."
         }
     }
 }

@@ -4,10 +4,11 @@
 # It also gives .env an UPDATER_TOKEN when it has none: the updater's key, which the API reads when it is recreated.
 # -RotateToken replaces it (a leaked key); the API refuses the updater's reports until it is recreated with the new one.
 #
-#   pwsh scripts/Register-UpdateTask.ps1 [-Branch release] [-IntervalMinutes 15] [-VerifySignatures] [-RotateToken]
+#   pwsh scripts/Register-UpdateTask.ps1 [-Branch release] [-MainBranch main] [-IntervalMinutes 15] [-VerifySignatures] [-RotateToken]
 #   pwsh scripts/Register-UpdateTask.ps1 -Remove
 param(
     [string]$Branch = "release",
+    [string]$MainBranch = "main",
     [ValidateRange(5, 1440)][int]$IntervalMinutes = 15,
     [switch]$VerifySignatures,
     [switch]$RotateToken,
@@ -60,7 +61,7 @@ function Clear-RecordedLease {
 # conhost --headless runs pwsh without a console window, which -WindowStyle Hidden still flashes at every run.
 function Get-UpdateAction {
     $pwsh = (Get-Command pwsh).Source
-    $arguments = "--headless `"$pwsh`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$UpdateScript`" -Branch $Branch"
+    $arguments = "--headless `"$pwsh`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$UpdateScript`" -Branch $Branch -MainBranch $MainBranch"
 
     if ($VerifySignatures) {
         $arguments += " -VerifySignatures"
@@ -105,11 +106,11 @@ function Set-UpdaterToken {
     }
 }
 
-# The updater skips a checkout on any other branch, so a popup would never appear.
+# The updater checks a checkout on the release branch or on main and skips any other, so a popup would never appear.
 function Show-CheckoutWarning {
     $current = Get-CheckoutBranch $PSScriptRoot
 
-    if ($current -eq $Branch) {
+    if ($current -in @($Branch, $MainBranch)) {
         return
     }
 

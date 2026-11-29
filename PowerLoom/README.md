@@ -352,7 +352,10 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   `skills/`. Each image records where its skills came from (`.shipped-from-git`): the first start on skills from git
   after one built from the folder keeps every local edit, since that build may have recorded the edit as shipped, and
   keeps the shipped text as a revision on the skill's page instead.
-- Any other local change to tracked files blocks the update; any checkout not on `release` (a developer's) is skipped.
+- Any other local change to tracked files blocks the update. A checkout on `release` or on `main` is checked against
+  `release`; any other (a developer's) is skipped. Updating a checkout on `main` switches it to a local `release` at
+  the release's commit, tracking `origin/release` (`main` needn't be its ancestor and stays where it was); a failed
+  update switches back to `main` at its old commit.
 - A failed update (`-RollbackOnFailure`): before building, the images the API, the runner and the option services
   built from their own Dockerfile (the browser) run are tagged `<image>:previous` and listed with their ids in
   `logs/previous-images.json`; when a step fails, exactly those are tagged back and whatever was recreated is recreated

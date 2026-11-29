@@ -303,10 +303,15 @@ function Undo-Recreation([string[]]$Steps) {
 # recreates only the containers whose image or configuration differs from the restored names and the old compose file,
 # so a build that never reached the containers recreates nothing. $Busy: services left as they are (a runner with a
 # job); the list of saved images then stays for the next try. Returns $Busy.
-function Restore-PreviousDeployment([string[]]$Busy = @()) {
+# -RemoveOrphans (going back to another branch): the containers of services only the release's compose file had are
+# removed, unless a busy runner keeps the rollback waiting.
+function Restore-PreviousDeployment([string[]]$Busy = @(), [switch]$RemoveOrphans) {
     $Busy = @($Busy | Where-Object { $_ })
+    $services = Select-ComposeServices @(Get-DeploymentServices | Where-Object { $_ -notin $Busy })
+    $options = if ($RemoveOrphans -and $Busy.Count -eq 0) { @('--remove-orphans') } else { @() }
+
     Restore-SavedImages | Out-Null
-    Invoke-RecreatedServices @(Get-DeploymentServices | Where-Object { $_ -notin $Busy }) | Out-Host
+    Invoke-RecreatedServices $services $options | Out-Host
 
     if ($Busy.Count -eq 0) {
         Remove-SavedImages
@@ -320,12 +325,12 @@ function Restore-PreviousDeployment([string[]]$Busy = @()) {
 # service the runs depend on are left as they are, and the lease is kept, so the runner takes no new job and the next
 # check finishes going back. A runner whose image didn't change is recreated by nothing, so it never holds the rollback.
 # -StopWaiting (the wait ran out): the runner is still left as it is, but the lease is released, so it takes jobs again.
-function Restore-PreviousDeploymentSafely([switch]$StopWaiting) {
+function Restore-PreviousDeploymentSafely([switch]$StopWaiting, [switch]$RemoveOrphans) {
     $lease = Request-RollbackLease
     $waiting = $lease.Running -and (Test-RunnerImageChanged)
 
     try {
-        return Restore-PreviousDeployment $(if ($waiting) { Get-RunServices } else { @() })
+        return Restore-PreviousDeployment $(if ($waiting) { Get-RunServices } else { @() }) -RemoveOrphans:$RemoveOrphans
     }
     finally {
         Exit-RollbackLease $lease ($waiting -and -not $StopWaiting)
@@ -401,12 +406,19 @@ function Get-StepServices([string]$Step) {
     }
 }
 
-function Invoke-RecreatedServices([string[]]$Services) {
+# Only the services the checkout's compose file defines: going back to main, the release's apps and options are gone.
+function Select-ComposeServices([string[]]$Services) {
+    $defined = Get-ComposeServices @('config', '--services')
+
+    return @($Services | Where-Object { $_ -in $defined })
+}
+
+function Invoke-RecreatedServices([string[]]$Services, [string[]]$Options = @()) {
     if ($Services.Count -eq 0) {
         return
     }
 
-    Invoke-Compose (@('up', '-d', '--no-deps', '--wait') + $Services)
+    Invoke-Compose (@('up', '-d', '--no-deps', '--wait') + @($Options | Where-Object { $_ }) + $Services)
 }
 
 function Invoke-Deployment {
