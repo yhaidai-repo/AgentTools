@@ -29,8 +29,28 @@ builds the TypeScript image from there (with git, PowerShell 7, and Deno with th
 `POWERLOOM_DENO_CACHE`), `Dockerfile` the backend from this folder.
 
 ## Run
-First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`, `-DevSecretsStore`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders,
-database volume, stack, vaults with their vault review schedule; safe to run again). Its last step,
+First installation on a Windows PC with Docker Desktop, in the folder this repository was cloned into:
+`pwsh scripts/install.ps1 -Vaults <vault path>,<vault path>` (full paths in one parent folder, paths with spaces in one
+quoted value: `-Vaults "E:/My Vaults/a,E:/My Vaults/b"`; without `-Vaults` it asks;
+optional `-ReposRoot`, `-SkillsPath`, `-Apps`, `-DevSecretsStore`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders, database volume, stack, vaults with their vault review schedule, the
+"PowerLoom Updater" task; safe to run again).
+
+Updating an existing install (an `.env`, the stack's containers or the database volume are there), no parameters:
+```powershell
+git pull
+pwsh scripts/install.ps1
+```
+It reuses the vaults (those of the running PowerLoom, else of its database, else the folders in `VAULTS_ROOT` that
+look like vaults, minus `VAULTS_EXCLUDE`; the first that answers decides, and it says which), keeps the branch and its apps choice (an `.env` from before the choice gets every app; `-Apps` changes it), registers the "PowerLoom Updater" task when it is missing
+and runs the AI providers step only while PowerLoom says no provider is connected (a provider parameter always runs it;
+when PowerLoom can't tell, the next steps say so). After that, updates come from the **Update** button.
+An install found only by its containers or its database volume, with no `.env`, can't name its vaults: pass `-Vaults`.
+`-Vaults a,b` and `-Vaults "a,b"` both work, from `pwsh scripts/install.ps1` and from a PowerShell prompt
+(`.\scripts\install.ps1`); a value without a parameter name (a second path after a space) stops the script.
+An `.env` that an earlier, failed run of `install.ps1` already gave a service token (`POWERLOOM_SERVICE_TOKEN`) and
+chat-history paths keeps working: the API uses that token, and the paths stay as they are.
+
+On a first install, its last step,
 `scripts/Set-AiProviders.ps1`, optionally sets the AI providers through the API: the Claude token, Connect Codex, the
 chat app (`-ClaudeToken`, `-ConnectCodex`, `-ChatApp`, `-SkipProviders`; run it alone any time; a connected provider is
 left as it is). By hand:
@@ -54,11 +74,12 @@ docker compose up -d --build
   | `sandbox`, `browser`, `observability` | the optional services below (README: Sandbox for coding runs, Browser for agents) |
   | `devhub` (no profile) | DevHub on this PC (below: DevHub) |
 
-  `scripts/install.ps1` asks with a numbered checklist, the current choice marked (Enter keeps it, `1,3` installs the first
-  and third), or takes `-Apps management,flow,config,mcp,sandbox,browser,observability,devhub` and does not ask. At least one of the
+  A first install of `scripts/install.ps1` asks with a numbered checklist, the current choice marked (Enter keeps it, `1,3`
+  installs the first and third); an existing install keeps the choice saved in `.env` without asking (one from before the
+  choice gets every app). It also takes `-Apps management,flow,config,mcp,sandbox,browser,observability,devhub` and does not ask. At least one of the
   four apps is required (a headless install is `-Apps mcp`). It saves the choice before the stack starts, fills in the `.env`
   values an option needs when it is chosen (address, generated tokens), and removes the containers of apps you dropped; run
-  it again to change the choice (the data stays: one database). The installed apps' addresses are shown at the end, and
+  it again with `-Apps` to change the choice (the data stays: one database). The installed apps' addresses are shown at the end, and
   the next steps name only those: without Configuration they point to `scripts/Set-AiProviders.ps1`, the MCP tools, or a
   rerun with `config`.
   An `.env` from before the choice names no app, which means every app: `install.ps1` and `scripts/deploy-web.ps1` add
@@ -375,12 +396,13 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   `docker compose exec agent-runner rm /agent-sessions/.deployment-maintenance.json`.
 - The containers get no git or Docker access: the task does both on the host. State: the `update` config row.
 - New installs: `install.ps1` switches a fresh clone (the remote's default branch, no local changes) to `release`
-  before it builds anything and carries on with the release's own install script. Any other branch is kept, and the
-  registration warns that the updater skips it; so does a remote without `release`.
-- Switching an existing install, once per PC that runs PowerLoom: `git switch release` in its checkout, then
-  `pwsh scripts/Register-UpdateTask.ps1` (adds `UPDATER_TOKEN`), then deploy that version once
-  (`pwsh scripts/deploy-web.ps1 -WithApi -WithRunner`: the running API has neither the update endpoints nor the token
-  yet). Later updates come from the popup.
+  before it builds anything and carries on with the release's own install script, with the same vaults. Any other
+  branch is kept, and the registration warns that the updater skips it; so does a remote without `release`.
+- An existing install, once per PC that runs PowerLoom: `git pull`, then `pwsh scripts/install.ps1` (no parameters). It
+  keeps the checkout's branch (`main` stays `main`), gives `.env` its `UPDATER_TOKEN` before the stack is built and
+  registers the task when it is missing (one that runs this checkout's script keeps its settings, another checkout's
+  is replaced). Later updates come from the popup:
+  **Update** moves a checkout on `main` to `release`.
 - Each PC's Windows user needs git access to the remote (saved credentials for a private repo) and must stay signed in:
   the task runs as that user.
 

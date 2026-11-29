@@ -1,17 +1,27 @@
-# First installation of PowerLoom on a Windows PC with Docker Desktop (user decision 2026-10-24). Safe to run again:
-# every step keeps what is already there (.env, folders, the database volume, vaults).
+# Installs PowerLoom on a Windows PC with Docker Desktop (user decision 2026-10-24) and brings an existing install up to
+# its checkout's code (user request 2026-11-29). Safe to run again: every step keeps what is already there (.env, folders,
+# the database volume, vaults, the updater task).
 # The agents and their prompts need no step: the agent-runner adds every built-in agent with the prompt files shipped in
 # the code when it starts. Each vault added here gets the vault review schedule (daily, 06:00 UTC) from Add vault.
 #
-#   pwsh scripts/install.ps1 -Vaults <folder>/<vault>[,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
+# First install, from the folder this repository was cloned into (asks for the vault folders when -Vaults isn't given):
+#   pwsh scripts/install.ps1 [-Vaults <folder>/<vault>,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
 #       [-Apps management,flow,config,mcp,sandbox,browser,observability,devhub] [-DevSecretsStore <folder>]
 #       [-AllowStoreInReposRoot] [-AllowDevHubRestart] [-ClaudeToken <token>] [-ConnectCodex]
 #       [-ChatApp claude-desktop|codex-desktop] [-SkipProviders] [-SkipUpdateTask]
+# Updating an existing install (an .env, the stack's containers or the database volume are there), no parameters needed:
+#   git pull
+#   pwsh scripts/install.ps1
+#   Later updates come from the Update button in the web.
 #
 # No path is assumed: every one comes from a parameter or from where this repository was cloned.
 # -Vaults: the vault folders, full paths. PowerLoom mounts one vaults root, so they must share one parent folder (not a drive root); it
 #   becomes VAULTS_ROOT, and PowerLoom's own backlog vault is created next to them. A missing folder is created from
-#   PowerLoom's templates (your notes aren't copied).
+#   PowerLoom's templates (your notes aren't copied). `-Vaults a,b` and `-Vaults "a,b"` both work, from pwsh and from a
+#   PowerShell prompt (.\scripts\install.ps1); paths with spaces go in one quoted value:
+#   -Vaults "E:/My Vaults/a,E:/My Vaults/b". An existing install without it reuses its vaults: those of the running
+#   PowerLoom, else of its database, else the folders in VAULTS_ROOT that look like vaults (AGENTS.md or .obsidian
+#   inside, minus VAULTS_EXCLUDE); the script says which. The first source that answers decides.
 # -ReposRoot: the folder with the code repos agents may read; default: the folder this repository was cloned into.
 # -SkillsPath: your skills folder: agents load its skills, uploads and edits from PowerLoom go there. Asked for when
 #   neither this nor .env names it; Enter takes Claude Code's skills folder if there is one, else an empty
@@ -31,13 +41,20 @@
 # AI providers are optional here (user request 2026-10-24): once PowerLoom answers, Set-AiProviders.ps1 asks for the
 #   Claude token (-ClaudeToken or $env:CLAUDE_CODE_OAUTH_TOKEN skip the question), offers to connect Codex with a device
 #   code (-ConnectCodex) and the chat app (-ChatApp). Enter skips each; -SkipProviders skips the step. Settings -> AI
-#   providers sets and changes the same later.
-# The checkout: a fresh clone (the remote's default branch, no local changes) is switched to the release branch before
-#   anything is built, since that is what the PowerLoom Updater follows. Any other branch is kept, with a warning.
-# -SkipUpdateTask: no "PowerLoom Updater" scheduled task (Register-UpdateTask.ps1), which checks the release branch and
-#   updates PowerLoom when Update is clicked in the web, and no switch to the release branch; run that script later.
+#   providers sets and changes the same later. An existing install runs it only while PowerLoom says no provider is
+#   connected, or for a provider parameter.
+# The checkout: a first install on a fresh clone (the remote's default branch, no local changes) is switched to the
+#   release branch before anything is built, since that is what the PowerLoom Updater follows. An existing install keeps
+#   its branch: the Update button moves it to the release. Any other branch is kept, with a warning.
+# The "PowerLoom Updater" scheduled task (Register-UpdateTask.ps1) checks the release branch and updates PowerLoom when
+#   Update is clicked in the web. .env gets its key before the stack is built, and the task is registered when missing (an
+#   install from before the updater gets it); one that runs this checkout's Update-PowerLoom.ps1 keeps its settings,
+#   one that runs another checkout's is replaced.
+# -SkipUpdateTask: no updater task and no switch to the release branch; run Register-UpdateTask.ps1 later.
+# No value binds by its position: a stray one (a second -Vaults path after a space) fails instead of becoming -ReposRoot.
+[CmdletBinding(PositionalBinding = $false)]
 param(
-    [Parameter(Mandatory)][string[]]$Vaults,
+    [string[]]$Vaults,
     [string]$ReposRoot,
     [string]$SkillsPath,
     [string[]]$Apps,
@@ -59,7 +76,8 @@ $ErrorActionPreference = "Stop"
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
 $AgentToolsRoot = Split-Path -Parent $PowerLoomRoot
 $EnvFile = Join-Path $PowerLoomRoot ".env"
-$ExternalVolumes = @("adoa_pgdata", "adoa_repo-cache")
+$DatabaseVolume = "adoa_pgdata"
+$ExternalVolumes = @($DatabaseVolume, "adoa_repo-cache")
 $BacklogVault = "powerloom-backlog"
 $HealthAttempts = 60
 $ClaudeSkills = Join-Path $HOME ".claude/skills"
@@ -67,6 +85,8 @@ $ReleaseBranch = "release"
 
 . "$PSScriptRoot/Deployment.Release.ps1"
 . "$PSScriptRoot/Install.Updater.ps1"
+. "$PSScriptRoot/Install.Existing.ps1"
+. "$PSScriptRoot/Install.NextSteps.ps1"
 . "$PSScriptRoot/Deployment.ShippedSkills.ps1"
 
 function ConvertTo-HostPath([string]$path) {
@@ -262,12 +282,20 @@ function Read-AppChecklist([string[]]$Current) {
     return $selection.Names
 }
 
+# Only a first install picks on the checklist. An existing install keeps its choice in .env, and one from before the
+# choice gets every app (user decision 2026-11-08, as deploy-web.ps1 reads it); -Apps changes it.
 function Get-ChosenApps {
     if ($AppsGiven) {
         return $RequestedApps
     }
 
-    return Read-AppChecklist (Get-InstalledChoices (Get-Content -Raw $EnvFile))
+    $installed = Get-InstalledChoices (Get-Content -Raw $EnvFile)
+
+    if ($ExistingInstall) {
+        return $installed
+    }
+
+    return Read-AppChecklist $installed
 }
 
 # An option's address is filled in when it is on and nothing is set; its tokens are generated then too. Off clears only the
@@ -452,12 +480,12 @@ function Complete-Installation([string]$api, [string[]]$paths) {
 
     Set-Providers $api
     Register-Updater
-    Show-NextSteps
+    Show-NextSteps $api
 }
 
 # Optional; a provider that can't be set up here (no token, Codex sign-in failed) is set in Settings later.
 function Set-Providers([string]$api) {
-    if ($SkipProviders) {
+    if ($SkipProviders -or -not (Test-ProvidersAsked $api)) {
         return
     }
 
@@ -470,86 +498,14 @@ function Set-Providers([string]$api) {
     & (Join-Path $PSScriptRoot "Set-AiProviders.ps1") @options
 }
 
-# Names only what was installed.
-function Show-NextSteps {
-    $installed = Get-InstalledChoices (Get-Content -Raw $EnvFile)
-
-    Write-Host ""
-    Write-Host "PowerLoom runs:"
-    Show-AppAddresses $installed
-    Show-OptionSteps $installed
-
-    if ("config" -in $installed) {
-        Show-ConfigurationSteps $installed
-        return
-    }
-
-    Show-StepsWithoutConfiguration $installed
-}
-
-function Show-AppAddresses([string[]]$installed) {
-    foreach ($choice in @(Get-InstallChoices | Where-Object { $_.Kind -eq "app" -and $_.Name -in $installed })) {
-        Write-Host "  $($choice.Title.Split(':')[0]): $(Get-AppAddress $choice)"
-    }
-}
-
-function Get-AppAddress($Choice) {
-    $port = Read-EnvValue $Choice.PortVariable
-
-    if (-not $port) {
-        $port = $Choice.DefaultPort
-    }
-
-    return "http://127.0.0.1:$port$($Choice.Path)"
-}
-
-function Show-OptionSteps([string[]]$installed) {
-    if ("sandbox" -in $installed) {
-        Write-Host "  Sandbox: build its image once: docker build -t powerloom-sandbox:live - < Dockerfile.sandbox (README: Sandbox for coding runs)."
-    }
-
-    if ("browser" -in $installed) {
-        Write-Host "  Browser: switch it on per vault (README: Browser for agents)."
-    }
-
-    if ("devhub" -in $installed) {
-        Show-DevHubSteps
-    }
-}
-
-function Show-DevHubSteps {
-    $port = ([uri](Read-EnvValue "DEVHUB_URL")).Port
-
-    Write-Host "  DevHub: http://127.0.0.1:$port. Add a project: $(Read-EnvValue 'DEVHUB_STORE')/projects/<key>/manifest.json, then restart DevHub."
-    Write-Host "          Agents still need their DevHub switch (Configuration -> per agent)."
-}
-
-function Show-ConfigurationSteps([string[]]$installed) {
-    Write-Host "Next: Configuration -> AI providers: what you skipped above (agents run once their provider is connected)."
-    Write-Host "      Configuration -> per vault: Azure DevOps (org, project, team, user, token) and the features to switch on."
-
-    if ("management" -in $installed) {
-        Write-Host "      'Configure with Claude' or 'Configure with Codex' on each vault in Management (rules, hooks, the MCP server)."
-    }
-}
-
-function Show-StepsWithoutConfiguration([string[]]$installed) {
-    Write-Host "Configuration isn't installed, so the settings are changed elsewhere:"
-    Write-Host "      AI providers: pwsh scripts/Set-AiProviders.ps1 (what you skipped above; agents run once their provider is connected)."
-
-    if ("mcp" -in $installed) {
-        Write-Host "      The other settings (Azure DevOps, integrations, data access): the MCP tools, settings_get lists them."
-    }
-
-    Write-Host "      Or run scripts/install.ps1 again with config in -Apps."
-}
-
-$VaultPaths = @($Vaults | ForEach-Object { ConvertTo-HostPath $_ })
-$VaultsRoot = Get-VaultsRoot $VaultPaths
 $AppsGiven = $PSBoundParameters.ContainsKey("Apps")
 $RequestedApps = Get-RequestedApps
 
 Assert-Docker
+
+$ExistingInstall = Test-ExistingInstall
+$VaultPaths = Resolve-VaultPaths $Vaults
+$VaultsRoot = Get-VaultsRoot $VaultPaths
 
 if (-not $SkipUpdateTask -and -not (Test-UpdaterGitClone)) {
     $SkipUpdateTask = [switch]$true
@@ -557,7 +513,8 @@ if (-not $SkipUpdateTask -and -not (Test-UpdaterGitClone)) {
 
 # The release's own install script carries on: the files it installs may differ from the ones this run started with.
 if (Switch-ToReleaseBranch) {
-    & $PSCommandPath @PSBoundParameters
+    $handOver = Get-HandOverParameters $PSBoundParameters $VaultPaths
+    & $PSCommandPath @handOver
 
     return
 }
