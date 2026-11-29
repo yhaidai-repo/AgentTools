@@ -19,6 +19,13 @@ public static class ItemData
     // The keys of the questions that ask a person's permission for what an agent or a chat wants to do: whoever asked can't answer them.
     public static readonly IReadOnlyList<string> PermissionKeys = [WorkerApprovalKey, ActionApprovalKey];
 
+    // On a task: how many of its runs in a row ended partial with nothing to wait for, and the last of them (TaskSettling writes
+    // it, a person's re-run drops it).
+    public const string PartialResultsKey = "partialResults";
+
+    // The question that asks a person what to do with a task's partial result carries this key (PartialResultAnswers).
+    public const string PartialResultKey = "partialResult";
+
     // The checklist and decisions a task keeps for its later runs (CoordinationData).
     public const string CoordinationKey = "coordination";
 

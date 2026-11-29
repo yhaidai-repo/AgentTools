@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import type { RunHandoff } from "@powerloom/core";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
+import { agentRun, localItem, type PowerLoomDb } from "@powerloom/db";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { fakeTaskStatusApi, routedFetch } from "../tasks/fakeTaskStatusApi";
@@ -183,13 +183,57 @@ describe("decideSettlement", () => {
   it("still blocks a run that ended without any result", () => {
     assert.deepEqual(decideSettlement(input({ result: null })), { kind: "block", reason: "The run ended without a result. Re-run it." });
   });
+
+  const PARTIAL = result("partial", "Partial: the GIF rendered and passed its gate\n\n- the 7 earlier screenshots");
+
+  it("runs a first partial result with nothing to wait for once more", () => {
+    assert.deepEqual(decideSettlement(input({ result: PARTIAL })), { kind: "rerun", partialResults: 1 });
+  });
+
+  it("asks what is done and what is missing when the re-run ends partial too", () => {
+    const settled = decideSettlement(input({ result: PARTIAL, earlierPartials: 1 }));
+
+    assert.deepEqual(settled, { kind: "ask-partial", partialResults: 2, partial: { done: "the GIF rendered and passed its gate", undelivered: [], missing: ["the 7 earlier screenshots"], blockReason: unfinishedReason(PARTIAL) } });
+  });
+
+  it("names a missing promised output and a missing required hand-off apart, as what keeps the result from being accepted", () => {
+    const settled = decideSettlement(input({ result: PARTIAL, writers: [{ kind: "missing", output: "a ready demonstration guide (write_demonstration)" }], owedHandoffs: ["implement"], earlierPartials: 1 }));
+    const undelivered = settled.kind === "ask-partial" ? settled.partial.undelivered : [];
+
+    assert.equal(undelivered.length, 2);
+    assert.equal(undelivered[0], "a ready demonstration guide (write_demonstration)");
+    assert.match(undelivered[1], /hand_off to implement/);
+  });
+
+  it("blocks a third partial result with the reason, and every later one", () => {
+    for (const earlierPartials of [2, 3]) {
+      assert.deepEqual(decideSettlement(input({ result: PARTIAL, earlierPartials })), { kind: "block", reason: unfinishedReason(PARTIAL), partialResults: earlierPartials + 1 });
+    }
+  });
+
+  it("settles a partial result that hands off or waits as before, whatever came earlier", () => {
+    const handedOn = decideSettlement(input({ result: PARTIAL, handoffs: [carryOn("RT-1-005")], earlierPartials: 1 }));
+    const waiting = decideSettlement(input({ result: PARTIAL, openWaitingFor: ["Q-1-004"], earlierPartials: 1 }));
+    const asked = decideSettlement(input({ result: PARTIAL, handoffs: [ask("AT-1-002")] }));
+    const released = decideSettlement(input({ result: PARTIAL, closedWaitingFor: ["HT-1-003"] }));
+    const lacking = decideSettlement(input({ result: PARTIAL, handoffs: [carryOn("RT-1-005")], writers: [{ kind: "missing", output: "a test report (write_test_report)" }] }));
+
+    assert.deepEqual([handedOn, waiting, asked, released], [
+      { kind: "done" },
+      { kind: "wait", ids: ["Q-1-004"], reason: null },
+      { kind: "wait", ids: ["AT-1-002"], reason: "Waiting for what it asked" },
+      { kind: "release", closed: ["HT-1-003"] },
+    ]);
+    assert.deepEqual(lacking, { kind: "block", reason: unfinishedReason(PARTIAL) });
+  });
 });
 
 const OPEN = ["open", "in-progress", "blocked", "draft"];
 
 // The items by id with their status and the task's own row: each select answers from the items whose ids its predicate names (the
-// task itself never counts, as the queries leave it out). What the settlement writes goes to PowerLoom's API, recorded in `calls`.
-function settlingDb(task: Record<string, unknown>, statuses: Record<string, string>) {
+// task itself never counts, as the queries leave it out). `previousRunId` is the task's last successful run before this one, and
+// `previousRunQueries` what asked for it. What the settlement writes goes to PowerLoom's API, recorded in `calls`.
+function settlingDb(task: Record<string, unknown>, statuses: Record<string, string>, previousRunId?: number) {
   const dialect = new PgDialect();
   const named = (predicate: never) => dialect.sqlToQuery(predicate).params.filter((param): param is string => typeof param === "string" && param in statuses);
   const rowsOf = (shape: Record<string, unknown> | undefined, predicate: never) => {
@@ -201,18 +245,27 @@ function settlingDb(task: Record<string, unknown>, statuses: Record<string, stri
 
     return "status" in shape ? ids.filter((id) => !OPEN.includes(statuses[id])).map((id) => ({ id, status: statuses[id] })) : ids.filter((id) => OPEN.includes(statuses[id])).map((id) => ({ id }));
   };
+  const previousRunQueries: unknown[][] = [];
+  const previousRunsOf = (predicate: never) => {
+    previousRunQueries.push(dialect.sqlToQuery(predicate).params);
+
+    return previousRunId === undefined ? [] : [{ id: previousRunId }];
+  };
   const db = {
     select: (shape?: Record<string, unknown>) => ({ from: (table: unknown) => ({ where: (predicate: never) => {
-      const rows = table === localItem ? rowsOf(shape, predicate) : [];
+      const ofItems = table === localItem ? rowsOf(shape, predicate) : [];
+      const rows: unknown[] = table === agentRun ? previousRunsOf(predicate) : ofItems;
+      const ordered = () => Object.assign(Promise.resolve(rows), { limit: async () => rows });
 
-      return Object.assign(Promise.resolve(rows), { orderBy: async () => rows });
+      return Object.assign(Promise.resolve(rows), { orderBy: ordered });
     } }) }),
   } as unknown as PowerLoomDb;
   const api = fakeTaskStatusApi();
+  const powerloom = fakePowerLoom({ results: [{ ids: ["Q-26885-001"], created: [true] }] });
 
-  mock.method(globalThis, "fetch", routedFetch(api.fetcher, fakePowerLoom({ results: [{ ids: ["Q-26885-001"], created: [true] }] }).fetcher));
+  mock.method(globalThis, "fetch", routedFetch(api.fetcher, powerloom.fetcher));
 
-  return { db, deps: { db, powerloomUrl: "http://powerloom.test" }, calls: api.calls };
+  return { db, deps: { db, powerloomUrl: "http://powerloom.test" }, calls: api.calls, powerloom, previousRunQueries };
 }
 
 const TASK = { id: "XT-26885-004", status: "in-progress", data: {}, heldBy: [] } as never;
@@ -268,5 +321,91 @@ describe("settleTask", () => {
     await settleTask(deps, TASK, 7, { outcome: "success", result: null, writers: [] });
 
     assert.deepEqual(calls.map((call) => [call.action, call.body.outcome, call.body.reason]), [["end", "blocked", "The run ended without a result. Re-run it."]]);
+  });
+
+  const PARTIAL_RESULT = result("partial", "Partial: the GIF rendered\n\n- the 7 earlier screenshots");
+  const AUTO = { runConfig: { approval: "auto" } };
+  const partialTask = (data: object) => ({ ...(TASK as object), data }) as never;
+  const counted = (kind: string, runId: number, partialResults: number) => ({ action: "settle", taskId: "XT-26885-004", body: { kind, runId, ids: [], reason: null, partialResults } });
+
+  function settlePartialRun(deps: Parameters<typeof settleTask>[0], task: never, runId: number) {
+    return settleTask(deps, task, runId, { outcome: "success", result: PARTIAL_RESULT, writers: [] });
+  }
+
+  function askedItem(powerloom: ReturnType<typeof fakePowerLoom>) {
+    return (powerloom.steps[0].outputs[0].payload as { items: Record<string, any>[] }).items[0];
+  }
+
+  it("re-runs a first partial result once, without ending the task or counting a failure", async () => {
+    const { deps, calls, powerloom } = settlingDb(TASK, {});
+
+    const settled = await settlePartialRun(deps, TASK, 7);
+
+    assert.deepEqual(settled, { kind: "rerun", partialResults: 1 });
+    assert.deepEqual(calls, [counted("rerun", 7, 1)]);
+    assert.equal(powerloom.steps.length, 0);
+  });
+
+  it("asks with the three choices when the re-run ends partial too, and waits for the answer", async () => {
+    const task = partialTask({ partialResults: { runId: 7, count: 1 } });
+    const { deps, calls, powerloom, previousRunQueries } = settlingDb(task, { "Q-26885-001": "open" }, 7);
+
+    await settlePartialRun(deps, task, 9);
+
+    const item = askedItem(powerloom);
+
+    assert.deepEqual(previousRunQueries, [["XT-26885-004", "success", 9]]);
+    assert.deepEqual(calls, [counted("partial", 9, 2), { action: "settle", taskId: "XT-26885-004", body: { kind: "wait", runId: 9, ids: ["Q-26885-001"], reason: "It ended partial again" } }]);
+    assert.deepEqual([item.kind, item.parentId, item.title, item.autoAnswer], ["question", "XT-26885-004", "XT-26885-004 ended partial", null]);
+    assert.match(item.body, /Done: the GIF rendered$/);
+    assert.equal(item.data.why, "Missing: the 7 earlier screenshots");
+    assert.deepEqual(item.data.options, ["Re-run to finish it", "Accept it as it is", "Cancel the task"]);
+    assert.equal(item.data.recommended, "Re-run to finish it");
+    assert.deepEqual(item.data.partialResult, { runId: 9, blockReason: unfinishedReason(PARTIAL_RESULT) });
+  });
+
+  it("offers only Re-run and Cancel while a promised output is missing, and says why", async () => {
+    const task = partialTask({ partialResults: { runId: 7, count: 1 } });
+    const { deps, powerloom } = settlingDb(task, { "Q-26885-001": "open" }, 7);
+
+    await settleTask(deps, task, 9, { outcome: "success", result: PARTIAL_RESULT, writers: [{ kind: "missing", output: "a test report (write_test_report)" }] });
+
+    const item = askedItem(powerloom);
+
+    assert.deepEqual(item.data.options, ["Re-run to finish it", "Cancel the task"]);
+    assert.deepEqual(item.data.form.fields[0].options, ["Re-run to finish it", "Cancel the task"]);
+    assert.equal(item.data.recommended, "Re-run to finish it");
+    assert.match(item.body, /Accept isn't offered: a promised output or a required hand-off is missing\. Done: the GIF rendered$/);
+    assert.equal(item.data.why, "Missing: a test report (write_test_report); the 7 earlier screenshots");
+  });
+
+  it("takes Re-run once on an Auto flow: the question is answered and the task released", async () => {
+    const task = partialTask({ ...AUTO, partialResults: { runId: 7, count: 1 } });
+    const { deps, calls, powerloom } = settlingDb(task, { "Q-26885-001": "answered" }, 7);
+
+    await settlePartialRun(deps, task, 9);
+
+    assert.deepEqual(askedItem(powerloom).autoAnswer.data.answer.values, { answer: "Re-run to finish it" });
+    assert.deepEqual(calls, [counted("partial", 9, 2), { action: "settle", taskId: "XT-26885-004", body: { kind: "release", runId: 9, ids: ["Q-26885-001"], reason: null } }]);
+  });
+
+  it("blocks a third partial result on an Auto flow instead of asking or running again", async () => {
+    const task = partialTask({ ...AUTO, partialResults: { runId: 9, count: 2 } });
+    const { deps, calls, powerloom } = settlingDb(task, {}, 9);
+
+    await settlePartialRun(deps, task, 11);
+
+    assert.deepEqual(calls.map((call) => [call.action, call.body.kind ?? call.body.outcome]), [["settle", "partial"], ["end", "blocked"]]);
+    assert.equal(calls[1].body.reason, unfinishedReason(PARTIAL_RESULT));
+    assert.equal(powerloom.steps.length, 0);
+  });
+
+  it("starts a new count when a run ended another way since the last partial result", async () => {
+    const task = partialTask({ partialResults: { runId: 7, count: 2 } });
+    const { deps, calls } = settlingDb(task, {}, 9);
+
+    await settlePartialRun(deps, task, 11);
+
+    assert.deepEqual(calls, [counted("rerun", 11, 1)]);
   });
 });

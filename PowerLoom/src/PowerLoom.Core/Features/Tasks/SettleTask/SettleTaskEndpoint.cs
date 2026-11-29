@@ -8,18 +8,26 @@ using Wolverine.Http;
 namespace PowerLoom.Features.Tasks.SettleTask;
 
 // The agent-runner settles the task of a committed run that is still in progress (single write API, stage 2): it waits for items,
-// is released to run again, or keeps what a budget stop waits for. A task no longer in progress, or handed out again for a later
-// run, is left alone (`applied` false). The PBI's status follows from the run's own end (AgentRunSaga).
+// is released to run again, keeps what a budget stop waits for, or keeps the count of its partial results. A task no longer in
+// progress, or handed out again for a later run, is left alone (`applied` false). The PBI's status follows from the run's own end (AgentRunSaga).
 public static class SettleTaskEndpoint
 {
     [WolverinePost("/api/tasks/{id}/settle")]
     public static async Task<Results<Ok<SettledTask>, ProblemHttpResult>> Post(string id, SettleTaskRequest request, PowerLoomDbContext db, CancellationToken cancellation)
     {
-        if (request.Ids.Count == 0)
-            return Problem.Invalid("A settlement names the items it waits for or that are closed.").ToProblemResult();
+        if (ProblemOf(request) is { } problem)
+            return problem.ToProblemResult();
 
         var applied = await TaskSettling.SettleAsync(db, id, request, cancellation);
 
         return applied is null ? Problem.NotFound($"{id} doesn't exist.").ToProblemResult() : TypedResults.Ok(new SettledTask(applied.Value));
+    }
+
+    private static Problem? ProblemOf(SettleTaskRequest request)
+    {
+        if (request.Kind is SettleKind.Rerun or SettleKind.Partial)
+            return request is { RunId: not null, PartialResults: > 0 } ? null : Problem.Invalid("A partial result's settlement names its run and how many came in a row.");
+
+        return request.Ids.Count > 0 ? null : Problem.Invalid("A settlement names the items it waits for or that are closed.");
     }
 }

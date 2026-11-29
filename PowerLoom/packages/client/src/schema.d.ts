@@ -5101,13 +5101,15 @@ export interface components {
             priority: null | number;
         };
         /** @enum {unknown} */
-        SettleKind: "wait" | "release" | "budget";
+        SettleKind: "wait" | "release" | "budget" | "rerun" | "partial";
         SettleTaskRequest: {
             kind: components["schemas"]["SettleKind"];
             /** Format: int64 */
             runId: null | number;
             ids: string[];
             reason: null | string;
+            /** Format: int32 */
+            partialResults?: null | number;
         };
         SettledTask: {
             applied: boolean;

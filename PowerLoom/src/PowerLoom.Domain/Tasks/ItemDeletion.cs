@@ -31,9 +31,24 @@ public static class ItemDeletion
         if (item.Status == ItemStatus.InProgress)
             return Outcome<string>.Failure(Problem.Conflict($"{itemId} is being worked on by an agent; try again when the run has ended."));
 
-        await ItemStatusChange.SetAsync(db, item, ItemStatus.Deleted, Actor, null, cancellation);
+        await DeleteHeldAsync(db, item, cancellation);
 
         return Outcome<string>.Success(item.Id);
+    }
+
+    // Deleting an open question about a partial result closes it without a choice, so its task is blocked with the delete.
+    private static async Task DeleteHeldAsync(PowerLoomDbContext db, LocalItem item, CancellationToken cancellation)
+    {
+        await using var ownTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellation) : null;
+        var wasOpen = item.Status == ItemStatus.Open;
+
+        await ItemStatusChange.SetAsync(db, item, ItemStatus.Deleted, Actor, null, cancellation);
+
+        if (wasOpen)
+            await PartialResultAnswers.ApplyAsync(db, item, Actor, cancellation);
+
+        if (ownTransaction is not null)
+            await ownTransaction.CommitAsync(cancellation);
     }
 
     // A task of a type an agent created in the UI handles is deleted like research (user decision 2026-10-24).

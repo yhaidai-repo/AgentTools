@@ -26,7 +26,7 @@ export async function settleTaskVia(powerloomUrl: string, taskId: string, input:
   const client = createPowerLoomClient(powerloomUrl, fetcher);
   const { data, error, response } = await client.POST("/api/tasks/{id}/settle", {
     params: { path: { id: taskId } },
-    body: { kind: input.kind, runId: input.runId ?? null, ids: input.ids, reason: input.reason ?? null },
+    body: { kind: input.kind, runId: input.runId ?? null, ids: input.ids, reason: input.reason ?? null, partialResults: input.partialResults },
   });
 
   if (!data) {

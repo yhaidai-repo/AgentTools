@@ -1,15 +1,13 @@
-import { ITEM_TEXT_LIMITS, flowMarkersOf, splitResultBody } from "@powerloom/core";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
+import { ITEM_TEXT_LIMITS, splitResultBody } from "@powerloom/core";
+import type { localItem } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
-import { and, eq } from "drizzle-orm";
 import type { ResultDraft } from "../result/models/ResultDraft";
-import { approvalOfTask } from "../questions/autoAnswer";
-import { commitCreatedTasks } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
+import { askUnderTask } from "./askUnderTask";
+import type { AskedQuestion } from "./models/AskedQuestion";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const ACTOR = "agent-runner";
 const TITLE_MAX = 120;
 const MAX_FACTS = 5;
 const MAX_ASSUMPTIONS = 2;
@@ -44,33 +42,10 @@ function titleOf(taskId: string): string {
   return `${taskId} lacks facts to go on`.slice(0, TITLE_MAX);
 }
 
-// A person gets one question for the task (inside its flow execution, so the flow waits for it): the facts it lacks and
-// the choice to go on with assumptions, the recommended option while the task hasn't gone on that way too often. On
-// Auto the recommended option is taken at once. Returns the question's id and whether it is answered already; null when nothing was created (a cancelled execution).
-export async function askAboutMissingFacts(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, missing: MissingFactsQuestion): Promise<{ id: string; isAnswered: boolean } | null> {
-  const { db } = deps;
-  const earlier = await questionsOf(db, task);
-  const open = earlier.find((item) => item.status === "open");
-
-  if (open) {
-    return { id: open.id, isAnswered: false };
-  }
-
-  const created = missingFactsTask(task, missing, earlier.length < MAX_ASSUMPTIONS);
-  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task), approval: approvalOfTask(task.data) };
-  const [id] = await commitCreatedTasks(db, deps.powerloomUrl, { rootRunId: runId, stepKey: "missing-facts" }, context, [created]);
-
-  if (id === undefined) {
-    return null;
-  }
-
-  const [row] = await db.select({ status: localItem.status }).from(localItem).where(eq(localItem.id, id));
-
-  return { id, isAnswered: row?.status === "answered" };
-}
-
-function questionsOf(db: PowerLoomDb, task: ItemRow): Promise<{ id: string; status: string }[]> {
-  return db.select({ id: localItem.id, status: localItem.status }).from(localItem).where(and(eq(localItem.parentId, task.id), eq(localItem.kind, "question"), eq(localItem.title, titleOf(task.id))));
+// A person gets one question for the task: the facts it lacks and the choice to go on with assumptions, the recommended
+// option while the task hasn't gone on that way too often.
+export function askAboutMissingFacts(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, missing: MissingFactsQuestion): Promise<AskedQuestion | null> {
+  return askUnderTask(deps, task, { runId, stepKey: "missing-facts", title: titleOf(task.id), create: (earlierCount) => missingFactsTask(task, missing, earlierCount < MAX_ASSUMPTIONS) });
 }
 
 export function missingFactsTask(task: Pick<ItemRow, "id">, missing: MissingFactsQuestion, mayRecommend: boolean): CreatedTask {

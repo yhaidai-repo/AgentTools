@@ -6,10 +6,14 @@ import type { AgentRunResult } from "../models/AgentRunResult";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import { blockTask } from "../tasks/endTask";
 import { settleTaskVia } from "../tasks/taskStatusApi";
+import { earlierPartialResults } from "./earlierPartialResults";
 import { closedItemsOf, openItemsOf } from "../tasks/waiting";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { executionIsCancelled } from "../taskCreation/flowCalls";
 import { askAboutMissingFacts, missingFactsOf, summaryOfResult, type MissingFactsQuestion } from "./missingFacts";
+import type { AskedQuestion } from "./models/AskedQuestion";
+import type { PartialResultQuestion } from "./models/PartialResultQuestion";
+import { askAboutPartialResult, partialQuestionOf } from "./partialResult";
 import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "./requiredHandoffs";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -35,6 +39,8 @@ export interface SettlementInput {
   /** The worker tasks that were open when the run began and closed while it ran: named like a closed waiting_for, so with nothing else
    *  to wait for the task runs again and reads them instead of ending blocked. */
   closedWorkerTasks?: string[];
+  /** How many runs in a row before this one ended partial with nothing to wait for. */
+  earlierPartials?: number;
 }
 
 /** done and budget leave the task to endTask (done; blocked with the budget's reason). */
@@ -44,7 +50,11 @@ export type Settlement =
   | { kind: "wait"; ids: string[]; reason: string | null }
   | { kind: "release"; closed: string[] }
   | { kind: "ask"; missing: MissingFactsQuestion }
-  | { kind: "block"; reason: string; dependsOn?: string[] };
+  | { kind: "rerun"; partialResults: number }
+  | { kind: "ask-partial"; partial: PartialResultQuestion; partialResults: number }
+  | { kind: "block"; reason: string; dependsOn?: string[]; partialResults?: number };
+
+type AskingSettlement = Extract<Settlement, { kind: "ask" | "ask-partial" }>;
 
 // The one decision how a committed run ends its task (user decisions 2026-10-25, 2026-10-28). A budget stop stays
 // blocked whatever it handed off (what it asked is kept for the Re-run). A writer that names a reason only a person
@@ -59,6 +69,7 @@ export type Settlement =
 // user to approve a worker or an action's call waits for the answer whatever else it did, closed meanwhile or not: only its
 // next run may use it.
 // So does a task that called a flow's worker with a task: its next run reads and checks what the worker answered.
+// A partial run that handed nothing on and waits for nothing is not left blocked at once (user decision 2026-11-29, settlePartial).
 export function decideSettlement(input: SettlementInput): Settlement {
   const waits = input.writers.flatMap((writer) => (writer.kind === "waits" ? [writer] : []));
   const blocked = input.writers.flatMap((writer) => (writer.kind === "blocked" ? [writer.reason] : []));
@@ -120,7 +131,26 @@ export function decideSettlement(input: SettlementInput): Settlement {
     return { kind: "ask", missing: missingFactsOf(input.result) };
   }
 
+  if (input.result?.status === "partial" && !handedOn) {
+    return settlePartial(input.result, missing, input.earlierPartials ?? 0);
+  }
+
   return { kind: "block", reason: unfinishedReason(input.result) };
+}
+
+// The first partial result in a row runs the task once more, the second asks the user, and any later one blocks, so nothing loops.
+function settlePartial(result: ResultDraft, missingOutputNames: string[], earlier: number): Settlement {
+  const partialResults = earlier + 1;
+
+  if (earlier === 0) {
+    return { kind: "rerun", partialResults };
+  }
+
+  if (earlier === 1) {
+    return { kind: "ask-partial", partial: partialQuestionOf(result, missingOutputNames, unfinishedReason(result)), partialResults };
+  }
+
+  return { kind: "block", reason: unfinishedReason(result), partialResults };
 }
 
 // The Re-run of a blocked task still waits for the workers' tasks and reads their results.
@@ -146,7 +176,7 @@ export function unfinishedReason(result: ResultDraft | null): string {
 
 // Applies the decision to a task still in progress (writers never change its status). Done and budget leave it to
 // endTask; a budget stop keeps what it waits for in data.dependsOn, so the Re-run waits for them too.
-export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "closedWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
+export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "closedWaitingFor" | "handoffs" | "owedHandoffs" | "earlierPartials">): Promise<Settlement> {
   const { db } = deps;
   const [current] = await db.select().from(localItem).where(eq(localItem.id, task.id));
   const handoffs = await handoffsOfRun(db, runId);
@@ -154,7 +184,9 @@ export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, t
   const named = [...(input.result?.waitingFor ?? []), ...writerWaitsOf(input.writers), ...(input.closedWorkerTasks ?? [])];
   const closedWaitingFor = (await closedItemsOf(db, named)).map((item) => item.id);
   const writers = await withOpenWaits(db, input.writers, task.id);
-  const settlement = decideSettlement({ ...input, writers, handoffs, owedHandoffs, closedWaitingFor, openWaitingFor: await openItemsOf(db, input.result?.waitingFor ?? [], task.id) });
+  const openWaitingFor = await openItemsOf(db, input.result?.waitingFor ?? [], task.id);
+  const earlierPartials = await earlierPartialResults(db, current ?? task, runId);
+  const settlement = decideSettlement({ ...input, writers, handoffs, owedHandoffs, closedWaitingFor, openWaitingFor, earlierPartials });
 
   if (current?.status !== "in-progress") {
     return settlement;
@@ -162,7 +194,7 @@ export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, t
 
   await applySettlement(deps, task, runId, settlement);
 
-  if (settlement.kind === "ask") {
+  if (settlement.kind === "ask" || settlement.kind === "ask-partial") {
     return settleByAsking(deps, task, runId, settlement, input);
   }
 
@@ -175,8 +207,11 @@ export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, t
 }
 
 // The decisions PowerLoom writes: a stop that blocks the task keeps what it waits for in data.dependsOn (so the Re-run waits for them
-// too), a wait or a release puts the task back to open with its hold and the run's line.
+// too), a wait, a release or a partial result's re-run puts the task back to open. The count of partial results is written before
+// the question about them or the block, so the next run finds it whatever fails after.
 async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: ItemRow, runId: number, settlement: Settlement): Promise<void> {
+  await keepPartialResults(deps, task, runId, settlement);
+
   const kept = keptDependenciesOf(settlement);
 
   if (kept.length > 0) {
@@ -192,14 +227,24 @@ async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: Item
   }
 }
 
+async function keepPartialResults(deps: Pick<AgentDeps, "powerloomUrl">, task: ItemRow, runId: number, settlement: Settlement): Promise<void> {
+  if (!("partialResults" in settlement) || settlement.partialResults === undefined) {
+    return;
+  }
+
+  const kind = settlement.kind === "rerun" ? "rerun" : "partial";
+
+  await settleTaskVia(deps.powerloomUrl, task.id, { kind, ids: [], runId, partialResults: settlement.partialResults });
+}
+
 function keptDependenciesOf(settlement: Settlement): string[] {
   return settlement.kind === "budget" || settlement.kind === "block" ? settlement.dependsOn ?? [] : [];
 }
 
-// KI-016: a blocked run that names nothing to wait for becomes the question that lists what it lacks. A person's question
-// holds the task; on Auto the question is answered with the assumption at once and the task goes on (released).
-async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
-  const asked = await askAboutMissingFacts(deps, task, runId, settlement.missing);
+// KI-016: a run that names nothing to wait for becomes a question (what a blocked run lacks; what a second partial result has
+// and misses). A person's question holds the task; on Auto it is answered with its default at once and the task goes on (released).
+async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, settlement: AskingSettlement, input: Pick<SettlementInput, "result">): Promise<Settlement> {
+  const asked = await askQuestionOf(deps, task, runId, settlement);
 
   if (asked === null) {
     const block = { kind: "block" as const, reason: unfinishedReason(input.result) };
@@ -212,10 +257,18 @@ async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task
   if (asked.isAnswered) {
     await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: [asked.id], runId });
   } else {
-    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "wait", ids: [asked.id], runId, reason: "It lacks facts to go on" });
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "wait", ids: [asked.id], runId, reason: waitReasonOf(settlement) });
   }
 
   return settlement;
+}
+
+function askQuestionOf(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, settlement: AskingSettlement): Promise<AskedQuestion | null> {
+  return settlement.kind === "ask" ? askAboutMissingFacts(deps, task, runId, settlement.missing) : askAboutPartialResult(deps, task, runId, settlement.partial);
+}
+
+function waitReasonOf(settlement: AskingSettlement): string {
+  return settlement.kind === "ask" ? "It lacks facts to go on" : "It ended partial again";
 }
 
 // A run that ends in a cancelled execution owes no hand-off and asks nobody: nothing is created in that execution, and the run's

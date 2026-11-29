@@ -14550,7 +14550,9 @@
         "enum": [
           "wait",
           "release",
-          "budget"
+          "budget",
+          "rerun",
+          "partial"
         ]
       },
       "SettleTaskRequest": {
@@ -14583,6 +14585,13 @@
               "null",
               "string"
             ]
+          },
+          "partialResults": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

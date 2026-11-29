@@ -60,6 +60,7 @@ public static class TaskRerun
 
     // The reopening itself, for a task the caller has found and checked (a flow execution's re-run reopens a cancelled one too). What an
     // Auto flow's wake-up noted about it goes, and with an execution's entry what it noted about the execution's items (CoordinatorMarks).
+    // A person's re-run also starts its count of partial results anew; the Coordinator's keeps it, so an Auto flow can't loop on them.
     public static async Task ReopenAsync(PowerLoomDbContext db, LocalItem task, bool startOver, CancellationToken cancellation, string actor = Actor)
     {
         task.Attempts = 0;
@@ -67,6 +68,9 @@ public static class TaskRerun
         task.HandedOnAt = null;
         task.StartOver = startOver;
         task.Data = CoordinatorMarks.WithoutOwn(task.Data);
+
+        if (actor == Actor)
+            task.Data = ItemDataEdits.Without(task.Data, ItemData.PartialResultsKey);
 
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, actor, null, cancellation);
         await CoordinatorMarks.ForgetOfEntryAsync(db, task, cancellation);
