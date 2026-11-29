@@ -31,6 +31,7 @@ metadata:
 - verify-work stops on text; answer it in the same conversation. Gates: the recommended option when the PBI or task supports it. Human tests: `skip: needs a person: <why>`. Never `pass` without seeing it pass.
 - One gaps round at most (`--gaps-only`), then verify again. What stays open is the hand-over's.
 - The verdict line: per phase the verifier's status and score, plus the last build and test result.
+- SQL checks (database scripts, migrations, SQL integration tests) don't run in the sandbox: it has no SQL Server. With Local SQL granted, run them against a Local SQL server (`sql_local_provision` or `sql_local_claim`, then `sql_execute` with `dryRun`, `sql_query`). Without it, list them as a manual check for the person. Never mark a SQL check passed without running it.
 
 ## Hand-over
 - `write_implementation` first: summary for the reviewer (what changed and why), the pull request title in the repo's style, the hand-over commit's one-line summary (`commit_summary`, without the id), the verdict, the checkpoints.
