@@ -8,7 +8,7 @@ import { PipelineSettings } from "./PipelineSettings";
 import { RunningExecutionChip } from "./RunningExecutionChip";
 
 // The header of a pipeline's group: its name, while folded how many agents it holds, and a chip linking to the execution
-// that runs now. The trigger and the Auto toggle (user, 2026-11-29), Collapse (a chevron: down when open, right when
+// that runs now, unless it is blocked. The trigger and the Auto toggle (user, 2026-11-29), Collapse (a chevron: down when open, right when
 // folded), Run (a play icon opening the Run popover under it) and delete show on hover, on focus or while one of its nodes
 // is selected; Save shows whenever the flow has changes, as its unsaved mark, and the chevron of a folded pipeline always
 // shows, as the way to unfold it. The bar moves the group like the rest of the frame; its controls are `nodrag`.
@@ -18,7 +18,7 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
       {view.collapsed && <AgentSummary count={view.agentCount} />}
       {!view.collapsed && <div className="pipeline-settings reveal"><PipelineSettings view={view} actions={actions} /></div>}
-      {view.running && <RunningExecutionChip running={view.running} className="nodrag" />}
+      {view.running && !isBlocked(view.running) && <RunningExecutionChip running={view.running} className="nodrag" />}
       <div className="pipeline-controls reveal">
         <CollapseButton view={view} actions={actions} />
         {view.dirty && <SaveButton view={view} actions={actions} />}
@@ -32,6 +32,11 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
 }
 
 const NAME_MIN_SIZE = 12;
+
+// A blocked or stalled execution gets no chip on the canvas (user, 2026-11-29); the Tasks page shows it with its reasons.
+function isBlocked(running: RunningExecution): boolean {
+  return running.badge.tone === "blocked";
+}
 
 interface HeaderPartProps {
   view: PipelineView;
