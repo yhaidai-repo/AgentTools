@@ -1,32 +1,41 @@
+import type { DiskReading } from "../models/DiskReading";
 import type { DiskWatch } from "./DiskWatch";
 
 const GUARD_EVERY_MS = 5_000;
 // A measurement that has not answered by then is a measurement that failed: a sandbox whose process limit is full can leave an exec waiting, not failing.
 const MEASURE_LIMIT_MS = 60_000;
-const NOT_FOUND = 404;
+// One failed measurement can be a passing fault; a size unknown for longer than this means the cap is not being enforced.
+const UNKNOWN_LIMIT_MS = 90_000;
 
 /** Stops the whole sandbox when its disk passes the cap. Once a command has run in it (`watch`), the disk is measured every few seconds for as long as the sandbox lives,
  *  whether or not anything the runner tracks is still running: a process that detached, or one that took another name, writes all the same. Going over the cap stops the
- *  sandbox (`stopSandbox`, the container, through Docker, which needs no process inside it); so does a measurement that fails while the sandbox has been used, because
- *  a sandbox whose execs cannot run (the process limit is full) cannot be measured, and an unmeasured sandbox is taken as over. Only Docker's answer that the container
- *  is gone ends the watch. Measures one at a time. */
+ *  sandbox (`stopSandbox`, the container, through Docker, which needs no process inside it). A measurement that fails leaves the size unknown and the sandbox running;
+ *  a size unknown for too long since the last good measurement stops it as well, because a sandbox whose execs cannot run (the process limit is full) could otherwise grow
+ *  unbounded. A stop once decided is tried again at every tick until the sandbox is gone. Only Docker's answer that the container is gone ends the watch. Measures one at a
+ *  time. */
 export class DiskGuard {
   private timer: NodeJS.Timeout | null = null;
   private measuring = false;
   private used = false;
   private stoppedAt = 0;
   private reason = "";
+  private knownAt = 0;
 
   constructor(
     private readonly disk: DiskWatch,
     private readonly stopSandbox: (reason: string) => Promise<void>,
     private readonly everyMs = GUARD_EVERY_MS,
     private readonly measureLimitMs = MEASURE_LIMIT_MS,
+    private readonly unknownLimitMs = UNKNOWN_LIMIT_MS,
   ) {}
 
   /** Called when a command starts: from the first one on, the sandbox is watched. */
   watch(): void {
-    this.used = true;
+    if (!this.used) {
+      this.used = true;
+      this.knownAt = Date.now();
+    }
+
     this.timer ??= setInterval(() => void this.tick(), this.everyMs);
     this.timer.unref();
   }
@@ -64,41 +73,52 @@ export class DiskGuard {
     this.measuring = true;
 
     try {
-      await this.stopWhenOver();
+      await (this.reason ? this.stop(this.reason) : this.stopWhenOver());
     } finally {
       this.measuring = false;
     }
   }
 
   private async stopWhenOver(): Promise<void> {
-    try {
-      const room = await this.measuredInTime();
+    const reading = await this.measuredInTime();
 
-      if (!room.ok) {
-        await this.stop(this.disk.overCapReason);
-      }
-    } catch (error) {
-      await this.stopOrUnwatch(error);
-    }
-  }
-
-  private measuredInTime(): ReturnType<DiskWatch["recheck"]> {
-    let limit: NodeJS.Timeout | undefined;
-    const late = new Promise<never>((_resolve, reject) => {
-      limit = setTimeout(() => reject(new Error(`the measurement took longer than ${this.measureLimitMs} ms`)), this.measureLimitMs);
-    });
-
-    return Promise.race([this.disk.recheck(), late]).finally(() => clearTimeout(limit));
-  }
-
-  private async stopOrUnwatch(error: unknown): Promise<void> {
-    if ((error as { statusCode?: number }).statusCode === NOT_FOUND) {
+    if (reading.kind === "gone") {
       this.unwatch();
 
       return;
     }
 
-    await this.stop(`the workspace could not be measured (${error instanceof Error ? error.message : String(error)}), which is taken as over the cap`);
+    if (reading.kind === "unknown") {
+      await this.stopWhenUnknownTooLong(reading.reason);
+
+      return;
+    }
+
+    this.knownAt = Date.now();
+
+    if (reading.kind === "over") {
+      await this.stop(reading.reason);
+    }
+  }
+
+  // A measurement gets no longer than what is left of the time the size may stay unknown, and never less than one tick.
+  private measuredInTime(): Promise<DiskReading> {
+    const leftMs = this.knownAt + this.unknownLimitMs - Date.now();
+    const waitMs = Math.max(this.everyMs, Math.min(this.measureLimitMs, leftMs));
+    let limit: NodeJS.Timeout | undefined;
+    const late = new Promise<DiskReading>((resolve) => {
+      limit = setTimeout(() => resolve(this.disk.unknown(`the measurement took longer than ${waitMs} ms`)), waitMs);
+    });
+
+    return Promise.race([this.disk.recheck(), late]).finally(() => clearTimeout(limit));
+  }
+
+  private async stopWhenUnknownTooLong(why: string): Promise<void> {
+    const unknownMs = Date.now() - this.knownAt;
+
+    if (unknownMs >= this.unknownLimitMs) {
+      await this.stop(`the workspace could not be measured for ${Math.round(unknownMs / 1000)} s (${why}), so its disk cap cannot be enforced`);
+    }
   }
 
   private async stop(reason: string): Promise<void> {

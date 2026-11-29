@@ -273,7 +273,7 @@ describe("the size limits of a sandbox (real Docker)", { skip: !enabled }, () =>
 
     // A process table that is full does not by itself stop a sandbox: an exec joins the container's cgroup without a fork, so on some hosts (Docker Desktop's) the guard still measures.
     // What the proof needs is a writer that works with the table full: bash fills it with sleeps, then writes 100 MB with builtins only (printf into an open descriptor forks nothing).
-    // Where the guard cannot measure, it takes the sandbox as over the cap; where it can, it sees the 100 MB. Either way the sandbox is stopped.
+    // Where the guard cannot measure, it stops the sandbox once the size has been unknown too long; where it can, it sees the 100 MB. Either way the sandbox is stopped.
     const FILL_THE_PROCESS_TABLE = "for i in {1..300}; do sleep 600 & done";
     const WRITE_WITHOUT_FORKING = 'exec 3>>/workspace/fill; for i in {1..100}; do printf "%1048576s" x >&3; done';
 
@@ -283,7 +283,7 @@ describe("the size limits of a sandbox (real Docker)", { skip: !enabled }, () =>
       const started = await run(client, sandbox.id, `setsid -f bash -c '${FILL_THE_PROCESS_TABLE}; ${WRITE_WITHOUT_FORKING}; sleep 600' < /dev/null > /dev/null 2>&1; echo started`);
 
       assert.match(started.output, /started/);
-      // The guard gives a measurement that does not answer a minute before it takes it as failed.
+      // The guard lets the size stay unknown for 90 s, measurements that do not answer included, before it stops the sandbox.
       await untilGone(sandbox.id, 150_000);
 
       const told = await afterwards(client, sandbox.id);

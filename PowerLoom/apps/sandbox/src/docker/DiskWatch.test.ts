@@ -46,27 +46,83 @@ describe("DiskWatch", () => {
 
     const rechecked = await watch.recheck();
 
-    assert.equal(rechecked.ok, false);
+    assert.deepEqual(rechecked, { kind: "over", reason: "the workspace uses 500 MB, over its 100 MB cap" });
     assert.equal(exec.calls, 2);
-    assert.equal(watch.overCapReason, "the workspace uses 500 MB, over its 100 MB cap");
   });
 
   it("takes a total from du although it could not read a folder (exit code 1)", async () => {
     const exec = new FakeDu([{ stdout: "40\t/workspace\n40\ttotal\n", exitCode: 1, stderr: "du: cannot read directory" }]);
 
-    assert.equal((await watchOver(exec).recheck()).ok, true);
+    assert.equal((await watchOver(exec).recheck()).kind, "within");
   });
 
-  it("throws when du printed no total, so the caller can take the sandbox as over the cap", async () => {
+  it("says the size is unknown when du printed no total", async (context) => {
+    context.mock.method(console, "warn", () => undefined);
+
     const exec = new FakeDu([{ stdout: "", exitCode: 126, stderr: "Cannot fork" }]);
 
-    await assert.rejects(watchOver(exec).recheck(), /du printed no total \(exit code 126\): Cannot fork/);
+    assert.deepEqual(await watchOver(exec).recheck(), { kind: "unknown", reason: "du printed no total (exit code 126): Cannot fork" });
   });
 
-  it("takes a folder du may not read as a failed measurement, however much it printed", async () => {
+  it("takes a folder of the workspace du may not read as over the cap at once, however little it saw", async () => {
     const exec = new FakeDu([{ stdout: "40\t/workspace\n40\ttotal\n", exitCode: 1, stderr: "du: cannot read directory '/workspace/x': Permission denied" }]);
+    const watch = watchOver(exec);
+    const reading = await watch.recheck();
 
-    await assert.rejects(watchOver(exec).recheck(), /du could not read everything \(exit code 1\): du: cannot read directory '\/workspace\/x': Permission denied/);
+    assert.match(reading.kind === "over" ? reading.reason : "", /hides data.*cannot read directory '\/workspace\/x': Permission denied.*over its 100 MB cap/);
+    assert.equal((await watch.check()).ok, false);
+  });
+
+  it("is over the cap when du measured over it, although the scan for deleted files failed", async () => {
+    const failed = { stdout: "", exitCode: 1, stderr: "PermissionError" };
+    const watch = new DiskWatch(new FakeDu([500], failed) as unknown as ContainerExec, 100, ["/workspace"]);
+
+    assert.equal((await watch.recheck()).kind, "over");
+  });
+
+  it("is over the cap when du measured over it, although a later exec failed", async () => {
+    const exec = {
+      run: async (argv: string[]) => {
+        if (argv[0] !== "du") {
+          throw new Error("socket hang up");
+        }
+
+        return { exitCode: 0, stdout: Buffer.from("500\ttotal\n"), stderr: "" };
+      },
+    };
+    const watch = new DiskWatch(exec as unknown as ContainerExec, 100, ["/workspace"]);
+
+    assert.equal((await watch.recheck()).kind, "over");
+  });
+
+  it("refuses no command when the size is unknown, warns once for the stretch, and says when it measured again", async (context) => {
+    const warn = context.mock.method(console, "warn", () => undefined);
+    const log = context.mock.method(console, "log", () => undefined);
+    const failed = { stdout: "", exitCode: 126, stderr: "Cannot fork" };
+    const watch = watchOver(new FakeDu([failed, failed, 10]));
+
+    assert.equal((await watch.check()).ok, true);
+    assert.equal((await watch.checkNow()).ok, true);
+    assert.equal((await watch.checkNow()).ok, true);
+    assert.equal(warn.mock.callCount(), 1);
+    assert.deepEqual(log.mock.calls.map((call) => call.arguments[0]), ["the workspace was measured again after 2 unknowns"]);
+  });
+
+  it("keeps refusing commands over the cap when the next size is unknown", async (context) => {
+    context.mock.method(console, "warn", () => undefined);
+
+    const watch = watchOver(new FakeDu([500, { stdout: "", exitCode: 126, stderr: "Cannot fork" }]));
+
+    await watch.checkNow();
+
+    assert.equal((await watch.checkNow()).ok, false);
+  });
+
+  it("says the container is gone when Docker does", async () => {
+    const gone = { run: async () => { throw Object.assign(new Error("no such container"), { statusCode: 404 }); } };
+    const watch = new DiskWatch(gone as unknown as ContainerExec, 100, ["/workspace"]);
+
+    assert.deepEqual(await watch.recheck(), { kind: "gone" });
   });
 
   it("adds the blocks of files deleted while held open, each file once", async () => {
@@ -74,22 +130,25 @@ describe("DiskWatch", () => {
     const watch = new DiskWatch(new FakeDu([50], sixtyMb) as unknown as ContainerExec, 100, ["/workspace"]);
     const rechecked = await watch.recheck();
 
-    assert.equal(rechecked.ok, false);
-    assert.equal(watch.overCapReason, "the workspace uses 110 MB, over its 100 MB cap");
+    assert.deepEqual(rechecked, { kind: "over", reason: "the workspace uses 110 MB, over its 100 MB cap" });
   });
 
-  it("throws when the scan for deleted files that are still open printed no size", async () => {
+  it("says the size is unknown when the scan for deleted files that are still open printed no size", async (context) => {
+    context.mock.method(console, "warn", () => undefined);
+
     const failed = { stdout: "", exitCode: 1, stderr: "Traceback\nOSError: [Errno 5] Input/output error" };
     const watch = new DiskWatch(new FakeDu([5], failed) as unknown as ContainerExec, 100, ["/workspace"]);
+    const reading = await watch.recheck();
 
-    await assert.rejects(watch.recheck(), /scan for deleted files that are still open printed no size \(exit code 1\): OSError: \[Errno 5\] Input\/output error/);
+    assert.match(reading.kind === "unknown" ? reading.reason : "", /scan for deleted files that are still open printed no size \(exit code 1\): OSError: \[Errno 5\] Input\/output error/);
   });
 
-  it("counts the mounted worktree and git dir without taking a folder it may not read as a failed measurement", async () => {
-    const unreadable = { stdout: "5\ttotal\n", exitCode: 1, stderr: "du: cannot read directory '/wt/root-owned': Permission denied" };
-    const watch = new DiskWatch(new FakeDu([10, unreadable]) as unknown as ContainerExec, 100, ["/workspace"], ["/wt", "/run"]);
+  it("counts the mounted worktree and git dir without taking a folder it may not read as hidden or unknown", async () => {
+    const unreadable = { stdout: "95\ttotal\n", exitCode: 1, stderr: "du: cannot read directory '/wt/root-owned': Permission denied" };
+    const within = new DiskWatch(new FakeDu([5, unreadable]) as unknown as ContainerExec, 100, ["/workspace"], ["/wt", "/run"]);
+    const over = new DiskWatch(new FakeDu([10, unreadable]) as unknown as ContainerExec, 100, ["/workspace"], ["/wt", "/run"]);
 
-    assert.equal((await watch.recheck()).ok, true);
-    assert.equal(watch.overCapReason, "the workspace uses 15 MB, over its 100 MB cap");
+    assert.deepEqual(await within.recheck(), { kind: "within" });
+    assert.deepEqual(await over.recheck(), { kind: "over", reason: "the workspace uses 105 MB, over its 100 MB cap" });
   });
 });
