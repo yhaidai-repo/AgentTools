@@ -30,6 +30,7 @@ export const BUILT_IN_CATALOG_TOOLS: CatalogTool[] = [
   builtIn("NotebookEdit", "Changes a notebook inside the run's worktree.", CLAUDE, EDIT_CODE_GRANT),
   builtIn("Bash", "Runs a shell command in the run's worktree.", CLAUDE_AND_CODEX, SHELL_GRANT),
   builtIn("Agent", "Starts a sub-agent.", CLAUDE, SUB_AGENTS_GRANT),
+  builtIn("codex_collab_tool_call", "Starts or talks to the run's own Codex sub-agents.", CODEX, SUB_AGENTS_GRANT),
   builtInGranted("Skill", "Runs one of the run's skills or GSD workflows (e.g. /gsd-plan-phase).", CLAUDE, WORK_IN_GSD_GRANTS),
   builtIn("BashOutput", "Reads the output of a shell command running in the background.", CLAUDE, SHELL_GRANT),
   builtIn("KillShell", "Stops a shell command running in the background.", CLAUDE, SHELL_GRANT),

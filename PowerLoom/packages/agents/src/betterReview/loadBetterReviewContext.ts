@@ -74,7 +74,7 @@ async function loadOtherReviews(context: TaskContext, pr: PullRequestRow, access
   }
 
   const startedAt = new Date();
-  const entry = { ...access, ...adoResource(deps.ado, PULL_REQUESTS), tool: "better-review:threads", request: `threads of PR ${pr.id}`, startedAt, truncated: false, bytes: null };
+  const entry = { ...access, ...adoResource(deps.ado, PULL_REQUESTS), tool: "read_pr_threads", request: `threads of PR ${pr.id}`, startedAt, truncated: false, bytes: null };
 
   try {
     const threads = withoutSystemComments(await deps.ado.client.getPullRequestThreads(pr.repoId, pr.id));

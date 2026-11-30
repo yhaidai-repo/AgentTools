@@ -8,6 +8,7 @@ import type { ToolOffer } from "../models/ToolOffer";
 import type { VaultActionListing } from "../models/VaultActionListing";
 import { BUILT_IN_CATALOG_TOOLS } from "./builtInTools";
 import { customActionRows } from "./customActionRows";
+import { loggedAccessOf } from "./loggedAccess";
 import { CATALOG_TOOLS } from "./toolCatalog.generated";
 import { CHAT_HOLDER, holdersOf } from "./toolGrants";
 
@@ -34,7 +35,7 @@ export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known:
   const rows = new Map(definitions.map((tool) => [tool.name, definedRow(tool, agents)]));
   const lastOffered = new Map(known.map((tool) => [tool.name, tool]));
 
-  customActionRows(listing, agents, newestOffered).forEach((action) => rows.set(action.name, { ...action, ...NO_CALLS }));
+  customActionRows(listing, agents, newestOffered).forEach((action) => rows.set(action.name, { ...action, kind: null, ...NO_CALLS }));
 
   const defined = new Set(rows.keys());
 
@@ -64,28 +65,30 @@ function byOfferedAt(offers: ToolOffer[]): ToolOffer[] {
 }
 
 function definedRow(tool: CatalogTool, agents: AgentDefinition[]): ToolCatalogRow {
-  return { name: tool.name, summary: tool.summary, source: tool.source, ...NO_CALLS, holders: holdersOf(tool, agents), parameters: tool.parameters ?? null, annotations: tool.annotations ?? null };
+  return { name: tool.name, summary: tool.summary, source: tool.source, kind: null, ...NO_CALLS, holders: holdersOf(tool, agents), parameters: tool.parameters ?? null, annotations: tool.annotations ?? null };
 }
 
 // A tool the definitions have is held by the agents its grants name, whatever a run was given; the offers add the others.
 function addOffer(rows: Map<string, ToolCatalogRow>, offer: ToolOffer, defined: ReadonlySet<string>): void {
   for (const tool of offer.tools.filter((offered) => !defined.has(offered.name))) {
-    const row = rows.get(tool.name) ?? { ...tool, ...NO_CALLS, holders: [], parameters: null, annotations: null };
+    const row = rows.get(tool.name) ?? { ...tool, kind: null, ...NO_CALLS, holders: [], parameters: null, annotations: null };
 
     rows.set(tool.name, { ...row, ...tool, parameters: tool.parameters ?? row.parameters, annotations: tool.annotations ?? row.annotations, holders: [...new Set([...row.holders, offer.holder])] });
   }
 }
 
 function addCount(rows: Map<string, ToolCatalogRow>, count: ToolCallCount, lastOffered: ReadonlyMap<string, OfferedTool>): void {
-  const { tool, ...outcomes } = count;
+  const { tool, kind, ...outcomes } = count;
   const row = rows.get(tool) ?? calledOnlyRow(tool, lastOffered.get(tool));
 
-  rows.set(tool, { ...row, ...outcomes });
+  rows.set(tool, { ...row, kind: row.kind ?? kind, ...outcomes });
 }
 
 // No latest run or session has it: it is as it was last offered, if ever, and still listed as seen in calls only.
 function calledOnlyRow(name: string, last: OfferedTool | undefined): ToolCatalogRow {
-  return { name, summary: last?.summary ?? UNKNOWN_TOOL_SUMMARY, source: SEEN_IN_CALLS_ONLY, ...NO_CALLS, holders: [], parameters: last?.parameters ?? null, annotations: last?.annotations ?? null };
+  const calledOnly = { name, summary: last?.summary ?? UNKNOWN_TOOL_SUMMARY, source: SEEN_IN_CALLS_ONLY, kind: null, ...NO_CALLS, holders: [], parameters: last?.parameters ?? null, annotations: last?.annotations ?? null };
+
+  return { ...calledOnly, ...loggedAccessOf(name) };
 }
 
 function bySourceThenName(left: ToolCatalogRow, right: ToolCatalogRow): number {

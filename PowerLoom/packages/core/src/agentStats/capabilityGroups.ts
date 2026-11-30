@@ -46,10 +46,31 @@ const SOURCE_RULES: [RegExp, CapabilityKey][] = [
   [/sandbox/i, "sandbox"],
 ];
 
+// What is only seen in the access log (no definition, no offer) goes by the kind its rows were logged with.
+const KIND_GROUPS: Record<string, CapabilityKey> = {
+  sql: "data",
+  mongo: "data",
+  azure: "azure",
+  cosmos: "azure",
+  serviceBus: "azure",
+  confluence: "confluence",
+  googleDrive: "drive",
+  browser: "browser",
+  ado: "azureDevOps",
+  github: "github",
+  sandbox: "sandbox",
+  localStack: "devhub",
+  repo: "code",
+  docs: "vault",
+  web: "web",
+  skills: "actions",
+  cleanup: "admin",
+};
+
 // Tools whose service differs from the grant that gives them go by name, whatever their source: the Read Azure source
 // gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names. A user
 // action's tool carries its prefix, so it keeps its group when it is only seen in calls.
-export const BUILT_IN_TOOLS = ["Bash", "BashOutput", "KillShell", "Read", "Write", "Edit", "Glob", "Grep", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Agent", "ExitPlanMode", "Skill", "ToolSearch", "SlashCommand", "shell", "local_shell", "web_search", "update_plan"];
+export const BUILT_IN_TOOLS = ["Bash", "BashOutput", "KillShell", "Read", "Write", "Edit", "Glob", "Grep", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Agent", "ExitPlanMode", "Skill", "ToolSearch", "SlashCommand", "shell", "local_shell", "web_search", "update_plan", "codex_collab_tool_call"];
 
 const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("builtin", ...BUILT_IN_TOOLS), ...words("devhub", "list_secret_names")];
 
@@ -79,12 +100,16 @@ const NAME_WORDS: [string, CapabilityKey][] = [
 
 /** The capability group of a tool: "actions" when an owned grant gives it, else by the grant that gives it, else by its
  *  name (NAMES_BEFORE_SOURCE first); "other" when none says. */
-export function capabilityOf(tool: { name: string; source: string }, actions: OwnedAction[] = []): CapabilityKey {
+export function capabilityOf(tool: { name: string; source: string; kind?: string | null }, actions: OwnedAction[] = []): CapabilityKey {
   if (actionOf(tool, actions)) {
     return "actions";
   }
 
-  return groupOfName(tool.name, NAMES_BEFORE_SOURCE) ?? groupOfSource(tool.source) ?? groupOfName(tool.name, NAME_WORDS) ?? "other";
+  return groupOfName(tool.name, NAMES_BEFORE_SOURCE) ?? groupOfSource(tool.source) ?? groupOfName(tool.name, NAME_WORDS) ?? groupOfKind(tool.kind) ?? "other";
+}
+
+function groupOfKind(kind: string | null | undefined): CapabilityKey | undefined {
+  return kind ? KIND_GROUPS[kind] : undefined;
 }
 
 function groupOfSource(source: string): CapabilityKey | undefined {
