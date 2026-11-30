@@ -17,6 +17,8 @@ export const EVERY_AGENT = "Every agent";
 // A tool that was called but no current run or session has (an older grant, a tool the Azure MCP server named).
 export const SEEN_IN_CALLS_ONLY = "Seen in calls only";
 
+const UNKNOWN_TOOL_SUMMARY = "Not in PowerLoom's tool list; seen in runs.";
+
 export { CHAT_HOLDER };
 
 const NO_CALLS: ToolCallOutcomes = { calls: 0, ok: 0, refused: 0, denied: 0, failed: 0, callers: [] };
@@ -45,6 +47,11 @@ export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known:
   }
 
   return [...rows.values()].map((row) => ({ ...row, holders: row.holders.sort() })).sort(bySourceThenName);
+}
+
+/** The agents shown for a tool: the ones whose Config grants it, else the ones that called it in the period. */
+export function agentsOf(row: ToolCatalogRow): string[] {
+  return row.holders.length > 0 ? row.holders : row.callers;
 }
 
 export function isOfferedToChats(row: ToolCatalogRow): boolean {
@@ -78,7 +85,7 @@ function addCount(rows: Map<string, ToolCatalogRow>, count: ToolCallCount, lastO
 
 // No latest run or session has it: it is as it was last offered, if ever, and still listed as seen in calls only.
 function calledOnlyRow(name: string, last: OfferedTool | undefined): ToolCatalogRow {
-  return { name, summary: last?.summary ?? "", source: SEEN_IN_CALLS_ONLY, ...NO_CALLS, holders: [], parameters: last?.parameters ?? null, annotations: last?.annotations ?? null };
+  return { name, summary: last?.summary ?? UNKNOWN_TOOL_SUMMARY, source: SEEN_IN_CALLS_ONLY, ...NO_CALLS, holders: [], parameters: last?.parameters ?? null, annotations: last?.annotations ?? null };
 }
 
 function bySourceThenName(left: ToolCatalogRow, right: ToolCatalogRow): number {

@@ -5,8 +5,9 @@ import type { CatalogTool } from "../models/CatalogTool";
 import type { ToolCallCount } from "../models/ToolCallCount";
 import { declarationOf } from "../userActions/declarationOf";
 import { BUILT_IN_CATALOG_TOOLS } from "./builtInTools";
+import { BUILT_IN_TOOLS } from "./capabilityGroups";
 import { CATALOG_TOOLS } from "./toolCatalog.generated";
-import { EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
+import { agentsOf, EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
 
 function count(tool: string, ok: number, failed: number, callers: string[]): ToolCallCount {
   return { tool, calls: ok + failed, ok, refused: 0, denied: 0, failed, callers };
@@ -152,6 +153,18 @@ describe("toolCatalog", () => {
     assert.equal(rows.find((row) => row.name === "skill_hand_on")?.annotations, null);
   });
 
+  it("shows the agents that called a tool seen only in calls, with a description saying it is not in the tool list", () => {
+    const [row] = toolCatalog([], [count("mystery_tool", 2, 0, ["planning", "chat"])], [], AGENTS, []);
+
+    assert.deepEqual([row.summary, row.holders, agentsOf(row)], ["Not in PowerLoom's tool list; seen in runs.", [], ["planning", "chat"]]);
+  });
+
+  it("shows the agents whose Config grants a tool, whoever called it", () => {
+    const [row] = toolCatalog([], [count("sql_query", 1, 0, ["chat"])], [], AGENTS, [DEFINITIONS[1]]);
+
+    assert.deepEqual(agentsOf(row), ["chat", "planning", "research"]);
+  });
+
   describe("the built-in tools", () => {
     const coder = agent("coder", {}, { capabilities: { webAccess: true, readCode: true, editCode: true, shell: true, subAgents: false, integrations: {} } } as Partial<AgentDefinition>);
     const reader = agent("reader", {}, { capabilities: { webAccess: false, readCode: true, integrations: {} } } as Partial<AgentDefinition>);
@@ -164,6 +177,19 @@ describe("toolCatalog", () => {
       assert.deepEqual(holders("WebSearch"), ["coder"]);
       assert.deepEqual(holders("web_search"), ["coder"]);
       assert.deepEqual(holders("Agent"), []);
+    });
+
+    it("have a row, with a description, for every name the capability groups know", () => {
+      const rows = toolCatalog([], [], [], [coder]);
+
+      BUILT_IN_TOOLS.forEach((name) => assert.ok(rows.find((row) => row.name === name)?.summary, `${name} has no catalog row or description`));
+    });
+
+    it("give Skill to the agents of the plan and build writers, which get GSD's workflows", () => {
+      const planner = agent("planning", { writePlan: true });
+      const builder = agent("implementation", { writeImplementation: true });
+
+      assert.deepEqual(toolCatalog([], [], [], [coder, planner, builder]).find((row) => row.name === "Skill")?.holders, ["implementation", "planning"]);
     });
 
     it("take their calls onto the same row, and leave out the tools the SDK retired", () => {
