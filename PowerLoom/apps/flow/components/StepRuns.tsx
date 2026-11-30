@@ -3,7 +3,7 @@ import { runTone } from "@/lib/stepLooks";
 import { runUrl } from "@/lib/webUrl";
 import type { StepRun } from "@/models/StepRun";
 
-const SHOWN_RUNS = 2;
+const SHOWN_RUNS = 1;
 
 const RUN_MARKS: Record<string, string> = { running: " …", failed: " ✗", done: " ✓", open: " ⏸" };
 
@@ -11,7 +11,7 @@ export function runLabel(run: StepRun): string {
   return `RUN-${run.id}${RUN_MARKS[runTone(run.outcome)]}`;
 }
 
-// A step's latest runs, newest first: "RUN-19 ✓ RUN-18 ✓"; a failed one in rose.
+// A step's latest run with its result, then "+N" for the older ones (all in the title); a failed one in rose.
 export function StepRuns({ runs }: { runs: readonly StepRun[] }) {
   if (runs.length === 0) {
     return null;
