@@ -66,14 +66,14 @@ describe("attentionOf", () => {
   });
 
   it("gives the reason of a blocked agent task and does not call the execution stalled", () => {
-    const reason = "The review can't start: it reviews a pull request and this task names none. Queue the review from the pull request, then Re-run.";
+    const reason = "The review can't start: it reviews a pull request and this task names none. Queue the review from the pull request, then Continue.";
     const tasks = [task("XT-011", "blocked", { assignee: "agent:better-review", heldBy: [reason], runs: 0, runActive: false })];
 
     assert.deepEqual(attentionOf(tasks), { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [reason], isStalled: false });
   });
 
   it("gives the reason of a blocked agent task beside its answered question", () => {
-    const reason = "Budget exceeded: the run cost more than 30 USD. Raise planning's per-run budget or narrow the task, then Re-run.";
+    const reason = "Budget exceeded: the run cost more than 30 USD. Raise planning's per-run budget or narrow the task, then Continue.";
     const tasks = [task("DT-39263-005", "blocked", { assignee: "agent:planning", heldBy: [reason] }), task("Q-39263-005", "answered", { kind: "question", assignee: "human" })];
 
     assert.deepEqual(attentionOf(tasks).heldReasons, [reason]);

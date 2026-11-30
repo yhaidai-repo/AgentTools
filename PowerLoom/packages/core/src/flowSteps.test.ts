@@ -110,6 +110,22 @@ describe("flowStepsOf", () => {
     ]);
   });
 
+  it("reads optional-not-called for a step only optional calls lead to once every caller is done, pending before, skipped when finished", () => {
+    const keyed = (node: string) => ({ flowExecutionId: "FX-001", flowNodeId: node, key: `FX-001:${node}` });
+    const statusesOf = (status: "running" | "done", build: FlowTaskRow["status"]) => flowStepsOf("FX-001", status, definition, [task("XT-1-001", "planning", "done", keyed("plan")), task("XT-1-002", "implementation", build, keyed("build"))]).map((step) => [step.nodeId, step.status]);
+
+    assert.deepEqual(statusesOf("running", "open"), [["plan", "done"], ["build", "open"], ["review", "pending"], ["docs", "pending"]]);
+    assert.deepEqual(statusesOf("running", "blocked"), [["plan", "done"], ["build", "blocked"], ["review", "pending"], ["docs", "pending"]]);
+    assert.deepEqual(statusesOf("running", "done"), [["plan", "done"], ["build", "done"], ["review", "optional-not-called"], ["docs", "optional-not-called"]]);
+    assert.deepEqual(statusesOf("done", "done"), [["plan", "done"], ["build", "done"], ["review", "skipped"], ["docs", "skipped"]]);
+  });
+
+  it("keeps a step with a required caller pending, however done the others are", () => {
+    const tasks = [task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" })];
+
+    assert.equal(flowStepsOf("FX-001", "running", definition, tasks).find((step) => step.nodeId === "build")?.status, "pending");
+  });
+
   it("marks a step whose task is open again after a failed run, and only that one", () => {
     const keyed = (node: string) => ({ flowExecutionId: "FX-001", flowNodeId: node, key: `FX-001:${node}` });
     const tasks = [task("XT-1-001", "planning", "open", keyed("plan"), { hasFailed: true }), task("XT-1-002", "implementation", "open", keyed("build"))];

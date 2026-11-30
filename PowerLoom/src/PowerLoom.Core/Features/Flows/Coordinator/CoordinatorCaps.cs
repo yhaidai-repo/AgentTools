@@ -38,12 +38,12 @@ public static class CoordinatorCaps
 
     public static string ItemsWaitReason(IReadOnlyList<string> itemIds, string entryTaskId)
     {
-        return $"Waiting for you: {string.Join(", ", itemIds)}. The Coordinator was started {MaxWakesPerItem} times for each and no run finished with it: answer or close it, or Re-run {entryTaskId} to let the Coordinator try again.";
+        return $"Waiting for you: {string.Join(", ", itemIds)}. The Coordinator was started {MaxWakesPerItem} times for each and no run finished with it: answer or close it, or Continue {entryTaskId} to let the Coordinator try again.";
     }
 
     public static string ExecutionWaitsReason(string entryTaskId)
     {
-        return $"The Coordinator was started {MaxWakesPerExecution} times for open items in this flow execution, the most it allows: what is still open waits for you. Re-run {entryTaskId} to let it try again.";
+        return $"The Coordinator was started {MaxWakesPerExecution} times for open items in this flow execution, the most it allows: what is still open waits for you. Continue {entryTaskId} to let it try again.";
     }
 
     public static Problem? ProblemOf(CoordinationRecord record, string action, string raisedBy)
@@ -70,7 +70,7 @@ public static class CoordinatorCaps
     {
         var reruns = done.Count(action => action.Action == CoordinatorActions.Rerun && action.ItemId == taskId);
 
-        return reruns < MaxRerunsPerTask ? null : Problem.Conflict($"You have re-run {taskId} {MaxRerunsPerTask} times, the most per task: it stays blocked for a person. Say so in your result.");
+        return reruns < MaxRerunsPerTask ? null : Problem.Conflict($"You have continued {taskId} {MaxRerunsPerTask} times, the most per task: it stays blocked for a person. Say so in your result.");
     }
 
     private static Problem? ApprovalProblem(List<CoordinatorAction> done)

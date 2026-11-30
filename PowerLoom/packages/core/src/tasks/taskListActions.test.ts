@@ -18,7 +18,7 @@ describe("the Tasks list's actions", () => {
     assert.equal(taskListRefusal(done, "start-over"), null);
     assert.equal(taskListRefusal(failed, "cancel"), null);
     assert.match(taskListRefusal(done, "cancel") ?? "", /no longer waits/);
-    assert.match(taskListRefusal(task({ status: "in-progress" }), "rerun") ?? "", /can't be re-run/);
+    assert.match(taskListRefusal(task({ status: "in-progress" }), "rerun") ?? "", /can't be continued/);
   });
 
   it("ticks a finished agent task, but not a human task that is done", () => {

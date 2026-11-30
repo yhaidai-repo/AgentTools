@@ -83,7 +83,7 @@ describe("re-running an orchestrated execution", () => {
     assert.deepEqual(followingOf(definition, ["coordinate", "review"], definition.nodes.map((candidate) => ({ nodeId: candidate.id, name: candidate.id }))), []);
   });
 
-  it("says Start over runs the entry, which may call the others", () => {
+  it("says Re-run runs the entry, which may call the others", () => {
     assert.match(startOverMessage(running, labels), /\(coordinate first, which may call build, review, audit\)/);
   });
 

@@ -15,7 +15,7 @@ export async function rerunSelected(_previous: ActionResult | null, form: FormDa
   return result;
 }
 
-// Re-run on a run's task: Re-run continues the last run's conversation when it didn't succeed, Start over begins afresh.
+// Continue on a run's task: Continue picks up the last run's conversation when it didn't succeed, Re-run (startOver) begins afresh.
 export async function rerunTaskServerAction(adoId: number | null, itemId: string, startOver: boolean): Promise<ActionResult> {
   const reopened = await runFlowAction(rerunTaskAction, { adoId, itemId, startOver });
 
@@ -25,7 +25,7 @@ export async function rerunTaskServerAction(adoId: number | null, itemId: string
 
   revalidatePath("/", "layout");
 
-  const start = startOver ? "starts over" : "runs";
+  const start = startOver ? "re-runs from scratch" : "continues";
 
   return { ok: true, message: `${itemId} is open again: it ${start} on the agent's next schedule or "Run now".` };
 }
@@ -40,5 +40,5 @@ export async function stopTaskServerAction(_adoId: number | null, itemId: string
 
   revalidatePath("/", "layout");
 
-  return { ok: true, message: "Stopping: a run keeps what it has, and the task waits for Re-run." };
+  return { ok: true, message: "Stopping: a run keeps what it has, and the task waits for Continue." };
 }

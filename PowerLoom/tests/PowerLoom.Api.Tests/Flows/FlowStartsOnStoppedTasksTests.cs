@@ -130,7 +130,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
         var finished = await RerunAsync("SS-FINISHED-1");
         var waiting = await RerunAsync("SS-WAITING-1");
 
-        Assert.Equal($"SS-FINISHED-1 belongs to flow execution {execution.Id}, which is finished: re-run that execution (its Re-run reopens the step), or start a flow on the task.", finished.Problem!.Detail);
+        Assert.Equal($"SS-FINISHED-1 belongs to flow execution {execution.Id}, which is finished: continue that execution (its Continue reopens the step), or start a flow on the task.", finished.Problem!.Detail);
         Assert.Equal("SS-WAITING-1 waits for flow some-flow; run it from that flow's Run popover.", waiting.Problem!.Detail);
         Assert.Equal(ItemStatus.Cancelled, (await LoadTaskAsync("SS-WAITING-1")).Status);
     }
@@ -147,7 +147,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
         await MoveToExecutionAsync("SS-STEP-1", execution.Id);
 
-        Assert.Equal($"Task SS-STEP-1 is a step of the finished flow execution {execution.Id}, not its target: use Re-run or Start over on {execution.Id} instead.", await RefusedAsync(flow.Id, "SS-STEP-1"));
+        Assert.Equal($"Task SS-STEP-1 is a step of the finished flow execution {execution.Id}, not its target: use Continue or Re-run on {execution.Id} instead.", await RefusedAsync(flow.Id, "SS-STEP-1"));
         Assert.Equal(execution.Id, (await LoadTaskAsync("SS-STEP-1")).FlowExecutionId);
     }
 
@@ -170,7 +170,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
 
         using var problem = JsonDocument.Parse(await result.ReadAsTextAsync());
 
-        Assert.Equal($"Execution {first.Id}'s task SS-MOVED-1 moved to {second.Id}: use Start over (it copies the task) or run {second.Id}.", problem.RootElement.GetProperty("detail").GetString());
+        Assert.Equal($"Execution {first.Id}'s task SS-MOVED-1 moved to {second.Id}: use Re-run (it copies the task) or run {second.Id}.", problem.RootElement.GetProperty("detail").GetString());
     }
 
     private async Task MoveToExecutionAsync(string taskId, string executionId)

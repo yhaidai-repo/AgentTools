@@ -23,14 +23,14 @@ interface RunsListProps {
   shares: Map<string, RunSubscriptionShare[]>;
   palette: AgentColorSource[];
   hrefs: RunHrefs;
-  /** The app's "Re-run selected" action. */
+  /** The app's "Continue selected" action. */
   rerunSelected: (previous: ActionResult | null, form: FormData) => Promise<ActionResult>;
   /** The app's address for another outcome, page or size; it keeps its own filters. */
   hrefOf: (change: RunsListChange) => string;
 }
 
 // The runs list every app shows (KI-025: one shared page, not a copy per app): the outcome pills with their counts, the
-// runs table with Re-run for the ticked rows, and the pager. The app puts its own filters above it.
+// runs table with Continue for the ticked rows, and the pager. The app puts its own filters above it.
 export function RunsList({ rows, outcome, paging, shares, palette, hrefs, rerunSelected, hrefOf }: RunsListProps) {
   const shown = rows.filter((row) => outcome === "" || outcomeGroupOf(row.run.outcome) === outcome);
   const { page, size, pages } = pagingOf(shown.length, paging, PAGE_SIZES);

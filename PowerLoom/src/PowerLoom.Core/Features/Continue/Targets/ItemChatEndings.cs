@@ -70,7 +70,7 @@ public static class ItemChatEndings
     {
         var rerun = new { itemId = item.Id, adoId = item.PbiId, startOver = false };
 
-        yield return $"Run the task again: `{Tool("task.rerun")}` with {Serialize(rerun)} (`startOver: true` drops the last run's conversation). Anything else for PowerLoom (an answer to a question it raised) goes through that item's own page.";
+        yield return $"Continue the task: `{Tool("task.rerun")}` with {Serialize(rerun)} (`startOver: true` is the Re-run: it starts from scratch, dropping the last run's conversation). Anything else for PowerLoom (an answer to a question it raised) goes through that item's own page.";
     }
 
     private static string Close(LocalItem item, string label, string decision, string resolution)

@@ -1,6 +1,7 @@
 import type { FlowExecutionStep, FlowStepStatus } from "@powerloom/core/src/models/FlowExecutionStep";
+import { isOptionalNotCalled } from "./optionalSteps";
 
-// How a step is coloured on the canvas and in the tables: the task statuses fold into seven tones.
+// How a step is coloured on the canvas and in the tables: the task statuses fold into seven tones; a step no caller called is as muted as a skipped one.
 export const STEP_TONES = ["pending", "skipped", "open", "running", "done", "blocked", "cancelled"] as const;
 
 export type StepTone = typeof STEP_TONES[number];
@@ -8,6 +9,7 @@ export type StepTone = typeof STEP_TONES[number];
 const TONES: Record<FlowStepStatus, StepTone> = {
   pending: "pending",
   skipped: "skipped",
+  "optional-not-called": "skipped",
   open: "open",
   draft: "open",
   "in-progress": "running",
@@ -52,9 +54,9 @@ export function isStepUnstarted(status: string): boolean {
   return tone === "pending" || tone === "open";
 }
 
-/** Done steps over the steps the execution reaches (every one but the skipped). */
+/** Done steps over the steps the execution reaches (every one but the skipped and the optional ones nobody called). */
 export function executionProgress(steps: readonly Pick<FlowExecutionStep, "status">[]): { done: number; total: number } {
-  const reached = steps.filter((step) => step.status !== "skipped");
+  const reached = steps.filter((step) => step.status !== "skipped" && !isOptionalNotCalled(step.status));
 
   return { done: reached.filter((step) => isStepDone(step.status)).length, total: reached.length };
 }

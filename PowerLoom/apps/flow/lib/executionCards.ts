@@ -2,6 +2,7 @@ import { formatDuration } from "@powerloom/ui";
 import type { CardTone } from "@/models/CardTone";
 import type { RunDotsView } from "@/models/RunDotsView";
 import type { StepCardLook } from "@/models/StepCardLook";
+import { isOptionalNotCalled, OPTIONAL_NOT_CALLED_WORDS } from "./optionalSteps";
 import { uncalledWorkerWords } from "./orchestratedSteps";
 import { stepTone } from "./stepLooks";
 import type { ExecutionView, RunView } from "./views";
@@ -34,10 +35,14 @@ const APPROVAL_WORDS = "waits for approval";
 export function stepCardLook(stepStatus: string | undefined, executionStatus: ExecutionView["status"], runs: readonly RunView[], awaitsApproval = false, isUncalled = false): StepCardLook {
   const tone = stepCardTone(stepStatus, executionStatus);
   const waitsForApproval = awaitsApproval && executionStatus === "running";
-  const words = waitsForApproval ? APPROVAL_WORDS : STEP_WORDS[tone];
+  const words = waitsForApproval ? APPROVAL_WORDS : wordsOf(stepStatus, tone);
   const line = isUncalled ? uncalledWorkerWords(executionStatus) : stepLine(words, runs);
 
   return { tone, line, dimmed: !waitsForApproval && !isWhereItStands(tone, runs) && DIMMED_TONES.includes(tone) };
+}
+
+function wordsOf(stepStatus: string | undefined, tone: CardTone): string {
+  return isOptionalNotCalled(stepStatus) ? OPTIONAL_NOT_CALLED_WORDS : STEP_WORDS[tone];
 }
 
 /** A cancelled step of an execution that was not cancelled failed it; what an execution that is over left unstarted did not happen. */

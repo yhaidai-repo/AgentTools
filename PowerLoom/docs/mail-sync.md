@@ -125,7 +125,7 @@ agents granted **Reply to mail** and the chats use `mail_reply` (`mail.reply`; a
   who (`data.mailReply`). A reply that surely didn't go out (no connection, a refused sign-in, an address or message the server
   rejected) gives the claim back. One that may have gone out keeps it: the connection broke after the message started to travel, or
   PowerLoom stopped while sending. Further sends are then refused with the time that send started.
-- **Start over** copies the mail with the task, so the copy can reply while the mail has no reply. A flow's later steps get tasks of
+- **Re-run** of an execution copies the mail with the task, so the copy can reply while the mail has no reply. A flow's later steps get tasks of
   their own without the mail: the reply is the first step's to send.
 - **Approval.** A run whose approval is **auto** sends at once (`POST /api/mail/replies`). A run with **ask** sends nothing
   (`POST /api/mail/replies/proposals`): you get a task to edit the reply and choose **Send** or **Don't send**, in place of an earlier

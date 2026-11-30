@@ -52,7 +52,7 @@ export async function stopTaskServerAction(adoId: number | null, itemId: string)
   revalidatePath("/agents");
   revalidatePath("/agents/runs", "layout");
 
-  return { ok: true, message: "Stopping: a run keeps what it has, and the task waits for Re-run." };
+  return { ok: true, message: "Stopping: a run keeps what it has, and the task waits for Continue." };
 }
 
 export async function rerunTaskServerAction(adoId: number | null, itemId: string, startOver: boolean): Promise<ActionResult> {
@@ -66,7 +66,7 @@ export async function rerunTaskServerAction(adoId: number | null, itemId: string
   revalidatePath("/agents");
   revalidatePath("/agents/runs", "layout");
 
-  const start = startOver ? "starts over" : "runs";
+  const start = startOver ? "re-runs from scratch" : "continues";
 
   return { ok: true, message: `${itemId} is open again: it ${start} on the agent's next schedule or "Run now".` };
 }

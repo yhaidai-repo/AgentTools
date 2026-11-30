@@ -1,7 +1,7 @@
 namespace PowerLoom.Features.Flows.Coordinator.Models;
 
 // What the Coordinator does to an open item of its execution: answer a question or finish a person's task (form answers included), dismiss
-// a question or cancel a person's task or a worker's task, re-run a worker's blocked task, or approve a worker's hand-off to the next node of
+// a question or cancel a person's task or a worker's task, continue a worker's blocked task, or approve a worker's hand-off to the next node of
 // the flow (which starts that node's task; a dismissal rejects it).
 public static class CoordinatorActions
 {

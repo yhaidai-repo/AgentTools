@@ -15,6 +15,7 @@ describe("stepTone", () => {
   it("folds the task statuses into the canvas tones", () => {
     assert.equal(stepTone("pending"), "pending");
     assert.equal(stepTone("skipped"), "skipped");
+    assert.equal(stepTone("optional-not-called"), "skipped");
     assert.equal(stepTone("open"), "open");
     assert.equal(stepTone("in-progress"), "running");
     assert.equal(stepTone("done"), "done");
@@ -42,6 +43,10 @@ describe("executionProgress", () => {
 
     assert.deepEqual(executionProgress(steps), { done: 2, total: 4 });
     assert.equal(progressPercent({ done: 2, total: 4 }), 50);
+  });
+
+  it("leaves out an optional step no caller called, as a skipped one", () => {
+    assert.deepEqual(executionProgress([{ status: "done" }, { status: "optional-not-called" }, { status: "pending" }]), { done: 1, total: 2 });
     assert.equal(progressPercent({ done: 0, total: 0 }), 0);
   });
 });

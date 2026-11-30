@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Dropdown, RunningStrip, StationLine, TimeAgo, WorkEffortStats, WorkFact, WorkHeader, WorkStat, executionWorkStatus } from "@powerloom/ui";
 import type { ExecutionView as View, RunView } from "@/lib/views";
-import { actionsOffered } from "@/lib/executionRerun";
+import { actionsOffered, itemBlockingContinueOf } from "@/lib/executionRerun";
 import { runCountsOf, runningRunsOf } from "@/lib/executionRuns";
 import { executionStatusBadge } from "@/lib/executionStatus";
 import { loopAgentOf, loopFactsOf } from "@/lib/loopFacts";
@@ -32,10 +32,14 @@ interface ExecutionHeaderProps {
 interface ExecutionMenuItemsProps {
   busy: boolean;
   onStartOver: () => void;
+  /** Cancel execution in the menu, where Continue is the button; left out while the button is Cancel or the execution has ended. */
+  onCancel?: () => void;
+  isCancelling?: boolean;
 }
 
-// The header of an execution on the shared work header. Re-run, Start over and Cancel show where actionsOffered allows
-// them, and each asks first (useExecutionActions and the page's cancel). While it runs the button is Cancel; Start over waits in the menu.
+// The header of an execution on the shared work header. Continue, Re-run and Cancel show where actionsOffered allows
+// them, and each asks first (useExecutionActions and the page's cancel). While a run works the button is Cancel and Re-run waits in the menu;
+// between runs, with a stopped step, it is Continue and the menu holds Re-run and Cancel.
 export function ExecutionHeader({ execution, labels, agents, busy, isCancelling, onCancel, actions }: ExecutionHeaderProps) {
   const offered = actionsOffered(execution);
   const waitingTaskId = waitingTaskOf(execution);
@@ -61,8 +65,9 @@ type HeaderActionsProps = Pick<ExecutionHeaderProps, "busy" | "isCancelling" | "
 
 // The person's task comes first, as the filled button; what the ⋯ menu holds can't be pressed by mistake.
 function HeaderActions({ waitingForItemId, offered, busy, isCancelling, onCancel, actions }: HeaderActionsProps) {
-  // Start over is always in the menu: the button is Re-run, or Cancel while the execution runs.
+  // Re-run is always in the menu: the button is Continue, or Cancel while a run works.
   const hasMenu = offered.startOver && (offered.rerun || offered.cancel);
+  const isCancelInMenu = offered.cancel && offered.rerun;
 
   return (
     <>
@@ -70,25 +75,34 @@ function HeaderActions({ waitingForItemId, offered, busy, isCancelling, onCancel
       <MainActionButton offered={offered} busy={busy} isCancelling={isCancelling} onCancel={onCancel} actions={actions} />
       {hasMenu && (
         <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
-          <ExecutionMenuItems busy={busy} onStartOver={actions.startOver} />
+          <ExecutionMenuItems busy={busy} onStartOver={actions.startOver} onCancel={isCancelInMenu ? onCancel : undefined} isCancelling={isCancelling} />
         </Dropdown>
       )}
     </>
   );
 }
 
-// While the execution runs its one button is Cancel (it asks first); once it has ended, Re-run.
+// While a run works its one button is Cancel (it asks first); with a stopped step to pick up, or once it has ended, Continue.
 function MainActionButton({ offered, busy, isCancelling, onCancel, actions }: Pick<HeaderActionsProps, "offered" | "busy" | "isCancelling" | "onCancel" | "actions">) {
+  if (offered.rerun) {
+    return <button type="button" className="secondary" onClick={actions.rerun} disabled={busy}>Continue</button>;
+  }
+
   if (offered.cancel) {
     return <button type="button" className="danger" onClick={onCancel} disabled={busy}>{isCancelling ? "Cancelling…" : "Cancel execution"}</button>;
   }
 
-  return offered.rerun ? <button type="button" className="secondary" onClick={actions.rerun} disabled={busy}>Re-run</button> : null;
+  return null;
 }
 
-/** What the ⋯ menu holds: Start over, never the filled button. */
-export function ExecutionMenuItems({ busy, onStartOver }: ExecutionMenuItemsProps) {
-  return <button type="button" className="menu-item" role="menuitem" onClick={onStartOver} disabled={busy}>Start over</button>;
+/** What the ⋯ menu holds: Re-run, and Cancel execution where Continue is the button, never the filled button. */
+export function ExecutionMenuItems({ busy, onStartOver, onCancel, isCancelling = false }: ExecutionMenuItemsProps) {
+  return (
+    <>
+      <button type="button" className="menu-item" role="menuitem" onClick={onStartOver} disabled={busy}>Re-run</button>
+      {onCancel && <button type="button" className="menu-item danger-item" role="menuitem" onClick={onCancel} disabled={busy}>{isCancelling ? "Cancelling…" : "Cancel execution"}</button>}
+    </>
+  );
 }
 
 function ContextFacts({ execution }: { execution: View }) {
@@ -120,9 +134,10 @@ function TimeFacts({ execution }: { execution: View }) {
   );
 }
 
-// Core keeps the first open human task even after the execution ended; only a running execution waits on it.
+// Core keeps the first open human task even after the execution ended; only a running execution waits on it, and so does one whose
+// stopped steps all wait for a person's item: that item is what Continue would need first.
 function waitingTaskOf(execution: View): string | null {
-  return execution.status === "running" ? execution.attention.waitingForItemId : null;
+  return execution.status === "running" ? execution.attention.waitingForItemId ?? itemBlockingContinueOf(execution) ?? null : null;
 }
 
 function ExecutionStats({ execution }: { execution: View }) {

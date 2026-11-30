@@ -4,7 +4,7 @@ import { isWorkerNode } from "./flowPermissions";
 import { flowKindOf } from "./models/FlowKind";
 import type { FlowRoundTask } from "./models/FlowRoundTask";
 import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
-import type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
+import { OPTIONAL_NOT_CALLED, type FlowExecutionStep, type FlowStepStatus } from "./models/FlowExecutionStep";
 
 // What a flow task carries: its execution (the column `local_item.flow_execution_id`) and its node (`local_item.data`; the backend's FlowTaskData). A
 // task an agent creates inside an execution for a node its own node calls is that node's task and carries the key
@@ -31,7 +31,7 @@ export function flowMarkersOf(item: { flowExecutionId: string | null; data: unkn
 export interface FlowTaskRow {
   id: string;
   kind: string;
-  status: Exclude<FlowStepStatus, "pending" | "skipped">;
+  status: Exclude<FlowStepStatus, "pending" | "skipped" | typeof OPTIONAL_NOT_CALLED>;
   assignee: string;
   parentId: string | null;
   data: unknown;
@@ -75,7 +75,7 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
     if (attributed) byNode.set(node.id, attributed);
   }
 
-  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, untaskedStatusOf(status, isWorkerNode(definition, node.id)), tasks, loopOfNode(definition, node.id) !== null));
+  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, untaskedStatusOf(status, definition, node.id, optionalOnly, byNode), tasks, loopOfNode(definition, node.id) !== null));
 }
 
 // Only a fixed flow's edges feed a node: an orchestrated flow's are permissions, so no task is attributed through them.
@@ -87,9 +87,20 @@ function optionalOnlyNodeIds(definition: FlowDefinition): Set<string> {
   return new Set(agentNodesOf(definition).filter((node) => isOptionalOnly(definition, node.id)).map((node) => node.id));
 }
 
-// A node without a task is still to come while the execution runs, unless it is a worker the entry only may call.
-function untaskedStatusOf(status: FlowExecutionStatus, isWorker: boolean): FlowStepStatus {
-  return status === "running" && !isWorker ? "pending" : "skipped";
+// A node without a task is still to come while the execution runs, unless it is a worker the entry only may call, or only optional
+// calls lead to it and every caller is done without having called it.
+function untaskedStatusOf(status: FlowExecutionStatus, definition: FlowDefinition, nodeId: string, optionalOnly: ReadonlySet<string>, byNode: ReadonlyMap<string, FlowTaskRow>): FlowStepStatus {
+  if (status !== "running" || isWorkerNode(definition, nodeId)) {
+    return "skipped";
+  }
+
+  return optionalOnly.has(nodeId) && areCallersDone(definition, nodeId, byNode) ? OPTIONAL_NOT_CALLED : "pending";
+}
+
+function areCallersDone(definition: FlowDefinition, nodeId: string, byNode: ReadonlyMap<string, FlowTaskRow>): boolean {
+  const callers = definition.edges.filter((edge) => edge.to === nodeId && edge.kind === "optional");
+
+  return callers.length > 0 && callers.every((edge) => byNode.get(edge.from)?.status === "done");
 }
 
 /** Every round's task of a node (its key, plain for round 1, "<key>:r<n>" after): by round, then in the order the tasks were created (the order the rows come in). */

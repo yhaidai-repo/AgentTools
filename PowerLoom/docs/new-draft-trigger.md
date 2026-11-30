@@ -28,7 +28,7 @@ Tech-writer. A flow whose trigger is **New draft** is that something, and PowerL
 5. **One docs task per draft at a time.** A flow run that finds an unfinished docs task for the draft (a second flow on the same draft, or
    a task made after the event was raised) is left out and the event records why (`Skipped, draft <name> already has an unfinished docs
    task.`): outcome `started` when another flow started, `skipped` when every flow was left out.
-6. **Start over** of such an execution copies the task with its draft fields, so the new run still names the draft.
+6. **Re-run** of such an execution copies the task with its draft fields, so the new run still names the draft.
 
 ## Things to know
 - A restored vault (removed and added again) keeps its markers and events, so drafts added while it was removed raise the event at the first

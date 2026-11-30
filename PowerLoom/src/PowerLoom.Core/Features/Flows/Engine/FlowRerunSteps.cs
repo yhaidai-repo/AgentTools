@@ -22,7 +22,7 @@ public static class FlowRerunSteps
         var stuck = graph.StepNodes.Select(node => tasks.Of(node.Id)).OfType<LocalItem>().Where(tasks.IsEngineTask).FirstOrDefault(task => Failing.Contains(task.Status) && !CanReopen(task));
 
         if (stuck is not null)
-            return Failure(Problem.Conflict($"Step \"{stuck.Title}\" ({stuck.Id}) is {Labels.TranslateMemberName(stuck.Status.ToString())} and can't be reopened, so the execution would fail again at once; start it over instead."));
+            return Failure(Problem.Conflict($"Step \"{stuck.Title}\" ({stuck.Id}) is {Labels.TranslateMemberName(stuck.Status.ToString())} and can't be reopened, so the execution would fail again at once; re-run it instead."));
 
         return Outcome<List<LocalItem>>.Success(tasks.ByNode.Values.Where(NeedsRerun).ToList());
     }
@@ -43,12 +43,12 @@ public static class FlowRerunSteps
         var task = tasks.Of(nodeId);
 
         if (task is null)
-            return Outcome<LocalItem>.Failure(Problem.Conflict($"Step \"{nodeId}\" has no task to re-run (it was skipped)."));
+            return Outcome<LocalItem>.Failure(Problem.Conflict($"Step \"{nodeId}\" has no task to continue (it was skipped)."));
 
         if (graph.LoopOf(nodeId) is { } loop && loop.Decider != nodeId)
-            return Outcome<LocalItem>.Failure(Problem.Conflict($"Step \"{nodeId}\" is part of a loop, and a done loop resumes at the step that closes it: re-run \"{loop.Decider}\" (it can hand back for another round if the loop has one left)."));
+            return Outcome<LocalItem>.Failure(Problem.Conflict($"Step \"{nodeId}\" is part of a loop, and a done loop resumes at the step that closes it: continue \"{loop.Decider}\" (it can hand back for another round if the loop has one left)."));
 
-        return CanReopen(task) ? Outcome<LocalItem>.Success(task) : Outcome<LocalItem>.Failure(Problem.Conflict($"Step \"{nodeId}\" ({task.Id}) is {Labels.TranslateMemberName(task.Status.ToString())}; only a done, cancelled, failed or blocked step can be re-run."));
+        return CanReopen(task) ? Outcome<LocalItem>.Success(task) : Outcome<LocalItem>.Failure(Problem.Conflict($"Step \"{nodeId}\" ({task.Id}) is {Labels.TranslateMemberName(task.Status.ToString())}; only a done, cancelled, failed or blocked step can be continued."));
     }
 
     private static bool NeedsRerun(LocalItem task) => task.Status != ItemStatus.Done && CanReopen(task);

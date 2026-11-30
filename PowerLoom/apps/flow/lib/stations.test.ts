@@ -37,6 +37,17 @@ function execution(status: ExecutionView["status"], steps: StepView[], runs: Run
   return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "", url: "" }, definition, steps, runs, loops: [], progress: { done: 0, total: 0 }, usage: { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } };
 }
 
+describe("stationsOf an optional step nobody called", () => {
+  it("is a skipped station that says optional, not called, where a pending one is ahead", () => {
+    const steps = [step("plan", "planner", "done"), step("build", "builder", "open"), step("research", "researcher", "pending", null)];
+    const called = stationsOf(execution("running", [step("plan", "planner", "done"), step("build", "builder", "done"), step("research", "researcher", "optional-not-called", null)]), agents);
+    const waiting = stationsOf(execution("running", steps), agents);
+
+    assert.deepEqual(called.filter((station) => station.key === "research").map((station) => [station.state, station.detail]), [["skipped", "optional, not called"]]);
+    assert.deepEqual(waiting.filter((station) => station.key === "research").map((station) => station.state), ["ahead"]);
+  });
+});
+
 describe("topologicalOrder", () => {
   it("puts a node after the nodes that feed it, whatever the definition's order", () => {
     assert.deepEqual(topologicalOrder(definition), ["plan", "build", "research"]);

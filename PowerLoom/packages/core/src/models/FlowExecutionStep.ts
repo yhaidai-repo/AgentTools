@@ -1,10 +1,14 @@
 import type { localItem } from "@powerloom/db";
 
-export type FlowStepStatus = typeof localItem.$inferSelect["status"] | "pending" | "skipped";
+/** A step with no task whose node only optional calls lead to, while every caller is done and none called it: nothing is going to start it. */
+export const OPTIONAL_NOT_CALLED = "optional-not-called";
+
+export type FlowStepStatus = typeof localItem.$inferSelect["status"] | "pending" | "skipped" | typeof OPTIONAL_NOT_CALLED;
 
 // One agent node of an execution and the task that stands for it (PowerLoom Flow phase 2; the backend's FlowStepView):
 // the task's status, or "pending" while the execution runs without one, "skipped" once it finished without. A worker of an
-// orchestrated flow without a task is "skipped" from the start: the execution doesn't wait for it.
+// orchestrated flow without a task is "skipped" from the start: the execution doesn't wait for it. A node only optional calls lead to
+// is "optional-not-called" instead of "pending" once every caller is done (the backend's FlowSteps.OptionalNotCalled).
 export interface FlowExecutionStep {
   nodeId: string;
   itemId: string | null;

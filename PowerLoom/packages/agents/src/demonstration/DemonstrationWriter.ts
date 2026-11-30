@@ -45,7 +45,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
   inputProblem(task: Task): string | null {
     const problem = guideRequestProblem(task.body ?? "");
 
-    return problem === null ? null : `${CANT_START}${problem} Recreate the task with its demonstration inputs, then Re-run.`;
+    return problem === null ? null : `${CANT_START}${problem} Recreate the task with its demonstration inputs, then Continue.`;
   }
 
   commitDraft(): unknown {

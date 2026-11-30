@@ -106,7 +106,7 @@ lists, and names split across elements, are found only by their labels.
 - A passing render is not a finished task: `write_demonstration` must save a ready guide, and `write_result` refuses `complete`
   until it has, so the agent fixes what was refused while it can still act. A ready guide still needs fresh `browser_snapshot`
   evidence of each page; a render doesn't count as one.
-- Start over clears the task's checkpoint: its report, images and gate reports, and the previous package isn't shown.
+- Re-run (startOver) clears the task's checkpoint: its report, images and gate reports, and the previous package isn't shown.
 
 ## What the agent decides
 - Which workflow to show, its steps, targets, typed values, captions and the stated end state.

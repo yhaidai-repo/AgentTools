@@ -50,11 +50,11 @@ export function withChecks(build: BuildContent, checks: BuildChecks): BuildConte
 /** Why a saved build can't close its task: no plan done, or no passing build while the repo has a build command. */
 export function settlementBlocker(build: BuildContent): string | null {
   if (donePlans(build) === 0) {
-    return `The implementation was saved with 0 of ${build.plans.length} plans done: GSD's execute-phase finished no plan, so the branch is not handed over as built. Check the run's events, then Re-run.`;
+    return `The implementation was saved with 0 of ${build.plans.length} plans done: GSD's execute-phase finished no plan, so the branch is not handed over as built. Check the run's events, then Continue.`;
   }
 
   if (build.commands.build && !hasPassed(build.checks?.build)) {
-    return `The implementation was saved without a passing build of \`${build.commands.build}\` in the run's sandbox. Check the run's events, then Re-run.`;
+    return `The implementation was saved without a passing build of \`${build.commands.build}\` in the run's sandbox. Check the run's events, then Continue.`;
   }
 
   return null;

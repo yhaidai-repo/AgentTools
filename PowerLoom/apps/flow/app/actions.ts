@@ -103,7 +103,7 @@ export async function cancelWorkerAction(executionId: string, worker: FlowWorker
   return outcome;
 }
 
-/** Runs a failed, cancelled or done execution again: its stopped steps, or the `nodeIds` of a done one. Paid agent runs start at once. */
+/** Continues an execution: its stopped steps (a running one only between runs), or the `nodeIds` of a done one; `startOver` re-runs them from scratch. Paid agent runs start at once. */
 export async function rerunExecutionAction(id: string, nodeIds: string[], startOver: boolean): Promise<Outcome<{ status: string }>> {
   const vault = await requireVault();
   const outcome = await runFlowAction(rerunFlowExecutionAction, { id, vault, nodeIds, startOver });
@@ -117,7 +117,7 @@ export async function rerunExecutionAction(id: string, nodeIds: string[], startO
   return { ok: true, value: { status: outcome.value.status } };
 }
 
-/** A new execution on the same target; a running one is cancelled first when `cancelRunning`. `warnings` say what the start over could not do afterwards. */
+/** A new execution on the same target; a running one is cancelled first when `cancelRunning`. `warnings` say what the re-run could not do afterwards. */
 export async function startOverExecutionAction(id: string, cancelRunning: boolean): Promise<Outcome<{ executionId: string; warnings: string[] }>> {
   const vault = await requireVault();
   const outcome = await runFlowAction(startOverFlowExecutionAction, { id, vault, cancelRunning });

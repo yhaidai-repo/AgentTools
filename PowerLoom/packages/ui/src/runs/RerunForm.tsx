@@ -4,12 +4,12 @@ import { useActionState, useRef, useState, type ReactNode } from "react";
 import type { ActionResult } from "../models/ActionResult";
 
 interface RerunFormProps {
-  /** The app's "Re-run selected" action: it reopens the tasks of the ticked runs. */
+  /** The app's "Continue selected" action: it reopens the tasks of the ticked runs. */
   action: (previous: ActionResult | null, form: FormData) => Promise<ActionResult>;
   children: ReactNode;
 }
 
-// Wraps the server-rendered run table so its row checkboxes submit with this form. Re-run lives in a bar that shows only
+// Wraps the server-rendered run table so its row checkboxes submit with this form. Continue lives in a bar that shows only
 // while rows are ticked (user decision 2026-10-18), like the Backlog's.
 export function RerunForm({ action: rerunSelected, children }: RerunFormProps) {
   const form = useRef<HTMLFormElement>(null);
@@ -25,7 +25,7 @@ export function RerunForm({ action: rerunSelected, children }: RerunFormProps) {
     <form ref={form} action={action} onChange={() => setSelected(selectedCount(form.current))}>
       <div className={`selection-bar${selected > 0 ? " show" : ""}`} aria-hidden={selected === 0}>
         <span key={selected} className="selection-count">{selected} selected</span>
-        <button type="submit" disabled={isPending} title="Reopens the selected runs' tasks (finished, cancelled or blocked ones; an open task runs again by itself)">{isPending ? "Reopening…" : "Re-run"}</button>
+        <button type="submit" disabled={isPending} title="Reopens the selected runs' tasks (finished, cancelled or blocked ones; an open task runs again by itself)">{isPending ? "Reopening…" : "Continue"}</button>
         <button type="button" className="link-button selection-clear" onClick={onClear}>Clear</button>
       </div>
       {result && <p className="action-results"><span className={result.ok ? "result-ok" : "result-error"}>{result.message}</span></p>}

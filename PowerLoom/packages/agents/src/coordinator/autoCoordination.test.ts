@@ -126,7 +126,7 @@ describe("resolve_item", () => {
     assert.match(reply.text, /Q-12-002 is answered; recorded in your decision log as an assumption/);
   });
 
-  it("takes a form's answers, a dismissal, a re-run and an approval, and refuses another action", () => {
+  it("takes a form's answers, a dismissal, a continue and an approval, and refuses another action", () => {
     const tool = createResolveItemTool({ powerloomUrl: "http://powerloom.test", runId: 7 });
     const accepts = (input: unknown) => z.object(tool.input).safeParse(input).success;
 

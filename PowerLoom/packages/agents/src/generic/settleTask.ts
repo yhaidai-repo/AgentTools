@@ -118,7 +118,7 @@ export function decideSettlement(input: SettlementInput): Settlement {
   }
 
   if (input.result?.status === "complete") {
-    return missing.length > 0 ? { kind: "block", reason: `The run reported complete without ${missing.join(" and ")}. Check its result, then Re-run.` } : { kind: "done" };
+    return missing.length > 0 ? { kind: "block", reason: `The run reported complete without ${missing.join(" and ")}. Check its result, then Continue.` } : { kind: "done" };
   }
 
   if (waitFor.length > 0) {
@@ -170,10 +170,10 @@ function missingOutputs(input: SettlementInput): string[] {
 
 export function unfinishedReason(result: ResultDraft | null): string {
   if (!result) {
-    return "The run ended without a result. Re-run it.";
+    return "The run ended without a result. Continue it.";
   }
 
-  return `The run ended ${result.status} with nothing to wait for: ${summaryOfResult(result).slice(0, 300)}. Settle what it names, then Re-run.`;
+  return `The run ended ${result.status} with nothing to wait for: ${summaryOfResult(result).slice(0, 300)}. Settle what it names, then Continue.`;
 }
 
 // Applies the decision to a task still in progress (writers never change its status). Done and budget leave it to

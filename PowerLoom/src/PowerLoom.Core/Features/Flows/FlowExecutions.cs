@@ -21,8 +21,9 @@ namespace PowerLoom.Features.Flows;
 // same transaction, a task made for a sync event on a PBI included; the engine creates the other first nodes' tasks at once and
 // the rest as their predecessors finish: FlowAdvancer), cancelled by the user (its waiting agent tasks with it, and its running ones:
 // their runs are stopped as task_stop stops them, and once a run has kept what it has, its step ends cancelled; FlowRunStops).
-// A failed, cancelled or done execution is re-run (its stopped or chosen steps reopen and the
-// engine carries on), and any execution can be started over (user decision 2026-11-11): a new one on the same target that ends
+// A failed, cancelled or done execution is continued (its stopped or chosen steps reopen and the engine carries on), as is a running one
+// whose steps stopped with no run in progress (user decision 2026-11-30), and any execution can be re-run, which the code calls started
+// over (user decisions 2026-11-11, 2026-11-30): a new one on the same target that ends
 // the old one in the same transaction (the old one's waiting tasks are cancelled and its running step is stopped), so it does
 // no more paid work, and takes over the bugs the old one found.
 public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, FlowStartOverTargets startOvers, FlowTargetGuard guard, FlowRunStops runStops, IRunnerClient runner, IMessageBus bus, ILogger<FlowExecutions> logger)
@@ -61,8 +62,8 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return started;
     }
 
-    // The execution goes back to running with the steps reopened, in one transaction that begins with a conditional status
-    // update (as ClaimAsync takes a task): of two re-runs at once, one wins and the other is told it changed.
+    // The execution goes back to running with the steps reopened (a running one stays so), in one transaction that begins with a conditional
+    // status update (as ClaimAsync takes a task): of two continues at once, one wins and the other is told it changed.
     public async Task<Outcome<FlowExecution>> RerunAsync(string id, RerunFlowExecutionInput input, CancellationToken cancellation)
     {
         var execution = await FindInVaultAsync(id, input.Vault, cancellation);
@@ -97,7 +98,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
             return StartOverFailure(NotInVault(id, input.Vault));
 
         if (execution.Status == FlowStatuses.Running && !input.CancelRunning)
-            return StartOverFailure(Problem.Conflict($"Execution {id} is running; starting over cancels it first. Confirm that to go on."));
+            return StartOverFailure(Problem.Conflict($"Execution {id} is running; a re-run cancels it first. Confirm that to go on."));
 
         var flow = await db.Flows.AsNoTracking().SingleAsync(row => row.Id == execution.FlowId, cancellation);
         var saved = FlowJson.Parse(flow.Definition);
@@ -303,14 +304,14 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return null;
     }
 
-    private static Problem ChangedProblem(string id) => Problem.Conflict($"Execution {id} changed meanwhile (it is being re-run or started over, or was cancelled again); look at it again.");
+    private static Problem ChangedProblem(string id) => Problem.Conflict($"Execution {id} changed meanwhile (it is being continued or re-run, or was cancelled again); look at it again.");
 
     // An execution that was started over has a successor: it is not run again or started over a second time.
     private async Task<Problem?> SuccessorProblemAsync(string id, CancellationToken cancellation)
     {
         var successor = await db.FlowExecutions.AsNoTracking().Where(row => row.StartedOverFrom == id).OrderBy(row => row.Id).Select(row => row.Id).FirstOrDefaultAsync(cancellation);
 
-        return successor is null ? null : Problem.Conflict($"{id} was started over as {successor}; use {successor}.");
+        return successor is null ? null : Problem.Conflict($"{id} was re-run as {successor}; use {successor}.");
     }
 
     private async Task CancelWaitingTasksAsync(string executionId, CancellationToken cancellation)
@@ -358,7 +359,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         }
         catch (Exception error) when (error.IsRunnerFailure(cancellation))
         {
-            logger.LogWarning(error, "start over: the runner didn't stop {Task}; its run finishes by itself", taskId);
+            logger.LogWarning(error, "re-run: the runner didn't stop {Task}; its run finishes by itself", taskId);
 
             return [$"The runner didn't stop {taskId} ({error.Message}); its run finishes by itself, and the old execution places nothing more."];
         }
@@ -373,16 +374,14 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     private static Problem NotInVault(string id, string vault) => Problem.NotFound($"Execution {id} isn't in vault {vault}.");
 
-    // A done execution re-runs the steps the caller names; the others reopen what stopped them, so naming steps there is a mistake.
+    // A done execution continues the steps the caller names; the others reopen what stopped them (a running one only its blocked steps,
+    // FlowContinueSteps), so naming steps there is a mistake.
     private static Problem? RerunProblem(FlowExecution execution, IReadOnlyList<string> nodeIds)
     {
-        if (execution.Status == FlowStatuses.Running)
-            return Problem.Conflict($"Execution {execution.Id} is running; there is nothing to re-run.");
-
         if (execution.Status == FlowStatuses.Done && nodeIds.Count == 0)
-            return Problem.Invalid($"Execution {execution.Id} is done: name the steps to re-run (nodeIds).");
+            return Problem.Invalid($"Execution {execution.Id} is done: name the steps to continue (nodeIds).");
 
-        return execution.Status != FlowStatuses.Done && nodeIds.Count > 0 ? Problem.Invalid($"Execution {execution.Id} is {execution.Status}: it re-runs its cancelled, failed and blocked steps, so nodeIds is for a done execution only.") : null;
+        return execution.Status != FlowStatuses.Done && nodeIds.Count > 0 ? Problem.Invalid($"Execution {execution.Id} is {execution.Status}: it continues its stopped steps by itself, so nodeIds is for a done execution only.") : null;
     }
 
     // A later flow start can take an execution's target task (FlowRunTargets.ClaimAsync): re-running the old execution would find none
@@ -391,7 +390,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     {
         var movedTo = await db.LocalItems.AsNoTracking().Where(item => item.Id == execution.TargetItemId && item.FlowExecutionId != null && item.FlowExecutionId != execution.Id).Select(item => item.FlowExecutionId).SingleOrDefaultAsync(cancellation);
 
-        return movedTo is null ? null : Problem.Conflict($"Execution {execution.Id}'s task {execution.TargetItemId} moved to {movedTo}: use Start over (it copies the task) or run {movedTo}.");
+        return movedTo is null ? null : Problem.Conflict($"Execution {execution.Id}'s task {execution.TargetItemId} moved to {movedTo}: use Re-run (it copies the task) or run {movedTo}.");
     }
 
     private async Task<Outcome<FlowExecution>> ReopenStepsAsync(FlowExecution seen, RerunFlowExecutionInput input, CancellationToken cancellation)
@@ -411,18 +410,23 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         foreach (var task in steps.Value)
             await TaskRerun.ReopenAsync(db, task, input.StartOver, cancellation);
 
-        FlowExecutionHistory.Add(db, seen.Id, seen.Status, FlowStatuses.Running, FlowExecutionHistory.HumanActor);
+        if (seen.Status != FlowStatuses.Running)
+            FlowExecutionHistory.Add(db, seen.Id, seen.Status, FlowStatuses.Running, FlowExecutionHistory.HumanActor);
+
         await db.SaveChangesAsync(cancellation);
         await transaction.CommitAsync(cancellation);
 
         return Outcome<FlowExecution>.Success(seen);
     }
 
-    // Tracked, since TaskRerun changes them: the steps the caller named for a done execution, the stopped ones for the others.
+    // Tracked, since TaskRerun changes them: the steps the caller named for a done execution, the blocked ones for a running one, the stopped ones for the others.
     private async Task<Outcome<List<LocalItem>>> StepsToReopenAsync(FlowExecution seen, RerunFlowExecutionInput input, CancellationToken cancellation)
     {
         var graph = FlowGraph.Of(FlowJson.Parse(seen.Definition));
         var tasks = await FlowExecutionTasks.LoadAsync(db, seen, graph, cancellation);
+
+        if (seen.Status == FlowStatuses.Running)
+            return await FlowContinueSteps.BlockedOfAsync(db, seen.Id, tasks, cancellation);
 
         return seen.Status == FlowStatuses.Done ? FlowRerunSteps.ChosenOf(graph, tasks, input.NodeIds ?? []) : FlowRerunSteps.StoppedOf(graph, tasks);
     }

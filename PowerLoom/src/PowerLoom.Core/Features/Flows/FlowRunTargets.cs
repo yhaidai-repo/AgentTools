@@ -276,7 +276,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
             return Problem.Conflict($"Task {taskId} changed while the flow started.");
 
         if (await db.FlowExecutions.AnyAsync(row => row.Id == execution && FlowStatuses.Finished.Contains(row.Status), cancellation))
-            return Problem.Conflict($"Task {taskId} is a step of the finished flow execution {execution}, not its target: use Re-run or Start over on {execution} instead.");
+            return Problem.Conflict($"Task {taskId} is a step of the finished flow execution {execution}, not its target: use Continue or Re-run on {execution} instead.");
 
         return Problem.Conflict($"Task {taskId} is already in flow execution {execution}.");
     }

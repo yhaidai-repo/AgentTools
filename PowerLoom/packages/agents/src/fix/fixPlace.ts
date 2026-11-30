@@ -16,7 +16,7 @@ export async function fixPlaceOf(db: PowerLoomDb, repoCache: RepoCache, task: It
   const note = fixNoteOf(task.body);
 
   if (!note) {
-    return refused("This task isn't a review's fix task: its note names no pull request. Create it from the review (review_createFixTask), then Re-run.");
+    return refused("This task isn't a review's fix task: its note names no pull request. Create it from the review (review_createFixTask), then Continue.");
   }
 
   const [pr] = await db.select({ id: pullRequest.id, title: pullRequest.title, repoName: pullRequest.repoName, sourceRef: pullRequest.sourceRef }).from(pullRequest).where(and(eq(pullRequest.id, note.prId), eq(pullRequest.vault, task.vault)));
@@ -28,7 +28,7 @@ export async function fixPlaceOf(db: PowerLoomDb, repoCache: RepoCache, task: It
   const catalogued = firstNamed(await agentRepos(db, [{ vault: task.vault, names: [pr.repoName] }]), [pr.repoName]);
 
   if (!catalogued) {
-    return refused(`${pr.repoName}, the repo of pull request ${pr.id}, is disabled in Settings or not in the vault's catalogue: enable it, then Re-run.`);
+    return refused(`${pr.repoName}, the repo of pull request ${pr.id}, is disabled in Settings or not in the vault's catalogue: enable it, then Continue.`);
   }
 
   const repo: RepoPlace = { name: catalogued.name, remoteUrl: catalogued.remoteUrl, defaultBranch: catalogued.defaultBranch };

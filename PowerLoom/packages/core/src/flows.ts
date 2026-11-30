@@ -165,13 +165,13 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     .orderBy(localItem.createdAt, localItem.id);
 
   const open = await openItemIds(db, rows.flatMap((row) => dependenciesOf(row.data)));
-  const openPeople = await openItemIds(db, rows.flatMap((row) => waitedOnIdsOf(row.heldBy)), HUMAN);
+  const openPeople = await openItemIds(db, rows.flatMap(personItemIdsOf), HUMAN);
 
   for (const row of rows) {
     const tasks = byExecution.get(row.executionId) ?? [];
     const openDependencies = dependenciesOf(row.data).filter((id) => open.has(id) && id !== row.id);
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: waitedOnIdsOf(row.heldBy).filter((id) => openPeople.has(id)) });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: personItemIdsOf(row).filter((id) => openPeople.has(id)) });
     byExecution.set(row.executionId, tasks);
   }
 
@@ -182,6 +182,14 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 const HUMAN = "human";
 const WAITS_ON_PREFIX = "Waiting for ";
 const WAITS_ON_TASKS = /^Waiting for [A-Z]+-\d/;
+
+// The items a task may wait on a person for: its plain "Waiting for …" hold names them, and a blocked task keeps what it waits for in
+// its dependsOn (a stop's questions); Continue leaves such a step to those items.
+function personItemIdsOf(row: { status: string; heldBy: readonly string[]; data: unknown }): string[] {
+  const held = waitedOnIdsOf(row.heldBy);
+
+  return row.status === "blocked" ? [...new Set([...held, ...dependenciesOf(row.data)])] : held;
+}
 
 function dependenciesOf(data: unknown): string[] {
   const dependsOn = (data as { dependsOn?: unknown } | null)?.dependsOn;

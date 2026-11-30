@@ -63,7 +63,7 @@ export function missingHandoffsTask(taskId: string, kinds: string[]): HumanTaskD
     why: `${taskId}'s run ended without handing off to ${calls}, which its flow requires; ${taskId} is blocked and nothing else creates the next step.`,
     solves: `The flow goes on: ${calls} gets its task from ${taskId}'s agent.`,
     steps: [{
-      action: `Re-run ${taskId} so its agent hands off to ${calls}, or create the ${calls} task yourself and close ${taskId}`,
+      action: `Continue ${taskId} so its agent hands off to ${calls}, or create the ${calls} task yourself and close ${taskId}`,
       source: "other",
       resource: `Task ${taskId}`,
       query: null,

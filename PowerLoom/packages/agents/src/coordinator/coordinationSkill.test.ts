@@ -104,7 +104,7 @@ describe("the shipped coordination skill", () => {
     assert.match(skill.body, /Under Auto,.*suggested default.*recommended option.*form whose required fields all have a default.*stated assumption.*review that gates what follows is approved/);
     assert.match(skill.body, /Outside an Auto orchestrated flow, a question without one waits for a person/);
     assert.match(skill.body, /user_decides.*never answered that way and waits for the user in every flow/);
-    assert.match(skill.body, /Auto orchestrated flow the Coordinator is the person.*risky matters included.*resolve_item.*re-run a blocked worker task.*assumption.*never asks a person/);
+    assert.match(skill.body, /Auto orchestrated flow the Coordinator is the person.*risky matters included.*resolve_item.*continue \(rerun\) a blocked worker task.*assumption.*never asks a person/);
     assert.match(skill.body, /Only what no agent can act on waits: a missing credential or access, a document to attach, a physical step.*name each in the result/);
     assert.match(skill.body, /Auto does not create authority/);
     assert.doesNotMatch(skill.body, /KI-011|safeToAssume|risk screen/);

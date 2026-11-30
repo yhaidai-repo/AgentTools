@@ -41,7 +41,7 @@ public static class CoordinatorScope
         var execution = task is null ? null : await OfEntryTaskAsync(db, task, cancellation);
 
         if (execution is null)
-            return Outcome<CoordinatedExecution>.Failure(Problem.Forbidden($"RUN-{runId} is no running Coordinator of an Auto orchestrated flow execution: it may not answer or re-run anything in a person's place."));
+            return Outcome<CoordinatedExecution>.Failure(Problem.Forbidden($"RUN-{runId} is no running Coordinator of an Auto orchestrated flow execution: it may not answer or continue anything in a person's place."));
 
         return Outcome<CoordinatedExecution>.Success(execution);
     }

@@ -36,7 +36,7 @@ export async function planConversation(deps: AgentDeps, info: AgentRunInfo): Pro
   return { id, ...(await continuation(deps.db, conversations, info, previous)) };
 }
 
-/** The task's next run continues again; "Start over" holds for one run only. */
+/** The task's next run continues again; "Re-run" (startOver) holds for one run only. */
 export async function clearStartOver(db: PowerLoomDb, itemId: string | undefined): Promise<void> {
   if (itemId) {
     await db.update(localItem).set({ startOver: false }).where(eq(localItem.id, itemId));
@@ -51,7 +51,7 @@ async function unfinishedRun(db: PowerLoomDb, itemId: string): Promise<RunRow | 
 
 async function continuation(db: PowerLoomDb, conversations: ConversationStore, info: AgentRunInfo, previous: RunRow): Promise<Omit<ConversationPlan, "id">> {
   if (await isStartOverChosen(db, previous.itemId)) {
-    return { continues: null, skipped: "Start over was chosen" };
+    return { continues: null, skipped: "Re-run was chosen" };
   }
 
   const kept = await runWithConversation(db, conversations, previous);

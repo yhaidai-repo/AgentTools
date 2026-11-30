@@ -92,8 +92,8 @@ worker run may message nobody (its edges are its hand-offs, below). A fixed flow
   whatever the hand-off's intent or the result's status. The called task never waits for the entry's, and a call whose
   `depends_on` names the entry's own task is refused.
 - The task runs again once every task it waits for is closed in any way: done, cancelled, dismissed or deleted. In an Ask
-  flow a blocked worker's task holds it until a person Re-runs or cancels that task; in an Auto flow the Coordinator is woken
-  for it (below). A run its budget stopped leaves the entry's task blocked as usual; its Re-run waits for the called tasks too.
+  flow a blocked worker's task holds it until a person continues or cancels that task; in an Auto flow the Coordinator is woken
+  for it (below). A run its budget stopped leaves the entry's task blocked as usual; its Continue waits for the called tasks too.
 - A run of the entry's task waits for every worker task its task made in the execution that is not settled yet, earlier
   runs' included, not only for its own calls: a Coordinator woken while workers still work keeps waiting for them.
 - That run's first message (a continued conversation's note too) holds a `<worker-result>` per such task: its agent,
@@ -117,7 +117,7 @@ loads and is not read.
   form answer `data.answer` (`by: "human"`, `decision: "Approve"`). A title, a look-alike form or an answer's text counts
   for nothing. It has no suggested default, so only a person answers it. Chats and agents can't answer or dismiss it
   (`personOnlyRefusal`, `PermissionApprovalGuard`), and a run's outputs can't write it answered (`AnsweredPermissionApprovals`).
-- A run stopped early (turns, time, Stop) ends blocked as any other: the question stands, and a Re-run reads its answer.
+- A run stopped early (turns, time, Stop) ends blocked as any other: the question stands, and a Continue reads its answer.
 
 ## Auto runs: what goes on without a person (user decision 2026-11-26)
 An Auto run is a task whose run config says `approval: auto`: every task of an Auto flow, a task created as Auto, and the
@@ -147,7 +147,7 @@ hand-off would have written it (the item spec, with its hand-off package).
   task goes through the same item writer as any run's tasks, placed in the node's step, with its hand-off row credited to the worker's
   run, as a task of the flow's entry (parent = the entry's task, which also waits for it, `data.dependsOn`), so the Coordinator reads its
   `<worker-result>`. The question records it (`data.startedTask`). Rejecting or dismissing it writes nothing; a question still open when
-  its execution is cancelled, started over or finished is dismissed (`HandOffStarts.DismissHeldAsync`).
+  its execution is cancelled, re-run or finished is dismissed (`HandOffStarts.DismissHeldAsync`).
 - The tool refuses a hand-off that names what its own run creates (`depends_on` or package items `new:<n>`): the task is written after the
   run, when approved. `resolve_item` `answer` on a hand-off is refused ("approve or dismiss it").
 - **Auto:** the question is an open item of the execution, so it wakes the Coordinator like any other (`CoordinatorItems`); it resolves
@@ -183,7 +183,7 @@ its agents; the flow ticker; the agent's schedule).
 
 **Seen.** An item is seen while the run it was shown to (`data.coordinatorSeen`) still goes, and for good once that run
 succeeded. A run that ended any other way (failed, timed out, stopped, budget, turns, usage limit, crashed) saw nothing: the
-item wakes the entry again, within the caps below. A Re-run of the entry's task forgets what its runs saw and were woken for,
+item wakes the entry again, within the caps below. A Continue of the entry's task forgets what its runs saw and were woken for,
 so everything that waits is shown again.
 
 **Its run.** It starts with `POST /api/runs/{runId}/coordinator/open-items`: all open items, each marked as shown to that run
@@ -195,7 +195,7 @@ tool, with no Config switch, source "Coordinator of an Auto flow" (also on Only 
 - `resolve_item(item, action, why, answer?, answers?)` → `POST /api/runs/{runId}/coordinator/resolve`. `answer`: answer a
   question or finish a person's task (`done`), with its form's `answers` ({fieldId: value}) or a text answer, through the
   checks a person's answer goes through (a form's, a repo question's repos); `dismiss`: dismiss a question, cancel a person's
-  task, or cancel a worker's task that is open or blocked (for a worker's hand-off: reject it); `rerun`: re-run a blocked worker task;
+  task, or cancel a worker's task that is open or blocked (for a worker's hand-off: reject it); `rerun`: continue a blocked worker task;
   `approve`: approve a worker's hand-off, which starts the next agent's task (the answer names it, `startedTask`).
 - Each action is one decision in the entry task's log, marked an assumption, with `why` and the item
   (`coordination.decisions[].resolved`: item, action, raising task). These don't count against the log's 40 (their own caps
@@ -227,8 +227,8 @@ entry's result names them. The entry's task is not Done while a worker task it c
   can't write an approval answered.
 
 **Caps** (`CoordinatorCaps`, counted from the entry task's resolved decisions, which belong to the execution): 20 answers and
-dismissals per execution (approvals and re-runs have their own: 10 hand-off approvals); 5 answers to items one task raised (a worker that still asks after that is asking the same thing: its
-task is blocked "Re-run or cancel it" and asks no more); 3 re-runs per task. A cap that is reached refuses with the reason, the
+dismissals per execution (approvals and continues have their own: 10 hand-off approvals); 5 answers to items one task raised (a worker that still asks after that is asking the same thing: its
+task is blocked "Continue or cancel it" and asks no more); 3 continues per task. A cap that is reached refuses with the reason, the
 item is marked as shown to that run, and it waits for a person.
 
 **Caps on the wake-up.** PowerLoom counts them itself when the dispatcher claims the entry with the wake-up, so they hold
@@ -238,7 +238,7 @@ whatever the runner does (`data.coordinatorWakes` on each item, `data.coordinato
 - 30 runs per execution, whatever came of them (usage-limit stops included), so runs that raise something new each time end.
 
 Past a cap the entry is not woken: it stays held, its reasons naming the items and saying to answer or close them, or to
-Re-run the entry, which gives the wake-ups back. The entry's own failure limit (`maxFailures`) still blocks it first when its
+Continue the entry, which gives the wake-ups back. The entry's own failure limit (`maxFailures`) still blocks it first when its
 runs keep failing.
 
 ## The execution of an orchestrated flow
@@ -291,9 +291,9 @@ Part of the "Coordinator tools" grant, for any agent that has it (not only the C
 - Caps: 40 decisions (a full log refuses the next), `what` 300 and `why` 600 characters, 30 items of 200 characters.
 - Written at once (run outputs `coordination-decision`, `coordination-plan`), so they stay when the run is stopped. They
   belong to the writing run's own task, under `coordination` in the task's data: deleted with the task, and dropped
-  when another flow execution claims it. A start over's copy of a task begins without them.
+  when another flow execution claims it. A re-run's copy of a task begins without them.
 - The task's next run reads them in its first message (a continued conversation in its continuation note), except on
-  Start over. The run page shows what that run recorded; the execution's Coordination shows each task's record.
+  Re-run. The run page shows what that run recorded; the execution's Coordination shows each task's record.
 - Not offered in a chat or an agent session: neither has a task.
 
 ## What the worker is

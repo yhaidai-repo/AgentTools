@@ -33,9 +33,9 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const BETTER_REVIEW_INTEGRATION = "reviewPullRequests";
 const DEFAULT_MAX_DIFF_LINES = 3000;
-const NO_PULL_REQUEST = "The review can't start: this task names no pull request; tick 'Read unpushed branches' in its Config to review the PBI's work branch, or queue the review from a pull request, then Re-run.";
+const NO_PULL_REQUEST = "The review can't start: this task names no pull request; tick 'Read unpushed branches' in its Config to review the PBI's work branch, or queue the review from a pull request, then Continue.";
 
-const NOT_PUSHED_NOT_GRANTED = "The review can't start: it reviews a branch only PowerLoom has, not pushed; tick 'Read unpushed branches' in its Config, then Re-run.";
+const NOT_PUSHED_NOT_GRANTED = "The review can't start: it reviews a branch only PowerLoom has, not pushed; tick 'Read unpushed branches' in its Config, then Continue.";
 
 // Better Review's tools as a granted writer (stage 2b, 2026-10-23): the PR's PBIs in full, the repo's review rules, the
 // other reviewers' threads, research tasks, and a follow-up anchored to the last reviewed commit; the PR is checked out

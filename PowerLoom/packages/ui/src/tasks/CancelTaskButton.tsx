@@ -16,7 +16,7 @@ interface CancelTaskButtonProps {
   notice?: (message: string) => Promise<void>;
 }
 
-// Asks first: a cancelled agent task is over, no agent takes it again (Re-run opens a blocked one instead). An entry of
+// Asks first: a cancelled agent task is over, no agent takes it again (Continue opens a blocked one instead). An entry of
 // the header's ⋯ menu, so a refusal shows as a notice (the menu closes on the click).
 export function CancelTaskButton({ adoId, itemId, cancel, confirm = confirmDialog, notice = noticeDialog }: CancelTaskButtonProps) {
   const [isPending, startTransition] = useTransition();

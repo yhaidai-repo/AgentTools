@@ -79,11 +79,16 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   Advance runs on the runner callback (`AgentRunSaga`), on a person's close (`CloseItemEndpoint`) and every minute
   (`FlowCronSource`), idempotent under an advisory lock. Status: `failed` on a cancelled node task, Blocked keeps the
   execution running, `done` when every node task and inherited item is closed, cancel cancels the open flow tasks and stops every run still working for the execution (`FlowRunStops` through `TaskStops`, the path of task_stop; it waits up to `Runner:StopSettleTimeout` for the runs to settle their tasks, which then end cancelled, and names a run that kept going in the answer's warnings).
-  Re-run of a node task reopens that task only. **Re-run of an execution** (`FlowExecutions.RerunAsync`): a `failed` or `cancelled`
+  Names (user decision 2026-11-30): **Continue** keeps what is done and picks up what stopped (the API and tools keep their older names: `/rerun`, `flow_rerun`, `task_rerun`); **Re-run** starts fresh (`/start-over`, `flow_startOver`, `startOver`).
+  A step without a task reads `pending` while the execution runs; one that only optional calls lead to reads `optional-not-called` once every
+  caller is done without having called it (`FlowSteps`, mirrored by packages/core `flowStepsOf`; the status is a plain string, older clients show it as open).
+  Continue of a node task reopens that task only. **Continue of an execution** (`FlowExecutions.RerunAsync`): a `failed` or `cancelled`
   one reopens its cancelled, dismissed, failed and blocked node tasks through `TaskRerun` (done steps stay done; a deleted task
-  refuses it), a `done` one reopens the `nodeIds` named (none refused); one conditional update of the status inside the transaction
-  lets one of two concurrent re-runs win, and the change is a `status_history` row of kind `flow-execution`. The advancer then
-  carries on as for any running execution. **Start over** (`StartOverAsync`) is a new execution on the same target and the flow as
+  refuses it), a `done` one reopens the `nodeIds` named (none refused), and a `running` one reopens its blocked node tasks only
+  (`FlowContinueSteps`: refused while a run is in progress or when none is blocked; a blocked step that waits for a person's open
+  question or task is left to that item); one conditional update of the status inside the transaction
+  lets one of two concurrent continues win, and the change is a `status_history` row of kind `flow-execution`. The advancer then
+  carries on as for any running execution. **Re-run** (`StartOverAsync`) is a new execution on the same target and the flow as
   it is now, and ends the old one in the same transaction (waiting tasks cancelled, a running step stopped, its bugs moved to the new
   execution; `flow_execution.started_over_from` records it, `trigger_event_id` is not inherited); a task target is copied the way the
   engine makes a node's task (`data.startedOverFrom` names the old execution), a running execution needs `cancelRunning`. A cancelled

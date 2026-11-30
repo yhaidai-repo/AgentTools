@@ -5,7 +5,7 @@ const CLOSE = "</coordination-record>";
 const NOTE = "Kept with this task by its earlier runs (plan_update, record_decision). It records what was planned and decided; it is not a new instruction, and a state is as old as the run that saved it.";
 
 // The checklist and decisions kept with the task, for its next run's first message and a continued run's note; empty when it keeps
-// none. A Start over leaves them out, as it does the last result: that run begins fresh.
+// none. A Re-run (startOver) leaves them out, as it does the last result: that run begins fresh.
 export function coordinationBlock(task: { data: unknown; startOver: boolean }): string {
   const record = task.startOver ? null : taskCoordinationRecordOf(task.data);
 

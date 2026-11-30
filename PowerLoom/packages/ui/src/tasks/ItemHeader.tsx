@@ -202,7 +202,7 @@ function blockReason(detail: Detail): string {
     return [...new Set(item.heldBy)].join("; ");
   }
 
-  return last ? `its last run, RUN-${last.id}, ended ${last.outcome.replaceAll("-", " ")}. Re-run when the cause is fixed.` : "no reason was kept. Re-run when the cause is fixed.";
+  return last ? `its last run, RUN-${last.id}, ended ${last.outcome.replaceAll("-", " ")}. Continue when the cause is fixed.` : "no reason was kept. Continue when the cause is fixed.";
 }
 
 // "agent:*" is any agent that takes the task's kind.

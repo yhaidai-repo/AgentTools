@@ -95,7 +95,7 @@ public sealed class FlowLoopEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         var refused = await RefusedAsync($"/api/flow-executions/{execution.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault, ["develop"]), 409);
 
-        Assert.Contains("Step \"develop\" is part of a loop, and a done loop resumes at the step that closes it: re-run \"review\"", refused);
+        Assert.Contains("Step \"develop\" is part of a loop, and a done loop resumes at the step that closes it: continue \"review\"", refused);
         Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
     }
 

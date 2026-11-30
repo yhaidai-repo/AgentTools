@@ -9,7 +9,7 @@ import type { FormAction } from "../models/FormAction";
 // Wraps the server-rendered task table so its row checkboxes submit with this form. The actions live in a bar that
 // shows only while rows are ticked, like the Backlog's and the Runs page's (user requests 2026-10-22, 2026-10-25).
 interface TaskSelectionFormProps {
-  /** The app's action behind the bar: it cancels, re-runs or restarts the ticked tasks. */
+  /** The app's action behind the bar: it cancels, continues or re-runs the ticked tasks. */
   action: FormAction;
   /** PowerLoom's confirm window by default. */
   confirm?: ConfirmFn;
@@ -30,8 +30,8 @@ export function TaskSelectionForm({ action: actOnSelected, confirm, children }: 
     <form ref={form} action={action} onChange={() => setSelected(selectedCount(form.current))}>
       <div className={`selection-bar${selected > 0 ? " show" : ""}`} aria-hidden={selected === 0}>
         <span key={selected} className="selection-count">{selected} selected</span>
-        <button type="submit" name="action" value="rerun" className="secondary" disabled={isPending} title="Reopens the selected finished, cancelled or failed agent tasks; a run continues the last run's conversation if it didn't finish">Re-run</button>
-        <button type="submit" name="action" value="start-over" className="secondary" disabled={isPending} title="Reopens the selected finished, cancelled or failed agent tasks to run again from the start, without the last run's conversation or result">Start over</button>
+        <button type="submit" name="action" value="rerun" className="secondary" disabled={isPending} title="Reopens the selected finished, cancelled or failed agent tasks; a run continues the last run's conversation if it didn't finish">Continue</button>
+        <button type="submit" name="action" value="start-over" className="secondary" disabled={isPending} title="Reopens the selected finished, cancelled or failed agent tasks to run again from the start, without the last run's conversation or result">Re-run</button>
         <button type="submit" name="action" value="cancel" className="danger" disabled={isPending} onClick={(event) => confirmCancel(event, confirm)} title="Cancels the selected tasks that still wait; no agent takes them again">Cancel tasks</button>
         <button type="button" className="link-button selection-clear" onClick={onClear}>Clear</button>
         {isPending && <span className="muted">Working…</span>}

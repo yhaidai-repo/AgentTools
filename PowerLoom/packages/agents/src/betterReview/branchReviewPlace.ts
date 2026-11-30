@@ -8,7 +8,7 @@ import type { BranchReviewPlaceResult } from "./models/BranchReviewPlaceResult";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-export const NO_WORK_BRANCH = "The review can't start: this task names no pull request and its PBI has no work branch yet. Build the PBI first, or queue the review from a pull request, then Re-run.";
+export const NO_WORK_BRANCH = "The review can't start: this task names no pull request and its PBI has no work branch yet. Build the PBI first, or queue the review from a pull request, then Continue.";
 
 // The work branch of the task's PBI as the PBI stores it (read only: a review never names a branch), else `fallbackBranch` (the branch of the PC checkout
 // the task names), in the repo the task carries or else the PBI's first enabled one. The base is the PBI's (pbiBaseBranch). Fails closed with the reason.

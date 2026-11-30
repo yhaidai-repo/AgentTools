@@ -48,13 +48,13 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
 
   // Stopped in PowerLoom: held for the user, who Re-runs it (the next run continues from what this one kept).
   if (result.outcome === "aborted") {
-    await blockTask(deps.powerloomUrl, task, "Stopped in PowerLoom. Re-run it to continue from what the run kept, or Start over.", result.runId);
+    await blockTask(deps.powerloomUrl, task, "Stopped in PowerLoom. Continue it to pick up from what the run kept, or Re-run it from scratch.", result.runId);
 
     return;
   }
 
   if (result.outcome === "budget-exceeded") {
-    const reason = `Budget exceeded: the run cost more than ${agent.budgets.perRunUsd} USD. Raise ${agent.id}'s per-run budget or narrow the task, then Re-run.`;
+    const reason = `Budget exceeded: the run cost more than ${agent.budgets.perRunUsd} USD. Raise ${agent.id}'s per-run budget or narrow the task, then Continue.`;
 
     await blockTask(deps.powerloomUrl, task, reason, result.runId);
     await askUserAboutBlockedDraft(deps.db, task, reason);

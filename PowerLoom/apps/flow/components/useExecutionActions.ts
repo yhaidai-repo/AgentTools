@@ -10,7 +10,7 @@ import type { ExecutionActionHandlers } from "@/models/ExecutionActionHandlers";
 import type { ExecutionActionResult } from "@/models/ExecutionActionResult";
 import type { ExecutionActions } from "@/models/ExecutionActions";
 
-// Re-run, Start over and Cancel of one execution, the same on its page and on its card (lib/executionActionRunner.ts asks and runs): the
+// Continue, Re-run and Cancel of one execution (named rerun, startOver and cancel here, as in the API), the same on its page and on its card (lib/executionActionRunner.ts asks and runs): the
 // refusal of the last one is kept as `problem`. `busy` is on only while a server action runs, whatever happens to it: the window
 // before it must find the button enabled, so the focus can go back to it when the window closes.
 export function useExecutionActions(view: ExecutionView, labels: ReadonlyMap<string, string>, handlers: ExecutionActionHandlers): ExecutionActions {
