@@ -6,13 +6,15 @@
 #
 # First install, from the folder this repository was cloned into (asks for the vault folders when -Vaults isn't given):
 #   pwsh scripts/install.ps1 [-Vaults <folder>/<vault>,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
-#       [-Apps management,flow,config,mcp,sandbox,browser,observability,devhub] [-DevSecretsStore <folder>]
+#       [-Apps management,flow,config,mcp,sandbox,browser,observability,searxng,devhub] [-ChooseApps] [-DevSecretsStore <folder>]
 #       [-AllowStoreInReposRoot] [-AllowDevHubRestart] [-ClaudeToken <token>] [-ConnectCodex]
 #       [-ChatApp claude-desktop|codex-desktop] [-SkipProviders] [-SkipUpdateTask]
 # Updating an existing install (an .env, the stack's containers or the database volume are there), no parameters needed:
 #   git pull
 #   pwsh scripts/install.ps1
-#   Later updates come from the Update button in the web.
+#   Later updates come from the Update button in the web. An existing install is asked only about apps and options that are
+#   new since it last chose (user decision 2026-12-01), and never again about the ones it has been asked about.
+# Adding or removing an app later, on an existing install: pwsh scripts/install.ps1 -ChooseApps
 #
 # No path is assumed: every one comes from a parameter or from where this repository was cloned.
 # -Vaults: the vault folders, full paths. PowerLoom mounts one vaults root, so they must share one parent folder (not a drive root); it
@@ -27,10 +29,12 @@
 #   neither this nor .env names it; Enter takes Claude Code's skills folder if there is one, else an empty
 #   PowerLoom/local-skills.
 # -Apps: what to install besides the always installed API, database and agent-runner (user decision 2026-11-08): the apps
-#   management (web), flow, config (Configuration) and mcp, and the options sandbox, browser and observability; at least one
-#   app. Without it a numbered checklist asks, with the current choice marked (an .env from before the choice means every
-#   app). The choice is saved as COMPOSE_PROFILES in .env before the stack starts; run this script again to change it (the
-#   containers of apps you drop are removed, the data stays). An option also gets its .env values (address, generated tokens).
+#   management (web), flow, config (Configuration) and mcp, and the options sandbox, browser, observability and searxng
+#   (web search for agents); at least one app. Without it a numbered checklist asks, with the current choice marked (an .env
+#   from before the choice means every app). The choice is saved as COMPOSE_PROFILES in .env before the stack starts, and the
+#   choices offered as INSTALL_CHOICES_OFFERED; -ChooseApps shows the checklist on an existing install too, to add or remove an
+#   app later (the containers of apps you drop are removed, the data stays). An option also gets its .env values (address,
+#   generated tokens).
 #   devhub runs on this PC, not in Docker (user decision 2026-11-27): it is built, started and registered as a scheduled
 #   task that starts it hidden at logon, and .env gets its address and token, PowerLoom's default DevHub. Leaving it out
 #   on a later run stops it and removes the task; its dev-secrets store stays. A rerun leaves an unchanged, running
@@ -58,6 +62,7 @@ param(
     [string]$ReposRoot,
     [string]$SkillsPath,
     [string[]]$Apps,
+    [switch]$ChooseApps,
     [string]$DevSecretsStore,
     [switch]$AllowStoreInReposRoot,
     [switch]$AllowDevHubRestart,
@@ -132,10 +137,6 @@ function Assert-Docker {
     if ($LASTEXITCODE -ne 0) {
         throw "Docker isn't running: start Docker Desktop and run this script again."
     }
-}
-
-function New-Secret {
-    return -join ((1..24) | ForEach-Object { "{0:x2}" -f (Get-Random -Maximum 256) })
 }
 
 function Get-ReposRoot {
@@ -231,7 +232,8 @@ function Get-RequestedApps {
     return $selection.Names
 }
 
-function Show-AppChecklist([string[]]$Current) {
+# $New: the choices this install was never asked about (an update brought them), marked so they stand out.
+function Show-AppChecklist([string[]]$Current, [string[]]$New = @()) {
     $number = 0
 
     Write-Host "Choose what to install. The API, the database and the agent-runner are always installed."
@@ -239,8 +241,9 @@ function Show-AppChecklist([string[]]$Current) {
     foreach ($choice in Get-InstallChoices) {
         $number++
         $mark = if ($choice.Name -in $Current) { "x" } else { " " }
+        $tag = if ($choice.Name -in $New) { "  (new)" } else { "" }
 
-        Write-Host ("  [{0}] {1}  {2,-13} {3}" -f $mark, $number, $choice.Name, $choice.Title)
+        Write-Host ("  [{0}] {1}  {2,-13} {3}{4}" -f $mark, $number, $choice.Name, $choice.Title, $tag)
     }
 }
 
@@ -261,8 +264,8 @@ function Resolve-ChecklistAnswer([string]$Answer, [string[]]$Current) {
     return Resolve-AppNames @($numbers | ForEach-Object { $names[[int]$_ - 1] })
 }
 
-function Read-AppChecklist([string[]]$Current) {
-    Show-AppChecklist $Current
+function Read-AppChecklist([string[]]$Current, [string[]]$New = @()) {
+    Show-AppChecklist $Current $New
 
     do {
         $selection = Resolve-ChecklistAnswer (Read-Host "Numbers to install, e.g. 1,2,3 (Enter keeps the marked ones)") $Current
@@ -275,64 +278,63 @@ function Read-AppChecklist([string[]]$Current) {
     return $selection.Names
 }
 
-# Only a first install picks on the checklist. An existing install keeps its choice in .env, and one from before the
-# choice gets every app (user decision 2026-11-08, as deploy-web.ps1 reads it); -Apps changes it.
+# A first install picks on the checklist. An existing install keeps its choice in .env and is asked nothing it answered
+# before (user decision 2026-12-01): the checklist comes up only for choices that are new since, or for -ChooseApps (to add
+# or remove an app later). One from before the apps were chosen gets every app (user decision 2026-11-08, as deploy-web.ps1
+# reads it); -Apps changes it.
 function Get-ChosenApps {
     if ($AppsGiven) {
         return $RequestedApps
     }
 
-    $installed = Get-InstalledChoices (Get-Content -Raw $EnvFile)
+    $text = Get-Content -Raw $EnvFile
+    $installed = Get-InstalledChoices $text
 
-    if ($ExistingInstall) {
+    if (-not (Test-ChecklistAsked $text)) {
         return $installed
     }
 
-    return Read-AppChecklist $installed
+    return Read-AppChecklist $installed (Get-NewChoiceNames $text)
 }
 
-# An option's address is filled in when it is on and nothing is set; its tokens are generated then too. Off clears only the
-# address this script sets: a value someone else put there stays.
-function Set-OptionSettings([string]$Text, [string[]]$Names) {
-    foreach ($option in @(Get-InstallChoices | Where-Object { $_.Kind -eq "option" })) {
-        $Text = if ($option.Name -in $Names) { Set-OptionOn $Text $option } else { Set-OptionOff $Text $option }
+# Only an existing install has choices that are new; on a first install every line is a choice to make.
+function Get-NewChoiceNames([string]$Text) {
+    if (-not $ExistingInstall) {
+        return @()
     }
 
-    return $Text
+    return @(Get-NewChoices (Get-InstallChoices) $Text | ForEach-Object { $_.Name })
 }
 
-function Set-OptionOn([string]$Text, $Option) {
-    $Text = Set-EnvDefault $Text $Option.AddressVariable $Option.Address
-
-    foreach ($secret in $Option.Secrets) {
-        $Text = Set-EnvDefault $Text $secret (New-Secret)
+function Test-ChecklistAsked([string]$Text) {
+    if (-not $ExistingInstall -or $ChooseApps) {
+        return $true
     }
 
-    return $Text
+    return (Get-NewChoiceNames $Text).Count -gt 0 -and (Test-AnswerPossible)
 }
 
-function Set-OptionOff([string]$Text, $Option) {
-    if ((Get-EnvLineValue $Text $Option.AddressVariable) -ne $Option.Address) {
-        return $Text
-    }
-
-    return Set-EnvLine $Text $Option.AddressVariable ""
+# A run with nobody to answer (input piped in, a scheduled task) keeps the choice and asks next time.
+function Test-AnswerPossible {
+    return -not [Console]::IsInputRedirected
 }
 
-function Save-AppChoice([string[]]$Names) {
-    $text = Get-Content -Raw $EnvFile
-    $text = Set-ChosenProfiles $text $Names
-    $text = Set-AppUrls $text $Names
-    $text = Set-OptionSettings $text $Names
+# $Offered: the choices this run has put to the user (all of them when it asked or was given -Apps), recorded so an update
+# doesn't ask about them again.
+function Save-AppChoice([string[]]$Names, [string[]]$Offered = @(Get-ChoiceNames)) {
+    $text = Set-ChosenSettings (Add-LegacyChoices (Get-Content -Raw $EnvFile)) $Names
 
-    Set-Content -Path $EnvFile -Value $text -NoNewline
+    Set-Content -Path $EnvFile -Value (Add-OfferedChoices $text $Offered) -NoNewline
 }
 
 # The choice is saved before the stack starts.
 function Select-Apps {
+    Update-LegacyChoices $EnvFile
+
+    $isOffered = $AppsGiven -or (Test-ChecklistAsked (Get-Content -Raw $EnvFile))
     $names = Get-ChosenApps
 
-    Save-AppChoice $names
+    Save-AppChoice $names ($isOffered ? @(Get-ChoiceNames) : @())
     Write-Host "Installing: $($names -join ', ')."
 
     return $names

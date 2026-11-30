@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { gitRetryFromEnv, repoGitAuth } from "./env";
+import { gitRetryFromEnv, repoGitAuth, searxngInstalled } from "./env";
 
 const basic = (text: string) => `Authorization: Basic ${Buffer.from(text).toString("base64")}`;
 
@@ -51,5 +51,34 @@ describe("gitRetryFromEnv", () => {
     process.env.GIT_RETRY_FIRST_DELAY_SECONDS = "60";
 
     assert.deepEqual(gitRetryFromEnv(), { attempts: 3, firstDelayMs: 60_000 });
+  });
+});
+
+describe("searxngInstalled", () => {
+  const saved = process.env.SEARXNG_URL;
+
+  afterEach(() => {
+    if (saved === undefined) {
+      delete process.env.SEARXNG_URL;
+    } else {
+      process.env.SEARXNG_URL = saved;
+    }
+  });
+
+  it("is true while the address is unset, as on a host that never passed it or an .env from before the choice", () => {
+    delete process.env.SEARXNG_URL;
+
+    assert.equal(searxngInstalled(), true);
+  });
+
+  it("is true with an address, and false when it is set but empty, which is how the install says it is off", () => {
+    process.env.SEARXNG_URL = "http://searxng:8080";
+    assert.equal(searxngInstalled(), true);
+
+    process.env.SEARXNG_URL = "";
+    assert.equal(searxngInstalled(), false);
+
+    process.env.SEARXNG_URL = "   ";
+    assert.equal(searxngInstalled(), false);
   });
 });

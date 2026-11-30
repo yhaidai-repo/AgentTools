@@ -2,6 +2,7 @@
 
 import type { UpdateRequestAnswer, UpdateStatus } from "@powerloom/core";
 import { useEffect, useState } from "react";
+import { installFor, toggleChoice } from "../lib/newChoices";
 import { isUpdateActive, updateNotice } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
 
@@ -15,6 +16,9 @@ export interface UpdateWatch {
   notice: UpdateNotice;
   error: string | null;
   isRequesting: boolean;
+  /** The names of the new choices ticked beside Update; none until the user ticks one. */
+  selected: string[];
+  toggle: (name: string) => void;
   request: () => Promise<void>;
   later: () => void;
   close: () => void;
@@ -24,8 +28,8 @@ export interface UpdateWatch {
 
 // The update popup's state: it asks its app's /api/update every minute (only while the tab is visible) and every few
 // seconds while an update goes on, so it notices PowerLoom restarting and coming back. A failed answer keeps the last
-// status shown. `requestUpdate`, `dismissReplacedEdits`: the app's server actions.
-export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>, dismissReplacedEdits?: () => Promise<UpdateStatus | null>): UpdateWatch {
+// status shown. `requestUpdate` (given the names ticked), `dismissReplacedEdits`: the app's server actions.
+export function useUpdateWatch(requestUpdate: (install: string[]) => Promise<UpdateRequestAnswer>, dismissReplacedEdits?: () => Promise<UpdateStatus | null>): UpdateWatch {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [unreachableSinceMs, setUnreachableSinceMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -34,6 +38,7 @@ export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>
   const [laterProblem, setLaterProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const notice = updateNotice({ status, unreachableSinceMs, sawUpdate, laterCommit, laterProblem, nowMs });
   const isActive = isUpdateActive(notice);
 
@@ -64,7 +69,7 @@ export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>
 
   const request = async () => {
     setIsRequesting(true);
-    const answer = await sendUpdateRequest(requestUpdate);
+    const answer = await sendUpdateRequest(requestUpdate, installFor(notice, selected));
 
     setIsRequesting(false);
     setError(answer.ok ? null : answer.message);
@@ -96,7 +101,7 @@ export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>
     }
   };
 
-  return { notice, error, isRequesting, request, later, close: () => setSawUpdate(false), gotIt };
+  return { notice, error, isRequesting, selected, toggle: (name) => setSelected((current) => toggleChoice(current, name)), request, later, close: () => setSawUpdate(false), gotIt };
 }
 
 function isInProgress(status: UpdateStatus): boolean {
@@ -145,9 +150,9 @@ async function fetchUpdateStatus(): Promise<UpdateStatus | null> {
 }
 
 // The app itself may be restarting, and then the action can't be reached at all.
-async function sendUpdateRequest(requestUpdate: () => Promise<UpdateRequestAnswer>): Promise<UpdateRequestAnswer> {
+async function sendUpdateRequest(requestUpdate: (install: string[]) => Promise<UpdateRequestAnswer>, install: string[]): Promise<UpdateRequestAnswer> {
   try {
-    return await requestUpdate();
+    return await requestUpdate(install);
   } catch {
     return { ok: false, message: UNREACHABLE, status: null };
   }

@@ -24,6 +24,7 @@ function status(overrides: Partial<UpdateStatus> = {}): UpdateStatus {
     phaseChangedAt: null,
     runsInProgress: 0,
     replacedEdits: [],
+    newChoices: [],
     ...overrides,
   };
 }
@@ -34,13 +35,34 @@ function input(overrides: Partial<UpdateNoticeInput> = {}): UpdateNoticeInput {
 
 describe("updateNotice", () => {
   it("offers an update the release branch has", () => {
-    assert.deepEqual(updateNotice(input()), { kind: "available", latestCommit: LATEST, releaseNotes: [{ heading: "2026-12-01", items: ["The backlog opens faster."] }] });
+    assert.deepEqual(updateNotice(input()), { kind: "available", latestCommit: LATEST, releaseNotes: [{ heading: "2026-12-01", items: ["The backlog opens faster."] }], newChoices: [] });
+  });
+
+  it("offers the choices the release adds with the update, for the popup to list", () => {
+    const newChoices = [{ name: "devhub", title: "DevHub: agents run local app stacks, on this PC", kind: "host" }];
+    const notice = updateNotice(input({ status: status({ newChoices }) }));
+
+    assert.deepEqual(notice.kind === "available" ? notice.newChoices : null, newChoices);
+  });
+
+  it("offers the update with no choices when an older API sends none", () => {
+    const older = { ...status(), newChoices: undefined } as unknown as UpdateStatus;
+    const notice = updateNotice(input({ status: older }));
+
+    assert.deepEqual(notice.kind === "available" ? notice.newChoices : null, []);
+  });
+
+  it("lists the choices again when a failed update is tried again", () => {
+    const newChoices = [{ name: "searxng", title: "SearXNG: web search for agents", kind: "option" }];
+    const notice = updateNotice(input({ status: status({ phase: "failed", message: "build failed", newChoices }) }));
+
+    assert.deepEqual(notice.kind === "failed" ? notice.newChoices : null, newChoices);
   });
 
   it("offers the update without notes when an older API sends no release notes", () => {
     const older = { ...status(), releaseNotes: undefined } as unknown as UpdateStatus;
 
-    assert.deepEqual(updateNotice(input({ status: older })), { kind: "available", latestCommit: LATEST, releaseNotes: [] });
+    assert.deepEqual(updateNotice(input({ status: older })), { kind: "available", latestCommit: LATEST, releaseNotes: [], newChoices: [] });
   });
 
   it("stays hidden while up to date, before any status, or after Later for the same release commit", () => {
@@ -78,7 +100,7 @@ describe("updateNotice", () => {
   });
 
   it("shows a failed update until Later", () => {
-    assert.deepEqual(updateNotice(input({ status: status({ phase: "failed", message: "build failed" }) })), { kind: "failed", message: "build failed" });
+    assert.deepEqual(updateNotice(input({ status: status({ phase: "failed", message: "build failed" }) })), { kind: "failed", message: "build failed", newChoices: [] });
     assert.equal(updateNotice(input({ status: status({ phase: "failed" }), laterCommit: LATEST })).kind, "hidden");
   });
 
@@ -104,11 +126,11 @@ describe("updateNotice", () => {
 
 describe("noticeKey", () => {
   it("tells a newer release, a new failure and a new failing check from the one closed", () => {
-    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, releaseNotes: [] });
+    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, releaseNotes: [], newChoices: [] });
 
     assert.notEqual(release("2222222"), release("3333333"));
-    assert.equal(release("2222222"), noticeKey({ kind: "available", latestCommit: "2222222", releaseNotes: [] }));
-    assert.notEqual(noticeKey({ kind: "failed", message: "build failed" }), noticeKey({ kind: "failed", message: "disk full" }));
+    assert.equal(release("2222222"), noticeKey({ kind: "available", latestCommit: "2222222", releaseNotes: [], newChoices: [] }));
+    assert.notEqual(noticeKey({ kind: "failed", message: "build failed", newChoices: [] }), noticeKey({ kind: "failed", message: "disk full", newChoices: [] }));
     assert.notEqual(noticeKey({ kind: "check-failing", problem: "offline", since: "2026-11-29T08:00:00Z" }), noticeKey({ kind: "check-failing", problem: "offline", since: "2026-11-29T10:00:00Z" }));
   });
 
@@ -124,6 +146,6 @@ describe("isUpdateActive", () => {
     assert.equal(isUpdateActive({ kind: "restarting" }), true);
     assert.equal(isUpdateActive({ kind: "unreachable" }), true);
     assert.equal(isUpdateActive({ kind: "hidden" }), false);
-    assert.equal(isUpdateActive({ kind: "failed", message: null }), false);
+    assert.equal(isUpdateActive({ kind: "failed", message: null, newChoices: [] }), false);
   });
 });

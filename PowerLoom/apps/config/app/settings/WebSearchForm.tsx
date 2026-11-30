@@ -28,7 +28,7 @@ export function WebSearchForm({ setting }: { setting: WebSearchSetting | null })
 
   return (
     <KeptForm action={action} clearOn={result} className="panel settings-card">
-      <SettingsHead title="Web search" description="For the whole PowerLoom, not only this vault. Agents with PowerLoom web switched on get search_web: PowerLoom's own SearXNG, searching Google, Bing and other engines from this PC. Engines may refuse automated searches; a refusal is logged and the agent uses its own search." enabled={setting.enabled} />
+      <SettingsHead title="Web search" description="For the whole PowerLoom, not only this vault. Agents with PowerLoom web switched on get search_web: PowerLoom's own SearXNG, searching Google, Bing and other engines from this PC. Engines may refuse automated searches; a refusal is logged and the agent uses its own search. SearXNG is an install option: on a PowerLoom installed without it, search_web says it isn't installed and the agent uses its own search (add it with pwsh scripts/install.ps1 -ChooseApps on the PC)." enabled={setting.enabled} />
       <div className="settings-body">
         <div className="field-grid">
           <label className="field"><span>SearXNG URL<small>as the agent-runner reaches it</small></span><input name="url" defaultValue={setting.url} placeholder="http://searxng:8080" /></label>

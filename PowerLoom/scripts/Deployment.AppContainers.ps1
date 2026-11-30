@@ -133,16 +133,16 @@ function Get-InstalledAppServices {
     return @(Get-AppServices | Where-Object { $_ -in $enabled })
 }
 
-# An app that was installed and no longer is keeps its container until something removes it. `--profile *` makes compose
-# see the services whose profile is off.
+# An app or a single-container option (SearXNG) that was installed and no longer is keeps its container until something removes
+# it. `--profile *` makes compose see the services whose profile is off.
 function Get-UninstalledAppServicesWithContainer {
-    $installed = Get-InstalledAppServices
+    $enabled = Get-ComposeServices @('config', '--services')
     $created = Get-ComposeServices @('--profile', '*', 'ps', '-a', '--services')
 
-    return @(Get-AppServices | Where-Object { $_ -notin $installed -and $_ -in $created })
+    return @(Get-RemovableServices | Where-Object { $_ -notin $enabled -and $_ -in $created })
 }
 
-# Apps hold no data of their own (one database), so removing the container loses nothing.
+# Apps hold no data of their own (one database), nor does SearXNG, so removing the container loses nothing.
 function Remove-UninstalledAppContainers {
     $services = Get-UninstalledAppServicesWithContainer
 

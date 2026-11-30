@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { releaseNotesView } from "../lib/releaseNotes";
 import { noticeKey } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
+import { NewChoicesPicker } from "./NewChoicesPicker";
 import { ReleaseNotesBody } from "./ReleaseNotesBody";
 import { ReplacedEditsList } from "./ReplacedEditsList";
 import { TimeAgo } from "./TimeAgo";
@@ -39,7 +40,8 @@ const TONES: Record<ShownKind, string> = {
 };
 
 interface UpdatePopupProps {
-  requestUpdate: () => Promise<UpdateRequestAnswer>;
+  /** Server action behind Update, given the names of the new choices ticked beside it (none when the release offers none). */
+  requestUpdate: (install: string[]) => Promise<UpdateRequestAnswer>;
   /** Server action behind "Got it" on the edits a deploy replaced. */
   dismissReplacedEdits: () => Promise<UpdateStatus | null>;
   /** The Management app's address, for the links to where the old versions are kept; empty in Management itself. */
@@ -113,7 +115,7 @@ function NoticeTitleText({ kind, title = TITLES[kind] }: { kind: ShownKind; titl
 function NoticeBody({ notice, watch, error, managementUrl }: { notice: UpdateNotice; watch: UpdateWatch; error: string | null; managementUrl: string }) {
   return (
     <>
-      <div className="update-body"><NoticeText notice={notice} managementUrl={managementUrl} /></div>
+      <div className="update-body"><NoticeText notice={notice} watch={watch} managementUrl={managementUrl} /></div>
       <NoticeFoot notice={notice} watch={watch} error={error} />
     </>
   );
@@ -149,10 +151,15 @@ function noticeActions(notice: UpdateNotice, watch: UpdateWatch): ReactNode {
   }
 }
 
-function NoticeText({ notice, managementUrl }: { notice: UpdateNotice; managementUrl: string }) {
+function NoticeText({ notice, watch, managementUrl }: { notice: UpdateNotice; watch: UpdateWatch; managementUrl: string }) {
   switch (notice.kind) {
     case "available":
-      return <ReleaseNotesBody sections={notice.releaseNotes} />;
+      return (
+        <>
+          <ReleaseNotesBody sections={notice.releaseNotes} />
+          <NewChoicesPicker choices={notice.newChoices} selected={watch.selected} onToggle={watch.toggle} />
+        </>
+      );
     case "requested":
       return (
         <>
@@ -186,7 +193,12 @@ function NoticeText({ notice, managementUrl }: { notice: UpdateNotice; managemen
         </>
       );
     case "failed":
-      return <p>{notice.message ?? "The updater reported no reason."}</p>;
+      return (
+        <>
+          <p>{notice.message ?? "The updater reported no reason."}</p>
+          <NewChoicesPicker choices={notice.newChoices} selected={watch.selected} onToggle={watch.toggle} />
+        </>
+      );
     default:
       return null;
   }

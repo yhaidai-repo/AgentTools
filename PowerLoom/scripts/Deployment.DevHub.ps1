@@ -16,8 +16,9 @@ function Set-DevHubInstallation([string[]]$Names, [string]$EnvFile, [string]$Req
     Install-DevHub $EnvFile $store $RestartAllowed
 }
 
-# A running DevHub that is already what this run would set up is left alone: a restart stops its stacks.
-function Install-DevHub([string]$EnvFile, [string]$Store, [bool]$RestartAllowed) {
+# A running DevHub that is already what this run would set up is left alone: a restart stops its stacks. $MayAsk false (an
+# update, which has nobody to answer): a restart that would stop running stacks isn't done, instead of asked about.
+function Install-DevHub([string]$EnvFile, [string]$Store, [bool]$RestartAllowed, [bool]$MayAsk = $true) {
     Assert-DotNet
     Initialize-DevSecretsStore $Store
     $reference = New-DevHubReference $Store (Get-HubToken $Store)
@@ -33,7 +34,7 @@ function Install-DevHub([string]$EnvFile, [string]$Store, [bool]$RestartAllowed)
     # The running DevHub has the last run's token; one started by hand has the store's.
     $runningToken = (Get-SavedDevHubToken $EnvFile) ?? $reference.DEVHUB_TOKEN
 
-    if (-not (Confirm-DevHubRestart $runningToken $RestartAllowed)) {
+    if (-not (Confirm-DevHubRestart $runningToken $RestartAllowed $MayAsk)) {
         Write-Warning "DevHub and its .env values are left as they were: run this script again once its stacks are done, or with -AllowDevHubRestart."
 
         return
@@ -75,15 +76,28 @@ function Assert-DotNet {
 # $MayAsk false (an update, which has nobody to ask): a new store goes to the default folder and one inside the repos
 # folder is refused instead of asked about.
 function Select-DevSecretsStore([string]$EnvFile, [string]$RequestedStore, [string]$RepoRoot, [bool]$InReposRootAllowed, [bool]$MayAsk = $true) {
-    $text = Get-Content -Raw $EnvFile
     $reposRoot = Get-ReposRootFolder $EnvFile
     $default = Get-DefaultDevSecretsStore $RepoRoot $reposRoot $HOME
-    $known = @($env:DEV_SECRETS_VALUES_DIR, (Get-UserStoreVariable), (Get-EnvLineValue $text 'DEVHUB_STORE'), (Get-StoreBesideRepo $RepoRoot), $default)
-    $store = Resolve-DevSecretsStore $RequestedStore $known $default $MayAsk
+    $store = Resolve-DevSecretsStore $RequestedStore (Get-KnownDevSecretsStores $EnvFile $RepoRoot $default) $default $MayAsk
 
     Assert-StoreOutsideReposRoot $store $reposRoot $InReposRootAllowed $MayAsk
 
     return $store
+}
+
+# The folders a store may already be in: the configured one, the last run's, beside the repository, the new default.
+function Get-KnownDevSecretsStores([string]$EnvFile, [string]$RepoRoot, [string]$Default) {
+    $text = Get-Content -Raw $EnvFile
+
+    return @($env:DEV_SECRETS_VALUES_DIR, (Get-UserStoreVariable), (Get-EnvLineValue $text 'DEVHUB_STORE'), (Get-StoreBesideRepo $RepoRoot), $Default)
+}
+
+# The store that exists already, or $null: the answer an update can use without asking where to create one.
+function Find-KnownDevSecretsStore([string]$EnvFile, [string]$RepoRoot) {
+    $default = Get-DefaultDevSecretsStore $RepoRoot (Get-ReposRootFolder $EnvFile) $HOME
+    $existing = Get-KnownDevSecretsStores $EnvFile $RepoRoot $default | Where-Object { $_ -and (Test-DevSecretsStore $_) } | Select-Object -First 1
+
+    return $existing ? (ConvertTo-HostPath $existing) : $null
 }
 
 # As compose reads it: a relative REPOS_ROOT starts at the folder of .env. "" while .env has none.
@@ -202,11 +216,15 @@ function Read-Confirmation([string]$Question) {
 }
 
 # A restart stops every running stack: asked first, unless -AllowDevHubRestart.
-function Confirm-DevHubRestart([string]$Token, [bool]$Allowed) {
+function Confirm-DevHubRestart([string]$Token, [bool]$Allowed, [bool]$MayAsk = $true) {
     $running = @(Get-DevHubRunningProjects $DevHubDefaultPort $Token)
 
     if ($Allowed -or $running.Count -eq 0) {
         return $true
+    }
+
+    if (-not $MayAsk) {
+        return $false
     }
 
     return Read-Confirmation "DevHub has to restart, which stops its running stacks ($($running -join ', ')). Restart it now?"

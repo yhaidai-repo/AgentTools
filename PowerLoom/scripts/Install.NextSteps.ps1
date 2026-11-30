@@ -44,6 +44,10 @@ function Show-OptionSteps([string[]]$installed) {
         Write-Host "  Browser: switch it on per vault (README: Browser for agents)."
     }
 
+    if ("searxng" -in $installed) {
+        Write-Host "  SearXNG: switch it on for agents in Configuration -> Agents -> Web search."
+    }
+
     if ("devhub" -in $installed) {
         Show-DevHubSteps
     }

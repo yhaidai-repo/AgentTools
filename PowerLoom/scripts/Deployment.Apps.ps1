@@ -2,23 +2,28 @@
 # the agent-runner are always installed. Each app is a compose profile (and a service); the optional extras are profiles
 # too. The choice is COMPOSE_PROFILES in .env. An .env from before the choice names no app, which means every app.
 # A host choice runs on this PC instead of in Docker: no profile, installed while .env marks it so.
+# The choices are data, in install-choices.json beside this file, so the updater can read a release's list with `git show`
+# without running anything of it. The install records the choices it has offered (INSTALL_CHOICES_OFFERED in .env), so an
+# update asks only about the ones that are new since (user decision 2026-12-01).
+
+$InstallChoicesFile = Join-Path $PSScriptRoot 'install-choices.json'
+$OfferedVariable = 'INSTALL_CHOICES_OFFERED'
 
 # Kind app: a profile and the service it starts (UrlVariable: the .env variable holding its address for the other apps' links;
 # set but empty = not installed, unset = the local address). Kind option: a profile that also needs .env values (Address is
 # what AddressVariable holds when it is on, Secrets are generated; Services are the ones it starts that the deploy recreates with the
-# runner, in that order, and Build the one built from its own Dockerfile: Deployment.OptionServices.ps1). Kind host:
-# installed on this PC (Deployment.DevHub.ps1); MarkerVariable is true while it is.
+# runner, in that order, Build the one built from its own Dockerfile: Deployment.OptionServices.ps1; Service the one container
+# an option has that nothing recreates, removed when it is off). Kind host: installed on this PC (Deployment.DevHub.ps1);
+# MarkerVariable is true while it is.
+# IntroducedWithRecord: added with the offered record, so an .env from before it was never asked about the choice.
+# RanBeforeChoice: ran in every install before it became a choice, so an .env from before the record keeps it on.
 function Get-InstallChoices {
-    return @(
-        [pscustomobject]@{ Name = 'management'; Kind = 'app'; Path = ''; Service = 'web'; UrlVariable = 'WEB_URL'; PortVariable = 'WEB_PORT'; DefaultPort = 3100; Title = 'Management: dashboard, backlog, tasks, reviews, agents' }
-        [pscustomobject]@{ Name = 'flow'; Kind = 'app'; Path = ''; Service = 'flow'; UrlVariable = 'FLOW_URL'; PortVariable = 'FLOW_PORT'; DefaultPort = 3120; Title = 'Flow: agent workflows on a canvas' }
-        [pscustomobject]@{ Name = 'config'; Kind = 'app'; Path = '/settings'; Service = 'config'; UrlVariable = 'CONFIG_URL'; PortVariable = 'CONFIG_PORT'; DefaultPort = 3130; Title = 'Configuration: integrations, data access, agent settings, vaults, AI providers' }
-        [pscustomobject]@{ Name = 'mcp'; Kind = 'app'; Path = '/mcp'; Service = 'mcp'; UrlVariable = 'MCP_URL'; PortVariable = 'MCP_PORT'; DefaultPort = 3110; Title = 'MCP server: the way in for Claude chats' }
-        [pscustomobject]@{ Name = 'sandbox'; Kind = 'option'; Services = @('sandbox-egress', 'sandbox'); AddressVariable = 'SANDBOX_URL'; Address = 'http://sandbox:3300'; Secrets = @('SANDBOX_TOKEN', 'SANDBOX_PROXY_SECRET'); Title = 'Sandbox: coding runs build and test in isolated containers' }
-        [pscustomobject]@{ Name = 'browser'; Kind = 'option'; Services = @('browser-egress', 'browser'); Build = 'browser'; AddressVariable = 'BROWSER_URL'; Address = 'http://browser:3400'; Secrets = @('BROWSER_TOKEN', 'BROWSER_PROXY_SECRET'); Title = 'Browser: a recorded headless browser for agents' }
-        [pscustomobject]@{ Name = 'observability'; Kind = 'option'; AddressVariable = 'OTEL_EXPORTER_OTLP_ENDPOINT'; Address = 'http://telemetry:4317'; Secrets = @(); Title = 'Observability: logs, metrics and traces in the Aspire Dashboard' }
-        [pscustomobject]@{ Name = 'devhub'; Kind = 'host'; MarkerVariable = 'DEVHUB_INSTALLED'; Title = 'DevHub: agents run local app stacks, on this PC (starts at logon)' }
-    )
+    return ConvertFrom-ChoicesJson (Get-Content -Raw -LiteralPath $InstallChoicesFile)
+}
+
+# The choices as the data file holds them (a release's copy is read from git by the updater, which has the text only).
+function ConvertFrom-ChoicesJson([string]$Json) {
+    return @($Json | ConvertFrom-Json)
 }
 
 function Get-ChoiceNames([string]$Kind) {
@@ -27,6 +32,11 @@ function Get-ChoiceNames([string]$Kind) {
 
 function Get-AppServices {
     return @(Get-InstallChoices | Where-Object { $_.Kind -eq 'app' } | ForEach-Object { $_.Service })
+}
+
+# The services that hold no data and are removed when their choice is off: the apps' and the options' single container.
+function Get-RemovableServices {
+    return @(Get-InstallChoices | Where-Object { $_.Kind -in 'app', 'option' -and $_.Service } | ForEach-Object { $_.Service })
 }
 
 function New-AppSelection([string[]]$Names, [string]$Problem) {
@@ -106,7 +116,7 @@ function Set-EnvValues {
 }
 
 function Get-ProfileList([string]$Text) {
-    return @((Get-EnvLineValue $Text "COMPOSE_PROFILES") -split "[,\s]+" | Where-Object { $_ })
+    return Get-EnvList $Text "COMPOSE_PROFILES"
 }
 
 # An .env that names no app profile is one from before the apps were chosen: every app stays (user decision 2026-11-08).
@@ -122,10 +132,77 @@ function Add-LegacyAppProfiles([string]$Text) {
 
 # What the .env installs: the apps and options of COMPOSE_PROFILES and the host choices, in the checklist's order.
 function Get-InstalledChoices([string]$Text) {
-    $profiles = @(Get-ProfileList (Add-LegacyAppProfiles $Text) | Where-Object { $_ -notin (Get-ChoiceNames 'host') })
+    return Get-InstalledChoiceNames (Add-LegacyChoices (Add-LegacyAppProfiles $Text))
+}
+
+function Get-InstalledChoiceNames([string]$Text) {
+    $profiles = @(Get-ProfileList $Text | Where-Object { $_ -notin (Get-ChoiceNames 'host') })
     $installed = $profiles + @(Get-InstalledHostChoices $Text)
 
     return @(Get-ChoiceNames | Where-Object { $_ -in $installed })
+}
+
+function Test-OfferedRecorded([string]$Text) {
+    return $Text -match "(?m)^$OfferedVariable="
+}
+
+# The one rule for an .env that has no INSTALL_CHOICES_OFFERED (installed before the record): what it installs was chosen, and
+# so was every choice but the ones introduced with the record. A choice that ran before it was one (SearXNG) is switched on
+# in COMPOSE_PROFILES, so it keeps running; one that is new (DevHub) stays unasked until an update or the install offers it.
+function Add-LegacyChoices([string]$Text) {
+    if (Test-OfferedRecorded $Text) {
+        return $Text
+    }
+
+    $Text = Add-RanBeforeProfiles $Text
+    $asked = @(Get-InstallChoices | Where-Object { -not $_.IntroducedWithRecord } | ForEach-Object { $_.Name })
+
+    return Set-OfferedChoices $Text ($asked + @(Get-InstalledChoiceNames $Text))
+}
+
+function Add-RanBeforeProfiles([string]$Text) {
+    $profiles = @(Get-ProfileList $Text)
+    $ranBefore = @(Get-InstallChoices | Where-Object { $_.RanBeforeChoice -and $_.Name -notin $profiles } | ForEach-Object { $_.Name })
+
+    if ($ranBefore.Count -eq 0) {
+        return $Text
+    }
+
+    return Set-EnvLine $Text "COMPOSE_PROFILES" (($profiles + $ranBefore) -join ",")
+}
+
+# The checklist's order, then the names this release doesn't know (an .env written by a later release).
+function Set-OfferedChoices([string]$Text, [string[]]$Names) {
+    $known = @(Get-ChoiceNames | Where-Object { $_ -in $Names })
+    $unknown = @($Names | Where-Object { $_ -and $_ -notin (Get-ChoiceNames) } | Select-Object -Unique)
+
+    return Set-EnvLine $Text $OfferedVariable (($known + $unknown) -join ",")
+}
+
+# The choices the install has been asked about (an .env without the record: see Add-LegacyChoices).
+function Get-OfferedChoices([string]$Text) {
+    return @(Get-EnvList (Add-LegacyChoices $Text) $OfferedVariable)
+}
+
+# A comma or space separated .env value as a list.
+function Get-EnvList([string]$Text, [string]$Key) {
+    return @((Get-EnvLineValue $Text $Key) -split "[,\s]+" | Where-Object { $_ })
+}
+
+# The offered record, grown by the names just offered.
+function Add-OfferedChoices([string]$Text, [string[]]$Names) {
+    $Text = Add-LegacyChoices $Text
+
+    return Set-OfferedChoices $Text (@(Get-EnvList $Text $OfferedVariable) + $Names)
+}
+
+# The choices of a list (a release's) that the install was never asked about and doesn't have (a profile this checkout doesn't
+# know yet counts as had): what an update offers.
+function Get-NewChoices($Choices, [string]$Text) {
+    $offered = Get-OfferedChoices $Text
+    $installed = @(Get-InstalledChoices $Text) + @(Get-ProfileList $Text)
+
+    return @($Choices | Where-Object { $_.Name -notin $offered -and $_.Name -notin $installed })
 }
 
 function Get-InstalledHostChoices([string]$Text) {
@@ -242,4 +319,76 @@ function Update-LegacyAppProfiles([string]$EnvFile) {
 
     Set-Content -Path $EnvFile -Value $updated -NoNewline
     Write-Host ".env names no app: every app stays (COMPOSE_PROFILES now lists $((Get-ChoiceNames 'app') -join ', '))."
+}
+
+# For an existing install (deploy-web.ps1 and install.ps1 run it): an .env from before the offered record gets it, and keeps
+# what ran before it was a choice (Add-LegacyChoices).
+function Update-LegacyChoices([string]$EnvFile) {
+    if (-not (Test-Path $EnvFile)) {
+        return
+    }
+
+    $text = Get-Content -Raw $EnvFile
+    $updated = Add-LegacyChoices $text
+
+    if ($updated -ceq $text) {
+        return
+    }
+
+    Set-Content -Path $EnvFile -Value $updated -NoNewline
+    Write-Host ".env had no record of the choices offered ($OfferedVariable now lists $((Get-OfferedChoices $updated) -join ', ')); $((Get-RanBeforeNames) -join ', ') keeps running."
+}
+
+function Get-RanBeforeNames {
+    return @(Get-InstallChoices | Where-Object { $_.RanBeforeChoice } | ForEach-Object { $_.Name })
+}
+
+# The choices have been offered to the install: an update or the install's own checklist asked, or the user typed -Apps.
+function Save-OfferedChoices([string]$EnvFile, [string[]]$Names) {
+    $text = Get-Content -Raw $EnvFile
+    $updated = Add-OfferedChoices $text $Names
+
+    if ($updated -cne $text) {
+        Set-Content -Path $EnvFile -Value $updated -NoNewline
+    }
+}
+
+# The PC's values for an option are filled in when it is on and nothing is set; its tokens are generated then too. Off clears
+# only the address this script sets: a value someone else put there stays.
+function Set-OptionSettings([string]$Text, [string[]]$Names) {
+    foreach ($option in @(Get-InstallChoices | Where-Object { $_.Kind -eq "option" })) {
+        $Text = if ($option.Name -in $Names) { Set-OptionOn $Text $option } else { Set-OptionOff $Text $option }
+    }
+
+    return $Text
+}
+
+function Set-OptionOn([string]$Text, $Option) {
+    $Text = Set-EnvDefault $Text $Option.AddressVariable $Option.Address
+
+    foreach ($secret in $Option.Secrets) {
+        $Text = Set-EnvDefault $Text $secret (New-Secret)
+    }
+
+    return $Text
+}
+
+# An option that ran before it was a choice (SearXNG) is on while its address is unset, so off writes the empty address too.
+function Set-OptionOff([string]$Text, $Option) {
+    $value = Get-EnvLineValue $Text $Option.AddressVariable
+    $isOurs = $value -eq $Option.Address -or ($Option.RanBeforeChoice -and -not $value)
+
+    return $isOurs ? (Set-EnvLine $Text $Option.AddressVariable "") : $Text
+}
+
+function New-Secret {
+    return -join ((1..24) | ForEach-Object { "{0:x2}" -f (Get-Random -Maximum 256) })
+}
+
+# The .env text for a choice of apps and options: the profiles, the apps' addresses and the options' addresses and tokens.
+function Set-ChosenSettings([string]$Text, [string[]]$Names) {
+    $Text = Set-ChosenProfiles $Text $Names
+    $Text = Set-AppUrls $Text $Names
+
+    return Set-OptionSettings $Text $Names
 }

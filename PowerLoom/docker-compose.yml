@@ -99,6 +99,9 @@ services:
       # The agents' browser (the `browser` profile, docs/browser-service.md): both set, or agents get no browser tools.
       BROWSER_URL: ${BROWSER_URL:-}
       BROWSER_TOKEN: ${BROWSER_TOKEN:-}
+      # search_web's SearXNG (the `searxng` profile): set but empty = it isn't installed, so search_web says so; unset (an .env from
+      # before it was a choice) = it runs, as it always did.
+      SEARXNG_URL: ${SEARXNG_URL-http://searxng:8080}
       # The DevHub installed with PowerLoom (scripts/install.ps1, devhub): the default of a vault without its own; empty = none.
       DEVHUB_URL: ${DEVHUB_URL:-}
       DEVHUB_TOKEN: ${DEVHUB_TOKEN:-}
@@ -302,6 +305,7 @@ services:
       # A chat's browser tools, as the agent-runner's (the `browser` profile).
       BROWSER_URL: ${BROWSER_URL:-}
       BROWSER_TOKEN: ${BROWSER_TOKEN:-}
+      SEARXNG_URL: ${SEARXNG_URL-http://searxng:8080}  # as the agent-runner's
       DEVHUB_URL: ${DEVHUB_URL:-}  # the DevHub installed with PowerLoom, as the agent-runner's
       DEVHUB_TOKEN: ${DEVHUB_TOKEN:-}
       # The Local SQL tools (sql_local_*) reach the sandbox service that starts the SQL containers (the `sandbox` profile).
@@ -596,9 +600,11 @@ services:
 
   # search_web's SearXNG (user decision 2026-10-28): general engines, searching from this PC's address. Reached only by
   # the agent-runner on Docker's network (no published port); Configuration → Agents → Web search switches it on for
-  # agents. Pinned, so engines change only when the tag is updated here.
+  # agents. Pinned, so engines change only when the tag is updated here. An install option (user decision 2026-12-01):
+  # scripts/install.ps1 -Apps … searxng; an install from before the choice keeps it (deploy-web.ps1 adds the profile).
   searxng:
     image: searxng/searxng:2026.10.24-ef0ec03da
+    profiles: ["searxng"]
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     restart: unless-stopped

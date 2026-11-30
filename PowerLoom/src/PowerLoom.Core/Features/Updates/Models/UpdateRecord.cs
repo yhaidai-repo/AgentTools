@@ -13,6 +13,10 @@ public sealed class UpdateRecord
 
     public List<ReleaseNoteSection> ReleaseNotes { get; set; } = [];
 
+    public List<InstallChoice> NewChoices { get; set; } = [];
+
+    public List<string> Install { get; set; } = [];
+
     public DateTime? CheckedAt { get; set; }
 
     public string? CheckProblem { get; set; }

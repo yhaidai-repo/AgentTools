@@ -26,7 +26,7 @@ export function updateNotice(input: UpdateNoticeInput): UpdateNotice {
     case "updating":
       return { kind: "updating", runsInProgress: status.runsInProgress };
     case "failed":
-      return isPutOff(status, input.laterCommit) ? { kind: "hidden" } : { kind: "failed", message: status.message };
+      return isPutOff(status, input.laterCommit) ? { kind: "hidden" } : { kind: "failed", message: status.message, newChoices: status.newChoices ?? [] };
     default:
       return idleNotice(status, input);
   }
@@ -64,7 +64,7 @@ function idleNotice(status: UpdateStatus, input: UpdateNoticeInput): UpdateNotic
   }
 
   if (status.available && !isPutOff(status, input.laterCommit)) {
-    return { kind: "available", latestCommit: status.latestCommit, releaseNotes: status.releaseNotes ?? [] };
+    return { kind: "available", latestCommit: status.latestCommit, releaseNotes: status.releaseNotes ?? [], newChoices: status.newChoices ?? [] };
   }
 
   return checkFailingNotice(status, input) ?? { kind: "hidden" };

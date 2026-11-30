@@ -80,7 +80,7 @@ Describe 'The checklist' {
         $selection.Names | Should -Be $Expected
     }
 
-    It 'refuses a number that is not on the list' -ForEach @(@{ Answer = '9' }, @{ Answer = '0' }, @{ Answer = '1,x' }, @{ Answer = '99999999999' }) {
+    It 'refuses a number that is not on the list' -ForEach @(@{ Answer = '10' }, @{ Answer = '0' }, @{ Answer = '1,x' }, @{ Answer = '99999999999' }) {
         (Resolve-ChecklistAnswer $Answer $current).Problem | Should -BeLike 'Not on the list*'
     }
 
@@ -97,7 +97,19 @@ Describe 'The checklist' {
         $lines[1] | Should -Match '\[ \] 1  management'
         $lines[2] | Should -Match '\[x\] 2  flow'
         $lines[5] | Should -Match '\[x\] 5  sandbox'
-        $lines.Count | Should -Be 9
+        $lines[8] | Should -Match '\[ \] 8  searxng'
+        $lines[9] | Should -Match '\[ \] 9  devhub'
+        $lines.Count | Should -Be 10
+    }
+
+    It 'marks the choices that are new, and only those' {
+        Mock Write-Host { $script:lines.Add($Object) }
+        $script:lines = [Collections.Generic.List[string]]::new()
+
+        Show-AppChecklist @('flow') @('devhub')
+
+        $lines[9] | Should -Match '9  devhub .*\(new\)$'
+        @($lines | Where-Object { $_ -like '*(new)' }).Count | Should -Be 1
     }
 
     It 'asks again until the answer is valid' {
@@ -118,31 +130,75 @@ Describe 'The checklist' {
         Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=sandbox`n" -NoNewline
         Mock Read-AppChecklist { param($Current) $Current }
 
-        Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox')
+        Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox', 'searxng')
     }
 
-    It 'keeps an existing install''s saved choice without asking' {
+    It 'keeps an existing install''s saved choice without asking, once it has been offered everything' {
         $script:AppsGiven = $false
         $script:ExistingInstall = $true
+        $script:ChooseApps = $false
         $script:EnvFile = Join-Path $TestDrive 'saved.env'
-        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow,mcp,sandbox`n" -NoNewline
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow,mcp,sandbox`nINSTALL_CHOICES_OFFERED=$((Get-ChoiceNames) -join ',')`n" -NoNewline
         Mock Read-AppChecklist {}
         Mock Read-Host {}
+        Mock Test-AnswerPossible { $true }
 
         Get-ChosenApps | Should -Be @('flow', 'mcp', 'sandbox')
         Should -Invoke Read-AppChecklist -Times 0
         Should -Invoke Read-Host -Times 0
     }
 
-    It 'gives an existing install whose .env is from before the choice every app, without asking' -ForEach @(@{ Text = "COMPOSE_PROFILES=`n" }, @{ Text = "A=1`n" }) {
+    It 'asks an existing install again for -ChooseApps, with its choice marked and nothing flagged new' {
         $script:AppsGiven = $false
         $script:ExistingInstall = $true
+        $script:ChooseApps = $true
+        $script:EnvFile = Join-Path $TestDrive 'again.env'
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow,mcp`nINSTALL_CHOICES_OFFERED=$((Get-ChoiceNames) -join ',')`n" -NoNewline
+        Mock Read-AppChecklist { param($Current) $Current + 'config' }
+        Mock Test-AnswerPossible { $true }
+
+        Get-ChosenApps | Should -Be @('flow', 'mcp', 'config')
+        Should -Invoke Read-AppChecklist -Times 1 -ParameterFilter { ($Current -join ',') -eq 'flow,mcp' -and $New.Count -eq 0 }
+    }
+
+    It 'asks an existing install only about the choices that are new to it, marking them' {
+        $script:AppsGiven = $false
+        $script:ExistingInstall = $true
+        $script:ChooseApps = $false
+        $script:EnvFile = Join-Path $TestDrive 'new.env'
+        $offered = (Get-ChoiceNames) | Where-Object { $_ -ne 'devhub' }
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow,mcp`nINSTALL_CHOICES_OFFERED=$($offered -join ',')`n" -NoNewline
+        Mock Read-AppChecklist { param($Current) $Current }
+        Mock Test-AnswerPossible { $true }
+
+        Get-ChosenApps | Should -Be @('flow', 'mcp')
+        Should -Invoke Read-AppChecklist -Times 1 -ParameterFilter { ($New -join ',') -eq 'devhub' }
+    }
+
+    It 'keeps an existing install''s choice and asks nothing when nobody can answer' {
+        $script:AppsGiven = $false
+        $script:ExistingInstall = $true
+        $script:ChooseApps = $false
+        $script:EnvFile = Join-Path $TestDrive 'nobody.env'
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow,mcp`nINSTALL_CHOICES_OFFERED=management`n" -NoNewline
+        Mock Read-AppChecklist {}
+        Mock Test-AnswerPossible { $false }
+
+        Get-ChosenApps | Should -Be @('flow', 'mcp')
+        Should -Invoke Read-AppChecklist -Times 0
+    }
+
+    It 'gives an existing install whose .env is from before the choice every app, and keeps SearXNG' -ForEach @(@{ Text = "COMPOSE_PROFILES=`n" }, @{ Text = "A=1`n" }) {
+        $script:AppsGiven = $false
+        $script:ExistingInstall = $true
+        $script:ChooseApps = $false
         $script:EnvFile = Join-Path $TestDrive 'before-choice.env'
 
         Set-Content -Path $EnvFile -Value $Text -NoNewline
         Mock Read-AppChecklist {}
+        Mock Test-AnswerPossible { $false }
 
-        Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp')
+        Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp', 'searxng')
         Should -Invoke Read-AppChecklist -Times 0
     }
 
@@ -197,7 +253,7 @@ Describe 'An .env from before the apps were chosen' {
     }
 
     It 'installs every app for the installer''s next steps' {
-        Get-InstalledChoices "COMPOSE_PROFILES=observability`n" | Should -Be @('management', 'flow', 'config', 'mcp', 'observability')
+        Get-InstalledChoices "COMPOSE_PROFILES=observability`n" | Should -Be @('management', 'flow', 'config', 'mcp', 'observability', 'searxng')
     }
 }
 
@@ -255,7 +311,8 @@ Describe 'Saving the choice in .env' {
         Save-AppChoice (Get-InstalledChoices (Get-Content -Raw $EnvFile))
 
         $text = Get-Content -Raw $EnvFile
-        Get-EnvLineValue $text 'COMPOSE_PROFILES' | Should -Be 'management,flow,config,mcp,sandbox'
+        Get-EnvLineValue $text 'COMPOSE_PROFILES' | Should -Be 'management,flow,config,mcp,sandbox,searxng'
+        Get-EnvLineValue $text 'SEARXNG_URL' | Should -Be 'http://searxng:8080'
         $text | Should -Not -Match '(?m)^(WEB|FLOW|CONFIG|MCP)_URL='
     }
 
@@ -265,7 +322,9 @@ Describe 'Saving the choice in .env' {
         Save-AppChoice @('mcp')
 
         $text = Get-Content -Raw $EnvFile
-        $text | Should -BeExactly "POSTGRES_DB=d${Newline}COMPOSE_PROFILES=mcp${Newline}WEB_URL=${Newline}FLOW_URL=${Newline}CONFIG_URL=$Newline"
+        $offered = (Get-ChoiceNames) -join ','
+
+        $text | Should -BeExactly "POSTGRES_DB=d${Newline}COMPOSE_PROFILES=mcp${Newline}INSTALL_CHOICES_OFFERED=$offered${Newline}WEB_URL=${Newline}FLOW_URL=${Newline}CONFIG_URL=${Newline}SEARXNG_URL=$Newline"
     }
 
     It 'fills an option''s address and generates its tokens once' {

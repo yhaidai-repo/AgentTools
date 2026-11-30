@@ -558,6 +558,16 @@
         "summary": "POST_api_update_request",
         "description": "POST_api_update_request",
         "operationId": "POST_api_update_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -11454,6 +11464,25 @@
           "$ref": "#/components/schemas/IFormFile"
         }
       },
+      "InstallChoice": {
+        "required": [
+          "name",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
       "ItemChange": {
         "required": [
           "pbiId",
@@ -16020,6 +16049,15 @@
             "items": {
               "$ref": "#/components/schemas/ReleaseNoteSection"
             }
+          },
+          "newChoices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InstallChoice"
+            }
           }
         }
       },
@@ -16085,6 +16123,15 @@
         "properties": {
           "update": {
             "type": "boolean"
+          },
+          "install": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -16114,6 +16161,20 @@
           }
         }
       },
+      "UpdateRequest": {
+        "type": "object",
+        "properties": {
+          "install": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "UpdateStatus": {
         "required": [
           "available",
@@ -16129,7 +16190,8 @@
           "message",
           "phaseChangedAt",
           "runsInProgress",
-          "replacedEdits"
+          "replacedEdits",
+          "newChoices"
         ],
         "type": "object",
         "properties": {
@@ -16208,6 +16270,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReplacedEdit"
+            }
+          },
+          "newChoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstallChoice"
             }
           }
         }
