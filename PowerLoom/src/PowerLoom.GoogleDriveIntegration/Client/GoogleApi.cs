@@ -38,7 +38,7 @@ public sealed class GoogleApi(GoogleHttp google, GoogleTokens tokens) : IGoogleA
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
-        var file = await GoogleHttp.ReadAsync<FileDto>(response, DriveJson, cancellation);
+        var file = await google.ReadAsync<FileDto>(response, DriveJson, cancellation);
 
         return new DriveItem(file.Id, file.Name, file.MimeType == FolderType);
     }

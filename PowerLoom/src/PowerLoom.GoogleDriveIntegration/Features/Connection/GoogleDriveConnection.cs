@@ -139,7 +139,7 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
         }
         catch (GoogleRequestException error)
         {
-            return Outcome<DriveItem>.Failure(Problem.Invalid(error.Message));
+            return Outcome<DriveItem>.Failure(GoogleProblems.Invalid(error));
         }
     }
 

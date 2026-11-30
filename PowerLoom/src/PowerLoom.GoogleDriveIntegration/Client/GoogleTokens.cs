@@ -26,7 +26,7 @@ public sealed class GoogleTokens(GoogleHttp google, TimeProvider clock)
         using var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl) { Content = new FormUrlEncodedContent(grant) };
         using var response = await google.SendAsync(request, cancellation);
 
-        return await GoogleHttp.ReadAsync<GoogleTokenAnswer>(response, TokenJson, cancellation);
+        return await google.ReadAsync<GoogleTokenAnswer>(response, TokenJson, cancellation);
     }
 
     /// <summary>An access token for the signed-in account, kept until shortly before it expires.</summary>

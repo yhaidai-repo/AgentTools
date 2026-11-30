@@ -230,6 +230,12 @@ button:disabled {
   display: flex;
   gap: 8px;
 }
+
+/* An action stays one line; a long answer beside it wraps in its own line instead of squeezing the button. */
+.actions > button {
+  flex: none;
+  white-space: nowrap;
+}
 .card {
   padding: 16px 20px;
   background: var(--surface);

@@ -157,7 +157,7 @@ public sealed class GoogleCalendarApiTests
         var refused = await Assert.ThrowsAsync<GoogleRequestException>(() => Api(revoked).BusyAsync(Account, Nine, Nine.AddDays(1), CancellationToken.None));
         var down = await Assert.ThrowsAsync<GoogleRequestException>(() => Api(unreachable).BusyAsync(Account, Nine, Nine.AddDays(1), CancellationToken.None));
 
-        Assert.Contains("invalid_grant", refused.Message);
+        Assert.Contains("sign-in expired", refused.Message);
         Assert.Equal(502, down.Status);
     }
 
