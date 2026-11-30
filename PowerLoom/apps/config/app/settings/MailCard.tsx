@@ -1,16 +1,14 @@
 import { SettingsHead } from "@powerloom/ui";
-import { MAIL_BLOCKS, canAddMailbox, type MailKind } from "@/lib/mailKinds";
+import { MAIL_BLOCKS, mailboxesOfKind, type MailKind } from "@/lib/mailKinds";
 import type { MailValues } from "@/lib/mailSettings";
-import { GmailClientNote } from "./GmailClientNote";
+import { GmailMailRow } from "./GmailMailRow";
 import { MailOAuthForm } from "./MailOAuthForm";
-import { MailboxForm } from "./MailboxForm";
-import { MailboxRow } from "./MailboxRow";
+import { MailboxList } from "./MailboxList";
 
-// Mail (plan AD): the vault's read-only mailboxes, one block per kind: Google (Gmail), Microsoft (Outlook / 365) and IMAP. The Microsoft block
-// holds the Entra app; Gmail has none (it signs in with the Google account's client, user decision 2026-11-29: until that is set up, no Gmail
-// mailbox can be added) and IMAP has none. Each block holds its own mailboxes. A mail whose subject names ADO work items syncs those PBIs, and a New mail
-// flow (its filter is on the flow's trigger in Flow) starts on a mail that matches it. The schedule is Sync → Mail sync. `values` is null
-// while PowerLoom isn't reachable.
+// Mail (plan AD): the vault's read-only mailboxes, one block per kind: Microsoft (Outlook / 365) and IMAP, plus one line for Gmail, whose
+// mailboxes are managed in the Google block (user decision 2026-11-30). The Microsoft block holds the Entra app; IMAP has none. A mail whose subject
+// names ADO work items syncs those PBIs, and a New mail flow (its filter is on the flow's trigger in Flow) starts on a mail that matches it. The schedule is
+// Sync → Mail sync. `values` is null while PowerLoom isn't reachable.
 export function MailCard({ values }: { values: MailValues | null }) {
   if (!values) {
     return (
@@ -21,31 +19,23 @@ export function MailCard({ values }: { values: MailValues | null }) {
     );
   }
 
-  return <>{MAIL_BLOCKS.map((block) => <MailBlock key={block.kind} kind={block.kind} title={block.title} values={values} />)}</>;
+  return (
+    <>
+      <section className="panel settings-card">
+        <SettingsHead title="Gmail" />
+        <GmailMailRow values={values} />
+      </section>
+      {MAIL_BLOCKS.map((block) => <MailBlock key={block.kind} kind={block.kind} title={block.title} values={values} />)}
+    </>
+  );
 }
 
 function MailBlock({ kind, title, values }: { kind: MailKind; title: string; values: MailValues }) {
-  const mailboxes = values.mailboxes.filter((mailbox) => mailbox.kind === kind);
-
   return (
     <section className="panel settings-card">
       <SettingsHead title={title} />
-      {kind === "gmail" && <GmailClientNote hasGoogleClient={values.hasGoogleClient} />}
       {kind === "microsoft365" && <MailOAuthForm values={values} />}
-      <div className="settings-body">
-        {mailboxes.map((mailbox) => <MailboxRow key={mailbox.id} mailbox={mailbox} />)}
-        <div className="mailbox-start">
-          {mailboxes.length === 0 && <p className="hint">No mailboxes yet.</p>}
-          {canAddMailbox(kind, values.hasGoogleClient) ? (
-            <details className="add-form">
-              <summary>+ Add mailbox</summary>
-              <MailboxForm kind={kind} />
-            </details>
-          ) : (
-            <button type="button" className="secondary small" disabled>+ Add mailbox</button>
-          )}
-        </div>
-      </div>
+      <MailboxList kind={kind} mailboxes={mailboxesOfKind(values.mailboxes, kind)} hasGoogleClient={values.hasGoogleClient} />
     </section>
   );
 }
