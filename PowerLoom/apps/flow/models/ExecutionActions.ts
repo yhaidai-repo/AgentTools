@@ -1,4 +1,4 @@
-/** Re-run, Start over and Cancel of one execution, as a page or card uses them. */
+/** Continue (rerun), Re-run (startOver) and Cancel of one execution, as a page or card uses them. */
 export interface ExecutionActions {
   /** An action is under way. */
   busy: boolean;

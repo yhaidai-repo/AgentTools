@@ -3,7 +3,7 @@ import type { PowerLoomDb } from "@powerloom/db";
 import type { ActionResult } from "../models/ActionResult";
 import type { RerunTask } from "../models/RerunTask";
 
-// "Re-run selected" on the runs list, for every app (KI-025): each ticked run's task reopens once (several runs can share
+// "Continue selected" on the runs list, for every app (KI-025): each ticked run's task reopens once (several runs can share
 // a task); the dispatcher starts them on their agents' next schedule or "Run now". The app passes its own command runner.
 export async function rerunSelectedRuns(db: PowerLoomDb, form: FormData, rerunTask: RerunTask): Promise<ActionResult> {
   const ids = [...new Set(form.getAll("taskId").map(String))];

@@ -31,7 +31,7 @@ interface RunDetailProps {
   /** Where the page sits: the app's lists above it, the run itself last. */
   crumbs: Crumb[];
   hrefs: RunHrefs;
-  /** Re-run, or Stop while the run goes: the app's own buttons. */
+  /** Continue and Re-run, or Stop while the run goes: the app's own buttons. */
   rerun: ReactNode;
   /** The app's server action that loads a run's events, one session's or all. */
   loadRunEvents: (runId: number, sessionId?: string) => Promise<StoredTraceEvent[]>;

@@ -110,7 +110,7 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         if (task is null || !AgentStages.IsAgentTask(task.Assignee) || task.Status != ItemStatus.Open)
             return;
 
-        var reason = $"The Coordinator answered {CoordinatorCaps.MaxAnswersPerRaisingTask} items this task raised, the most per task, and it still asks: Re-run or cancel it.";
+        var reason = $"The Coordinator answered {CoordinatorCaps.MaxAnswersPerRaisingTask} items this task raised, the most per task, and it still asks: Continue or cancel it.";
 
         await TaskClaims.BlockAsync(db, task.Id, [reason], ActorOf(execution), cancellation);
     }
@@ -127,7 +127,7 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
     private async Task<Outcome<CoordinatorResolved>> RerunAsync(CoordinatedExecution execution, LocalItem item, CancellationToken cancellation)
     {
         if (!AgentStages.IsAgentTask(item.Assignee) || item.Status != ItemStatus.Blocked || !TaskRerun.IsRerunnable(item))
-            return Outcome<CoordinatorResolved>.Failure(Problem.Conflict($"{item.Id} is no blocked agent task, so there is nothing to re-run: answer or dismiss what it waits for instead."));
+            return Outcome<CoordinatorResolved>.Failure(Problem.Conflict($"{item.Id} is no blocked agent task, so there is nothing to continue: answer or dismiss what it waits for instead."));
 
         await TaskRerun.ReopenAsync(db, item, startOver: false, cancellation, ActorOf(execution));
 
@@ -137,7 +137,7 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
     private async Task<Outcome<CoordinatorResolved>> CancelTaskAsync(CoordinatedExecution execution, LocalItem item, CoordinatorResolveRequest request, CancellationToken cancellation)
     {
         if (request.Action == CoordinatorActions.Answer)
-            return Outcome<CoordinatorResolved>.Failure(Problem.Invalid($"{item.Id} is an agent task: re-run it, or dismiss it to cancel it."));
+            return Outcome<CoordinatorResolved>.Failure(Problem.Invalid($"{item.Id} is an agent task: continue it, or dismiss it to cancel it."));
 
         return await CloseAsync(execution, item, new CloseItemRequest(item.Id, item.PbiId, CloseDecision.Cancel, request.Why.Trim(), false), cancellation);
     }

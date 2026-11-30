@@ -3,7 +3,7 @@ import type { PowerLoomDb } from "@powerloom/db";
 import { sql } from "drizzle-orm";
 import { readNodeTaskSlot } from "../flowWorkers/readNodeTaskSlot";
 
-/** Whether the flow execution was cancelled (a person's cancel, or a start over that ended it): a run still finishing in it owes and asks nothing. Read-only: PowerLoom's items step checks again under a row lock when it writes. */
+/** Whether the flow execution was cancelled (a person's cancel, or a re-run that ended it): a run still finishing in it owes and asks nothing. Read-only: PowerLoom's items step checks again under a row lock when it writes. */
 export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | null | undefined): Promise<boolean> {
   if (!flow) {
     return false;
@@ -78,4 +78,4 @@ function isHandOffToOwnStep(definition: FlowDefinition, flow: FlowMarkers, kind:
   return ownNode?.type === "agent" && ownNode.kind === kind && callNodeFor(definition, flow.flowNodeId, kind) === null;
 }
 
-const SELF_HANDOFF_REFUSAL = "To run this step again after answers, ask the question (it waits and re-runs) or use waiting_for; a hand-off to yourself is not allowed.";
+const SELF_HANDOFF_REFUSAL = "To run this step again after answers, ask the question (it waits and continues) or use waiting_for; a hand-off to yourself is not allowed.";

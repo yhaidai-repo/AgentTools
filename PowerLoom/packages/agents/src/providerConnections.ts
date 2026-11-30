@@ -56,5 +56,5 @@ export class ProviderConnections {
 }
 
 export function connectMessage(provider: string): string {
-  return `Connect ${PROVIDER_LABELS[provider] ?? provider} in Settings → AI providers, then Re-run the task.`;
+  return `Connect ${PROVIDER_LABELS[provider] ?? provider} in Settings → AI providers, then Continue the task.`;
 }

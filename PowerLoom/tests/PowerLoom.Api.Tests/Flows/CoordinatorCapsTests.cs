@@ -32,7 +32,7 @@ public sealed class CoordinatorCapsTests
     {
         var record = RecordOf(Enumerable.Range(1, CoordinatorCaps.MaxRerunsPerTask).Select(_ => Resolved("XT-1-002", CoordinatorActions.Rerun, "XT-1-002")));
 
-        Assert.Contains("re-run XT-1-002 3 times", CoordinatorCaps.ProblemOf(record, CoordinatorActions.Rerun, "XT-1-002")!.Detail);
+        Assert.Contains("continued XT-1-002 3 times", CoordinatorCaps.ProblemOf(record, CoordinatorActions.Rerun, "XT-1-002")!.Detail);
         Assert.Null(CoordinatorCaps.ProblemOf(record, CoordinatorActions.Rerun, "XT-1-003"));
     }
 

@@ -11,7 +11,7 @@ import type { TaskListAction } from "../models/TaskListAction";
 import { ACTION_WORDS, taskListActionOf, taskListRefusal } from "../tasks/taskListActions";
 
 // The Tasks list's selection bar (user requests 2026-10-22, 2026-10-25): Cancel closes each selected task that still
-// waits, so no agent takes it again; Re-run and Start over reopen each finished or failed agent task, as its own page's
+// waits, so no agent takes it again; Continue and Re-run reopen each finished or failed agent task, as its own page's
 // buttons do. A task that started or ended meanwhile is reported, not changed.
 export async function actOnSelectedTasksFromForm(context: ActionContext, form: FormData): Promise<ActionMessage> {
   const ids = [...new Set(form.getAll("taskId").map(String))];

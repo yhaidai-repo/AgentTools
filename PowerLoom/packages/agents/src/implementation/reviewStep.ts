@@ -9,5 +9,5 @@ export const REVIEW_TASK_TYPE = "review";
 export function reviewWithoutPbiProblem(task: Pick<ItemRow, "data" | "pbiId">): string | null {
   const isImpossible = task.pbiId === null && runConfigOf(task.data).mustHandOff.includes(REVIEW_TASK_TYPE);
 
-  return isImpossible ? "The implementation can't start: its run requires a hand-off to review, but a review reads a PBI's work branch and this task has no PBI. Remove the required review from the flow or the task, or build it on a PBI, then Re-run." : null;
+  return isImpossible ? "The implementation can't start: its run requires a hand-off to review, but a review reads a PBI's work branch and this task has no PBI. Remove the required review from the flow or the task, or build it on a PBI, then Continue." : null;
 }

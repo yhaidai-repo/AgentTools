@@ -51,7 +51,7 @@ function pullRequestMismatch(branch: string, pullRequests: readonly PullRequestS
 
   const named = inRepo.map((pullRequest) => `PR ${pullRequest.id} from ${pullRequest.branch}`).join(", ");
 
-  return `The work branch ${branch} isn't the source branch of the PBI's active pull request in ${repoName} (${named}). Set the work branch to the pull request's source branch (pbi_saveBranch), then Re-run.`;
+  return `The work branch ${branch} isn't the source branch of the PBI's active pull request in ${repoName} (${named}). Set the work branch to the pull request's source branch (pbi_saveBranch), then Continue.`;
 }
 
 // What the plan was made from: the PBI's own hash, or the task's title and body (a task has no acceptance criteria).

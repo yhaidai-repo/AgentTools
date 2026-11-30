@@ -74,7 +74,7 @@ export function repoCommands(settings: { repos: Record<string, Partial<BuildComm
 function noRepo(subject: WorkSubject): ReviewOutcome {
   const fix = subject === "PBI" ? "confirm its repo" : "name an enabled repo in its repos";
 
-  return { kind: "blocked", reason: `The ${subject} has no enabled repo to build in: ${fix}, then Re-run.` };
+  return { kind: "blocked", reason: `The ${subject} has no enabled repo to build in: ${fix}, then Continue.` };
 }
 
 function heldOutcome(hold: WorkHold): ReviewOutcome {

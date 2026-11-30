@@ -41,9 +41,9 @@ import { askHandOverCommit } from "../sandbox/handOverCommit";
 type ItemRow = typeof localItem.$inferSelect;
 
 export const WRITE_IMPLEMENTATION_INTEGRATION = "writeImplementation";
-const NO_PLAN_YET = "The implementation can't start: the work has no plan to build yet. Run a Plan task on it and have a person review it, then Re-run.";
+const NO_PLAN_YET = "The implementation can't start: the work has no plan to build yet. Run a Plan task on it and have a person review it, then Continue.";
 const PERSON_HAND_OVER = "the hand-over (hand_off to a person, intent review: review the branch, push it, open the pull request)";
-const NO_PLAN_SUBJECT = "The implementation can't start: it builds the approved plan of a PBI or of a task, and this task has neither. Create it on a PBI that has a reviewed plan, then Re-run.";
+const NO_PLAN_SUBJECT = "The implementation can't start: it builds the approved plan of a PBI or of a task, and this task has neither. Create it on a PBI that has a reviewed plan, then Continue.";
 
 // The implementation agent's output (wave 3, user decisions 2026-10-28/29): the review outcome first; an approved plan is
 // executed by GSD on the work's branch (a PBI's or a task's) in the run's worktree, write_implementation stores what was

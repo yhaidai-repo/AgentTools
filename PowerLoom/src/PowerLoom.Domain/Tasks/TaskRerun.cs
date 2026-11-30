@@ -35,7 +35,7 @@ public static class TaskRerun
             return Outcome<string>.Failure(RefusalOf(task, adoId, itemId));
 
         if (await IsInFinishedExecutionAsync(db, task, cancellation))
-            return Outcome<string>.Failure(Problem.Conflict($"{itemId} belongs to flow execution {task.FlowExecutionId}, which is finished: re-run that execution (its Re-run reopens the step), or start a flow on the task."));
+            return Outcome<string>.Failure(Problem.Conflict($"{itemId} belongs to flow execution {task.FlowExecutionId}, which is finished: continue that execution (its Continue reopens the step), or start a flow on the task."));
 
         await ReopenAsync(db, task, startOver, cancellation, actor);
 
@@ -57,7 +57,7 @@ public static class TaskRerun
 
         if (task is { Status: ItemStatus.InProgress } && IsAgentTask(task))
         {
-            return Problem.Conflict($"{itemId} is in progress: wait for its run to end, or stop it (Stop also frees it when no run is active), then re-run it.");
+            return Problem.Conflict($"{itemId} is in progress: wait for its run to end, or stop it (Stop also frees it when no run is active), then continue it.");
         }
 
         return Problem.Conflict($"{itemId} isn't a finished, cancelled or failed agent task of {ItemScope.PbiLabel(adoId)}.");

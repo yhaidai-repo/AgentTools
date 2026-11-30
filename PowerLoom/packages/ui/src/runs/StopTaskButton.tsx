@@ -14,7 +14,7 @@ interface StopTaskButtonProps {
 }
 
 // Stops a task's run in progress (user decision 2026-10-26): the agent ends at once, the run keeps its result (or its
-// last words as a partial one) and the task is blocked until Re-run, which continues from there.
+// last words as a partial one) and the task is blocked until Continue, which picks up from there.
 export function StopTaskButton({ adoId, itemId, stop, confirmStop = askToStop }: StopTaskButtonProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -33,12 +33,12 @@ export function StopTaskButton({ adoId, itemId, stop, confirmStop = askToStop }:
 
   return (
     <span className="actions">
-      <button type="button" className="danger" onClick={onStop} disabled={isPending} title="Ends the agent now; the run keeps what it has and the task waits for Re-run">{isPending ? "Stopping…" : "Stop"}</button>
+      <button type="button" className="danger" onClick={onStop} disabled={isPending} title="Ends the agent now; the run keeps what it has and the task waits for Continue">{isPending ? "Stopping…" : "Stop"}</button>
       {message && <span className="muted">{message}</span>}
     </span>
   );
 }
 
 function askToStop(itemId: string): Promise<boolean> {
-  return confirmDialog({ title: `Stop the run of ${itemId}?`, message: "A run keeps what it has; the task waits for Re-run, which continues from there.", confirmLabel: "Stop run", cancelLabel: "Keep", isDanger: true });
+  return confirmDialog({ title: `Stop the run of ${itemId}?`, message: "A run keeps what it has; the task waits for Continue, which picks up from there.", confirmLabel: "Stop run", cancelLabel: "Keep", isDanger: true });
 }

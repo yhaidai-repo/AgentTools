@@ -2,7 +2,7 @@ import type { RefSegment } from "@/models/RefSegment";
 
 const EXECUTION_ID = /\bFX-\d+\b/g;
 
-// "FX-1 was started over as FX-2" -> text and ids in order, so a refusal or a provenance line can link the executions it names.
+// "FX-1 was re-run as FX-2" -> text and ids in order, so a refusal or a provenance line can link the executions it names.
 export function splitExecutionRefs(text: string): RefSegment[] {
   const segments: RefSegment[] = [];
   let from = 0;

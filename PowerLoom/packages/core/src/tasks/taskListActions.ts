@@ -9,7 +9,7 @@ const ACTIONS: TaskListAction[] = ["cancel", "rerun", "start-over"];
 export const ACTION_WORDS: Record<TaskListAction, { done: string; notDone: string }> = {
   cancel: { done: "cancelled", notDone: "Not cancelled" },
   rerun: { done: "reopened; each runs on its agent's next dispatch or Run now", notDone: "Not reopened" },
-  "start-over": { done: "reopened to start over; each runs on its agent's next dispatch or Run now", notDone: "Not reopened" },
+  "start-over": { done: "reopened to re-run from scratch; each runs on its agent's next dispatch or Run now", notDone: "Not reopened" },
 };
 
 export function taskListActionOf(value: FormDataEntryValue | null): TaskListAction | null {
@@ -27,5 +27,5 @@ export function taskListRefusal(task: RerunCandidate, action: TaskListAction): s
     return isCancellableFromTaskList(task) ? null : `${task.id} no longer waits (${task.status}).`;
   }
 
-  return isRerunnableTask(task) ? null : `${task.id} can't be re-run (${task.status}).`;
+  return isRerunnableTask(task) ? null : `${task.id} can't be continued (${task.status}).`;
 }

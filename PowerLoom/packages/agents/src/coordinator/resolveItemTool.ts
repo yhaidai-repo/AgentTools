@@ -11,7 +11,7 @@ const ANSWER_VALUE = z.union([z.string(), z.number(), z.boolean(), z.array(z.str
 
 const INPUT = {
   item: z.string().trim().min(1).describe("The open item's id, e.g. Q-12-003, HT-12-001 or XT-12-002"),
-  action: z.enum(RESOLVE_ACTIONS).describe("answer: answer a question, or finish a person's task (done); dismiss: dismiss a question, or cancel a person's task or a worker's task; rerun: run a worker's blocked task again"),
+  action: z.enum(RESOLVE_ACTIONS).describe("answer: answer a question, or finish a person's task (done); dismiss: dismiss a question, or cancel a person's task or a worker's task; rerun: continue a worker's blocked task (it runs again from what its last run kept)"),
   why: z.string().trim().min(1).max(COORDINATION_LIMITS.why).describe("Why you decided so, from the task, the evidence and the workers' results: kept in your decision log as an assumption"),
   answer: z.string().trim().optional().describe("The answer for a question without a form, e.g. one of its options; for an item with a form, its comment"),
   answers: z.record(z.string(), ANSWER_VALUE).optional().describe("For an item with a form: {fieldId: value} for the fields you answer"),
@@ -24,7 +24,7 @@ export function createResolveItemTool(target: AutoCoordinationTarget) {
   return defineTool({
     name: RESOLVE_ITEM_TOOL,
     annotations: { readOnly: false, destructive: true },
-    description: "Resolve an open item of your Auto flow execution in a person's place, so the flow goes on without one: answer or dismiss a question (with its form's answers), finish or cancel a person's task, re-run a worker's blocked task, or cancel a worker's task. Only items of your own execution; access, credentials, documents to attach and fact proposals stay for a person. Each call is kept in your decision log as an assumption with why, and the number of answers and re-runs per execution and per task is capped.",
+    description: "Resolve an open item of your Auto flow execution in a person's place, so the flow goes on without one: answer or dismiss a question (with its form's answers), finish or cancel a person's task, continue a worker's blocked task, or cancel a worker's task. Only items of your own execution; access, credentials, documents to attach and fact proposals stay for a person. Each call is kept in your decision log as an assumption with why, and the number of answers and continues per execution and per task is capped.",
     input: INPUT,
     handler: async (input) => {
       const resolved = await resolveItemVia(target, { itemId: input.item, action: input.action, why: input.why, answer: input.answer ?? null, answers: input.answers ?? null });

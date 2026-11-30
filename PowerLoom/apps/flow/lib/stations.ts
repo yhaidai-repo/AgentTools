@@ -4,6 +4,7 @@ import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import { flowKindOf } from "@powerloom/core/src/models/FlowKind";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { disabledAgentsOf } from "./disabledAgents";
+import { isOptionalNotCalled, OPTIONAL_NOT_CALLED_WORDS } from "./optionalSteps";
 import { isUncalledWorker, uncalledWorkerWords } from "./orchestratedSteps";
 import { isStepUnstarted, stepTone } from "./stepLooks";
 import type { ExecutionView, RunView, StepView } from "./views";
@@ -83,7 +84,7 @@ function stationOf(step: StepView, execution: ExecutionView, name: string, isAge
   const state = stationState(step.status, execution.status);
   const runs = execution.runs.filter((run) => run.nodeId === step.nodeId);
 
-  const detail = isUncalledWorker(execution.definition, step) ? uncalledWorkerWords(execution.status) : detailOf(state, runs);
+  const detail = isUncalledWorker(execution.definition, step) ? uncalledWorkerWords(execution.status) : detailOf(step, state, runs);
 
   return { key: step.nodeId, name, state, detail, note: noteOf(step, execution.status, isAgentDisabled) };
 }
@@ -104,7 +105,11 @@ function noteOf(step: StepView, executionStatus: ExecutionView["status"], isAgen
   return stepTone(step.status) === "blocked" ? "blocked" : null;
 }
 
-function detailOf(state: StationState, runs: RunView[]): string {
+function detailOf(step: StepView, state: StationState, runs: RunView[]): string {
+  if (isOptionalNotCalled(step.status)) {
+    return OPTIONAL_NOT_CALLED_WORDS;
+  }
+
   if (state === "skipped" || state === "cancelled") {
     return state;
   }

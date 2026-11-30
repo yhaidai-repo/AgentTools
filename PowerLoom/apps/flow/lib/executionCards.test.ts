@@ -31,6 +31,12 @@ describe("runDotsOf", () => {
   });
 });
 
+describe("stepCardLook of an optional step nobody called", () => {
+  it("reads optional, not called, muted, while the execution runs", () => {
+    assert.deepEqual(stepCardLook("optional-not-called", "running", []), { tone: "skipped", line: "optional, not called", dimmed: true });
+  });
+});
+
 describe("stepCardLook", () => {
   it("says the step's status and the time its runs took", () => {
     assert.deepEqual(stepCardLook("done", "done", [run(1, 1200), run(2, 101)]), { tone: "done", line: "done · 21m 41s", dimmed: false });

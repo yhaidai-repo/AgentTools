@@ -6,13 +6,15 @@ import type { ActionsOffered } from "@/models/ActionsOffered";
 import type { PickStep } from "@/models/PickStep";
 import type { RerunPlan } from "@/models/RerunPlan";
 import type { StepName } from "@/models/StepName";
+import { personTaskOf } from "./executionMarkers";
 import { stepName, topologicalOrder } from "./stations";
 import { isStepDone } from "./stepLooks";
 import type { ExecutionView, StepView } from "./views";
 
-// What Re-run and Start over of an execution offer and say (user decisions 2026-11-11): a failed or cancelled execution
-// reopens its stopped steps, a done one the steps the person picks, and a start over runs the whole flow again. Both start
-// paid agent runs at once, and the confirm window says so, naming every step that will run.
+// What Continue and Re-run of an execution offer and say (user decisions 2026-11-11, 2026-11-30): Continue reopens the stopped steps of a
+// failed, cancelled or running execution, or the steps the person picks of a done one, and keeps what is done; Re-run runs the whole flow
+// again as a new execution. Both start paid agent runs at once, and the confirm window says so, naming every step that will run.
+// The code keeps the API's names: "rerun" is Continue (flow_rerun) and "startOver" is Re-run (flow_startOver).
 
 export const CONTINUE = "continue";
 export const START_OVER = "start-over";
@@ -21,11 +23,35 @@ export const HOW = "how";
 
 const COST = "These are paid agent runs, and they start at once.";
 
-/** An execution that was started over is over: its successor carries on, so neither action is offered on it. Re-run is not offered while it runs. */
-export function actionsOffered(view: Pick<ExecutionView, "status" | "startedOverAs">): ActionsOffered {
+/** An execution that was re-run is over: its successor carries on, so neither action is offered on it. Continue is offered on a running one only between runs, with a stopped step to pick up. */
+export function actionsOffered(view: Pick<ExecutionView, "status" | "startedOverAs" | "steps" | "attention">): ActionsOffered {
   const isReplaced = view.startedOverAs !== null;
 
-  return { rerun: !isReplaced && view.status !== "running", startOver: !isReplaced, cancel: view.status === "running" };
+  return { rerun: !isReplaced && canContinue(view), startOver: !isReplaced, cancel: view.status === "running" };
+}
+
+function canContinue(view: Pick<ExecutionView, "status" | "steps" | "attention">): boolean {
+  if (view.status !== "running") {
+    return true;
+  }
+
+  const isRunWorking = view.attention.runInProgress || view.steps.some((step) => step.status === "in-progress");
+
+  return !isRunWorking && view.steps.some(isContinuable);
+}
+
+/** A running execution's step that Continue picks up: blocked (a stopped, aborted or partial run), and not waiting for a person's question, task or approval. */
+function isContinuable(step: StepView): boolean {
+  return step.status === "blocked" && personTaskOf(step) === undefined;
+}
+
+/** The person's item a blocked step of a running execution waits for, when that is all that keeps it from continuing; undefined otherwise. */
+export function itemBlockingContinueOf(view: Pick<ExecutionView, "status" | "steps">): string | undefined {
+  if (view.status !== "running" || view.steps.some(isContinuable)) {
+    return undefined;
+  }
+
+  return view.steps.filter((step) => step.status === "blocked").map(personTaskOf).find((itemId) => itemId !== undefined);
 }
 
 /** The flow's steps in the order it runs them, named as the page's stations are (the agent's label; a name two steps share gets the step's kind). */
@@ -75,10 +101,11 @@ export function rerunPlanOf(view: ExecutionView, labels: ReadonlyMap<string, str
   const deleted = named.find(({ step }) => step.status === "deleted" && !isWorkerNode(view.definition, step.nodeId));
 
   if (deleted) {
-    return { kind: "refused", reason: `${deleted.name} (${deleted.step.itemId}) was deleted, so ${view.id} can't carry on; start it over instead.` };
+    return { kind: "refused", reason: `${deleted.name} (${deleted.step.itemId}) was deleted, so ${view.id} can't carry on; re-run it instead.` };
   }
 
-  const steps = named.filter(({ step }) => isStopped(step)).map(({ nodeId, name }) => ({ nodeId, name }));
+  const picks = view.status === "running" ? isContinuable : isStopped;
+  const steps = named.filter(({ step }) => picks(step)).map(({ nodeId, name }) => ({ nodeId, name }));
 
   return { kind: "stopped", steps, following: followingOf(view.definition, steps.map((step) => step.nodeId), names) };
 }
@@ -86,7 +113,7 @@ export function rerunPlanOf(view: ExecutionView, labels: ReadonlyMap<string, str
 function pickStepOf(named: StepName, step: StepView, following: StepName[]): PickStep {
   const isDone = isStepDone(step.status);
 
-  return { ...named, isDone, whyNot: isDone ? null : `Only a done step can be run again; this one is ${step.status}.`, following };
+  return { ...named, isDone, whyNot: isDone ? null : `Only a done step can be continued; this one is ${step.status}.`, following };
 }
 
 function listed(steps: readonly StepName[]): string {
@@ -99,16 +126,16 @@ export function rerunMessage(view: ExecutionView, plan: RerunPlan): string {
   }
 
   if (plan.kind === "pick") {
-    return `Run steps of ${view.id} again: pick the ones to reopen.${pickedFollowers(plan.steps)} ${COST}`;
+    return `Continue steps of ${view.id}: pick the ones to reopen.${pickedFollowers(plan.steps)} ${COST}`;
   }
 
   if (plan.steps.length === 0) {
-    return `Resume ${view.id}? No step is stopped, so it goes on where it was. ${COST}`;
+    return `Continue ${view.id}? No step is stopped, so it goes on where it was. ${COST}`;
   }
 
   const following = plan.following.length === 0 ? "" : ` Then ${listed(plan.following)} ${plan.following.length === 1 ? "follows when its predecessor hands" : "follow as their predecessors hand"} off.`;
 
-  return `Re-run ${view.id}? It reopens ${listed(plan.steps)}; its done steps stay done.${following} ${COST}`;
+  return `Continue ${view.id}? It reopens ${listed(plan.steps)}; its done steps stay done.${following} ${COST}`;
 }
 
 // A done step that hands off again to a step after it starts that step again, as a new task (the one it had is closed), so the steps
@@ -120,7 +147,7 @@ function pickedFollowers(steps: readonly PickStep[]): string {
 }
 
 export function rerunGroups(plan: RerunPlan): ChoiceGroup[] {
-  const how: ChoiceGroup = { name: HOW, legend: "Each reopened step", mode: "one", initial: [CONTINUE], min: 1, options: [{ value: CONTINUE, label: "Continues its last conversation" }, { value: START_OVER, label: "Starts over, fresh" }] };
+  const how: ChoiceGroup = { name: HOW, legend: "Each reopened step", mode: "one", initial: [CONTINUE], min: 1, options: [{ value: CONTINUE, label: "Continues its last conversation" }, { value: START_OVER, label: "Runs again from scratch" }] };
 
   if (plan.kind === "refused") {
     return [];
@@ -130,12 +157,12 @@ export function rerunGroups(plan: RerunPlan): ChoiceGroup[] {
     return plan.steps.length === 0 ? [] : [how];
   }
 
-  const picked: ChoiceGroup = { name: PICKED_STEPS, legend: "Steps to run again", mode: "many", initial: [], min: 1, options: plan.steps.map((step) => ({ value: step.nodeId, label: step.name, disabled: !step.isDone, title: step.whyNot ?? undefined })) };
+  const picked: ChoiceGroup = { name: PICKED_STEPS, legend: "Steps to continue", mode: "many", initial: [], min: 1, options: plan.steps.map((step) => ({ value: step.nodeId, label: step.name, disabled: !step.isDone, title: step.whyNot ?? undefined })) };
 
   return [picked, how];
 }
 
-/** The node ids to send: the picked steps of a done execution; none for the others, which reopen what stopped them. */
+/** The node ids to send: the picked steps of a done execution; none for the others, which reopen what stopped them. The window's "runs again from scratch" is the API's startOver for each reopened step. */
 export function rerunNodeIds(plan: RerunPlan, chosen: Chosen): string[] {
   return plan.kind === "pick" ? chosen[PICKED_STEPS] ?? [] : [];
 }
@@ -162,5 +189,5 @@ export function startOverMessage(view: ExecutionView, labels: ReadonlyMap<string
   const cancels = view.status === "running" ? ` ${view.id} is running: it is cancelled first.` : "";
   const copies = view.target.kind === "task" ? " The task is copied for the new execution." : "";
 
-  return `Start ${view.id} over? A new execution runs the whole flow again for ${view.target.label} (${steps}), with the flow as it is now.${cancels}${copies} ${COST}`;
+  return `Re-run ${view.id}? A new execution runs the whole flow again for ${view.target.label} (${steps}), with the flow as it is now.${cancels}${copies} ${COST}`;
 }

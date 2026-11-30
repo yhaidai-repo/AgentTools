@@ -16,20 +16,20 @@ describe("what an execution shows about its start", () => {
     assert.equal(renderToStaticMarkup(createElement(StartedBy, { view: { startedBy: null } })), "<span>Started by: Manual</span>");
   });
 
-  it("links the execution a start over began from, and on that one the execution that replaced it", () => {
-    const started = renderToStaticMarkup(createElement(StartedBy, { view: { startedBy: "Start over of FX-1" } }));
+  it("links the execution a re-run began from, and on that one the execution that replaced it", () => {
+    const started = renderToStaticMarkup(createElement(StartedBy, { view: { startedBy: "Re-run of FX-1" } }));
     const replaced = renderToStaticMarkup(createElement(StartedOverAs, { view: { startedOverAs: "FX-2" } }));
 
-    assert.match(started, /^<span>Started by: Start over of <a href="[^"]*FX-1">FX-1<\/a><\/span>$/);
-    assert.match(replaced, /^<span>Started over as <a href="[^"]*FX-2">FX-2<\/a><\/span>$/);
+    assert.match(started, /^<span>Started by: Re-run of <a href="[^"]*FX-1">FX-1<\/a><\/span>$/);
+    assert.match(replaced, /^<span>Re-run as <a href="[^"]*FX-2">FX-2<\/a><\/span>$/);
     assert.equal(renderToStaticMarkup(createElement(StartedOverAs, { view: { startedOverAs: null } })), "");
   });
 
   it("reads a refusal that names executions with each one linked", () => {
-    const html = renderToStaticMarkup(createElement(LinkedExecutions, { text: "FX-1 was started over as FX-2; use FX-2." }));
+    const html = renderToStaticMarkup(createElement(LinkedExecutions, { text: "FX-1 was re-run as FX-2; use FX-2." }));
 
     assert.equal(html.match(/<a /g)?.length, 3);
-    assert.match(html, /^<a href="[^"]*FX-1">FX-1<\/a> was started over as <a href="[^"]*FX-2">FX-2<\/a>; use <a href="[^"]*FX-2">FX-2<\/a>\.$/);
+    assert.match(html, /^<a href="[^"]*FX-1">FX-1<\/a> was re-run as <a href="[^"]*FX-2">FX-2<\/a>; use <a href="[^"]*FX-2">FX-2<\/a>\.$/);
   });
 
   it("lists the bugs its tasks found, each linked to its PBI page", () => {

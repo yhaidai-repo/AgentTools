@@ -29,13 +29,13 @@ export function gitIdentityTask(taskId: string, reason: string): HumanTaskData {
     why: `${taskId} is blocked: agents commit as you, and no git identity was found. ${reason}`.slice(0, 300),
     solves: "The coding agents can commit under your name and email, so their branches look like yours.",
     steps: [{
-      action: "Set user.name and user.email in the repository, or globally (`git config --global user.name \"…\"` and `git config --global user.email \"…\"`), and check the global git config file is mounted into the agent-runner (GITCONFIG_PATH in .env), then Re-run the task",
+      action: "Set user.name and user.email in the repository, or globally (`git config --global user.name \"…\"` and `git config --global user.email \"…\"`), and check the global git config file is mounted into the agent-runner (GITCONFIG_PATH in .env), then Continue the task",
       source: "other",
       resource: `Your git config (task ${taskId})`,
       query: null,
       timeRange: null,
       reportBack: "Choose the result in the form",
     }],
-    form: decisionForm("Git identity", ["Identity set, task re-run", "Could not set it"], "What stopped you"),
+    form: decisionForm("Git identity", ["Identity set, task continued", "Could not set it"], "What stopped you"),
   };
 }

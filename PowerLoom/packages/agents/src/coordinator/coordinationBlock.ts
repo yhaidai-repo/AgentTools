@@ -6,7 +6,7 @@ const NOTE = "Kept with this task by its earlier runs (plan_update, record_decis
 const BLOCK_TAG_START = /<(?=\/?coordination-record)/gi;
 
 // The checklist and decisions kept with the task, for its next run's first message and a continued run's note; empty when it keeps
-// none. A Start over leaves them out, as it does the last result: that run begins fresh.
+// none. A Re-run (startOver) leaves them out, as it does the last result: that run begins fresh.
 export function coordinationBlock(task: { data: unknown; startOver: boolean }): string {
   const record = task.startOver ? null : taskCoordinationRecordOf(task.data);
 

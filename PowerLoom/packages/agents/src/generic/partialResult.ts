@@ -15,7 +15,7 @@ const NOTHING_LISTED = "the result lists nothing; read it";
 const NO_ACCEPT = "Accept isn't offered: a promised output or a required hand-off is missing.";
 
 // PowerLoom's PartialResultAnswers applies the answer by these exact texts.
-export const RERUN_PARTIAL = "Re-run to finish it";
+export const RERUN_PARTIAL = "Continue to finish it";
 export const ACCEPT_PARTIAL = "Accept it as it is";
 export const CANCEL_PARTIAL = "Cancel the task";
 

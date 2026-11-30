@@ -97,10 +97,10 @@ export function sharedTriggerNote(count: number): string | null {
   return `${count} other ${count === 1 ? "flow uses" : "flows use"} it: an event starts a paid run in each`;
 }
 
-/** "New bug 12345" (what started an execution) or "Start over of FX-1" (a start over carries no event of its own); null for a run by hand. */
+/** "New bug 12345" (what started an execution) or "Re-run of FX-1" (a re-run carries no event of its own); null for a run by hand. */
 export function startedByLabel(startedBy: FlowStartedBy | null, startedOverFrom: string | null = null): string | null {
   if (startedBy === null) {
-    return startedOverFrom === null ? null : `Start over of ${startedOverFrom}`;
+    return startedOverFrom === null ? null : `Re-run of ${startedOverFrom}`;
   }
 
   return `${TRIGGER_LABELS[startedBy.trigger]} ${startedBy.subject}`;

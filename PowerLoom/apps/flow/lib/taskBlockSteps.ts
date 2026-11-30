@@ -11,6 +11,7 @@ import type { HumanItemKind } from "@/models/HumanItemKind";
 import type { StepAgents } from "@/models/StepAgents";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
+import { isOptionalNotCalled } from "./optionalSteps";
 import { isUncalledWorker } from "./orchestratedSteps";
 import { topologicalOrder } from "./stations";
 
@@ -30,7 +31,7 @@ export function blockStepsOf(row: Pick<TaskBlockRow, "id" | "status" | "tasks">,
 function isUnreachedOptional(step: FlowExecutionStep, definition: FlowDefinition): boolean {
   const incoming = definition.edges.filter((edge) => edge.to === step.nodeId);
 
-  return step.status === "pending" && incoming.length > 0 && incoming.every((edge) => edge.kind === "optional");
+  return (step.status === "pending" || isOptionalNotCalled(step.status)) && incoming.length > 0 && incoming.every((edge) => edge.kind === "optional");
 }
 
 /** Core's steps (one per agent node) in the definition's run order. */

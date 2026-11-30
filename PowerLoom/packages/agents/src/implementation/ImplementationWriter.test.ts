@@ -570,7 +570,7 @@ describe("ImplementationWriter inputProblem", () => {
   it("blocks a task of a PBI that has no stored plan yet, and says what to do", async () => {
     const problem = await writerOverPlans([]).inputProblem({ id: "XT-7-001", pbiId: 7, parentId: null } as never);
 
-    assert.match(problem ?? "", /the work has no plan to build yet\. Run a Plan task on it and have a person review it, then Re-run\./);
+    assert.match(problem ?? "", /the work has no plan to build yet\. Run a Plan task on it and have a person review it, then Continue./);
   });
 
   it("lets a task of a PBI with a stored plan start (its review is the run's own check)", async () => {

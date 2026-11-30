@@ -54,9 +54,9 @@ public static class ItemChats
             "**The task**: what it asked for, in short.",
             "**What the agent did**: its result, from the task and the notes it wrote, with `file:line` where it read code.",
             "**What is left or doubtful**: open questions, gaps, anything that looks wrong.",
-            "**Next step**: what I should do now (answer a question, re-run the task, change code, or nothing).",
+            "**Next step**: what I should do now (answer a question, continue the task, change code, or nothing).",
         ],
-        "End by asking \"What next?\" Change no file unless I ask. A re-run goes through the command under At the end.",
+        "End by asking \"What next?\" Change no file unless I ask. Continuing the task goes through the command under At the end.",
         "Change no file unless the user asks. " + CommandsOnly);
 
     public static Outline? For(LocalItem item) => AgentStages.IsAgentTask(item.Assignee) ? AgentTask : Outlines.GetValueOrDefault(item.Kind);

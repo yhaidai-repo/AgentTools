@@ -117,7 +117,7 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(ItemStatus.Open, reopened.Status);
         Assert.False(ItemData.Has(reopened.Data, ItemData.CoordinatorSeenKey));
         Assert.Equal((409, ItemStatus.Blocked), (fourth, (await LoadAsync(worker)).Status));
-        Assert.Contains("re-run", detail);
+        Assert.Contains("continue", detail);
     }
 
     // The per-task model is no marker of an execution or of the Coordinator: the claim of the target and a re-run both keep it.
@@ -359,7 +359,7 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal([true, true, true, false, false], claims);
         Assert.Contains(question, held);
-        Assert.Contains($"Re-run {started.EntryId}", held);
+        Assert.Contains($"Continue {started.EntryId}", held);
     }
 
     // Nothing is used up while nothing runs: a claim no run followed, and a run the provider's usage limit stopped.

@@ -29,7 +29,7 @@ export async function editTaskFromForm(context: ActionContext, form: FormData): 
     description: formText(form, "description") ?? "",
   });
 
-  return edited.ok ? { ok: true, message: "Saved. Re-run the task for an agent to work on the new text." } : { ok: false, message: edited.error };
+  return edited.ok ? { ok: true, message: "Saved. Continue the task for an agent to work on the new text." } : { ok: false, message: edited.error };
 }
 
 // The priority select on an agent task's page; "None" clears it.

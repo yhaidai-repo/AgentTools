@@ -7,7 +7,7 @@ import type { FormAction } from "../models/FormAction";
 import type { TaskText } from "../models/TaskText";
 
 // An agent task's own text as fields on its page (user decision 2026-10-26), editable while no run works on it. Saving
-// doesn't run it again; Re-run does.
+// doesn't run it again; Continue does.
 export function EditTaskForm({ action: editTaskAction, adoId, itemId, path, text }: { action: FormAction; adoId: number | null; itemId: string; path: string; text: TaskText }) {
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(editTaskAction, null);
 

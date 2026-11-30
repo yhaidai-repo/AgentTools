@@ -7,7 +7,7 @@ import type { ExecutionView } from "./views";
 
 const NOTHING: ExecutionActionResult = { problem: null, executionId: null };
 
-// Re-run and Start over of one execution, each asking first (the window names the steps and says the runs are paid) and then
+// Continue (rerun) and Re-run (startOver) of one execution, each asking first (the window names the steps and says the runs are paid) and then
 // running the command; the windows and server actions come in `deps`, so a test can fake them. A refusal comes back as `problem`.
 export async function rerunExecution(view: ExecutionView, labels: ReadonlyMap<string, string>, deps: ExecutionActionDeps, handlers: ExecutionActionHandlers): Promise<ExecutionActionResult> {
   const plan = rerunPlanOf(view, labels);
@@ -18,7 +18,7 @@ export async function rerunExecution(view: ExecutionView, labels: ReadonlyMap<st
     return NOTHING;
   }
 
-  const chosen = await deps.choose({ title: `Re-run ${view.id}`, message: rerunMessage(view, plan), confirmLabel: "Re-run", groups: rerunGroups(plan) });
+  const chosen = await deps.choose({ title: `Continue ${view.id}`, message: rerunMessage(view, plan), confirmLabel: "Continue", groups: rerunGroups(plan) });
 
   if (chosen === null) {
     return NOTHING;
@@ -37,7 +37,7 @@ export async function rerunExecution(view: ExecutionView, labels: ReadonlyMap<st
 
 export async function startExecutionOver(view: ExecutionView, labels: ReadonlyMap<string, string>, deps: ExecutionActionDeps, handlers: ExecutionActionHandlers): Promise<ExecutionActionResult> {
   const isRunning = view.status === "running";
-  const isConfirmed = await deps.confirm({ title: `Start ${view.id} over`, message: startOverMessage(view, labels), confirmLabel: "Start over", isDanger: isRunning });
+  const isConfirmed = await deps.confirm({ title: `Re-run ${view.id}`, message: startOverMessage(view, labels), confirmLabel: "Re-run", isDanger: isRunning });
 
   if (!isConfirmed) {
     return NOTHING;
@@ -76,7 +76,7 @@ export async function cancelExecution(view: ExecutionView, deps: ExecutionAction
   return NOTHING;
 }
 
-// What a start over or a cancel could not do afterwards (a runner that didn't stop a step), one line each.
+// What a re-run or a cancel could not do afterwards (a runner that didn't stop a step), one line each.
 export async function tellWarnings(warnings: readonly string[], notify: ExecutionActionDeps["notify"]): Promise<void> {
   if (warnings.length > 0) {
     await notify(warnings.join("\n"));

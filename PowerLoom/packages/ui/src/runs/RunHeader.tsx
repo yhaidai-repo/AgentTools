@@ -33,12 +33,12 @@ interface RunHeaderProps {
   crumbs: Crumb[];
   hrefs: RunHrefs;
   conversation: ConversationFacts | null;
-  /** Re-run, or Stop while the run goes: the app's own buttons. */
+  /** Continue and Re-run, or Stop while the run goes: the app's own buttons. */
   rerun: ReactNode;
 }
 
 // A run on the shared work header (headers standard, user decision 2026-11-28): its agent and outcome, the task it worked
-// on, Re-run (Stop while it runs) and Download (the run as one file), its facts, numbers and way from queued to outcome.
+// on, Continue and Re-run (Stop while it runs) and Download (the run as one file), its facts, numbers and way from queued to outcome.
 export function RunHeader({ run, task, usage, turns, palette, crumbs, hrefs, conversation, rerun }: RunHeaderProps) {
   const status = runWorkStatus(run.outcome);
   const isRunning = status.tone === "running";

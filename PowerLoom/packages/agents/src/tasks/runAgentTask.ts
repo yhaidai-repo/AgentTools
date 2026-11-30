@@ -72,7 +72,7 @@ async function blockedByModel(deps: AgentDeps, agentId: string, task: ItemRow, c
     return false;
   }
 
-  const reason = `${problem}. Create a new task with a catalog model: nothing edits a task's model yet, and Start over copies it.`;
+  const reason = `${problem}. Create a new task with a catalog model: nothing edits a task's model yet, and Re-run copies it.`;
 
   console.log(`${agentId} ${task.id}: ${reason}`);
   await blockTask(deps.powerloomUrl, task, reason, undefined);

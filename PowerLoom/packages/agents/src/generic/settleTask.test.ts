@@ -44,7 +44,7 @@ describe("decideSettlement", () => {
     assert.deepEqual(settled, { kind: "wait", ids: ["Q-1-004"], reason: null });
   });
 
-  it("keeps a budget stop for the user's Re-run, with what it asked remembered", () => {
+  it("keeps a budget stop for the user's Continue, with what it asked remembered", () => {
     const settled = decideSettlement(input({ outcome: "budget-exceeded", result: result("partial", "x", ["Q-1-004"]), handoffs: [ask("AT-1-002")], openWaitingFor: ["Q-1-004"] }));
 
     assert.deepEqual(settled, { kind: "budget", dependsOn: ["AT-1-002", "Q-1-004"] });
@@ -177,11 +177,11 @@ describe("decideSettlement", () => {
   it("states a partial run's reason once, without the status word repeated", () => {
     const reason = unfinishedReason(result("partial", "Partial: the search was cut short"));
 
-    assert.equal(reason, "The run ended partial with nothing to wait for: the search was cut short. Settle what it names, then Re-run.");
+    assert.equal(reason, "The run ended partial with nothing to wait for: the search was cut short. Settle what it names, then Continue.");
   });
 
   it("still blocks a run that ended without any result", () => {
-    assert.deepEqual(decideSettlement(input({ result: null })), { kind: "block", reason: "The run ended without a result. Re-run it." });
+    assert.deepEqual(decideSettlement(input({ result: null })), { kind: "block", reason: "The run ended without a result. Continue it." });
   });
 
   const PARTIAL = result("partial", "Partial: the GIF rendered and passed its gate\n\n- the 7 earlier screenshots");
@@ -320,7 +320,7 @@ describe("settleTask", () => {
 
     await settleTask(deps, TASK, 7, { outcome: "success", result: null, writers: [] });
 
-    assert.deepEqual(calls.map((call) => [call.action, call.body.outcome, call.body.reason]), [["end", "blocked", "The run ended without a result. Re-run it."]]);
+    assert.deepEqual(calls.map((call) => [call.action, call.body.outcome, call.body.reason]), [["end", "blocked", "The run ended without a result. Continue it."]]);
   });
 
   const PARTIAL_RESULT = result("partial", "Partial: the GIF rendered\n\n- the 7 earlier screenshots");
@@ -359,12 +359,12 @@ describe("settleTask", () => {
     assert.deepEqual([item.kind, item.parentId, item.title, item.autoAnswer], ["question", "XT-26885-004", "XT-26885-004 ended partial", null]);
     assert.match(item.body, /Done: the GIF rendered$/);
     assert.equal(item.data.why, "Missing: the 7 earlier screenshots");
-    assert.deepEqual(item.data.options, ["Re-run to finish it", "Accept it as it is", "Cancel the task"]);
-    assert.equal(item.data.recommended, "Re-run to finish it");
+    assert.deepEqual(item.data.options, ["Continue to finish it", "Accept it as it is", "Cancel the task"]);
+    assert.equal(item.data.recommended, "Continue to finish it");
     assert.deepEqual(item.data.partialResult, { runId: 9, blockReason: unfinishedReason(PARTIAL_RESULT) });
   });
 
-  it("offers only Re-run and Cancel while a promised output is missing, and says why", async () => {
+  it("offers only Continue and Cancel while a promised output is missing, and says why", async () => {
     const task = partialTask({ partialResults: { runId: 7, count: 1 } });
     const { deps, powerloom } = settlingDb(task, { "Q-26885-001": "open" }, 7);
 
@@ -372,20 +372,20 @@ describe("settleTask", () => {
 
     const item = askedItem(powerloom);
 
-    assert.deepEqual(item.data.options, ["Re-run to finish it", "Cancel the task"]);
-    assert.deepEqual(item.data.form.fields[0].options, ["Re-run to finish it", "Cancel the task"]);
-    assert.equal(item.data.recommended, "Re-run to finish it");
+    assert.deepEqual(item.data.options, ["Continue to finish it", "Cancel the task"]);
+    assert.deepEqual(item.data.form.fields[0].options, ["Continue to finish it", "Cancel the task"]);
+    assert.equal(item.data.recommended, "Continue to finish it");
     assert.match(item.body, /Accept isn't offered: a promised output or a required hand-off is missing\. Done: the GIF rendered$/);
     assert.equal(item.data.why, "Missing: a test report (write_test_report); the 7 earlier screenshots");
   });
 
-  it("takes Re-run once on an Auto flow: the question is answered and the task released", async () => {
+  it("takes Continue once on an Auto flow: the question is answered and the task released", async () => {
     const task = partialTask({ ...AUTO, partialResults: { runId: 7, count: 1 } });
     const { deps, calls, powerloom } = settlingDb(task, { "Q-26885-001": "answered" }, 7);
 
     await settlePartialRun(deps, task, 9);
 
-    assert.deepEqual(askedItem(powerloom).autoAnswer.data.answer.values, { answer: "Re-run to finish it" });
+    assert.deepEqual(askedItem(powerloom).autoAnswer.data.answer.values, { answer: "Continue to finish it" });
     assert.deepEqual(calls, [counted("partial", 9, 2), { action: "settle", taskId: "XT-26885-004", body: { kind: "release", runId: 9, ids: ["Q-26885-001"], reason: null } }]);
   });
 

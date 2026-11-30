@@ -19,6 +19,6 @@ public sealed record FlowExecutionView(
     List<string>? Warnings = null);
 
 // One agent node of the execution and the task that stands for it (phase 2): the task's status (kebab-case, as the
-// item_status enum spells it), or "pending" while the execution runs without one, "skipped" once it finished without.
+// item_status enum spells it), or "pending" while the execution runs without one ("optional-not-called" when only optional calls lead to its node and their callers are done), "skipped" once it finished without.
 // `Round` is the round of the task for a node in a loop (FlowLoops), else null.
 public sealed record FlowStepView(string NodeId, string? ItemId, string Status, int Runs, string Agent, string Kind, int? Round = null);

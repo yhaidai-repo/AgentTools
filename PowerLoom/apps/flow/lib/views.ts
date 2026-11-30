@@ -62,7 +62,7 @@ export interface ExecutionView {
   progress: { done: number; total: number };
   /** What the runs of its tasks spent in all; a run in progress is not counted yet. */
   usage: WorkTotals;
-  /** "New bug 12345" (the sync event that started it) or "Start over of FX-1"; null for a run by hand. */
+  /** "New bug 12345" (the sync event that started it) or "Re-run of FX-1"; null for a run by hand. */
   startedBy: string | null;
   /** The execution that started this one over; null while none did. */
   startedOverAs: string | null;

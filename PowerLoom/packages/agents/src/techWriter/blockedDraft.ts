@@ -26,7 +26,7 @@ export function blockedDraftTask(taskId: string, draft: string, reason: string):
     why: `The tech-writer couldn't merge vault draft ${draft}; ${taskId} is blocked. ${reason}`.slice(0, 300),
     solves: "The draft's facts reach the docs vault, or it is dropped on purpose; agents no longer wait for it.",
     steps: [{
-      action: `Fix what blocked ${taskId} and Re-run it, or merge the draft into its target note by hand and delete it, or delete it`,
+      action: `Fix what blocked ${taskId} and Continue it, or merge the draft into its target note by hand and delete it, or delete it`,
       source: "other",
       resource: `Docs vault draft ${draft} (task ${taskId})`,
       query: null,

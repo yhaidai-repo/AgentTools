@@ -26,21 +26,21 @@ describe("a provider's connection before a run", () => {
   it("ends a Claude run without any token with what to do, and leaves no stale token behind", async () => {
     const env: NodeJS.ProcessEnv = { CLAUDE_CODE_OAUTH_TOKEN: "removed" };
 
-    assert.equal(await connections(null, null, env).prepare("anthropic"), "Connect Claude in Settings → AI providers, then Re-run the task.");
+    assert.equal(await connections(null, null, env).prepare("anthropic"), "Connect Claude in Settings → AI providers, then Continue the task.");
     assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
   });
 
   it("refuses a provider the runner has no runtime for", async () => {
-    assert.equal(await connections("saved", null).prepare("openai-codex"), "Connect Codex in Settings → AI providers, then Re-run the task.");
-    assert.equal(await connections("saved", null).prepare("other-provider"), "Connect other-provider in Settings → AI providers, then Re-run the task.");
+    assert.equal(await connections("saved", null).prepare("openai-codex"), "Connect Codex in Settings → AI providers, then Continue the task.");
+    assert.equal(await connections("saved", null).prepare("other-provider"), "Connect other-provider in Settings → AI providers, then Continue the task.");
   });
 
   it("runs Codex only while its login file is in PowerLoom's Codex home", async () => {
     const both = ["anthropic", "openai-codex"];
 
     assert.equal(await connections(null, null, {}, both, true).prepare("openai-codex"), null);
-    assert.equal(await connections(null, null, {}, both, false).prepare("openai-codex"), "Connect Codex in Settings → AI providers, then Re-run the task.");
-    assert.equal(await connections(null, null, {}, both, null).prepare("openai-codex"), "Connect Codex in Settings → AI providers, then Re-run the task.");
+    assert.equal(await connections(null, null, {}, both, false).prepare("openai-codex"), "Connect Codex in Settings → AI providers, then Continue the task.");
+    assert.equal(await connections(null, null, {}, both, null).prepare("openai-codex"), "Connect Codex in Settings → AI providers, then Continue the task.");
   });
 
   it("keeps the start-up .env token as the fallback after a saved token was set for a run and then removed", async () => {

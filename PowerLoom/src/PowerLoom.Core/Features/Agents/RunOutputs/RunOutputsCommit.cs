@@ -80,7 +80,7 @@ public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutp
         var rootRunId = request.RootRunId!.Value;
         var legacy = await db.Database.SqlQuery<int>($"select 1 as \"Value\" from agent_commit_step where root_run_id = {rootRunId} and step_key like 'task:%' limit 1").ToListAsync(cancellation);
 
-        return legacy.Count == 0 ? null : Problem.Conflict($"The commit of RUN-{rootRunId} began before tasks were committed in one step, so what it already wrote cannot be told from what is still to write. Start the task over (or Re-run it from scratch) instead of resuming this commit.");
+        return legacy.Count == 0 ? null : Problem.Conflict($"The commit of RUN-{rootRunId} began before tasks were committed in one step, so what it already wrote cannot be told from what is still to write. Re-run the task from scratch instead of continuing this commit.");
     }
 
     private async Task<Outcome<RunOutputsResult>> ApplyAndRecordAsync(long runId, RunOutputsRequest request, CancellationToken cancellation)

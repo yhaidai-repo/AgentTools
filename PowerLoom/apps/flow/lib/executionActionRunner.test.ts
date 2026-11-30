@@ -37,14 +37,24 @@ function fakes(answers: { chosen?: Chosen | null; confirmed?: boolean; rerun?: {
   return { deps, handlers, sent, asked, told, handled };
 }
 
-describe("Re-run of an execution", () => {
-  it("asks first, then sends no steps for a failed execution and whether the steps start over", async () => {
+describe("Continue of an execution", () => {
+  it("asks first, then sends no steps for a failed execution and whether the steps run from scratch", async () => {
     const { deps, handlers, sent, handled } = fakes({ chosen: { how: ["start-over"] } });
 
     const result = await rerunExecution(view("failed", [step("plan", "done"), step("build", "cancelled")]), labels, deps, handlers);
 
     assert.deepEqual(sent, [["rerun", "FX-3", [], true]]);
     assert.deepEqual([result, handled], [{ problem: null, executionId: null }, ["rerun"]]);
+  });
+
+  it("continues a running execution's blocked step, asking in a window titled Continue", async () => {
+    const { deps, handlers, sent, asked, handled } = fakes({ chosen: { how: ["continue"] } });
+
+    await rerunExecution(view("running", [step("plan", "done"), step("build", "blocked")]), labels, deps, handlers);
+
+    assert.deepEqual(sent, [["rerun", "FX-3", [], false]]);
+    assert.deepEqual([(asked[0] as { title: string }).title, (asked[0] as { confirmLabel: string }).confirmLabel], ["Continue FX-3", "Continue"]);
+    assert.deepEqual(handled, ["rerun"]);
   });
 
   it("sends the steps picked on a done execution", async () => {
@@ -65,11 +75,11 @@ describe("Re-run of an execution", () => {
   });
 
   it("passes a refusal on as the problem and does not tell the page it went through", async () => {
-    const { deps, handlers, handled } = fakes({ rerun: { ok: false, error: "FX-3 was started over as FX-4; use FX-4." } });
+    const { deps, handlers, handled } = fakes({ rerun: { ok: false, error: "FX-3 was re-run as FX-4; use FX-4." } });
 
     const result = await rerunExecution(view("cancelled", [step("build", "cancelled")]), labels, deps, handlers);
 
-    assert.equal(result.problem, "FX-3 was started over as FX-4; use FX-4.");
+    assert.equal(result.problem, "FX-3 was re-run as FX-4; use FX-4.");
     assert.deepEqual(handled, []);
   });
 
@@ -83,7 +93,7 @@ describe("Re-run of an execution", () => {
   });
 });
 
-describe("Start over of an execution", () => {
+describe("Re-run of an execution", () => {
   it("asks first, and for a running one confirms the cancel by sending cancelRunning", async () => {
     const { deps, handlers, sent, asked, handled } = fakes();
 
@@ -120,11 +130,11 @@ describe("Start over of an execution", () => {
   });
 
   it("passes a refusal on as the problem and opens nothing", async () => {
-    const { deps, handlers, handled, told } = fakes({ startOver: { ok: false, error: "FX-3 was started over as FX-4; use FX-4." } });
+    const { deps, handlers, handled, told } = fakes({ startOver: { ok: false, error: "FX-3 was re-run as FX-4; use FX-4." } });
 
     const result = await startExecutionOver(view("done", [step("plan", "done")]), labels, deps, handlers);
 
-    assert.deepEqual([result.problem, handled, told], ["FX-3 was started over as FX-4; use FX-4.", [], []]);
+    assert.deepEqual([result.problem, handled, told], ["FX-3 was re-run as FX-4; use FX-4.", [], []]);
   });
 });
 

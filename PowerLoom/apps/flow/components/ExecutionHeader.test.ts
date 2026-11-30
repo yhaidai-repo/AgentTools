@@ -11,9 +11,10 @@ import { ExecutionHeader, ExecutionMenuItems } from "./ExecutionHeader";
 Object.assign(globalThis, { React });
 
 const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
-const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
+const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: "Re-run of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
 const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined, cancel: async () => undefined };
 const run = { runId: 7, agent: "plan", taskId: "XT-1", taskTitle: "Plan", outcome: "running", startedAt: "2026-11-11T08:00:00Z", taskUrl: "/tasks/XT-1", runUrl: "/runs/7" } as ExecutionView["runs"][number];
+const blockedStep = (extra: Partial<ExecutionView["steps"][number]> = {}): ExecutionView["steps"][number] => ({ nodeId: "plan", itemId: "XT-1", status: "blocked", runs: 1, lastRunId: 4, agent: "plan", kind: "k", taskUrl: null, runUrl: null, agentUrl: "", ...extra });
 const waiting = { runInProgress: false, startable: false, waitingForItemId: "HT-1-001", heldReasons: [] };
 
 function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean; labels?: Map<string, string>; agents?: FlowAgent[] } = {}): string {
@@ -21,8 +22,8 @@ function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: b
 }
 
 // The ⋯ menu renders its entries only while it is open, so they are tested apart from the header.
-function menuProps(options: { busy?: boolean; onStartOver?: () => void } = {}) {
-  return { busy: options.busy ?? false, onStartOver: options.onStartOver ?? (() => undefined) };
+function menuProps(options: { busy?: boolean; onStartOver?: () => void; onCancel?: () => void } = {}) {
+  return { busy: options.busy ?? false, onStartOver: options.onStartOver ?? (() => undefined), onCancel: options.onCancel };
 }
 
 function menu(options: Parameters<typeof menuProps>[0] = {}): string {
@@ -31,50 +32,68 @@ function menu(options: Parameters<typeof menuProps>[0] = {}): string {
 
 // The actions' state rule is the page's own (actionsOffered): the header is given the execution, not what to show.
 describe("the execution page's actions", () => {
-  it("offers Re-run as the button and Start over in the menu on a failed, cancelled or done execution", () => {
+  it("offers Continue as the button and Re-run in the menu on a failed, cancelled or done execution", () => {
     for (const status of ["failed", "cancelled", "done"] as const) {
       const html = header(execution(status));
 
-      assert.match(html, /<button type="button" class="secondary">Re-run<\/button>/, status);
-      assert.doesNotMatch(html, />Start over<|Cancel execution/, status);
+      assert.match(html, /<button type="button" class="secondary">Continue<\/button>/, status);
+      assert.doesNotMatch(html, />Re-run<|Cancel execution/, status);
       assert.match(html, /aria-label="More actions"/, status);
     }
 
-    assert.match(menu(), /class="menu-item" role="menuitem">Start over</);
+    assert.match(menu(), /class="menu-item" role="menuitem">Re-run</);
+    assert.doesNotMatch(menu(), /Cancel/);
   });
 
-  it("makes Cancel execution the one button while it runs, with Start over only in the menu and no Re-run", () => {
+  it("makes Cancel execution the one button while a run works, with Re-run only in the menu and no Continue", () => {
     const html = header(execution("running"));
 
-    assert.doesNotMatch(html, />Re-run</);
+    assert.doesNotMatch(html, />Continue</);
     assert.match(html, /<button type="button" class="danger">Cancel execution<\/button>/);
-    assert.doesNotMatch(html, />Start over<\/button>/);
+    assert.doesNotMatch(html, />Re-run<\/button>/);
     assert.match(html, /aria-label="More actions"/);
     assert.doesNotMatch(menu(), /Cancel/);
   });
 
-  it("calls the start over of the actions from the menu", () => {
+  it("makes Continue the button of a running execution between runs with a stopped step, and moves Cancel into the menu", () => {
+    const stopped = execution("running", { steps: [blockedStep()] });
+    const html = header(stopped);
+
+    assert.match(html, /<button type="button" class="secondary">Continue<\/button>/);
+    assert.doesNotMatch(html, /<button type="button" class="danger">/);
+    assert.match(html, /aria-label="More actions"/);
+    assert.match(menu({ onCancel: () => undefined }), /role="menuitem">Re-run<\/button><button type="button" class="menu-item danger-item" role="menuitem">Cancel execution</);
+  });
+
+  it("points a running execution whose stopped step waits for a person to that item instead of offering Continue", () => {
+    const html = header(execution("running", { steps: [blockedStep({ waitsOnPeople: ["Q-1"] })] }));
+
+    assert.doesNotMatch(html, />Continue</);
+    assert.match(html, /<a class="button" href="\/tasks\/Q-1">Open the task waiting on you<\/a>/);
+  });
+
+  it("calls the re-run of the actions from the menu", () => {
     const calls: string[] = [];
-    const item = ExecutionMenuItems(menuProps({ onStartOver: () => calls.push("start over") })) as ReactElement<{ onClick: () => void }>;
+    const [item] = (ExecutionMenuItems(menuProps({ onStartOver: () => calls.push("re-run") })) as ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>).props.children;
 
     item.props.onClick();
 
-    assert.deepEqual(calls, ["start over"]);
+    assert.deepEqual(calls, ["re-run"]);
   });
 
-  it("offers neither Re-run nor Start over once it was started over, in any state, and says where it went", () => {
+  it("offers neither Continue nor Re-run once it was re-run, in any state, and says where it went", () => {
     for (const status of ["failed", "cancelled", "done", "running"] as const) {
       const replaced = execution(status, { startedOverAs: "FX-4" });
       const html = header(replaced);
 
+      assert.doesNotMatch(html, />Continue</, status);
       assert.doesNotMatch(html, />Re-run</, status);
-      assert.doesNotMatch(html, />Start over</, status);
       assert.doesNotMatch(html, /More actions/, status);
-      assert.match(html, /Started over as <a [^>]*>FX-4<\/a>/, status);
+      assert.match(html, /Re-run as <a [^>]*>FX-4<\/a>/, status);
     }
   });
 
-  it("keeps only Cancel on a running execution that was started over, and no actions once it is over", () => {
+  it("keeps only Cancel on a running execution that was re-run, and no actions once it is over", () => {
     const replaced = execution("running", { startedOverAs: "FX-4" });
 
     assert.match(header(replaced), /<button type="button" class="danger">Cancel execution<\/button>/);
@@ -88,7 +107,7 @@ describe("the execution page's actions", () => {
 
     assert.match(acting, /<button[^>]*disabled=""[^>]*>Cancel execution</);
     assert.doesNotMatch(acting, /Cancelling/);
-    assert.match(menu({ busy: true }), /<button[^>]*disabled=""[^>]*>Start over</);
+    assert.match(menu({ busy: true }), /<button[^>]*disabled=""[^>]*>Re-run</);
     assert.match(cancelling, /<button[^>]*disabled=""[^>]*>Cancelling…</);
   });
 
@@ -121,7 +140,7 @@ describe("the execution page's facts", () => {
     const html = header(execution("done"));
 
     assert.match(html, /<b>Target<\/b><a [^>]*href="\/pbis\/7">PBI-7<\/a>/);
-    assert.match(html, /<b>Started by<\/b>Start over of <a [^>]*>FX-1<\/a>/);
+    assert.match(html, /<b>Started by<\/b>Re-run of <a [^>]*>FX-1<\/a>/);
     assert.match(html, /<b>Flow<\/b><a [^>]*href="\/\?flow=f">Flow<\/a> <span class="mono">v1<\/span>/);
   });
 

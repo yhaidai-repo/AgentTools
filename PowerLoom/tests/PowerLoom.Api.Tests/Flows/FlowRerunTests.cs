@@ -176,10 +176,10 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         var url = $"/api/flow-executions/{execution.Id}/rerun";
 
-        Assert.Contains("name the steps to re-run", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, []), 400));
-        Assert.Contains("name the steps to re-run", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault), 400));
+        Assert.Contains("name the steps to continue", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, []), 400));
+        Assert.Contains("name the steps to continue", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault), 400));
         Assert.Contains("no step \"gone\"", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, ["gone"]), 400));
-        Assert.Contains("no task to re-run", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, ["review"]), 409));
+        Assert.Contains("no task to continue", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, ["review"]), 409));
         Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
         Assert.Empty(await ReRunsOfAsync(execution.Id));
 
@@ -188,7 +188,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal("running", rerun.Status);
         Assert.Equal([("plan", plan.Id, "done"), ("build", build.Id, "open"), ("review", null, "pending")], rerun.Steps.Select(step => (step.NodeId, step.ItemId, step.Status)));
         Assert.Equal([("done", "running", "human")], await ReRunsOfAsync(execution.Id));
-        Assert.Contains("is running", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, ["build"]), 409));
+        Assert.Contains("nodeIds is for a done execution only", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, ["build"]), 400));
 
         await EndTaskAsync(build.Id, ItemStatus.Done);
         await AdvanceAsync(execution.Id);
@@ -265,7 +265,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var first = await RunAsync(flow.Id, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, original)));
         var url = $"/api/flow-executions/{first.Id}/start-over";
 
-        Assert.Contains("is running; starting over cancels it first", await RefusedAsync(url, new StartOverFlowInput(PowerLoomHost.Vault), 409));
+        Assert.Contains("is running; a re-run cancels it first", await RefusedAsync(url, new StartOverFlowInput(PowerLoomHost.Vault), 409));
         Assert.Equal(("running", 1), ((await LoadExecutionAsync(first.Id)).Status, await ExecutionCountAsync(flow.Id)));
 
         var changed = await SaveFlowAsync("Start over task v2", Linear(), flow.Id);
@@ -497,8 +497,8 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var second = await PostAsync<FlowExecutionView>($"/api/flow-executions/{done.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault));
 
         Assert.Equal("done", (await LoadExecutionAsync(done.Id)).Status);
-        Assert.Contains($"{done.Id} was started over as {second.Id}", await RefusedAsync($"/api/flow-executions/{done.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault), 409));
-        Assert.Contains($"{done.Id} was started over as {second.Id}", await RefusedAsync($"/api/flow-executions/{done.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault, ["build"]), 409));
+        Assert.Contains($"{done.Id} was re-run as {second.Id}", await RefusedAsync($"/api/flow-executions/{done.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault), 409));
+        Assert.Contains($"{done.Id} was re-run as {second.Id}", await RefusedAsync($"/api/flow-executions/{done.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault, ["build"]), 409));
         Assert.Equal(1, await StartedOverCountAsync(done.Id));
         Assert.Empty(await ReRunsOfAsync(done.Id));
 
@@ -514,7 +514,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var first = await RunAsync(flow.Id, PbiTarget());
         var second = await PostAsync<FlowExecutionView>($"/api/flow-executions/{first.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault, CancelRunning: true));
 
-        Assert.Contains($"{first.Id} was started over as {second.Id}", await RefusedAsync($"/api/flow-executions/{first.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault), 409));
+        Assert.Contains($"{first.Id} was re-run as {second.Id}", await RefusedAsync($"/api/flow-executions/{first.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault), 409));
         Assert.Equal("cancelled", (await LoadExecutionAsync(first.Id)).Status);
     }
 

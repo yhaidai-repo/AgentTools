@@ -148,14 +148,14 @@ describe("the flow actions", () => {
   it("re-run an execution through PowerLoom, with the steps and the start-over choice, and pass its refusal on", async () => {
     const calls: unknown[] = [];
     const powerloom = {
-      rerunFlowExecution: async (id: string, vault: string, nodeIds: string[], startOver: boolean) => (calls.push(["rerun", id, vault, nodeIds, startOver]), nodeIds.length === 0 ? { ok: false, error: "Execution FX-002 is done: name the steps to re-run (nodeIds)." } : { ok: true, value: { id, status: "running" } }),
+      rerunFlowExecution: async (id: string, vault: string, nodeIds: string[], startOver: boolean) => (calls.push(["rerun", id, vault, nodeIds, startOver]), nodeIds.length === 0 ? { ok: false, error: "Execution FX-002 is done: name the steps to continue (nodeIds)." } : { ok: true, value: { id, status: "running" } }),
     };
     const context = { powerloom } as unknown as ActionContext;
 
     const failed = await rerunFlowExecutionAction.run(context, rerunFlowExecutionAction.input.parse({ id: "FX-001", vault: "work" }));
     const chosen = await rerunFlowExecutionAction.run(context, rerunFlowExecutionAction.input.parse({ id: " FX-002 ", vault: "work", nodeIds: ["plan", " build "], startOver: true }));
 
-    assert.deepEqual(failed, { ok: false, error: "Execution FX-002 is done: name the steps to re-run (nodeIds)." });
+    assert.deepEqual(failed, { ok: false, error: "Execution FX-002 is done: name the steps to continue (nodeIds)." });
     assert.deepEqual(chosen, { ok: true, value: { id: "FX-002", status: "running" } });
     assert.deepEqual(calls, [["rerun", "FX-001", "work", [], false], ["rerun", "FX-002", "work", ["plan", "build"], true]]);
     assert.equal(rerunFlowExecutionAction.input.safeParse({ id: "FX-001", vault: "work", nodeIds: [""] }).success, false);

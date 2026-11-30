@@ -32,7 +32,7 @@ async function planHeld(deps: AgentDeps, access: DevHubAccess, context: OutsideA
   const pcCheckout = await taskPcCheckoutOf(deps, context);
 
   if (pcCheckout !== null && !readsPcCheckouts) {
-    return refused(`This task names a checkout on this PC (${pcCheckout}), and this agent may not read PC checkouts. A person ticks 'Read PC checkouts' in its Config, then Re-runs.`);
+    return refused(`This task names a checkout on this PC (${pcCheckout}), and this agent may not read PC checkouts. A person ticks 'Read PC checkouts' in its Config, then Continues.`);
   }
 
   const repos = await candidateRepos(deps, context);

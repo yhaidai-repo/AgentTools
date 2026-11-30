@@ -8,12 +8,13 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Domain.Tasks;
 
 // How the question a task's second partial result in a row becomes (the runner's partialResult) ends the task that waits for it:
-// Accept ends it done with that result, Cancel cancels it, and Re-run only ends its wait, so it runs again. Closed without a
+// Accept ends it done with that result, Cancel cancels it, and Continue only ends its wait, so it runs again. Closed without a
 // choice (dismissed, deleted), the question leaves the task blocked with the result's reason.
 public static class PartialResultAnswers
 {
     private const string Field = "answer";
-    private const string Rerun = "Re-run to finish it";
+    private const string Continue = "Continue to finish it";
+    private const string LegacyContinue = "Re-run to finish it";
     private const string Accept = "Accept it as it is";
     private const string Cancel = "Cancel the task";
 
@@ -25,7 +26,7 @@ public static class PartialResultAnswers
 
         var choice = ChoiceOf(question);
 
-        if (choice == Rerun)
+        if (choice is Continue or LegacyContinue)
             return;
 
         var task = await WaitingTaskAsync(db, question, cancellation);

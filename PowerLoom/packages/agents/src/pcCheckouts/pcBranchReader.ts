@@ -40,5 +40,5 @@ export function pcCheckoutRefusal(context: Pick<TaskContext, "agent">, task: Ite
     return null;
   }
 
-  return `The ${what} can't start: this task names a checkout on this PC (${pcCheckout}), and this agent may not read PC checkouts; tick 'Read PC checkouts' in its Config, then Re-run.`;
+  return `The ${what} can't start: this task names a checkout on this PC (${pcCheckout}), and this agent may not read PC checkouts; tick 'Read PC checkouts' in its Config, then Continue.`;
 }
