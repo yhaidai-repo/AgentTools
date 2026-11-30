@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { chatLauncherState } from "@powerloom/client";
-import { ActivityBar, AppHeader, UpdatePopup, VaultsDialog } from "@powerloom/ui";
+import { ActivityBar, AppHeader, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
 import { dismissReplacedEditsAction, requestUpdateAction } from "@/app/updateActions";
 import { addVaultServerAction, removeVaultServerAction } from "@/app/vaults/actions";
 import { EnvLine } from "@/components/EnvLine";
 import { NavLinks } from "@/components/NavLinks";
-import { VaultButton } from "@/components/VaultButton";
 import { flowUrl, managementUrl } from "@/lib/appUrls";
 import { vaultChoice } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
@@ -36,8 +35,8 @@ export const metadata: Metadata = {
 const FONTS_URL = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap";
 
 // The Configuration app's own header (design: each app has its own header with external links to the others): its pages
-// are the header's links, with their status marks read once here. The vault shown is the one picked in the other apps (the
-// cookie is shared on 127.0.0.1); the button only opens the Vaults dialog, where vaults are added and removed.
+// are the header's links, with their status marks read once here. The vault is picked here as in the other apps (one cookie
+// shared on 127.0.0.1); the switcher's last entry opens the Vaults dialog, where vaults are added and removed.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { vaults, current } = await vaultChoice();
   const marks = current ? await settingsMarks(getDb(), current) : {};
@@ -55,7 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           homeHref="/integrations"
           appName="Configuration"
           nav={<NavLinks marks={marks} managementUrl={managementUrl()} flowUrl={flowUrl()} />}
-          vaultSwitch={<VaultButton current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncherState(powerloom)} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncherState(powerloom)} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
         />
         <main>
           {children}

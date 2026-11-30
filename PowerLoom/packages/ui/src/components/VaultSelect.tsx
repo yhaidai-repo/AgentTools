@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
-import { COOKIE_MAX_AGE_SECONDS, VAULT_COOKIE } from "../lib/vaultCookie";
+import { vaultCookieText } from "../lib/vaultCookie";
 import { vaultInitials } from "../lib/vaultInitials";
 import { VAULTS_DIALOG_ID, openVaultsDialog } from "../lib/vaultsDialog";
 import { Dropdown } from "./Dropdown";
@@ -68,5 +68,5 @@ function VaultTile({ vault }: { vault: string }) {
 }
 
 export function selectVault(vault: string): void {
-  document.cookie = `${VAULT_COOKIE}=${encodeURIComponent(vault)}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`;
+  document.cookie = vaultCookieText(vault);
 }
