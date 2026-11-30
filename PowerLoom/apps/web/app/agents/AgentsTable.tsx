@@ -1,6 +1,8 @@
 import type { AgentDefinition } from "@agenttools/config";
-import { CronText, type AgentColorSource } from "@powerloom/ui";
+import { scheduleZoneOf, type VaultReviewZone } from "@powerloom/core";
+import type { AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
+import { AgentScheduleText } from "@/components/AgentScheduleText";
 import { TimeAgo } from "@/components/TimeAgo";
 import { agentRowColors } from "@/lib/agentRowColors";
 import { agentsUrl } from "@/lib/agentsUrl";
@@ -21,13 +23,15 @@ interface AgentsTableProps {
   spentToday: Map<string, number | null>;
   range: string;
   paused: boolean;
+  /** The zone the vault review's schedule is read in when its Config names none. */
+  reviewZone: VaultReviewZone;
 }
 
 // One row per agent in four columns that fit (user decision 2026-10-18): the agent in its colour with its model, tokens,
 // time and schedule under it; its runs; its cost, with a bar of today's spend against its daily budget (user, 2026-10-22:
 // the same as its page's Today tile); its last run. The row opens its config; Run now shows on hover. Agents that are
 // on come first, then by cost.
-export function AgentsTable({ agents, palette, totals, counts, spentToday, range, paused }: AgentsTableProps) {
+export function AgentsTable({ agents, palette, totals, counts, spentToday, range, paused, reviewZone }: AgentsTableProps) {
   if (agents.length === 0) {
     return <p className="quiet-line">No agents yet: they appear once the agent-runner has started.</p>;
   }
@@ -43,7 +47,7 @@ export function AgentsTable({ agents, palette, totals, counts, spentToday, range
             <tr><th>Agent</th><th className="col-runs num">Runs</th><th className="col-cost num">Cost</th><th className="col-last num">Last run</th><th className="col-act" aria-label="Actions" /></tr>
           </thead>
           <tbody>
-            {sorted.map((agent) => <AgentRow key={agent.id} agent={agent} color={colors.get(agent.id)!} totals={totals.get(agent.id)} counts={counts.get(agent.id)} spentToday={spentToday.has(agent.id) ? spentToday.get(agent.id)! : 0} range={range} paused={paused} />)}
+            {sorted.map((agent) => <AgentRow key={agent.id} agent={agent} color={colors.get(agent.id)!} totals={totals.get(agent.id)} counts={counts.get(agent.id)} spentToday={spentToday.has(agent.id) ? spentToday.get(agent.id)! : 0} range={range} paused={paused} reviewZone={reviewZone} />)}
           </tbody>
         </table>
       </RunNowResults>
@@ -60,11 +64,12 @@ interface AgentRowProps {
   spentToday: number | null;
   range: string;
   paused: boolean;
+  reviewZone: VaultReviewZone;
 }
 
 // Runs, failures and the last run come from the run table (running runs included); tokens, cost and duration only exist
 // for finished runs, so their averages are over finished runs.
-function AgentRow({ agent, color, totals, counts, spentToday, range, paused }: AgentRowProps) {
+function AgentRow({ agent, color, totals, counts, spentToday, range, paused, reviewZone }: AgentRowProps) {
   const runs = totals?.runs ?? 0;
   const cost = totals?.costUsd ?? 0;
 
@@ -76,7 +81,7 @@ function AgentRow({ agent, color, totals, counts, spentToday, range, paused }: A
           <span>{agent.model.model}</span>
           {runs > 0 && <span>{formatTokens(totals?.tokens ?? 0)} tokens · {formatTokens(Math.round(average(totals?.tokens ?? 0, runs)))} a run</span>}
           {runs > 0 && <span>{formatDuration(totals?.durationMs ?? 0)} · {formatDuration(average(totals?.durationMs ?? 0, runs))} a run</span>}
-          {agent.schedule && <span><CronText cron={agent.schedule} /></span>}
+          {agent.schedule && <span><AgentScheduleText cron={agent.schedule} timeZone={scheduleZoneOf(agent, reviewZone)} /></span>}
         </div>
       </td>
       <td className="col-runs num">

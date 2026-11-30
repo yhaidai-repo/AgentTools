@@ -44,11 +44,16 @@ describe("SessionBrief", () => {
     assert.match(html, /<dt>Cost<\/dt><dd>≈ \$11\.72 of this run&#x27;s \$42\.74 \(share by tokens\)<\/dd>/);
   });
 
-  it("names only what the trace told: no ask or model for an older trace, and its cost only as part of the run's", () => {
+  it("says the model was not recorded for an older trace, and that the cost share needs it", () => {
     const html = briefOf(subAgent({ ask: null, model: null, modelLabel: null, costShare: null }));
 
-    assert.doesNotMatch(html, /Asked|Model/);
-    assert.match(html, /<dt>Cost<\/dt><dd>included in this run&#x27;s cost<\/dd>/);
+    assert.doesNotMatch(html, /Asked/);
+    assert.match(html, /<dt>Model<\/dt><dd>not recorded<\/dd>/);
+    assert.match(html, /<dt>Cost<\/dt><dd>included in this run&#x27;s cost; its share needs the model, which the trace did not record<\/dd>/);
+  });
+
+  it("calls the cost part of the run's when the model is known but the run's cost is not", () => {
+    assert.match(briefOf(subAgent({ costShare: null })), /<dt>Cost<\/dt><dd>included in this run&#x27;s cost<\/dd>/);
   });
 
   it("falls back to the recorded model id when the page did not label it", () => {

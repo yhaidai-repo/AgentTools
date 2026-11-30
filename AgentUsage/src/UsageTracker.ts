@@ -63,7 +63,7 @@ export class UsageTracker {
       outcome: info.outcome,
       error: info.error ?? null,
       ...tokens,
-      costUsd: this.costUsd + unbookedUsd,
+      costUsd: costOf(info.providerCostUsd, this.costUsd, unbookedUsd, info.usageComplete),
       ...(hasUnbookedEstimate ? { bookedCostUsd: this.costUsd } : {}),
       accountingComplete: !hasUnbookedEstimate && (info.usageComplete !== false || (info.refusedBeforeModel === true && hasNoTokens(tokens))),
       providerCostUsd: info.providerCostUsd ?? null,
@@ -75,6 +75,16 @@ export class UsageTracker {
   private modelUsage(): ModelUsage[] {
     return [...this.perModel].map(([model, tokens]) => ({ model, ...tokens, ...this.prices.cost(model, tokens, this.startedAt) }));
   }
+}
+
+// A run's cost is one figure everywhere (the runs list, the run page and the budgets): what the provider reports for a run that ended with
+// its final usage, which prices the tokens as it bills them; else what the price book makes of the tokens, plus what running sub-agents
+// spent unbooked (a budget abort). The price book's rows are estimates the provider's total corrects: the models' own `costUsd` stay
+// the book's, as the per-model breakdown has no provider figure.
+function costOf(providerCostUsd: number | null | undefined, bookedUsd: number, unbookedUsd: number, usageComplete: boolean | undefined): number {
+  const isProviderFinal = typeof providerCostUsd === "number" && providerCostUsd > 0 && unbookedUsd === 0 && usageComplete !== false;
+
+  return isProviderFinal ? providerCostUsd : bookedUsd + unbookedUsd;
 }
 
 function hasNoTokens(tokens: TokenTotals): boolean {

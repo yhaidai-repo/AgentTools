@@ -1,4 +1,4 @@
-import { LinkPicker, RunsList, outcomeKeyOf } from "@powerloom/ui";
+import { LinkPicker, RunsList, agentLabelOf, outcomeKeyOf } from "@powerloom/ui";
 import type { ReactNode } from "react";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { loadAgentColors } from "@/lib/loadAgentColors";
@@ -29,7 +29,7 @@ export async function RunsTab({ vault, params, tabs }: { vault: string; params: 
         {tabs}
         <div className="tab-filters">
           <PeriodPicker value={range} path="/agents" keep={{ tab: "runs", agent, outcome }} />
-          <LinkPicker label="Agent" value={agent} choices={[{ key: "", label: "All agents", href: agentsUrl({ ...keep, agent: "" }) }, ...agents.map((id) => ({ key: id, label: id, href: agentsUrl({ ...keep, agent: id }) }))]} />
+          <LinkPicker label="Agent" value={agent} choices={[{ key: "", label: "All agents", href: agentsUrl({ ...keep, agent: "" }) }, ...agents.map((id) => ({ key: id, label: agentLabelOf(colors, id), href: agentsUrl({ ...keep, agent: id }) }))]} />
         </div>
       </div>
       <RunsList rows={rows} outcome={outcome} paging={params} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} rerunSelected={rerunSelected} hrefOf={(change) => agentsUrl({ ...keep, ...change })} />

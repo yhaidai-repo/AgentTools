@@ -57,11 +57,11 @@ export async function AgentsTab({ vault, range, metric }: AgentsTabProps) {
       <AgentTable agents={agents} byAgent={byAgent} today={today} budget={status?.budget ?? null} range={period} />
       <div className="grid three gap-top">
         <CostPerMinute agents={agents} byAgent={byAgent} />
-        <RunsInProgress runs={running} />
+        <RunsInProgress runs={running} agents={agents} />
         <HeldTasks tasks={held} />
       </div>
       <div className="section-label">Last failures</div>
-      <RecentFailures groups={failures} />
+      <RecentFailures groups={failures} agents={agents} />
     </>
   );
 }

@@ -54,6 +54,21 @@ describe("runSessionsOf", () => {
     assert.equal(subSessionsByCall(read.sessions, MAIN_SESSION_ID).get("call-1"), sub);
   });
 
+  it("takes a sub-agent's model from its end when no progress message carried it, and keeps the one progress named", () => {
+    const trace = [
+      started("quick"),
+      event("session_progress", { sessionId: "quick", totalTokens: 10, toolUses: 1, durationMs: 100, model: null }),
+      event("session_end", { sessionId: "quick", status: "completed", summary: null, totalTokens: 20, toolUses: 1, durationMs: 200, model: "claude-sonnet-5-5" }),
+      started("named"),
+      event("session_progress", { sessionId: "named", totalTokens: 10, toolUses: 1, durationMs: 100, model: "claude-haiku-5-5" }),
+      event("session_end", { sessionId: "named", status: "completed", summary: null, totalTokens: 20, toolUses: 1, durationMs: 200, model: null }),
+    ];
+
+    const read = runSessionsOf(trace, true);
+
+    assert.deepEqual(read.sessions.filter((session) => session.id !== MAIN_SESSION_ID).map((session) => [session.id, session.model]), [["quick", "claude-sonnet-5-5"], ["named", "claude-haiku-5-5"]]);
+  });
+
   it("keeps a frame that came before its session_start and lets the complete start replace an inferred one", () => {
     const trace = [
       event("text", { sessionId: "call-2", text: "early" }),

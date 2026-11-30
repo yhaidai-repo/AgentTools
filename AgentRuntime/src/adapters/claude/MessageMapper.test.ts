@@ -103,6 +103,7 @@ describe("MessageMapper sub-sessions", () => {
       totalTokens: 69_393,
       toolUses: 17,
       durationMs: 140_983,
+      model: "claude-sonnet-5-5",
     });
   });
 

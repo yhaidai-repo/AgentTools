@@ -10,4 +10,6 @@ export interface SessionEndEvent extends EventBase {
   totalTokens: number | null;
   toolUses: number | null;
   durationMs: number | null;
+  /** The model the session's replies named, kept here too because a short session can end before a progress message carries it; null when no reply named one. */
+  model: string | null;
 }

@@ -5,42 +5,44 @@ import { LocalTime } from "../components/LocalTime";
 import { MarkdownBlock } from "../components/MarkdownBlock";
 import { Panel } from "../components/Panel";
 import { formatDuration } from "../lib/format";
+import { agentLabelOf } from "../lib/agentLabel";
 import { outcomeDot } from "../lib/runOutcomes";
+import type { AgentColorSource } from "../models/AgentColorSource";
 import type { RunAgentSessionsProps } from "../models/RunAgentSessionsProps";
 import { AgentTurnTrace } from "./AgentTurnTrace";
 
 // The live sessions the agent started with other agents (start_agent, send_to_agent), one conversation per worker session, oldest first, each message
 // in order: what it told them and the whole answer, a few lines each until opened, with the model, start, duration, status, cost and a link to the worker's own run,
 // and, where the app can load a run's events, the worker's own messages and tool calls. Their cost is counted in this run's budget.
-export function RunAgentSessions({ agentSessions, hrefs, loadRunEvents, isLive = false, sharedError = null }: RunAgentSessionsProps) {
+export function RunAgentSessions({ agentSessions, hrefs, loadRunEvents, isLive = false, sharedError = null, agents = [] }: RunAgentSessionsProps) {
   if (agentSessions.length === 0) {
     return null;
   }
 
   return (
     <Panel title={<span>Agent sessions{isLive && <> <small>live</small></>}</span>}>
-      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} loadRunEvents={loadRunEvents} sharedError={sharedError} />)}
+      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} loadRunEvents={loadRunEvents} sharedError={sharedError} agents={agents} />)}
     </Panel>
   );
 }
 
-function AgentConversation({ turns, hrefs, loadRunEvents, sharedError }: { turns: RunAgentSessionView[] } & Pick<RunAgentSessionsProps, "hrefs" | "loadRunEvents" | "sharedError">) {
+function AgentConversation({ turns, hrefs, loadRunEvents, sharedError, agents }: { turns: RunAgentSessionView[]; agents: readonly AgentColorSource[] } & Pick<RunAgentSessionsProps, "hrefs" | "loadRunEvents" | "sharedError">) {
   return (
     <section className="agent-conversation">
-      <h4 className="agent-conversation-head">{turns[0].worker} <small>{turns.length === 1 ? "1 message" : `${turns.length} messages`}</small></h4>
+      <h4 className="agent-conversation-head">{agentLabelOf(agents, turns[0].worker)} <small>{turns.length === 1 ? "1 message" : `${turns.length} messages`}</small></h4>
       <ol className="agent-turns">
-        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} loadRunEvents={loadRunEvents} sharedError={sharedError} />)}
+        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} loadRunEvents={loadRunEvents} sharedError={sharedError} agents={agents} />)}
       </ol>
     </section>
   );
 }
 
-function AgentTurn({ turn, hrefs, loadRunEvents, sharedError }: { turn: RunAgentSessionView } & Pick<RunAgentSessionsProps, "hrefs" | "loadRunEvents" | "sharedError">) {
+function AgentTurn({ turn, hrefs, loadRunEvents, sharedError, agents }: { turn: RunAgentSessionView; agents: readonly AgentColorSource[] } & Pick<RunAgentSessionsProps, "hrefs" | "loadRunEvents" | "sharedError">) {
   return (
     <li className="agent-turn">
       <div className="agent-turn-meta">
         <span className={`dot ${dotOf(turn)}`} />
-        <Link href={hrefs.run(turn.runId)}>{turn.worker}</Link>
+        <Link href={hrefs.run(turn.runId)}>{agentLabelOf(agents, turn.worker)}</Link>
         {turn.isFollowUp && <span className="file-meta">next message</span>}
         <span className="agent-turn-status">{statusOf(turn)}</span>
         <AgentTurnFacts turn={turn} />

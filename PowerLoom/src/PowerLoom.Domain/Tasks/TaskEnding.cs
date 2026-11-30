@@ -54,16 +54,7 @@ public static class TaskEnding
     {
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Done, actor, runId, cancellation);
 
-        if (IsStandalone(task) && await PersonTasks.IsFromPersonAsync(db, task, cancellation))
-            await TimeSpentQuestion.AskAsync(db, TimeSpentSubject.OfTask(task), cancellation);
-
         return await TaskDependents.ReleaseAsync(db, task.Id, actor, runId, cancellation);
-    }
-
-    // A flow's task is asked about when its execution ends; a PBI's or a parent's task is part of that work (assumption).
-    private static bool IsStandalone(LocalItem task)
-    {
-        return AgentStages.IsAgentTask(task.Assignee) && task.FlowExecutionId is null && task.PbiId is null && task.ParentId is null;
     }
 
     private static async Task<List<string>> ReleaseAsync(PowerLoomDbContext db, LocalItem task, string reason, CancellationToken cancellation)

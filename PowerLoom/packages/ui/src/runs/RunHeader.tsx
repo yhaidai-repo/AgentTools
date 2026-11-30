@@ -10,6 +10,7 @@ import { WorkEffortStats } from "../components/work/WorkEffortStats";
 import { WorkFact } from "../components/work/WorkFact";
 import { WorkHeader } from "../components/work/WorkHeader";
 import { WorkStat } from "../components/work/WorkStat";
+import { agentLabelOf } from "../lib/agentLabel";
 import { formatDuration, formatTokens, upperFirst } from "../lib/format";
 import { runCostNote } from "../lib/runCostNote";
 import { runWorkStatus } from "../lib/workStatus";
@@ -50,7 +51,7 @@ export function RunHeader({ run, task, usage, turns, palette, crumbs, hrefs, con
       id={`RUN-${run.id}`}
       kind={<AgentTag agent={run.stage} palette={palette} />}
       status={status}
-      title={task?.title ?? `${run.stage} run`}
+      title={task?.title ?? `${agentLabelOf(palette, run.stage)} run`}
       actions={<>{rerun}{download}</>}
       facts={{
         context: <RunContextFacts run={run} task={task} hrefs={hrefs} />,

@@ -1,6 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
-import { CronText, NextRuns, WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
+import { NextRuns, WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
 import Link from "next/link";
+import { AgentScheduleText } from "@/components/AgentScheduleText";
 import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -31,13 +32,15 @@ interface AgentHeaderProps {
   paused: boolean;
   /** Its runs in progress, oldest first. */
   running: { id: number; stage: string; itemId: string | null; pbiId: number | null; startedAt: Date }[];
+  /** The time zone its cron is read in (its own, the vaults' for the vault review); null = UTC. */
+  scheduleZone: string | null;
 }
 
 // An agent's header, on the shared work header (headers standard, user decision 2026-11-28): the last 30 days' numbers
 // with today's spend against its daily budget, and while it works, one running strip per run in progress (user,
 // 2026-10-21). No track: an agent has no lifecycle.
 export function AgentHeader(props: AgentHeaderProps) {
-  const { agent, agents, counts, paused, running } = props;
+  const { agent, agents, counts, paused, running, scheduleZone } = props;
 
   return (
     <WorkHeader
@@ -50,7 +53,7 @@ export function AgentHeader(props: AgentHeaderProps) {
       title={agent.label}
       description={agent.description}
       actions={<RunNowButton agentId={agent.id} disabled={paused || !agent.enabled} isPrimary />}
-      facts={{ own: <OwnFacts agent={agent} />, time: <TimeFacts agentId={agent.id} counts={counts} /> }}
+      facts={{ own: <OwnFacts agent={agent} scheduleZone={scheduleZone} />, time: <TimeFacts agentId={agent.id} counts={counts} /> }}
       stats={<Stats {...props} />}
       live={running.map((run) => <RunningStrip key={run.id} run={run} itemHref={run.itemId ? itemPath({ id: run.itemId, pbiId: run.pbiId }) : null} />)}
       style={{ "--c": agentColorOf(agents, agent.id) } as React.CSSProperties}
@@ -58,11 +61,11 @@ export function AgentHeader(props: AgentHeaderProps) {
   );
 }
 
-function OwnFacts({ agent }: { agent: AgentDefinition }) {
+function OwnFacts({ agent, scheduleZone }: { agent: AgentDefinition; scheduleZone: string | null }) {
   return (
     <>
       <WorkFact label="Model"><span className="mono">{agent.model.model} · {agent.model.effort ?? "default"} effort</span></WorkFact>
-      <WorkFact label="Schedule">{agent.schedule ? <><CronText cron={agent.schedule} /> <NextRuns cron={agent.schedule} timeZone="UTC" /></> : "on demand"}</WorkFact>
+      <WorkFact label="Schedule">{agent.schedule ? <><AgentScheduleText cron={agent.schedule} timeZone={scheduleZone} /> <NextRuns cron={agent.schedule} timeZone={scheduleZone} /></> : "on demand"}</WorkFact>
     </>
   );
 }

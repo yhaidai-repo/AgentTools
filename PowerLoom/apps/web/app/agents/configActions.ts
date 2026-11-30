@@ -164,6 +164,7 @@ function updateInputFromForm(form: FormData, current: AgentDefinition): UpdateAg
     description: next.description,
     enabled: next.enabled,
     schedule: next.schedule,
+    scheduleTimeZone: next.scheduleTimeZone ?? null,
     model: next.model,
     limits: next.limits,
     budgets: next.budgets,
@@ -189,6 +190,7 @@ function readAgentForm(form: FormData, current: AgentDefinition): AgentDefinitio
     description: text(form, "description"),
     enabled: form.get("enabled") === "on",
     schedule: text(form, "schedule") || null,
+    scheduleTimeZone: text(form, "scheduleTimeZone") || null,
     // The provider follows the chosen model (a Codex model runs on Codex), so the form has no provider field.
     model: { provider: providerOfModel(model, current.model.provider), model, ...(effort ? { effort: effort as AgentDefinition["model"]["effort"] } : {}) },
     limits: { maxTurns: Number(text(form, "maxTurns")), timeoutMinutes: Number(text(form, "timeoutMinutes")) },

@@ -217,6 +217,8 @@ export { DEFAULT_RECHECK_DAYS, MAX_RECHECK_DAYS } from "./factPeriod";
 export type { FactSettings } from "./models/FactSettings";
 export { saveWorkHoursSettingsAction } from "./actions/saveWorkHoursSettingsAction";
 export { DEFAULT_WORK_HOURS, WORK_HOURS_KEY, readWorkHours } from "./workHours";
+export { readVaultReviewZone, scheduleZoneOf, vaultReviewZoneOf } from "./vaultReviewZone";
+export type { VaultReviewZone } from "./models/VaultReviewZone";
 export type { WorkHours } from "./models/WorkHours";
 // PowerLoom Flow (phase 1): flows and their executions, saved through PowerLoom and read here.
 export { saveFlowAction } from "./actions/saveFlowAction";

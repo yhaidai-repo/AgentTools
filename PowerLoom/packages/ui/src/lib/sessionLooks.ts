@@ -21,7 +21,7 @@ export function sessionLabel(session: RunSession): string {
   return session.name ?? (session.kind === "background_task" ? "background task" : "sub-agent");
 }
 
-// Status, duration, tokens and tool uses, as far as the trace told them.
+// Status, duration, tokens, tool uses, and for a sub-agent its model and its share of the run's cost, as far as the trace told them.
 export function sessionFacts(session: RunSession): string {
   const duration = sessionDurationMs(session);
   const facts = [
@@ -30,16 +30,34 @@ export function sessionFacts(session: RunSession): string {
     session.usage.totalTokens === null ? null : `${formatTokens(session.usage.totalTokens)} tokens`,
     session.usage.toolUses === null ? null : `${session.usage.toolUses} tools`,
     session.background ? "background" : null,
+    ...subAgentFacts(session),
   ];
 
   return facts.filter((fact) => fact !== null).join(" · ");
+}
+
+// A sub-agent says which model it ran on, or that the trace did not record it, and what it cost: its share needs the model.
+function subAgentFacts(session: RunSession): string[] {
+  if (session.kind !== "subagent") {
+    return [];
+  }
+
+  return [session.modelLabel ?? session.model ?? "model not recorded", costFact(session)];
+}
+
+function costFact(session: RunSession): string {
+  if (session.costShare !== null) {
+    return `≈ ${formatUsd(session.costShare.usd)}`;
+  }
+
+  return session.model ? "cost is part of the run's" : "cost share needs the model";
 }
 
 // A sub-agent's cost as far as it is known: its share of the run's recorded cost, split by the tokens each part used. The runtime books a
 // sub-agent's spend only into the run's total, so without a recorded run cost or the sub-agent's model it is only said to be part of it.
 export function sessionCostText(session: RunSession): string {
   if (session.costShare === null) {
-    return "included in this run's cost";
+    return session.kind === "subagent" && !session.model ? "included in this run's cost; its share needs the model, which the trace did not record" : "included in this run's cost";
   }
 
   return `≈ ${formatUsd(session.costShare.usd)} of this run's ${formatUsd(session.costShare.ofRunUsd)} (share by tokens)`;

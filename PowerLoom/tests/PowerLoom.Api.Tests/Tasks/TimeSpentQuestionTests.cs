@@ -11,25 +11,26 @@ using Wolverine.Tracking;
 
 namespace PowerLoom.Api.Tests.Tasks;
 
-// A task the runner ends Done outside any flow, PBI and parent asks the person's hours once, when a person created it or started
-// that run (user decision 2026-11-27); a flow's task is asked about when its execution ends (FlowCompletionTests).
+// The hours are asked once, when a flow execution with a PBI ends (FlowCompletionTests), never for a task that ends Done on its own,
+// whoever made it or started its run (user instruction 2026-11-30: every finished test task asked it).
 [Collection(PowerLoomCollection.Name)]
 public sealed class TimeSpentQuestionTests(PowerLoomHost host)
 {
     private const int AdoId = 64151;
 
-    [Fact]
-    public async Task A_finished_standalone_task_asks_the_hours_once_even_when_it_runs_again()
+    [Theory]
+    [InlineData("TS-USER-DISPATCH", """{"createdBy":"user"}""", "dispatch")]
+    [InlineData("TS-USER-RUN-NOW", """{"createdBy":"user"}""", TaskClaims.PersonStartActor)]
+    [InlineData("TS-SCHEDULE-RUN-NOW", """{"createdBy":"schedule","scheduleId":7}""", TaskClaims.PersonStartActor)]
+    [InlineData("TS-AGENT-DISPATCH", """{"createdBy":"agent"}""", "dispatch")]
+    public async Task A_finished_standalone_task_asks_nothing_whoever_made_it_or_started_its_run(string id, string data, string starter)
     {
-        await SeedTaskAsync("TS-ALONE-001");
+        await SeedTaskAsync(id, data: data);
+        await StartAsync(id, starter);
 
-        await EndAsync("TS-ALONE-001");
-        await SetInProgressAsync("TS-ALONE-001");
-        await EndAsync("TS-ALONE-001");
+        await EndAsync(id);
 
-        var question = Assert.Single(await QuestionsAsync("TS-ALONE-001"));
-
-        Assert.Equal(((int?)null, PowerLoomHost.Vault, ItemStatus.Open, "How many hours did you spend on Standalone TS-ALONE-001?"), (question.PbiId, question.Vault, question.Status, question.Title));
+        Assert.Empty(await QuestionsAsync(id));
     }
 
     [Fact]
@@ -45,45 +46,6 @@ public sealed class TimeSpentQuestionTests(PowerLoomHost host)
 
         Assert.Empty(await QuestionsAsync("TS-PBI-001"));
         Assert.Empty(await QuestionsAsync("TS-CHILD-001"));
-    }
-
-    [Fact]
-    public async Task A_scheduled_or_agent_made_task_the_dispatcher_started_asks_nothing()
-    {
-        await SeedTaskAsync("TS-SCHEDULED-001", data: """{"createdBy":"schedule","scheduleId":7}""");
-        await SeedTaskAsync("TS-OLD-SCHEDULED-001", data: """{"createdBy":"user","scheduleId":7}""");
-        await SeedTaskAsync("TS-AGENT-001", data: """{"createdBy":"agent"}""");
-
-        foreach (var id in new[] { "TS-SCHEDULED-001", "TS-OLD-SCHEDULED-001", "TS-AGENT-001" })
-        {
-            await StartAsync(id, "dispatch");
-            await EndAsync(id);
-
-            Assert.Empty(await QuestionsAsync(id));
-        }
-    }
-
-    [Fact]
-    public async Task A_scheduled_task_whose_finishing_run_a_person_started_asks_the_hours()
-    {
-        await SeedTaskAsync("TS-RUN-NOW-001", data: """{"createdBy":"schedule","scheduleId":7}""");
-        await StartAsync("TS-RUN-NOW-001", TaskClaims.PersonStartActor);
-
-        await EndAsync("TS-RUN-NOW-001");
-
-        Assert.Single(await QuestionsAsync("TS-RUN-NOW-001"));
-    }
-
-    [Fact]
-    public async Task A_run_the_dispatcher_started_after_a_persons_one_asks_nothing()
-    {
-        await SeedTaskAsync("TS-RETRIED-001", data: """{"createdBy":"agent"}""");
-        await StartAsync("TS-RETRIED-001", TaskClaims.PersonStartActor);
-        await StartAsync("TS-RETRIED-001", "dispatch");
-
-        await EndAsync("TS-RETRIED-001");
-
-        Assert.Empty(await QuestionsAsync("TS-RETRIED-001"));
     }
 
     [Fact]
@@ -142,13 +104,6 @@ public sealed class TimeSpentQuestionTests(PowerLoomHost host)
         var ended = await host.Host.PostJson(new { outcome = "done" }, $"/api/tasks/{id}/end").Receive<TaskEnded>();
 
         Assert.True(ended!.Applied);
-    }
-
-    private async Task SetInProgressAsync(string id)
-    {
-        using var scope = host.Host.Services.CreateScope();
-
-        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == id).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.InProgress));
     }
 
     private async Task<List<LocalItem>> QuestionsAsync(string taskId)

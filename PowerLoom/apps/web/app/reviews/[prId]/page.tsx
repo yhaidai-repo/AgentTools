@@ -7,6 +7,7 @@ import { NoVault } from "@/components/NoVault";
 import { Panel } from "@/components/Panel";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { versionKey } from "@/lib/resultLinks";
 import { loadResult } from "@/lib/resultContent";
 import { loadReviewResultSet } from "@/lib/resultVersions";
@@ -47,6 +48,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const hrefOf = (version: ResultVersion) => `/reviews/${detail.pr.id}?v=${encodeURIComponent(versionKey(version))}`;
   const better = betterReviewOf(detail.review.details ?? null);
   const citedRules = better ? await loadCitedRuleRefs(vault, detail.pr.repoName, better) : [];
+  const agents = await loadAgentColors();
 
   return (
     <>
@@ -56,13 +58,13 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
         <div>
           <Panel title="Summary" aside={reviews.versions.length > 1 ? <small>{reviews.versions.length} versions</small> : null}>
             {blockingReviewComments(detail) > 0 && <p role="status">Merge approval is blocked by {blockingReviewComments(detail)} unresolved blocker or major comments; minor and nit comments are suggestions and do not block. Closing the review archives these comments; it does not approve the pull request.</p>}
-            <ResultBlock set={reviews} chosen={(await searchParams).v} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} />
+            <ResultBlock set={reviews} chosen={(await searchParams).v} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} agents={agents} />
           </Panel>
           {better && <SuggestedReplies notes={better.reviewerNotes ?? []} prUrl={detail.pr.url} />}
           <Comments detail={detail} vault={vault} />
         </div>
         <div>
-          <ReviewRuns detail={detail} />
+          <ReviewRuns detail={detail} agents={agents} />
           <BetterReviewInfo details={detail.review.details ?? null} vault={vault} citedRules={citedRules} />
         </div>
       </div>

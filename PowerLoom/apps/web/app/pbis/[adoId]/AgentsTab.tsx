@@ -1,7 +1,8 @@
 import { enabledRepos } from "@powerloom/core";
-import { ResultBlock } from "@powerloom/ui";
+import { ResultBlock, agentLabelOf, type AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
 import { LocalTime } from "@/components/LocalTime";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { Panel } from "@/components/Panel";
 import { getDb } from "@/lib/db";
 import { isResultKind, itemPath } from "@/lib/items";
@@ -34,16 +35,17 @@ const DRAFT_STATES: Record<string, string> = {
 // runs, repos and skills beside them. `chosen` is the result version in the URL.
 export async function AgentsTab({ detail, chosen }: { detail: PbiDetail; chosen: string | undefined }) {
   const sets = await loadPbiResultSets(detail.pbi.adoId);
+  const agents = await loadAgentColors();
   const hrefOf = (version: ResultVersion) => `/pbis/${detail.pbi.adoId}?tab=agents&v=${encodeURIComponent(versionKey(version))}`;
 
   return (
     <div className="pbi-columns">
       <div>
-        {sets.map((set) => <Panel key={set.key} title={<SetTitle set={set} />} aside={<VersionCount set={set} />}><ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} /></Panel>)}
+        {sets.map((set) => <Panel key={set.key} title={<SetTitle set={set} />} aside={<VersionCount set={set} />}><ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} agents={agents} /></Panel>)}
         <QuestionsAndTasks detail={detail} />
       </div>
       <div>
-        <Runs detail={detail} />
+        <Runs detail={detail} agents={agents} />
         <Panel title="Repos" aside={<small>what research and planning clone</small>}><Repos detail={detail} /></Panel>
         <Panel title="Skills" aside={<small>for later agents</small>}><PbiSkills adoId={detail.pbi.adoId} skills={detail.pbi.skills} editedAt={detail.pbi.skillsEditedAt} /></Panel>
         <InternalChildren detail={detail} />
@@ -115,7 +117,7 @@ function draftState(draft: DraftRow): string {
 }
 
 // Totals count finished runs only: a run gets its usage record when it ends. A running run pulses.
-function Runs({ detail }: { detail: PbiDetail }) {
+function Runs({ detail, agents }: { detail: PbiDetail; agents: AgentColorSource[] }) {
   const { usage } = detail;
 
   return (
@@ -126,7 +128,7 @@ function Runs({ detail }: { detail: PbiDetail }) {
           <div key={run.id} className="item-row">
             <span className={run.outcome === "running" ? "dot running" : run.outcome === "success" ? "dot ok" : "dot past-error"} />
             <Link href={`/agents/runs/${run.id}`} className="id">RUN-{run.id}</Link>
-            <span className="item-title">{run.stage}</span>
+            <span className="item-title">{agentLabelOf(agents, run.stage)}</span>
             <span className="item-state">{run.outcome === "running" ? "running" : <LocalTime date={run.startedAt} />}</span>
           </div>
         ))}

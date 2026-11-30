@@ -113,7 +113,7 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_done_execution_on_a_task_without_a_PBI_asks_about_the_task()
+    public async Task A_done_execution_on_a_task_without_a_PBI_asks_nothing()
     {
         await SeedLooseTaskAsync();
 
@@ -122,11 +122,8 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
         await EndThroughRunnerAsync(LooseTaskId);
         await AdvanceAsync(execution.Id);
 
-        var question = Assert.Single(await QuestionsAsync(execution.Id));
-
-        Assert.StartsWith("HT-", question.Id);
-        Assert.Equal(((int?)null, PowerLoomHost.Vault, "How many hours did you spend on Loose work?"), (question.PbiId, question.Vault, question.Title));
-        AssertAsksHours(question, execution.Id, null, LooseTaskId);
+        Assert.Equal(FlowStatuses.Done, await ExecutionStatusAsync(execution.Id));
+        Assert.Empty(await QuestionsAsync(execution.Id));
     }
 
     private static void AssertAsksHours(LocalItem question, string executionId, int? pbiId, string taskId)

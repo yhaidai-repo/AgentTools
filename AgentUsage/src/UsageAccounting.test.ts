@@ -43,6 +43,40 @@ it("keeps measured normal accounting available for successful runs", () => {
   assert.ok(record.costUsd > 0);
 });
 
+// RUN-7906: the price book priced a haiku-5-5 run at $0.008 while the provider's total for it was $0.146, so the runs list and the trace
+// showed two costs. A run that ended with its final usage costs what the provider reports, everywhere.
+function haikuRun(): UsageTracker {
+  const tracker = new UsageTracker("haiku", {}, new PriceBook());
+
+  tracker.add({ runId: "haiku", model: "claude-haiku-5-5", inputTokens: 6, outputTokens: 1474, cacheReadTokens: 56848, cacheWriteTokens: 29645 });
+
+  return tracker;
+}
+
+it("counts a finished run at the cost the provider reports, not at the price book's estimate", () => {
+  const book = haikuRun().costUsd;
+  const record = haikuRun().finish({ outcome: "success", turns: 3, usageComplete: true, providerCostUsd: 0.145897 });
+
+  assert.ok(book < 0.01);
+  assert.equal(record.costUsd, 0.145897);
+  assert.equal(record.providerCostUsd, 0.145897);
+});
+
+it("counts a run at the price book's estimate when the provider reports no total, a zero one or an incomplete usage", () => {
+  const book = haikuRun().costUsd;
+
+  assert.equal(haikuRun().finish({ outcome: "success", turns: 3, usageComplete: true }).costUsd, book);
+  assert.equal(haikuRun().finish({ outcome: "success", turns: 3, usageComplete: true, providerCostUsd: 0 }).costUsd, book);
+  assert.equal(haikuRun().finish({ outcome: "aborted", turns: 3, usageComplete: false, providerCostUsd: 0.3 }).costUsd, book);
+});
+
+it("keeps the estimate for running sub-agents of a budget abort on top of the booked cost", () => {
+  const record = haikuRun().finish({ outcome: "budget-exceeded", turns: 3, usageComplete: true, providerCostUsd: 0.3, unbookedSubSessionUsd: 0.5 });
+
+  assert.equal(record.costUsd, haikuRun().costUsd + 0.5);
+  assert.equal(record.bookedCostUsd, haikuRun().costUsd);
+});
+
 const databaseUrl = process.env.AGENT_USAGE_TEST_DATABASE_URL;
 it("persists incomplete accounting through PostgreSQL and counts it at $0 as an estimate for daily budgets", { skip: !databaseUrl }, async () => {
   assert.equal(new URL(databaseUrl!).hostname, "127.0.0.1");

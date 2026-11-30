@@ -59,6 +59,7 @@ public sealed class FlowCancelStopsRunsTests(PowerLoomHost host) : IAsyncLifetim
         Runner.Stops.Clear();
 
         await FlowTestExecutions.CancelActiveAsync(db);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM local_item WHERE id ~ '^(HT|Q|F)-70419-5'");
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Builder}");
         await _ado.RestoreAsync(db);
     }
@@ -279,6 +280,46 @@ public sealed class FlowCancelStopsRunsTests(PowerLoomHost host) : IAsyncLifetim
         Assert.False(cancelled);
         Assert.Equal(ItemStatus.InProgress, seen.Status);
         Assert.Equal(ItemStatus.InProgress, (await LoadTaskAsync(first.Id)).Status);
+    }
+
+    // The next run on the PBI waits for every open person item of it (TaskValidation), so what only the cancelled execution needed goes with it.
+    [Fact]
+    public async Task Cancelling_an_execution_dismisses_the_person_items_only_it_needs_and_keeps_findings_and_other_executions_items()
+    {
+        var other = await RunFixedAsync();
+
+        await CancelAsync(other.Id);
+
+        var execution = await RunFixedAsync();
+
+        await SeedPersonItemAsync("HT-70419-501", ItemKinds.Human, execution.Id, ItemStatus.Open);
+        await SeedPersonItemAsync("Q-70419-501", ItemKinds.Question, execution.Id, ItemStatus.Open);
+        await SeedPersonItemAsync("F-70419-501", ItemKinds.Finding, execution.Id, ItemStatus.Open);
+        await SeedPersonItemAsync("HT-70419-502", ItemKinds.Human, null, ItemStatus.Open);
+        await SeedPersonItemAsync("HT-70419-503", ItemKinds.Human, other.Id, ItemStatus.Open);
+        await SeedPersonItemAsync("HT-70419-504", ItemKinds.Human, execution.Id, ItemStatus.Done);
+        await SeedPersonItemAsync("HT-70419-505", ItemKinds.Human, null, ItemStatus.Open, TimeSpentData(execution.Id));
+        await SeedPersonItemAsync("HT-70419-506", ItemKinds.Human, null, ItemStatus.Open, TimeSpentData(other.Id));
+
+        await CancelAsync(execution.Id);
+
+        Assert.Equal(
+            [ItemStatus.Dismissed, ItemStatus.Dismissed, ItemStatus.Open, ItemStatus.Open, ItemStatus.Open, ItemStatus.Done, ItemStatus.Dismissed, ItemStatus.Open],
+            [await StatusOfAsync("HT-70419-501"), await StatusOfAsync("Q-70419-501"), await StatusOfAsync("F-70419-501"), await StatusOfAsync("HT-70419-502"), await StatusOfAsync("HT-70419-503"), await StatusOfAsync("HT-70419-504"), await StatusOfAsync("HT-70419-505"), await StatusOfAsync("HT-70419-506")]);
+        Assert.Equal("cancelled", (await LoadExecutionAsync(execution.Id)).Status);
+    }
+
+    private static string TimeSpentData(string executionId) => JsonSerializer.Serialize(new { timeSpent = new { executionId, pbiId = AdoId, taskId = (string?)null } });
+
+    private async Task<ItemStatus> StatusOfAsync(string id) => (await LoadTaskAsync(id)).Status;
+
+    private async Task SeedPersonItemAsync(string id, string kind, string? executionId, ItemStatus status, string data = "{}")
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = kind, PbiId = AdoId, FlowExecutionId = executionId, Vault = PowerLoomHost.Vault, Title = id, Status = status, Assignee = "human", Data = data, HeldBy = "[]" });
+        await db.SaveChangesAsync();
     }
 
     private async Task<bool> ClaimAsync(string taskId)

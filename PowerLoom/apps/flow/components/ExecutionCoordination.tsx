@@ -1,5 +1,5 @@
 import type { TaskCoordinationRecord } from "@powerloom/core";
-import { CoordinationRecordLists, RunAgentSessions, agentColorOf, type AgentColorSource, type RunEventsLoader } from "@powerloom/ui";
+import { CoordinationRecordLists, RunAgentSessions, agentColorOf, agentLabelOf, type AgentColorSource, type RunEventsLoader } from "@powerloom/ui";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { runHrefs } from "@/lib/runHrefs";
@@ -20,7 +20,7 @@ export function ExecutionCoordination({ executionId, workers, records, groups, a
   return (
     <section className="exec-section">
       <h2>Coordination</h2>
-      <ExecutionWorkers executionId={executionId} workers={workers} />
+      <ExecutionWorkers executionId={executionId} workers={workers} agents={agentColors} />
       {records.map((task) => <RecordCard key={task.taskId} task={task} />)}
       {groups.map((group) => <CallerCard key={group.caller.runId} group={group} agentColors={agentColors} loadRunEvents={loadRunEvents} />)}
     </section>
@@ -45,11 +45,11 @@ function CallerCard({ group, agentColors, loadRunEvents }: { group: ExecutionCoo
   return (
     <article className="card run-result" style={{ "--agent-color": agentColorOf(agentColors, caller.agent) } as CSSProperties}>
       <header className="run-result-head">
-        <code>{caller.agent}</code>
+        <code>{agentLabelOf(agentColors, caller.agent)}</code>
         <Link href={caller.runUrl}>{`RUN-${caller.runId}`}</Link>
         <span className="muted">{caller.taskTitle}</span>
       </header>
-      <RunAgentSessions agentSessions={agentSessions} hrefs={runHrefs} loadRunEvents={loadRunEvents} isLive={caller.outcome === "running"} />
+      <RunAgentSessions agentSessions={agentSessions} hrefs={runHrefs} loadRunEvents={loadRunEvents} isLive={caller.outcome === "running"} agents={agentColors} />
     </article>
   );
 }

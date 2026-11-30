@@ -14,6 +14,16 @@ import type { Outcome } from "../models/Outcome";
 import type { UpdateAgentInput } from "../models/UpdateAgentInput";
 
 const CRON = /^(\S+\s+){4}\S+$/;
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
 const AGENT_ID = /^[a-z][a-z0-9-]*$/;
 // A built-in task type or a new one the agent brings (user decision 2026-10-24).
 const TASK_TYPE = z.string().trim().regex(TASK_TYPE_PATTERN, "a task type: lower-case letters, digits and dashes");
@@ -25,6 +35,7 @@ const input = z.object({
   enabled: z.boolean().optional().describe("Whether the agent runs"),
   color: agentColorSchema.nullable().optional().describe("The colour the agent is drawn in (#rrggbb), or null to go back to the colour of its position in the list"),
   schedule: z.string().trim().regex(CRON, "cron needs 5 fields").nullable().optional().describe("A cron (5 fields), or null for manual runs only"),
+  scheduleTimeZone: z.string().trim().min(1).refine(isTimeZone, "an IANA time zone such as Asia/Bangkok").nullable().optional().describe("The IANA time zone the cron is read in (Asia/Bangkok), or null for the default (UTC; the vault review: the zone of the vaults)"),
   model: z.object({ provider: z.string().min(1), model: z.string().min(1), effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional() }).optional().describe("The provider, model and optional effort"),
   limits: z.object({ maxTurns: z.number().int().min(1), timeoutMinutes: z.number().int().min(1) }).optional().describe("Most turns and minutes of a run"),
   budgets: z.object({ perRunUsd: z.number().min(0), dailyUsd: z.number().min(0) }).optional().describe("Most dollars per run and per day"),
@@ -126,6 +137,7 @@ function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentD
     enabled: input.enabled ?? current.enabled,
     color: colorAfter(current.color, input.color),
     schedule: input.schedule === undefined ? current.schedule : input.schedule,
+    ...(input.scheduleTimeZone === undefined ? (current.scheduleTimeZone === undefined ? {} : { scheduleTimeZone: current.scheduleTimeZone }) : { scheduleTimeZone: input.scheduleTimeZone }),
     model: input.model ? withModelProvider(input.model) : current.model,
     limits: input.limits ?? current.limits,
     budgets: input.budgets ?? current.budgets,
