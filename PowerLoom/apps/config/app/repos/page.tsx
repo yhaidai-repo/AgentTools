@@ -1,4 +1,4 @@
-import { isAdoActive, listVaultRepos, readAdoSettings, readRepoCommandSettings } from "@powerloom/core";
+import { listVaultRepos, readRepoCommandSettings, readVaultIntegrations } from "@powerloom/core";
 import { RepositoriesPanel } from "@/app/settings/RepositoriesPanel";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
@@ -19,5 +19,5 @@ export default async function ReposPage({ searchParams }: { searchParams: Search
 
   const { show } = await searchParams;
 
-  return <RepositoriesPanel repos={await listVaultRepos(db, current)} commands={await readRepoCommandSettings(db, current)} reposRoot={process.env.REPOS_ROOT?.trim() || null} adoActive={isAdoActive(await readAdoSettings(db, current))} show={["on", "off"].includes(show ?? "") ? show! : "all"} />;
+  return <RepositoriesPanel repos={await listVaultRepos(db, current)} commands={await readRepoCommandSettings(db, current)} reposRoot={process.env.REPOS_ROOT?.trim() || null} integrations={await readVaultIntegrations(db, current)} show={["on", "off"].includes(show ?? "") ? show! : "all"} />;
 }

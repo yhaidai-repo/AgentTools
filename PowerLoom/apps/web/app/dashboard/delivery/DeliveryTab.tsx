@@ -51,7 +51,7 @@ export async function DeliveryTab({ vault, sprint }: { vault: string; sprint?: s
       <div className="section-label">Most expensive PBIs{chosen && ` · ${sprintName(chosen.iterationPath)}`}</div>
       <CostliestPbis pbis={costliest} />
       <div className="section-label">Estimate vs effort</div>
-      <EstimateSection estimates={estimates} />
+      <EstimateSection estimates={estimates} hasAdo={hasAdo} />
       <div className="section-label">Estimate accuracy</div>
       <AccuracySection calibration={calibration} />
       <div className="section-label">Pipeline: time in each status</div>

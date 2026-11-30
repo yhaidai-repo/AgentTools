@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { VaultIntegrations } from "@powerloom/core/src/models/VaultIntegrations";
 import { agentColorOf } from "@powerloom/ui";
 import type { MailboxChoice } from "@/models/MailboxChoice";
 import type { PipelineActions } from "@/models/PipelineActions";
@@ -29,6 +30,13 @@ export function useIsAgentPaused(agentId: string): boolean {
 /** The vault's connected mailboxes, for a New mail trigger's filter; null when they could not be read (or outside the workspace). */
 export function useMailboxes(): readonly MailboxChoice[] | null {
   return useContext(PipelineContext)?.mailboxes ?? null;
+}
+
+const NO_INTEGRATIONS: VaultIntegrations = { ado: false, github: false };
+
+/** Which outside systems the vault has; none outside the workspace. */
+export function useIntegrations(): VaultIntegrations {
+  return useContext(PipelineContext)?.integrations ?? NO_INTEGRATIONS;
 }
 
 function useWorkspaceContext(): PipelineContextValue {

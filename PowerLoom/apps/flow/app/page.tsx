@@ -1,8 +1,10 @@
+import { readVaultIntegrations } from "@powerloom/core";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { NoVault } from "@/components/NoVault";
 import { Workspace } from "@/components/Workspace";
 import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
+import { getDb } from "@/lib/db";
 import { listFlows } from "@/lib/flows";
 import { listMailboxChoices } from "@/lib/mailboxes";
 import { unlessFlowTablesMissing } from "@/lib/flowTables";
@@ -26,9 +28,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   }
 
   const [flows, palette, mailboxes] = loaded;
+  const integrations = await readVaultIntegrations(getDb(), vault);
   const { flow } = await searchParams;
   const focusFlowId = typeof flow === "string" && flows.some((candidate) => candidate.id === flow) ? flow : null;
   const agentUrls = Object.fromEntries(palette.agents.map((agent) => [agent.id, agentUrl(agent.id)]));
 
-  return <Workspace key={vault} flows={flows} palette={palette} agentUrls={agentUrls} mailboxes={mailboxes} vault={vault} focusFlowId={focusFlowId} />;
+  return <Workspace key={vault} flows={flows} palette={palette} agentUrls={agentUrls} mailboxes={mailboxes} integrations={integrations} vault={vault} focusFlowId={focusFlowId} />;
 }

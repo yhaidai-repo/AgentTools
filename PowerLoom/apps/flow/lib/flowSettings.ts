@@ -1,6 +1,7 @@
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
+import type { VaultIntegrations } from "@powerloom/core/src/models/VaultIntegrations";
 import type { FlowSettings } from "@/models/FlowSettings";
 import { customCronNote, scheduleProblem, scheduleSummary, zoneSuffix } from "@powerloom/core/src/schedulePreset";
 
@@ -30,6 +31,21 @@ export { FLOW_TRIGGERS };
 /** What hovering the header's Auto toggle says: whether it is on and what that means for every execution. */
 export function approvalToggleTitle(approval: ApprovalMode): string {
   return APPROVAL_TOGGLE_TITLES[approval];
+}
+
+const PULL_REQUEST_TRIGGERS: readonly (FlowTrigger | null)[] = ["pr.assigned", "pr.newComment"];
+
+/** What a flow with a pull request trigger in a vault without a pull request source is marked with. */
+export const NEEDS_PULL_REQUEST_SOURCE = "needs Azure DevOps or GitHub";
+
+/** A pull request trigger can never fire in a vault with neither Azure DevOps nor GitHub. */
+export function needsPullRequestSource(trigger: FlowTrigger | null, integrations: VaultIntegrations): boolean {
+  return PULL_REQUEST_TRIGGERS.includes(trigger) && !integrations.ado && !integrations.github;
+}
+
+/** The menu's triggers for a vault: those that can never fire there are left out, unless the flow already has one (the menu marks it instead of dropping it silently). */
+export function triggerChoicesOf(integrations: VaultIntegrations, current: FlowTrigger | null): (FlowTrigger | null)[] {
+  return [null, ...FLOW_TRIGGERS].filter((choice) => choice === current || !needsPullRequestSource(choice, integrations));
 }
 
 /** A trigger's name in the header's menu and tooltip: "Manual" while the flow runs by hand only (the stored value stays null). */

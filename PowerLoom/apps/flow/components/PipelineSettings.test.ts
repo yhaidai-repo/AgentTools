@@ -38,10 +38,10 @@ describe("a pipeline header's trigger and approval", () => {
   it("marks a shared trigger with a dot and says on hover that each flow starts a paid run, and only then", () => {
     assert.doesNotMatch(render({ sharedTrigger: 0 }), /paid run/);
 
-    const html = render({ settings: { trigger: "pr.assigned", approval: "ask", triggerFilter: null, schedule: null }, sharedTrigger: 2 });
+    const html = render({ settings: { trigger: "ado.newPbi", approval: "ask", triggerFilter: null, schedule: null }, sharedTrigger: 2 });
 
     assert.match(html, /class="trigger-icon on shared"/);
-    assert.match(html, /title="Trigger: PR assigned\. 2 other flows use it: an event starts a paid run in each"/);
+    assert.match(html, /title="Trigger: New PBI\. 2 other flows use it: an event starts a paid run in each"/);
   });
 
   it("names a New mail trigger by the sender it waits for", () => {
@@ -68,10 +68,24 @@ describe("a pipeline header's trigger and approval", () => {
 
   it("says on the pill that a New mail filter's mailbox was removed, and not while the mailboxes could not be read", () => {
     const settings = { trigger: "mail.new" as const, approval: "ask" as const, triggerFilter: { sender: "vendor.test", mailbox: "mbx-9" }, schedule: null };
-    const inWorkspace = (mailboxes: readonly { id: string; name: string }[] | null) => renderToStaticMarkup(createElement(PipelineContext.Provider, { value: { views: new Map(), actions, agentColors: [], pausedAgents: new Set<string>(), mailboxes } }, createElement(PipelineSettings, { view: view({ settings }), actions })));
+    const inWorkspace = (mailboxes: readonly { id: string; name: string }[] | null) => renderToStaticMarkup(createElement(PipelineContext.Provider, { value: { views: new Map(), actions, agentColors: [], pausedAgents: new Set<string>(), mailboxes, integrations: { ado: false, github: false } } }, createElement(PipelineSettings, { view: view({ settings }), actions })));
 
     assert.match(inWorkspace([{ id: "mbx-1", name: "Work" }]), /title="Trigger: New mail · vendor\.test · mailbox removed"/);
     assert.match(inWorkspace([{ id: "mbx-9", name: "Work" }]), /title="Trigger: New mail · vendor\.test"/);
     assert.match(inWorkspace(null), /title="Trigger: New mail · vendor\.test"/);
+  });
+});
+
+describe("a pipeline header's trigger in a vault without a pull request source", () => {
+  const settings = { trigger: "pr.assigned" as const, approval: "ask" as const, triggerFilter: null, schedule: null };
+  const inVault = (integrations: { ado: boolean; github: boolean }) => renderToStaticMarkup(createElement(PipelineContext.Provider, { value: { views: new Map(), actions, agentColors: [], pausedAgents: new Set<string>(), mailboxes: null, integrations } }, createElement(PipelineSettings, { view: view({ settings }), actions })));
+
+  it("marks a flow that already has a pull request trigger there, instead of dropping it", () => {
+    assert.match(inVault({ ado: false, github: false }), /title="Trigger: PR assigned · needs Azure DevOps or GitHub"/);
+  });
+
+  it("does not mark it in a vault with GitHub or Azure DevOps", () => {
+    assert.match(inVault({ ado: false, github: true }), /title="Trigger: PR assigned"/);
+    assert.match(inVault({ ado: true, github: false }), /title="Trigger: PR assigned"/);
   });
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, needsPullRequestSource, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
@@ -90,5 +90,25 @@ describe("a flow's trigger and approval", () => {
     assert.notEqual(triggerFilterKey(mail({ sender: "vendor.test" })), triggerFilterKey(mail({ sender: "vendor.test", requireDmarcPass: true })));
     assert.notEqual(triggerFilterKey(mail({ sender: "vendor.test" })), triggerFilterKey(mail({ sender: "vendor.test", mailbox: "mbx-1" })));
     assert.equal(triggerFilterKey({ ...NO_SETTINGS, trigger: "ado.newPbi", triggerFilter: { sender: "vendor.test" } }), triggerFilterKey(NO_SETTINGS));
+  });
+});
+
+describe("the triggers a vault's menu offers", () => {
+  const NEITHER = { ado: false, github: false };
+
+  it("leaves the pull request triggers out of a vault with neither Azure DevOps nor GitHub, keeping New bug and New PBI", () => {
+    assert.deepEqual(triggerChoicesOf(NEITHER, null), [null, "ado.newBug", "ado.newPbi", "mail.new", "vault.newDraft", "schedule"]);
+  });
+
+  it("keeps the pull request trigger a flow already has there, so the menu marks it", () => {
+    assert.ok(triggerChoicesOf(NEITHER, "pr.assigned").includes("pr.assigned"));
+    assert.equal(triggerChoicesOf(NEITHER, "pr.assigned").includes("pr.newComment"), false);
+    assert.equal(needsPullRequestSource("pr.assigned", NEITHER), true);
+  });
+
+  it("offers every trigger in a vault with Azure DevOps or with GitHub", () => {
+    assert.equal(triggerChoicesOf({ ado: true, github: false }, null).length, FLOW_TRIGGERS.length + 1);
+    assert.equal(triggerChoicesOf({ ado: false, github: true }, null).length, FLOW_TRIGGERS.length + 1);
+    assert.equal(needsPullRequestSource("pr.newComment", { ado: false, github: true }), false);
   });
 });
