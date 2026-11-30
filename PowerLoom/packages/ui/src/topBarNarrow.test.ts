@@ -69,4 +69,13 @@ describe("the top bar when its links don't fit", () => {
 
     assert.match(names, /\.vault-name\s*\{[^}]*max-width:\s*140px[^}]*text-overflow:\s*ellipsis/);
   });
+
+  it("fades scrolled content out behind the bar and scrolls anchored content to just under it", () => {
+    assert.match(css, /\.bar-wrap::before\s*\{[^}]*linear-gradient\(var\(--bg\)/);
+    assert.match(css, /html\s*\{[^}]*scroll-padding-top:\s*var\(--bar-bottom/);
+  });
+
+  it("leaves Flow's canvas, which floats behind the bar on purpose, without that backdrop", () => {
+    assert.match(css, /body:has\(\.workspace\) \.bar-wrap::before\s*\{[^}]*display:\s*none/);
+  });
 });
