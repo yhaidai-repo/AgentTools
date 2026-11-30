@@ -57,6 +57,20 @@ Describe 'The apps in the compose file' -Skip:(-not $DockerCompose) {
         $config.services['config'].environment['COMPOSE_PROFILES'] | Should -Be 'management,flow,config,sandbox'
     }
 
+    It 'passes the PC''s time zone from .env to the API, the runner and every app' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,mcp', 'POWERLOOM_TIME_ZONE=Asia/Bangkok')
+
+        foreach ($service in 'powerloom', 'agent-runner', 'web', 'flow', 'config', 'mcp') {
+            $config.services[$service].environment['POWERLOOM_TIME_ZONE'] | Should -Be 'Asia/Bangkok' -Because $service
+        }
+    }
+
+    It 'leaves the time zone empty in an .env that has none, so PowerLoom reads UTC' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,mcp')
+
+        $config.services['powerloom'].environment['POWERLOOM_TIME_ZONE'] | Should -BeNullOrEmpty
+    }
+
     It 'gives Management the MCP address of an .env that never set it' {
         $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,mcp')
 
