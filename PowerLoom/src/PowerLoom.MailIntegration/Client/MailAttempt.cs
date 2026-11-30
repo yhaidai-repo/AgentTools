@@ -31,10 +31,16 @@ public static class MailAttempt
     {
         var server = $"{mailbox.SmtpHost}:{mailbox.SmtpPort}";
 
+        return Describe(protocol, server, mailbox.ImapUser, error, "check the security and the port (TLS: SMTP 465; STARTTLS: SMTP 587).");
+    }
+
+    // The one classification of a failed call to a mail server, for SMTP and IMAP; the text never holds the password.
+    public static string Describe(string protocol, string server, string user, Exception error, string tlsAdvice)
+    {
         return error switch
         {
-            AuthenticationException => $"{protocol} at {server} refused the sign-in for {mailbox.ImapUser}. Gmail, Yahoo and iCloud take an app password, not the account password.",
-            SslHandshakeException => $"The secure connection to {server} failed: check the security and the port (TLS: SMTP 465; STARTTLS: SMTP 587).",
+            AuthenticationException => $"{protocol} at {server} refused the sign-in for {user}. Gmail, Yahoo and iCloud take an app password, not the account password.",
+            SslHandshakeException => $"The secure connection to {server} failed: {tlsAdvice}",
             SocketException socket => $"Can't reach {server}: {socket.Message}",
             TimeoutException => $"{server} didn't answer within {MailKitClients.TimeoutSeconds} seconds.",
             NotSupportedException => $"{protocol} at {server} doesn't offer what the settings ask for ({error.Message}): check the security choice and that the server takes a sign-in.",
