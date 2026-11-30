@@ -23,7 +23,7 @@ public static class ConnectionEndpoints
     {
         var pat = await PatOfAsync(vault, request.Pat, store, cancellation);
 
-        if (pat.Length == 0)
+        if (request.Enabled && pat.Length == 0)
             return Problem.Invalid("A personal access token is required.").ToProblemResult();
 
         var settings = new AdoSettings { Enabled = request.Enabled, OrgUrl = request.OrgUrl.Trim(), Project = request.Project.Trim(), Team = request.Team.Trim(), User = request.User.Trim(), Pat = pat };

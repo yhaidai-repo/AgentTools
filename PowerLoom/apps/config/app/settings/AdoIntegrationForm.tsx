@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
+import { adoStatusLine, isAdoConnected } from "@/lib/adoStatusLine";
 import { ADO_DESCRIPTION } from "@/lib/integrationDescriptions";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import { saveAdoIntegration, testConnection } from "./actions";
@@ -16,12 +17,15 @@ export function AdoIntegrationForm({ values }: { values: AdoIntegrationValues })
   return (
     <KeptForm action={saveAction} actions={{ test: testAction }} clearOn={saveResult} className="panel settings-card">
       <SettingsHead title="Azure DevOps" description={ADO_DESCRIPTION} enabled={values.enabled} />
-      <div className="settings-body field-grid">
-        <label className="field"><span>Organization URL</span><input name="orgUrl" defaultValue={values.orgUrl} placeholder="https://dev.azure.com/org" required /></label>
-        <label className="field"><span>Project</span><input name="project" defaultValue={values.project} required /></label>
-        <label className="field"><span>Team<small>for sprints</small></span><input name="team" defaultValue={values.team} required /></label>
-        <label className="field"><span>Assigned to<small>only their PBIs, and the PRs they review</small></span><input name="user" defaultValue={values.user} placeholder="name@company.com" required /></label>
-        <label className="field"><span>Personal access token<small>Work Items Read, Code Read{values.hasPat ? " · set; type a new one to replace it" : ""}</small></span><input name="pat" type="password" autoComplete="new-password" placeholder={values.hasPat ? "•••••••• unchanged" : ""} required={!values.hasPat} /></label>
+      <div className="settings-body">
+        <p className={isAdoConnected(values) ? "hint" : "hint text-warn"}>{adoStatusLine(values)}</p>
+        <div className="field-grid">
+        <label className="field"><span>Organization URL</span><input name="orgUrl" defaultValue={values.orgUrl} placeholder="https://dev.azure.com/org" /></label>
+        <label className="field"><span>Project</span><input name="project" defaultValue={values.project} /></label>
+        <label className="field"><span>Team<small>for sprints</small></span><input name="team" defaultValue={values.team} /></label>
+        <label className="field"><span>Assigned to<small>only their PBIs, and the PRs they review</small></span><input name="user" defaultValue={values.user} placeholder="name@company.com" /></label>
+        <label className="field"><span>Personal access token<small>Work Items Read, Code Read{values.hasPat ? " · set; type a new one to replace it" : ""}</small></span><input name="pat" type="password" autoComplete="new-password" placeholder={values.hasPat ? "•••••••• unchanged" : ""} /></label>
+        </div>
       </div>
       <div className="settings-foot">
         <ResultLine result={saveResult ?? testResult} />
