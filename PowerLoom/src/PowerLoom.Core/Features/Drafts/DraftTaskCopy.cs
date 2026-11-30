@@ -21,12 +21,12 @@ public static partial class DraftTaskCopy
 
     private static string TitleOf(SyncTriggerDraft draft)
     {
-        var title = $"Merge draft: {ReadableTitleOf(draft)}";
+        var title = $"Merge \"{ReadableTitleOf(draft)}\"";
 
         return title[..Math.Min(title.Length, TitleMax)];
     }
 
-    // Draft notes often title themselves "Draft: …" or "… (draft)"; the task title says it already.
+    // Draft notes often title themselves "Draft: …" or "… (draft)"; the task title leaves that out.
     private static string ReadableTitleOf(SyncTriggerDraft draft)
     {
         var raw = string.IsNullOrWhiteSpace(draft.Title) ? draft.Name : draft.Title;

@@ -22,7 +22,7 @@ Tech-writer. A flow whose trigger is **New draft** is that something, and PowerL
 3. **A draft with an unfinished docs task is skipped.** A draft named in the `draft` field of an open, in-progress or blocked docs task of
    the vault (a hand-off made it) is recorded as seen (`seeded`) and raises nothing. It stays seen after that task ends.
 4. **The flow run makes the task.** Each flow of the vault with the trigger runs once for the event, in one execution each, on a **new
-   docs task** the run creates for the first agent: title `Merge draft: <title>`, body = the draft's name, data `draft`, `path`,
+   docs task** the run creates for the first agent: title `Merge "<title>"`, body = the draft's name, data `draft`, `path`,
    `project`, `target`, `source`, `captured` (what the Tech-writer reads, `DraftTaskData`) and `createdBy: flow`, no PBI. The scan itself
    creates no task. The execution shows **Started by: New draft `<name>`**.
 5. **One docs task per draft at a time.** A flow run that finds an unfinished docs task for the draft (a second flow on the same draft, or

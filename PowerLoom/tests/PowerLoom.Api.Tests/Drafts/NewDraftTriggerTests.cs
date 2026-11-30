@@ -82,7 +82,7 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal((FlowTriggerOutcomes.Started, fresh.Id), (fresh.Outcome, execution.TriggerEventId));
         Assert.Equal(execution.ItemId, task.Id);
-        Assert.Equal((ItemKinds.Docs, (int?)null, "Merge draft: Fresh topic", "ndt-fresh"), (task.Kind, task.PbiId, task.Title, task.Body));
+        Assert.Equal((ItemKinds.Docs, (int?)null, "Merge \"Fresh topic\"", "ndt-fresh"), (task.Kind, task.PbiId, task.Title, task.Body));
         Assert.Equal(("ndt-fresh", "draft/ndt-fresh.md", "pos", "[[pos-index]]", "session finding: powerloom", "2026-11-01"), (data.GetProperty("draft").GetString(), data.GetProperty("path").GetString(), data.GetProperty("project").GetString(), data.GetProperty("target").GetString(), data.GetProperty("source").GetString(), data.GetProperty("captured").GetString()));
         Assert.Equal("flow", data.GetProperty("createdBy").GetString());
         Assert.Equal("ndt-fresh", JsonDocument.Parse(fresh.Payload).RootElement.GetProperty("draft").GetProperty("name").GetString());
