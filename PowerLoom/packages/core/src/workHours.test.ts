@@ -4,7 +4,7 @@ import { runAction } from "./actions/runAction";
 import { saveWorkHoursSettingsAction } from "./actions/saveWorkHoursSettingsAction";
 import type { ActionContext } from "./models/ActionContext";
 import type { WorkHours } from "./models/WorkHours";
-import { readWorkHours } from "./workHours";
+import { readWorkHours, readWorkHoursView } from "./workHours";
 
 const HOURS: WorkHours = { timeZone: "Europe/Kyiv", days: [1, 2, 3, 4], start: "08:30", end: "16:45" };
 
@@ -18,9 +18,32 @@ function contextWith(saved?: unknown): ActionContext {
 
 describe("the work hours of a vault", () => {
   it("are Monday to Friday, nine to five UTC while the vault saved none", async () => {
-    const hours = await readWorkHours(contextWith().db, "work");
+    const hours = await readWorkHours(contextWith().db, "work", "UTC");
 
     assert.deepEqual(hours, { timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" });
+  });
+
+  it("are the default hours in this PC's zone while the vault saved none, and say the zone is the PC's", async () => {
+    const view = await readWorkHoursView(contextWith().db, "work", "Asia/Bangkok");
+
+    assert.deepEqual(view, { hours: { timeZone: "Asia/Bangkok", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }, zoneFromThisPc: true });
+    assert.equal((await readWorkHours(contextWith().db, "work", "Asia/Bangkok")).timeZone, "Asia/Bangkok");
+  });
+
+  it("follow the PC's zone while the default hours are saved as they are, whatever the order of the days", async () => {
+    const saved = { timeZone: "UTC", days: [5, 4, 3, 2, 1, 1], start: "09:00", end: "17:00" };
+    const view = await readWorkHoursView(contextWith(saved).db, "work", "Asia/Bangkok");
+
+    assert.equal(view.hours.timeZone, "Asia/Bangkok");
+    assert.equal(view.zoneFromThisPc, true);
+  });
+
+  it("keep what the vault chose, UTC with other hours included", async () => {
+    const utcOwnHours = { timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "08:00", end: "17:00" };
+
+    assert.deepEqual(await readWorkHoursView(contextWith(HOURS).db, "work", "Asia/Bangkok"), { hours: HOURS, zoneFromThisPc: false });
+    assert.deepEqual(await readWorkHoursView(contextWith(utcOwnHours).db, "work", "Asia/Bangkok"), { hours: utcOwnHours, zoneFromThisPc: false });
+    assert.deepEqual(await readWorkHoursView(contextWith({ timeZone: "Europe/Kyiv" }).db, "work", "Asia/Bangkok"), { hours: { timeZone: "Europe/Kyiv", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }, zoneFromThisPc: false });
   });
 
   it("are read as PowerLoom saved them", async () => {

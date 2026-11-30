@@ -9,6 +9,7 @@ public static class SchedulingSetup
         builder.Services.AddHostedService(services => services.GetRequiredService<ScheduleTicker>());
         builder.Services.AddScoped<ScheduleFireStore>();
         builder.Services.AddSingleton<CronEntryReader>();
+        builder.Services.AddSingleton(new HostTimeZone(builder.Configuration[HostTimeZone.Variable]));
 
         return builder;
     }

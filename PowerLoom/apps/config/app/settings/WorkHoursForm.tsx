@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import type { WorkHours } from "@powerloom/core";
+import type { WorkHoursView } from "@powerloom/core";
 import { KeptForm, ResultLine, SettingsHead } from "@powerloom/ui";
 import type { ActionResult, TimeZoneChoice } from "@powerloom/ui";
 import { saveWorkHoursAction } from "./actions";
@@ -11,7 +11,8 @@ import { TimeZoneField } from "./TimeZoneField";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // Configuration → Data → Work hours: the vault's working time, inside which the user's own stages of a task are planned.
-export function WorkHoursForm({ settings, timeZones }: { settings: WorkHours; timeZones: TimeZoneChoice[] }) {
+export function WorkHoursForm({ view, timeZones }: { view: WorkHoursView; timeZones: TimeZoneChoice[] }) {
+  const settings = view.hours;
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveWorkHoursAction, null);
 
   return (
@@ -19,7 +20,7 @@ export function WorkHoursForm({ settings, timeZones }: { settings: WorkHours; ti
       <SettingsHead title="Work hours" description="When you work in this vault: your own stages of a task are planned inside these hours." />
       <div className="settings-body">
         <div className="field-grid">
-          <TimeZoneField saved={settings.timeZone} choices={timeZones} />
+          <TimeZoneField saved={settings.timeZone} fromThisPc={view.zoneFromThisPc} choices={timeZones} />
           <label className="field"><span>Day starts</span><input name="start" type="time" defaultValue={settings.start} required /></label>
           <label className="field"><span>Day ends</span><input name="end" type="time" defaultValue={settings.end} required /></label>
         </div>

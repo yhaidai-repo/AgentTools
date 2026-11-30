@@ -10,7 +10,8 @@ using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Api.Tests.Cleanup;
 
-// The daily cleanup of a vault is at 21:00 in the zone of its Work hours (UTC without one) and is caught up once when PowerLoom was off.
+// The daily cleanup of a vault is at 21:00 in the zone of its Work hours (this PC's without one; UTC on the test host) and is caught up once
+// when PowerLoom was off.
 [Collection(PowerLoomCollection.Name)]
 public sealed class CleanupScheduleTests(PowerLoomHost host)
 {
@@ -29,26 +30,41 @@ public sealed class CleanupScheduleTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_vault_without_a_zone_cleans_up_at_21_00_utc()
+    public async Task A_vault_without_a_zone_cleans_up_at_21_00_on_the_PC_s_clock()
     {
         const string vault = "cleanup-zone-none";
 
         await AddVaultAsync(vault, null);
 
-        var entry = await CleanupOfAsync(vault);
+        var onTheTestHost = await CleanupOfAsync(vault);
+        var onABangkokPc = await CleanupOfAsync(vault, new CleanupCronSource(host.Host.Services.GetRequiredService<IServiceScopeFactory>(), new HostTimeZone("Asia/Bangkok")));
 
-        Assert.Null(entry.TimeZone);
-        Assert.True(CronDue.IsDue(entry.Cron, new DateTimeOffset(2026, 12, 1, 21, 0, 0, TimeSpan.Zero), entry.TimeZone));
+        Assert.Equal("UTC", onTheTestHost.TimeZone);
+        Assert.True(CronDue.IsDue(onTheTestHost.Cron, new DateTimeOffset(2026, 12, 1, 21, 0, 0, TimeSpan.Zero), onTheTestHost.TimeZone));
+        Assert.Equal("Asia/Bangkok", onABangkokPc.TimeZone);
+        Assert.True(CronDue.IsDue(onABangkokPc.Cron, new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero), onABangkokPc.TimeZone));
     }
 
     [Fact]
-    public async Task A_zone_that_cannot_be_read_falls_back_to_utc()
+    public async Task A_vault_that_saved_the_shipped_hours_follows_the_PC_s_zone()
+    {
+        const string vault = "cleanup-zone-shipped";
+
+        await AddVaultAsync(vault, "UTC");
+
+        var onABangkokPc = await CleanupOfAsync(vault, new CleanupCronSource(host.Host.Services.GetRequiredService<IServiceScopeFactory>(), new HostTimeZone("Asia/Bangkok")));
+
+        Assert.Equal("Asia/Bangkok", onABangkokPc.TimeZone);
+    }
+
+    [Fact]
+    public async Task A_zone_that_cannot_be_read_falls_back_to_the_PC_s_zone()
     {
         const string vault = "cleanup-zone-broken";
 
         await AddVaultAsync(vault, "Nowhere/Land");
 
-        Assert.Null((await CleanupOfAsync(vault)).TimeZone);
+        Assert.Equal("UTC", (await CleanupOfAsync(vault)).TimeZone);
     }
 
     [Fact]
@@ -84,9 +100,9 @@ public sealed class CleanupScheduleTests(PowerLoomHost host)
         await VaultSettings.SaveAsync(db, vault, WorkHoursSettingsStore.SettingsKey, new WorkHoursSettings { TimeZone = timeZone }, CancellationToken.None);
     }
 
-    private async Task<CronEntry> CleanupOfAsync(string vault)
+    private async Task<CronEntry> CleanupOfAsync(string vault, CleanupCronSource? source = null)
     {
-        var source = host.Host.Services.GetServices<ICronSource>().OfType<CleanupCronSource>().Single();
+        source ??= host.Host.Services.GetServices<ICronSource>().OfType<CleanupCronSource>().Single();
 
         return (await source.EntriesAsync(CancellationToken.None)).Single(entry => entry.Key == $"cleanup:{vault}");
     }

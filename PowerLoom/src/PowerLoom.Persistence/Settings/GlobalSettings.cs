@@ -15,8 +15,10 @@ public static class GlobalSettings
     {
         var value = await ReadRawAsync(db, key, cancellation);
 
-        return value is null ? null : JsonSerializer.Deserialize<T>(value, Json);
+        return value is null ? null : Parse<T>(value);
     }
+
+    public static T? Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, Json);
 
     public static Task<string?> ReadRawAsync(PowerLoomDbContext db, string key, CancellationToken cancellation)
     {

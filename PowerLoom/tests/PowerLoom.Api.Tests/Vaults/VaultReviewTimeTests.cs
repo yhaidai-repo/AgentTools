@@ -11,7 +11,8 @@ namespace PowerLoom.Api.Tests.Vaults;
 
 // The vault review follows the user's own time (user decision 2026-11-30, as the cleanup's 21:00): each vault's schedule makes its task at
 // 21:00 in the vault's Work hours zone and the Vault review agent takes the tasks up at 21:15 in the vaults' zone, once, also after the PC
-// was off in the evening. Asia/Bangkok is UTC+7: 21:00 there is 14:00 UTC.
+// was off in the evening. A vault that chose no zone has the PC's (user decision 2026-12-01; the test host's PC is UTC). Asia/Bangkok is
+// UTC+7: 21:00 there is 14:00 UTC.
 [Collection(PowerLoomCollection.Name)]
 public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
 {
@@ -43,25 +44,34 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_new_vault_without_a_zone_gets_21_00_UTC()
+    public async Task A_new_vault_without_a_zone_gets_21_00_in_the_PC_s_zone()
     {
         await SeedVaultAsync(PlainVault, null);
 
         var schedule = await EnsureScheduleAsync(PlainVault);
 
-        Assert.Equal(("0 21 * * *", (string?)null), (schedule.Cron, schedule.TimeZone));
+        Assert.Equal(("0 21 * * *", "UTC"), (schedule.Cron, schedule.TimeZone));
+        Assert.Equal(Bangkok, await ZoneOfVaultOnAsync(PlainVault, Bangkok));
+        Assert.Equal(Kyiv, await ZoneOfVaultOnAsync(ZonedVault, Bangkok, Kyiv));
     }
 
     [Theory]
     [InlineData(Bangkok, Bangkok, Bangkok, false)]
     [InlineData(Bangkok, Kyiv, Bangkok, true)]
-    [InlineData(null, Kyiv, Kyiv, false)]
-    [InlineData(null, null, null, false)]
-    public void The_agent_takes_the_zone_the_vaults_share_or_the_first_vault_s_when_they_differ(string? first, string? second, string? expected, bool differ)
+    [InlineData(Kyiv, Bangkok, Kyiv, true)]
+    public void The_agent_takes_the_zone_the_vaults_share_or_the_first_vault_s_when_they_differ(string first, string second, string expected, bool differ)
     {
-        var zone = VaultReviewTime.AgentZoneOf([new VaultZone("a", first), new VaultZone("b", second)]);
+        var zone = VaultReviewTime.AgentZoneOf([new VaultZone("a", first), new VaultZone("b", second)], new HostTimeZone("Asia/Tokyo"));
 
         Assert.Equal((expected, differ), (zone.TimeZone, zone.VaultsDiffer));
+    }
+
+    [Fact]
+    public void The_agent_takes_the_PC_s_zone_while_there_is_no_vault()
+    {
+        var zone = VaultReviewTime.AgentZoneOf([], new HostTimeZone(Bangkok));
+
+        Assert.Equal((Bangkok, false), (zone.TimeZone, zone.VaultsDiffer));
     }
 
     [Fact]
@@ -75,6 +85,19 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("15 21 * * *", Bangkok), (entry.Cron, entry.TimeZone));
         Assert.True(CronDue.IsDue(entry.Cron, QuarterPastNine, entry.TimeZone));
         Assert.False(CronDue.IsDue(entry.Cron, NineInTheEvening, entry.TimeZone));
+    }
+
+    [Fact]
+    public async Task The_agent_s_pick_up_is_in_the_PC_s_zone_while_the_first_vault_chose_none()
+    {
+        await SeedVaultAsync(PlainVault, null);
+        await StoreAgentAsync("15 21 * * *", null);
+
+        var source = new AgentCronSource(host.Host.Services.GetRequiredService<IServiceScopeFactory>(), host.Host.Services.GetRequiredService<TimeProvider>(), new HostTimeZone(Bangkok));
+        var entry = (await source.EntriesAsync(CancellationToken.None)).Single(row => row.Key == $"agent:{Agent}");
+
+        Assert.Equal(Bangkok, entry.TimeZone);
+        Assert.True(CronDue.IsDue(entry.Cron, QuarterPastNine, entry.TimeZone));
     }
 
     [Fact]
@@ -99,6 +122,15 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
         Assert.NotNull(entry.CatchUpFrom);
         Assert.Equal(QuarterPastNine, CronCatchUp.OccurrenceToRun(entry, yesterday, NextMorning));
         Assert.Null(CronCatchUp.OccurrenceToRun(entry, today, NextMorning));
+    }
+
+    private async Task<string> ZoneOfVaultOnAsync(string vault, string hostZone, string? chosen = null)
+    {
+        await SeedVaultAsync(vault, chosen);
+
+        using var scope = host.Host.Services.CreateScope();
+
+        return await VaultReviewTime.ZoneOfVaultAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), new HostTimeZone(hostZone), vault, CancellationToken.None);
     }
 
     private async Task<CronEntry> EntryAsync()

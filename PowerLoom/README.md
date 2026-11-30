@@ -49,6 +49,7 @@ An install found only by its containers or its database volume, with no `.env`, 
 (`.\scripts\install.ps1`); a value without a parameter name (a second path after a space) stops the script.
 An `.env` that an earlier, failed run of `install.ps1` already gave a service token (`POWERLOOM_SERVICE_TOKEN`) and
 chat-history paths keeps working: the API uses that token, and the paths stay as they are.
+`POWERLOOM_TIME_ZONE` in `.env` is this PC's IANA time zone (e.g. `Asia/Bangkok`): `install.ps1` and every `deploy-web.ps1` write it from Windows' own zone while it is empty and never replace one you set; it is the zone of a vault whose Work hours were not chosen, and of the cleanup, vault review and schedules made without a zone (UTC when empty).
 
 On a first install, its last step,
 `scripts/Set-AiProviders.ps1`, optionally sets the AI providers through the API: the Claude token, Connect Codex, the
@@ -268,7 +269,7 @@ always published, and an event no flow listens to is only recorded.
     occurrence runs once when the API is back, never a burst, and a recorded one never twice. The run is on a new task named after the
     flow and the occurrence's date (and time, for a schedule that fires more than once a day; no PBI). It is left out (outcome `skipped`)
     while the flow's previous scheduled execution is still active, so runs never pile up. Approval is the flow's own. Task schedules are
-    separate, but share the form's preset fields, the time zone (`task_schedule.time_zone`, the browser's when saved from the form, none =
+    separate, but share the form's preset fields, the time zone (`task_schedule.time_zone`, the browser's when saved from the form, this PC's (`POWERLOOM_TIME_ZONE`) when saved without one, none =
     UTC for a row from before it) and the 15 minute floor on a save (`CronSpacing`); one saved before the floor keeps ticking.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. `pr.newComment` is one batch
