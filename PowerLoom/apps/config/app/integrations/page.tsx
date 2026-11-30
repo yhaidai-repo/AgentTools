@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<{ drive?: string }>;
 
-// Azure DevOps, Azure access and Service Bus, Confluence, Mail, the Google account and GitHub, one card each on one page (user decision
+// Azure DevOps, Azure access and Service Bus, Confluence, Mail, the Google block (client, account, Gmail mailboxes) and GitHub, one card each on one page (user decision
 // 2026-11-08: they were two tabs; Confluence became a per-vault integration 2026-11-09; 2026-11-29: Cosmos DB and Mongo went to
 // Data, the trusted addresses to the Mail sync card on Sync, and the Google account came here); each card has its integration's
 // switch in its head and its Save at its foot. ?drive= carries the line on how the Google sign-in went.
@@ -46,7 +46,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       <ReadAzurePanel key={`azure-${current}`} kinds={INTEGRATION_AZURE_KINDS} enabledKinds={azure.enabledKinds} resources={azureResourceRows(azure)} account={await readAzureUserAccount(db, current)} subscription={azure.subscription} />
       <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <MailCard key={`mail-${current}`} values={mail} />
-      <GoogleAccountPanel key={`google-${current}`} drive={googleDriveValues(drive)} calendar={googleCalendarValues(drive, calendar)} message={driveMessage ?? null} />
+      <GoogleAccountPanel key={`google-${current}`} drive={googleDriveValues(drive)} calendar={googleCalendarValues(drive, calendar)} mail={mail} message={driveMessage ?? null} />
       <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
   );
