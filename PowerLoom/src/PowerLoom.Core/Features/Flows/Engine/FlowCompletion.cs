@@ -9,7 +9,8 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Features.Flows.Engine;
 
 // What a Done execution leads to once nothing of it is open (user decision 2026-11-27): its target's PBI is done, and the person
-// is asked the hours they spent. An execution can end Done with a follow-up for the person still open (FlowAdvancer's Auto
+// is asked the hours they spent: once per execution, and only for an execution with a PBI (user instruction 2026-11-30: a task's own end
+// asks nothing, and neither does a flow on a task without a PBI). An execution can end Done with a follow-up for the person still open (FlowAdvancer's Auto
 // case); then both wait for the close of its last open item. Runs in the advance's transaction.
 public static class FlowCompletion
 {
@@ -22,11 +23,11 @@ public static class FlowCompletion
 
         var pbi = pbiId is null ? null : await db.WorkItems.SingleOrDefaultAsync(row => row.AdoId == pbiId, cancellation);
 
+        if (pbi is null)
+            return;
+
         await MarkDoneAsync(db, pbi, cancellation);
-
-        var title = pbi?.Title ?? await TargetTitleAsync(db, execution, cancellation);
-
-        await TimeSpentQuestion.AskAsync(db, new TimeSpentSubject(title, execution.Vault, MarkerOf(execution, pbi?.AdoId)), cancellation);
+        await TimeSpentQuestion.AskAsync(db, new TimeSpentSubject(pbi.Title, execution.Vault, MarkerOf(execution, pbi.AdoId)), cancellation);
     }
 
     // After the execution ended: only while its question was never asked, so a later change of an item doesn't mark a PBI a person
@@ -58,10 +59,5 @@ public static class FlowCompletion
 
         PbiStatusChange.Set(db, pbi, pbi.PipelineStatus, PipelineStatus.Done, FlowAdvancer.Actor, null);
         await db.SaveChangesAsync(cancellation);
-    }
-
-    private static Task<string> TargetTitleAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
-    {
-        return db.LocalItems.AsNoTracking().Where(item => item.Id == execution.ItemId).Select(item => item.Title).SingleAsync(cancellation);
     }
 }
