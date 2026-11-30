@@ -5,7 +5,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { RunScope } from "@/models/RunScope";
 import type { TaskPill } from "@/models/TaskPill";
 import { outsideConditions, outsideWaitsOnYou } from "./outsideTaskRows";
-import { belongsToExecution, blockConditions, lastChange, waitsOnYou } from "./taskBlockRows";
+import { belongsToExecution, blockConditions, lastChange, waitsOnYou, waitsOnYouForWork } from "./taskBlockRows";
 
 const list = (values: readonly string[]): SQL => sql.join(values.map((value) => sql`${value}`), sql`, `);
 
@@ -51,13 +51,13 @@ function outsideMatches(search: string): SQL {
 function executionEntries(scope: RunScope | null, since: Date | null, vault: string, search: string): SQL {
   const matches = search ? [executionMatches(search)] : [];
 
-  return sql`select 'execution' as kind, ${flowExecution.id} as id, ${waitsOnYou()} as waits, (${flowExecution.status} = 'running') as running, ${lastChange()} as last_change, ${executionHasTask("done")} as is_done, ${executionHasTask("cancelled")} as is_cancelled
+  return sql`select 'execution' as kind, ${flowExecution.id} as id, ${waitsOnYou()} as waits, ${waitsOnYouForWork()} as waits_for_work, (${flowExecution.status} = 'running') as running, ${lastChange()} as last_change, ${executionHasTask("done")} as is_done, ${executionHasTask("cancelled")} as is_cancelled
     from ${flowExecution} where ${and(eq(flowExecution.vault, vault), ...blockConditions(scope, since), ...matches)}`;
 }
 
 function outsideEntries(since: Date | null, vault: string, search: string): SQL {
   const matches = search ? [outsideMatches(search)] : [];
-  return sql`select 'task' as kind, ${localItem.id} as id, ${outsideWaitsOnYou()} as waits, false as running, ${localItem.updatedAt} as last_change, ${taskIs("done")} as is_done, ${taskIs("cancelled")} as is_cancelled
+  return sql`select 'task' as kind, ${localItem.id} as id, ${outsideWaitsOnYou()} as waits, ${outsideWaitsOnYou()} as waits_for_work, false as running, ${localItem.updatedAt} as last_change, ${taskIs("done")} as is_done, ${taskIs("cancelled")} as is_cancelled
     from ${localItem} where ${and(...outsideConditions(since, vault), ...matches)}`;
 }
 
@@ -75,3 +75,10 @@ export function pillCondition(pill: TaskPill): SQL {
 
 /** The latest change first: the order of the page's list. */
 export const ENTRY_ORDER = sql`e.last_change desc, e.id desc`;
+
+/** For you puts what has open work first, then the finished executions that only have an open finding; the latest change first within each. */
+export const YOU_ENTRY_ORDER = sql`e.waits_for_work desc, e.last_change desc, e.id desc`;
+
+export function entryOrder(pill: TaskPill): SQL {
+  return pill === "you" ? YOU_ENTRY_ORDER : ENTRY_ORDER;
+}

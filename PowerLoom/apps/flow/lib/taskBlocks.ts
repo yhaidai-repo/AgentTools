@@ -10,6 +10,7 @@ import type { TaskEntryRef } from "@/models/TaskEntryRef";
 import type { TaskPageParams } from "@/models/TaskPageParams";
 import type { TaskPill } from "@/models/TaskPill";
 import type { ExecutionBadge } from "@/models/ExecutionBadge";
+import { findingOnlyBadge } from "./findingOnlyBadge";
 import { getDb } from "./db";
 import { loadExecutionBadges } from "./executionBadges";
 import { unlessFlowTablesMissing } from "./flowTables";
@@ -47,7 +48,7 @@ function executionBlockOf(row: TaskBlockRow, agents: StepAgents, badge: Executio
     flowName: row.flowName,
     status: row.status,
     waitsOnYou: row.waitsOnYou,
-    badge,
+    badge: findingOnlyBadge(row, row.tasks) ?? badge,
     target: targetOf(row),
     targetTitle: row.targetTitle,
     targetDeleted: row.targetDeleted,

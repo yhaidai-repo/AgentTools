@@ -74,6 +74,11 @@ export function waitsOnYou(): SQL<boolean> {
   return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
 }
 
+// Whether anything but a finding waits on a person: an open human task, question or approval. Without it a finished execution is in For you only for its findings.
+export function waitsOnYouForWork(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.kind <> 'finding' and h.status in ('open', 'in-progress'))`;
+}
+
 // What the execution created and the findings its tasks reported: every item of the execution carries its id (flow_execution_id).
 export function belongsToExecution(alias: string): SQL {
   return sql`${sql.raw(alias)}.flow_execution_id = ${EXECUTION_ID}`;
