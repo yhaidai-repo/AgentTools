@@ -14,7 +14,8 @@ function decidedByOf({ actor, run }: ActionContext): string {
   return run ? `${actor} (RUN-${run.runId})` : DECIDED_BY;
 }
 
-// close_record for a chat (stage 5, MCPQ-008): written at once, the way the vault review closes one.
+// The chat's close of a register record (stage 5, MCPQ-008): written at once. The vault review closes through the same tool,
+// with the vault's evidence, held until its run succeeds (its run form, vaultReview/stagedRecordClosing).
 export const closeRegisterRecordAction: Action<{ vault: string; path: string; id: string; status: "fixed" | "resolved" | "duplicate" | "retired"; duplicateOf: { path: string; id: string } | null; decision: string; context?: RecordWorkContext }, { path: string; id: string; status: string }> = {
   name: "register.close",
   effect: "destructive",

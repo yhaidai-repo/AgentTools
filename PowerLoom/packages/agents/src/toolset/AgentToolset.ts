@@ -453,7 +453,7 @@ export class AgentToolset {
     const { access } = run;
 
     return [
-      { source: EVERY_AGENT, tools: createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot) },
+      { source: EVERY_AGENT, tools: createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot, !this.readsAreNoUse()) },
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
       { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot, run)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
@@ -570,6 +570,11 @@ export class AgentToolset {
     return captureRules && this.task.pbiId !== null ? [stagedActionToolOf(captureDraftAction, context, stagedVaultCapture(this.captures, captureRules))] : [];
   }
 
+  // A vault review reads notes to review them: that is no use of them, or no note would ever be stale.
+  private readsAreNoUse(): boolean {
+    return this.writers.some((writer) => writer.readsAreNoUse === true);
+  }
+
   // A run without a skill to load gets no tool for it.
   private skillTools(context: ActionContext): ToolDefinition<any>[] {
     return this.context.skills.skills.length === 0 ? [] : [actionToolOf(getSkillAction, context)];
@@ -579,7 +584,7 @@ export class AgentToolset {
   private writerTools(writer: RunWriter, log: ReadLog, context: ActionContext): ToolDefinition<any>[] {
     const actions = (writer.actions ?? []).map((action) => actionToolOf(action, context));
 
-    return [...writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), ...actions];
+    return [...writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), ...actions, ...(writer.actionTools?.(context) ?? [])];
   }
 
   // A refinement of a task without a PBI has no write_refinement to hold it to the estimate, so write_result does.

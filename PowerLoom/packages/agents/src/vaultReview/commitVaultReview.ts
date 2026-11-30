@@ -100,7 +100,7 @@ async function recordDecisions(db: PowerLoomDb, task: ItemRow, runId: number, de
   return taskIds;
 }
 
-// A kept record drops out of list_open_records for staleDays; a closed one isn't open any more.
+// A kept record drops out of vault_registers (awaitingReview) for staleDays; a closed one isn't open any more.
 async function recordRecordDecisions(db: PowerLoomDb, runId: number, decisions: RecordDecision[], decidedAt: Date): Promise<void> {
   for (const decision of decisions) {
     await db.insert(vaultReviewDecision).values({

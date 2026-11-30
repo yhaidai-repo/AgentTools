@@ -1,9 +1,10 @@
-import { candidateCount, getVaultRegistersAction, vaultReviewOptions } from "@powerloom/core";
+import { candidateCount, closeRegisterRecordAction, getVaultRegistersAction, listVaultNotesAction, vaultReviewOptions, type ActionContext } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { listVaults, vaultsExclude } from "@powerloom/vault";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { stagedActionToolOf } from "../actionTool";
 import { projectRepoName } from "../docsRepos";
 import type { ReadLog } from "../evidence/ReadLog";
 import { createFindingTools } from "../findingTools";
@@ -20,6 +21,7 @@ import { ReviewScope } from "./ReviewScope";
 import { createVaultReviewActionTools } from "./vaultReviewActionTools";
 import { createVaultReviewFactTools } from "./vaultReviewFactTools";
 import { createVaultReviewReadTools } from "./vaultReviewReadTools";
+import { stagedRecordClosing } from "./stagedRecordClosing";
 import { createVaultReviewRecordTools } from "./vaultReviewRecordTools";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -28,9 +30,12 @@ export const VAULT_REVIEW_INTEGRATION = "reviewVault";
 
 // The vault review's tools as a granted writer (stage 2b, 2026-10-23): the task's vault is listed for stale and unlinked
 // notes, dead links and open records; the decisions, link fixes and record closings are applied once the run succeeds.
+// The grant also gives the tools chats have for the same jobs: vault_registers lists the open records, vault_notes the notes,
+// and register_close closes one on the vault's evidence (held in the draft); reading and searching are read_doc and search_docs.
 export class VaultReviewWriter implements RunWriter {
   readonly integration = VAULT_REVIEW_INTEGRATION;
-  readonly actions = [getVaultRegistersAction];
+  readonly actions = [getVaultRegistersAction, listVaultNotesAction];
+  readonly readsAreNoUse = true;
   commitDraft(): unknown { return this.draft; }
 
   private readonly draft: VaultReviewDraft = { decisions: [], linkFixes: [], records: [], facts: [], findings: [], summary: null };
@@ -66,6 +71,10 @@ export class VaultReviewWriter implements RunWriter {
     ];
   }
 
+  actionTools(context: ActionContext): ToolDefinition<any>[] {
+    return [stagedActionToolOf(closeRegisterRecordAction, context, stagedRecordClosing(this.requireScope(), this.draft, this.limits))];
+  }
+
   async contextBlocks(task: ItemRow): Promise<string[]> {
     const scope = await this.scopeOf(task);
     const counts = await Promise.all(scope.vaults.map(async (vault) => {
@@ -83,7 +92,7 @@ export class VaultReviewWriter implements RunWriter {
     ];
 
     return [
-      "Review the vault: decide each stale or unlinked note (keep, remove, actualize), fix invalid links, and close or keep each open WWW/KI/OQ record, and re-check each due fact. Pull the candidates with the list tools.",
+      "Review the vault: decide each stale or unlinked note (keep, remove, actualize), fix invalid links, and close or keep each open WWW/KI/OQ record, and re-check each due fact. Pull the candidates with the list tools and vault_registers (awaitingReview).",
       `<review>\nVaults: ${scope.vaults.join(", ")}\nReview period: ${scope.options.staleDays} days (unused this long = stale)\n${caps.join("\n")}\n</review>`,
       `<candidates>\n${counts.join("\n")}\n</candidates>`,
       `<findings>\n${docsVault ? `Findings go to the registers of the ${docsVault} vault only; for notes of other vaults, put open points in the summary.` : "No register is available: put open points in the summary."}\n</findings>`,

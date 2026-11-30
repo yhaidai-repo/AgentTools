@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@agenttools/runtime";
-import type { Action } from "@powerloom/core";
+import type { Action, ActionContext } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ReadLog } from "../../evidence/ReadLog";
 import type { CreatedTask } from "../../taskCreation/models/CreatedTask";
@@ -22,6 +22,10 @@ export interface RunWriter {
   tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[];
   /** The built-in actions the grant also gives; the toolset offers them as the run calls them, in the docs vault. */
   readonly actions?: Action<any, unknown>[];
+  /** The tools of actions the grant gives in a run form of its own (a call the run holds until it succeeds), made with the run's action context. */
+  actionTools?(context: ActionContext): ToolDefinition<any>[];
+  /** The run's reads of the docs vault are no use of it (a vault review's): read_doc and search_docs leave the vault's usage log alone. */
+  readonly readsAreNoUse?: boolean;
   /** A form this grant puts on write_result: its data is checked against it and the stored body is made from it. */
   readonly resultFormat?: ResultFormat;
   commit(target: WriterTarget): Promise<string[]>;

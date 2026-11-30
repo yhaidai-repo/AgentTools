@@ -49,10 +49,11 @@ export function skillsTrace(skills: StageSkills): Record<string, string[]> {
 
 // The docs vault tools every agent gets; what it reads and searches goes to the vault's usage log (user decision 2026-10-02).
 // Another vault's root (a tech-writer actualize task) gets the same tools without the docs vault's log and exclusions.
-// `session` labels the usage log: `RUN-<id>` for a run, `CHAT-<id>` for a chat session.
-export function createAgentDocTools(deps: AgentDeps, agentId: string, session: string, root = deps.docsRoot): ToolDefinition<any>[] {
+// `session` labels the usage log: `RUN-<id>` for a run, `CHAT-<id>` for a chat session. `logsUse` is false for a run whose
+// reads are no use of the notes (a vault review's).
+export function createAgentDocTools(deps: AgentDeps, agentId: string, session: string, root = deps.docsRoot, logsUse = true): ToolDefinition<any>[] {
   const isDocsVault = root === deps.docsRoot;
-  const usageLog = isDocsVault ? deps.docUsageLog : null;
+  const usageLog = isDocsVault && logsUse ? deps.docUsageLog : null;
   const onUse = usageLog ? (paths: string[], kind: "read" | "search") => usageLog.record(paths, kind, agentId, session) : undefined;
 
   return createDocTools({ root, exclude: isDocsVault ? deps.docsExclude : [], onUse });

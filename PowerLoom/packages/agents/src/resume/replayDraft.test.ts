@@ -33,9 +33,9 @@ describe("replaying a continued run's draft", () => {
   it("calls again only the successful calls of replayable tools, in order", async () => {
     const drafted: unknown[] = [];
     const read: unknown[] = [];
-    const calls = [past("read_note", { path: "a" }), past("record_decision", { note: "a" }), past("record_decision", { note: "b" }, "bad", true), past("record_decision", { note: "c" })];
+    const calls = [past("read_page", { path: "a" }), past("record_decision", { note: "a" }), past("record_decision", { note: "b" }, "bad", true), past("record_decision", { note: "c" })];
 
-    const report = await replayDraft(storeWith(calls), "c-1", [tool("read_note", false, read), tool("record_decision", true, drafted)], WITH_DRAFTS);
+    const report = await replayDraft(storeWith(calls), "c-1", [tool("read_page", false, read), tool("record_decision", true, drafted)], WITH_DRAFTS);
 
     assert.deepEqual(drafted, [{ note: "a" }, { note: "c" }]);
     assert.deepEqual(read, []);

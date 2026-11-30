@@ -6,16 +6,18 @@ import { and, eq, gte } from "drizzle-orm";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { join, posix, relative } from "node:path";
 
+const VAULT_REVIEW_TASK = "vault-review";
+
 export async function backfillDocUsage(db: PowerLoomDb, usage: UsageStore, vault: string, vaultsRoot = "/vaults"): Promise<{ reads: number; runs: number }> {
   const logPath = await validatedLogPath(vaultsRoot, vault);
   const log = new DocUsageLog(logPath);
   const logged = await loggedRuns(logPath);
   const since = new Date(Date.now() - 30 * 86400000);
-  const runs = (await db.select({ id: agentRun.id, stage: agentRun.stage }).from(agentRun)
+  const runs = (await db.select({ id: agentRun.id, stage: agentRun.stage, taskKind: localItem.kind }).from(agentRun)
     .leftJoin(localItem, eq(localItem.id, agentRun.itemId))
     .leftJoin(workItem, eq(workItem.adoId, agentRun.pbiId))
     .where(and(gte(agentRun.startedAt, since), runInVault(vault))))
-    .filter((run) => !logged.has(`RUN-${run.id}`));
+    .filter((run) => !logged.has(`RUN-${run.id}`) && !isVaultReview(run.taskKind));
   let reads = 0;
   for (const run of runs) {
     for (const event of await usage.trace(String(run.id))) {
@@ -27,6 +29,11 @@ export async function backfillDocUsage(db: PowerLoomDb, usage: UsageStore, vault
     }
   }
   return { reads, runs: runs.length };
+}
+
+// A vault review reads notes to review them, which is no use of them (its tools leave the log alone too).
+function isVaultReview(taskKind: string | null): boolean {
+  return taskKind === VAULT_REVIEW_TASK;
 }
 
 async function validatedLogPath(vaultsRoot: string, vault: string): Promise<string> {

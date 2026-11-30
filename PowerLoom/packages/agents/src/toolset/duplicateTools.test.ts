@@ -15,10 +15,15 @@ import { anything } from "./catalog/standIns";
 // Run tools that double an action, or the chat's variant, in words of their own: a name made of an action's words is
 // found without being listed here. A pair stays after its tool is removed, so a tool that comes back fails the guard.
 const KNOWN_DUPLICATES: Record<string, string> = {
+  close_record: "register_close",
+  list_notes: "vault_notes",
+  list_open_records: "vault_registers",
   list_register: "vault_registers",
   list_skills: "skill_list",
   read_attachment: "the chat's read_attachment",
+  read_note: "read_doc",
   read_test_cases: "the chat's read_test_cases",
+  search_vault: "search_docs",
   use_skill: "skill_get",
 };
 
@@ -98,7 +103,13 @@ describe("the duplicate guard", () => {
   });
 
   it("finds a known pair's run tool, also written another way, and lets another tool through", () => {
-    assert.deepEqual(duplicatesIn([named("listSkills"), named("use_skill"), named("read_note")]), ["listSkills", "use_skill"]);
+    assert.deepEqual(duplicatesIn([named("listSkills"), named("use_skill"), named("list_files")]), ["listSkills", "use_skill"]);
+  });
+
+  it("finds the vault review's former tools for the jobs the shared vault tools do, also written another way", () => {
+    const former = ["close_record", "list_notes", "list_open_records", "read_note", "readNote", "search_vault"];
+
+    assert.deepEqual(duplicatesIn(former.map(named)), [...former].sort());
   });
 
   it("lets an action's own tool through, also copied by a wrapper or with an input fixed", () => {
