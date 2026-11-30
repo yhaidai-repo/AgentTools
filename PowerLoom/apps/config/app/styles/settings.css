@@ -461,6 +461,16 @@ label.inline {
   gap: 8px;
 }
 
+/* A card's state: normal text, tight, unlike a hint. */
+.status-lines {
+  display: grid;
+  gap: 4px;
+}
+
+.status-lines p {
+  margin: 0;
+}
+
 /* An action's answer on its own line below its button. */
 .action-answer {
   margin: 8px 0 0;
