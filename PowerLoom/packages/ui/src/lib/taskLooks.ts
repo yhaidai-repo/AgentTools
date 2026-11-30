@@ -8,7 +8,7 @@ import { taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 const KIND_TAGS: Record<string, { label: string; tone: string }> = {
   human: { label: "Human task", tone: "kind-human" },
   question: { label: "Question", tone: "kind-human" },
-  finding: { label: "Finding", tone: "kind-human" },
+  finding: { label: "Finding", tone: "kind-finding" },
   refinement: { label: "Refinement", tone: "kind-refine" },
   research: { label: "Research", tone: "kind-refine" },
   planning: { label: "Planning", tone: "kind-design" },

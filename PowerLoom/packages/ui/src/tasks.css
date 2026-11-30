@@ -17,6 +17,7 @@
 }
 
 .kind-human { color: var(--human); border-color: color-mix(in srgb, var(--human) 40%, transparent); background: color-mix(in srgb, var(--human) 8%, transparent); }
+.kind-finding { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); }
 .kind-refine { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .kind-design { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 35%, transparent); }
 .kind-review { color: var(--state-ready); border-color: color-mix(in srgb, var(--state-ready) 35%, transparent); }

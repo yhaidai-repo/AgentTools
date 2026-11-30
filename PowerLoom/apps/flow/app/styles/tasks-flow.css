@@ -137,7 +137,7 @@ button.execution-row:hover .execution-row-chevron {
 }
 
 .flow-tasks .task-step.finding {
-  --human: var(--series-4);
+  --human: var(--warn);
 }
 
 .flow-tasks .task-step.human .step-mark {
