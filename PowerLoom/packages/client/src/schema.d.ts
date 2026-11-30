@@ -6533,7 +6533,9 @@ export interface operations {
     };
     GET_api_status: {
         parameters: {
-            query?: never;
+            query?: {
+                vault?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

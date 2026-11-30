@@ -20,10 +20,10 @@ public sealed class RunsStatusProbe(PowerLoomDbContext db, AgentConfigReader age
     private static readonly string[] SyncStages = [JobStages.Sync, JobStages.PullRequests];
     private static readonly KebabCaseNameTranslator Labels = new();
 
-    public async Task<List<RunInProgress>> InProgressAsync(DateTimeOffset now, CancellationToken cancellation)
+    public async Task<List<RunInProgress>> InProgressAsync(DateTimeOffset now, string? vault, CancellationToken cancellation)
     {
         var tasks = await db.LocalItems.AsNoTracking()
-            .Where(item => item.Status == ItemStatus.InProgress && item.Assignee.StartsWith(AgentPrefix))
+            .Where(item => item.Status == ItemStatus.InProgress && item.Assignee.StartsWith(AgentPrefix) && (vault == null || item.Vault == vault))
             .OrderBy(item => item.UpdatedAt)
             .Select(item => new { item.Id, item.Assignee, item.PbiId, item.UpdatedAt })
             .ToListAsync(cancellation);

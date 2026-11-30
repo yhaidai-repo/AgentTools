@@ -64,7 +64,7 @@ public sealed class SystemStatusTests(PowerLoomHost host)
     {
         await SeedOutsideAccessAsync();
 
-        var status = await host.Host.GetAsJson<SystemStatus>("/api/status");
+        var status = await host.Host.GetAsJson<SystemStatus>($"/api/status?vault={PowerLoomHost.Vault}");
         var states = status!.Outside.ToDictionary(state => state.Component);
 
         Assert.Equal((StateLevel.Ok, "tool-sql"), (states["sql-server"].State, states["sql-server"].Tool));
@@ -72,7 +72,7 @@ public sealed class SystemStatusTests(PowerLoomHost host)
         Assert.Equal((StateLevel.Degraded, "tool-mongo"), (states["mongo"].State, states["mongo"].Tool));
         Assert.False(states.ContainsKey("devhub"));
         Assert.Contains(status.Attention, item => item.Component == "azure" && item.Message.StartsWith("HT-STATUS-1 is open"));
-        Assert.Contains(status.Attention, item => item.Component == "mongo" && item.Message.Contains("The last 3 agent calls to 10.0.0.9:27017 failed: connection timed out"));
+        Assert.Contains(status.Attention, item => item.Component == "mongo" && item.Message == "The last 3 agent calls to 10.0.0.9:27017 failed.");
         Assert.DoesNotContain(status.Attention, item => item.Message.StartsWith("The last") && item.Message.Contains("status-bus.servicebus.windows.net"));
     }
 

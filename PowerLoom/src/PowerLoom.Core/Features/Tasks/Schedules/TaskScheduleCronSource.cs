@@ -16,7 +16,7 @@ public sealed class TaskScheduleCronSource(IServiceScopeFactory scopes) : IMinut
     {
         var schedules = await EnabledSchedulesAsync(cancellation);
 
-        return schedules.Select(schedule => new CronEntry(schedule.Line.Key, schedule.Line.Cron, new CreateScheduledTask(schedule.Id), schedule.Line.TimeZone, schedule.Line.SavedAt)).ToList();
+        return schedules.Select(schedule => new CronEntry(schedule.Line.Key, schedule.Line.Cron, new CreateScheduledTask(schedule.Id), schedule.Line.TimeZone, schedule.Line.SavedAt, schedule.Vault)).ToList();
     }
 
     // What the ticker publishes: only the schedules with an occurrence to run now, as lines that are due on every minute.
@@ -27,14 +27,14 @@ public sealed class TaskScheduleCronSource(IServiceScopeFactory scopes) : IMinut
         return schedules.Select(schedule => ScheduledWork.DueEntry(schedule.Line, minute, occurrence => new CreateScheduledTask(schedule.Id, occurrence))).OfType<CronEntry>().ToList();
     }
 
-    private async Task<List<(int Id, ScheduleLine Line)>> EnabledSchedulesAsync(CancellationToken cancellation)
+    private async Task<List<(int Id, string Vault, ScheduleLine Line)>> EnabledSchedulesAsync(CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var schedules = await db.TaskSchedules.AsNoTracking().Where(schedule => schedule.Enabled && db.Vaults.Any(vault => vault.Name == schedule.Vault && vault.RemovedAt == null)).Select(schedule => new { schedule.Id, schedule.Cron, schedule.TimeZone, schedule.UpdatedAt }).ToListAsync(cancellation);
+        var schedules = await db.TaskSchedules.AsNoTracking().Where(schedule => schedule.Enabled && db.Vaults.Any(vault => vault.Name == schedule.Vault && vault.RemovedAt == null)).Select(schedule => new { schedule.Id, schedule.Vault, schedule.Cron, schedule.TimeZone, schedule.UpdatedAt }).ToListAsync(cancellation);
         var recorded = await scope.ServiceProvider.GetRequiredService<ScheduleFireStore>().LastFiredAsync(cancellation);
 
-        return schedules.Select(schedule => (schedule.Id, LineOf(schedule.Id, schedule.Cron, schedule.TimeZone, schedule.UpdatedAt, recorded))).ToList();
+        return schedules.Select(schedule => (schedule.Id, schedule.Vault, LineOf(schedule.Id, schedule.Cron, schedule.TimeZone, schedule.UpdatedAt, recorded))).ToList();
     }
 
     private static ScheduleLine LineOf(int id, string cron, string? timeZone, DateTime updatedAt, IReadOnlyDictionary<string, DateTimeOffset> recorded)

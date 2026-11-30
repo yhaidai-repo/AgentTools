@@ -52,6 +52,17 @@ describe("a task's header actions", () => {
     assert.doesNotMatch(render(task({ status: "blocked", flowExecutionId: "FX-209", inFinishedExecution: true }), true), /Continue in the flow/);
   });
 
+  it("has no Close the task control in the header of a human task waiting for you: the section below is the one", () => {
+    const html = render(task({ assignee: "human", kind: "human", status: "open" }));
+
+    assert.doesNotMatch(html, /Close the task/);
+    assert.doesNotMatch(html, /href="#answer"/);
+  });
+
+  it("still links a waiting question to its answer", () => {
+    assert.match(render(task({ assignee: "human", kind: "question", status: "open" })), /<a class="button" href="#answer">Answer<\/a>/);
+  });
+
   it("puts Stop on a task in progress", () => {
     assert.match(render(task({ status: "in-progress" })), /Stop/);
   });

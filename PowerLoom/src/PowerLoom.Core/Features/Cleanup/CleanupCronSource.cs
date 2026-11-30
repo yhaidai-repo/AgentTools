@@ -20,8 +20,8 @@ public sealed class CleanupCronSource(IServiceScopeFactory scopes, HostTimeZone 
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var vaults = await VaultZones.ReadAsync(db, host, cancellation);
         var limited = await VaultsWithLimitAsync(db, cancellation);
-        var cleanups = vaults.Select(vault => new CronEntry($"cleanup:{vault.Vault}", Cron, new CleanUpArtefacts(vault.Vault), vault.TimeZone, DateTimeOffset.MinValue));
-        var limits = limited.Select(vault => new CronEntry($"cleanup-limit:{vault}", LimitCron, new CheckStorageLimit(vault)));
+        var cleanups = vaults.Select(vault => new CronEntry($"cleanup:{vault.Vault}", Cron, new CleanUpArtefacts(vault.Vault), vault.TimeZone, DateTimeOffset.MinValue, vault.Vault));
+        var limits = limited.Select(vault => new CronEntry($"cleanup-limit:{vault}", LimitCron, new CheckStorageLimit(vault), Vault: vault));
 
         return cleanups.Concat(limits).ToList();
     }

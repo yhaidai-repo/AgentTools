@@ -75,14 +75,24 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
   );
 }
 
+// A question and a finding that wait for you link to their section below. A human task has no link: its own "Close the task" section, with Done and
+// Cancel task, is the one place to close it (a second control with the same name in the header was a duplicate).
+function answerLinkLabel(item: Item): string | null {
+  if (taskBucket(item) !== "you") {
+    return null;
+  }
+
+  return item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : null;
+}
+
 // Continue and Re-run are buttons of their own beside "Chat with <agent>", not entries of the ⋯ menu (user request 2026-11-30: a task that
 // can continue shows Continue); the menu holds what is rarer and destructive.
 export function TaskActions({ item, hrefs, parts }: { item: Item; hrefs: TaskHrefs; parts: ItemParts }) {
-  const waitsForYou = taskBucket(item) === "you";
+  const answerLabel = answerLinkLabel(item);
 
   return (
     <>
-      {waitsForYou && <a className="button" href="#answer">{item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : "Close the task"}</a>}
+      {answerLabel && <a className="button" href="#answer">{answerLabel}</a>}
       <ContinueActions item={item} hrefs={hrefs} parts={parts} />
       {parts.continueAction}
       {isStoppableTask(item) && <parts.StopButton adoId={item.pbiId} itemId={item.id} />}

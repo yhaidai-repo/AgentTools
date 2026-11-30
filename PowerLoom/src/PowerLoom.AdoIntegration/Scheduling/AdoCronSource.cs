@@ -37,10 +37,10 @@ public sealed class AdoCronSource(IServiceScopeFactory scopes) : ICronSource
         var entries = new List<CronEntry>();
 
         if (await VaultFeatures.IsOnAsync(db, vault, VaultFeatures.AdoSync, cancellation))
-            entries.Add(new CronEntry($"sync:{vault}", (await settings.ReadSyncAsync(vault, cancellation)).Cron, new SyncPbis(vault, null)));
+            entries.Add(new CronEntry($"sync:{vault}", (await settings.ReadSyncAsync(vault, cancellation)).Cron, new SyncPbis(vault, null), Vault: vault));
 
         if (await VaultFeatures.IsOnAsync(db, vault, VaultFeatures.PullRequests, cancellation))
-            entries.Add(new CronEntry($"pull-requests:{vault}", (await settings.ReadPullRequestsAsync(vault, cancellation)).Cron, new SyncPullRequests(vault)));
+            entries.Add(new CronEntry($"pull-requests:{vault}", (await settings.ReadPullRequestsAsync(vault, cancellation)).Cron, new SyncPullRequests(vault), Vault: vault));
 
         return entries;
     }

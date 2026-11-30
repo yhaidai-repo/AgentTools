@@ -15,6 +15,6 @@ public sealed class DraftsCronSource(IServiceScopeFactory scopes) : ICronSource
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var vaults = await db.Vaults.AsNoTracking().Where(vault => vault.RemovedAt == null).OrderBy(vault => vault.Name).Select(vault => vault.Name).ToListAsync(cancellation);
 
-        return vaults.Select(vault => new CronEntry($"drafts:{vault}", Cron, new ScanVaultDrafts(vault))).ToList();
+        return vaults.Select(vault => new CronEntry($"drafts:{vault}", Cron, new ScanVaultDrafts(vault), Vault: vault)).ToList();
     }
 }

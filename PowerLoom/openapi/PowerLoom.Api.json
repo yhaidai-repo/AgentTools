@@ -1384,6 +1384,15 @@
         "summary": "GET_api_status",
         "description": "GET_api_status",
         "operationId": "GET_api_status",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",

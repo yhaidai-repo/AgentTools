@@ -24,7 +24,7 @@ public sealed class MailCronSource(IServiceScopeFactory scopes) : ICronSource
         foreach (var vault in vaults)
         {
             if (await IsDueToRunAsync(db, mail, vault, cancellation))
-                entries.Add(new CronEntry($"mail:{vault}", (await imports.ReadAsync(vault, cancellation)).Cron, new SyncMail(vault)));
+                entries.Add(new CronEntry($"mail:{vault}", (await imports.ReadAsync(vault, cancellation)).Cron, new SyncMail(vault), Vault: vault));
         }
 
         return entries;

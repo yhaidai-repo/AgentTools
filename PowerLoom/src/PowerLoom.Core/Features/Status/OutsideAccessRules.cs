@@ -8,7 +8,6 @@ namespace PowerLoom.Features.Status;
 public static class OutsideAccessRules
 {
     private const int FailureStreak = 3;
-    private const int MaxReasonChars = 160;
 
     private static readonly string[] FailedOutcomes = ["denied", "failed"];
 
@@ -53,9 +52,8 @@ public static class OutsideAccessRules
     {
         var call = latest[0];
         var component = OutsideComponents.Of(call.Kind);
-        var reason = (call.Reason ?? call.Outcome).ReplaceLineEndings(" ");
 
-        return component is null ? null : new Attention(component.Component, StateLevel.Degraded, $"The last {FailureStreak} agent calls to {call.Resource} failed: {Cut(reason)}");
+        return component is null ? null : new Attention(component.Component, StateLevel.Degraded, $"The last {FailureStreak} agent calls to {call.Resource} failed.");
     }
 
     private static OutsideComponentState? StateOf(OutsideComponent component, List<OutsideCall> calls, List<Attention> attention)
@@ -69,6 +67,4 @@ public static class OutsideAccessRules
 
         return lastOk is null ? null : new OutsideComponentState(component.Component, component.Tool, StateLevel.Ok, $"last read {lastOk.StartedAt:u}");
     }
-
-    private static string Cut(string text) => text.Length <= MaxReasonChars ? text : $"{text[..MaxReasonChars]}…";
 }
