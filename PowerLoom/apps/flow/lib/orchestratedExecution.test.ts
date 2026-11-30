@@ -12,8 +12,9 @@ import { stationsOf, topologicalOrder } from "./stations";
 import { blockStepsOf } from "./taskBlockSteps";
 import type { ExecutionView, StepView } from "./views";
 
-// An orchestrated flow's edges are what its entry may call, never an order. Here a worker's edge leads on to another worker (review →
-// build), the entry sits last on the canvas and no edge reaches audit.
+// An orchestrated flow's edges are what its entry may call (every node connected to it, also through a worker's edge), the order the work is
+// meant to go in, never a sequence the engine runs. Here a worker's edge leads on to another worker (review → build), the entry sits last on
+// the canvas and no edge reaches audit.
 const at = { x: 0, y: 0 };
 
 function node(id: string, entry?: boolean) {
@@ -58,9 +59,9 @@ describe("an orchestrated execution's steps and diagram", () => {
     assert.deepEqual(topologicalOrder(definition), ["coordinate", "build", "review", "audit"]);
   });
 
-  it("draws the entry, every other agent in one column after it, and only the entry's calls, dashed", () => {
+  it("draws the entry, every other agent in one column after it, and what the entry may call, dashed, each from the node its edge leaves", () => {
     assert.deepEqual(diagramColumnsOf(definition), [["coordinate"], ["build", "review", "audit"]]);
-    assert.deepEqual(diagramLayoutOf(definition).connectors.map((connector) => [connector.id, connector.from, connector.to, connector.kind]), [["e1", "coordinate", "build", "optional"], ["e2", "coordinate", "review", "optional"]]);
+    assert.deepEqual(diagramLayoutOf(definition).connectors.map((connector) => [connector.id, connector.from, connector.to, connector.kind]), [["e1", "coordinate", "build", "optional"], ["e2", "coordinate", "review", "optional"], ["e3", "review", "build", "optional"]]);
   });
 
   it("reads a worker without a task as one that may be called while it runs, and as without a task afterwards", () => {

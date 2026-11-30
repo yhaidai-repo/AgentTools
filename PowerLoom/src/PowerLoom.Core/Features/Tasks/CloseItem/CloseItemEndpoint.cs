@@ -5,6 +5,7 @@ using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.WorkerHandOffs;
 using PowerLoom.Features.Schedule;
 using PowerLoom.Features.Tasks.CloseItem.Models;
 using PowerLoom.Infrastructure.Http;
@@ -58,6 +59,7 @@ public static class CloseItemEndpoint
         var status = closed.Value;
 
         await AccessAnchors.AfterCloseAsync(db, found.Value!, status, cancellation);
+        await HandOffStarts.AfterCloseAsync(db, found.Value!, status, cancellation);
         await PbiChanges.PublishItemAsync(db, bus, request.AdoId, id, Actor, cancellation);
         await flows.AdvanceForTaskAsync(found.Value!, cancellation);
 

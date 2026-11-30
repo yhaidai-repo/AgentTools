@@ -4040,6 +4040,7 @@ export interface components {
         CoordinatorResolved: {
             itemId: string;
             status: string;
+            startedTask?: null | string;
         };
         CreatePbiRequest: {
             vault: null | string;
@@ -4804,6 +4805,8 @@ export interface components {
         };
         ReviewFixTaskRequest: {
             vault: string;
+            /** Format: int64 */
+            runId?: null | number;
         };
         ReviewIds: {
             prIds: number[];

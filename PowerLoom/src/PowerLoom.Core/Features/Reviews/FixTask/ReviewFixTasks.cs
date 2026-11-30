@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
+using PowerLoom.Features.Flows.Coordinator.Models;
 using PowerLoom.Features.Reviews.FixTask.Models;
 using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.CreateTask.Models;
@@ -15,22 +16,31 @@ namespace PowerLoom.Features.Reviews.FixTask;
 // creation are one step under an advisory lock on the vault (the transaction's), so two calls at once make one task and the second finds the first
 // one's, also when two reviews link the same work item. The task goes through TaskCreation like any new task. A task takes what fits
 // ReviewFixBudget (comments in file and line order, then work items by id); the others stay open and a call after it takes the next ones.
-public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation, ReviewFixPlans plans)
+// A flow Coordinator's call (its run) makes the task a worker task of its execution, for a review of the execution's PBI or work branch only
+// (ReviewFixRunScope): the Coordinator's task is its parent, so the Coordinator waits for it and reads its result like any worker's.
+public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation, ReviewFixPlans plans, ReviewFixRunScope runScope)
 {
     private const int TitleMax = TaskCreation.TitleMax;
 
-    public async Task<Outcome<ReviewFixResult>> CreateAsync(string vault, int prId, CancellationToken cancellation)
+    public Task<Outcome<ReviewFixResult>> CreateAsync(string vault, int prId, CancellationToken cancellation) => CreateAsync(vault, prId, null, cancellation);
+
+    public async Task<Outcome<ReviewFixResult>> CreateAsync(string vault, int prId, long? runId, CancellationToken cancellation)
     {
         var pr = await plans.PullRequestAsync(vault, prId, cancellation);
 
         if (pr is null)
             return Outcome<ReviewFixResult>.Failure(Problem.NotFound($"Pull request {prId} isn't a pull request of vault {vault}."));
 
+        var execution = runId is null ? null : await runScope.OfRunAsync(runId.Value, pr, cancellation);
+
+        if (execution is { Ok: false })
+            return Outcome<ReviewFixResult>.Failure(execution.Problem!);
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
         await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"review-fix:{vault}"}, 0))", cancellation);
 
-        var made = await CreateLockedAsync(pr, cancellation);
+        var made = await CreateLockedAsync(pr, execution?.Value, cancellation);
 
         if (made.Ok)
             await transaction.CommitAsync(cancellation);
@@ -38,7 +48,7 @@ public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation,
         return made;
     }
 
-    private async Task<Outcome<ReviewFixResult>> CreateLockedAsync(ReviewFixPullRequest pr, CancellationToken cancellation)
+    private async Task<Outcome<ReviewFixResult>> CreateLockedAsync(ReviewFixPullRequest pr, CoordinatedExecution? execution, CancellationToken cancellation)
     {
         var pbi = await plans.PbiAsync(pr, cancellation);
 
@@ -61,8 +71,22 @@ public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation,
             return Outcome<ReviewFixResult>.Failure(created.Problem!);
 
         await HoldAsync(created.Value.Id, workItems, cancellation);
+        await AttachAsync(created.Value.Id, execution, cancellation);
 
         return Outcome<ReviewFixResult>.Success(new ReviewFixResult(created.Value.Id, pbi.Value, ReviewFixNote.BranchName(pr.SourceRef), comments, workItems, selection.Skipped, selection.LeftOut));
+    }
+
+    // The Coordinator's task: a worker task of its execution, under the Coordinator's own task (no node of the flow stands for it).
+    private async Task AttachAsync(string taskId, CoordinatedExecution? execution, CancellationToken cancellation)
+    {
+        if (execution is null)
+            return;
+
+        var task = await db.LocalItems.SingleAsync(item => item.Id == taskId, cancellation);
+
+        task.ParentId = execution.EntryTaskId;
+        task.FlowExecutionId = execution.ExecutionId;
+        await db.SaveChangesAsync(cancellation);
     }
 
     private async Task HoldAsync(string taskId, List<int> workItems, CancellationToken cancellation)

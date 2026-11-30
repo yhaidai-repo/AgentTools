@@ -1,4 +1,4 @@
-import { approvalOf, assigneeOfAgent, callNodeFor, callRound, flowKindOf, flowRunConfigOf, loopOfNode, readExecutionSnapshot, readExecutionTargetModel, type FlowAgentNode, type ExecutionSnapshot, type RunModel } from "@powerloom/core";
+import { approvalOf, assigneeOfAgent, callNodeFor, callRound, entryNodeOf, flowKindOf, flowRunConfigOf, loopOfNode, readExecutionSnapshot, readExecutionTargetModel, type FlowAgentNode, type ExecutionSnapshot, type RunModel } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { inheritedRound } from "./taskFlowData";
 import { nodeKeyOf } from "./flowCalls";
@@ -11,8 +11,10 @@ const IMPLEMENT_KIND = "implement";
 /** How an agent task is placed in its flow execution: `spec` is what PowerLoom decides the database part with, null outside one (a plain task). */
 export interface FlowPlacementPlan {
   spec: object | null;
-  /** A call to a worker of an orchestrated flow: the creating task waits for the task, never the other way round. */
+  /** A call to a worker of an orchestrated flow by its entry: the creating task waits for the task, never the other way round. */
   isWorkerCall: boolean;
+  /** A worker's hand-off to the node its own edges lead to: it is held for the Coordinator's yes (workerHandOffHold) instead of starting the node. Null for any other call. */
+  handOffTo: FlowAgentNode | null;
 }
 
 export function placementKindOf(plan: FlowPlacementPlan): "free" | "placed" {
@@ -30,15 +32,18 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
   const node = flow && snapshot ? callNodeFor(snapshot.definition, flow.flowNodeId, target.kind) : null;
 
   if (!flow || !snapshot || !node) {
-    return { spec: null, isWorkerCall: false };
+    return { spec: null, isWorkerCall: false, handOffTo: null };
   }
 
   const model = await inheritedModelData(db, context, task, flow.flowExecutionId);
   const notNodeData = { ...followUpData(snapshot, context, node), ...model.notNode };
-  const isWorkerCall = flowKindOf(snapshot.definition) === "orchestrated";
+  const isOrchestrated = flowKindOf(snapshot.definition) === "orchestrated";
+  const isFromEntry = entryNodeOf(snapshot.definition)?.id === flow.flowNodeId;
+  const isWorkerCall = isOrchestrated && isFromEntry;
+  const handOffTo = isOrchestrated && !isFromEntry ? node : null;
 
   if (target.scope === "global") {
-    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: model.node, notNodeData }, isWorkerCall };
+    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: model.node, notNodeData }, isWorkerCall, handOffTo };
   }
 
   const { round, refusal } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
@@ -61,6 +66,7 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
       notNodeData,
     },
     isWorkerCall,
+    handOffTo,
   };
 }
 

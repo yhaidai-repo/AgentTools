@@ -58,6 +58,8 @@ import { actionToolOf, stagedActionToolOf } from "../actionTool";
 import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
+import { COORDINATOR_REVIEWS_INTEGRATION, createCoordinatorReviewTools } from "../coordinator/reviews/coordinatorReviewTools";
+import { coordinatorReviewSourcesOf } from "../coordinator/reviews/coordinatorReviewSources";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
 import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
@@ -97,6 +99,9 @@ import type { ToolsetInput } from "./models/ToolsetInput";
 import { depthOf, taskLimits } from "./taskLimits";
 import { AGENT_SESSION_SOURCE, AUTO_COORDINATION_SOURCE, grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
 import { AutoCoordination } from "../coordinator/AutoCoordination";
+import { executionFlowBlock } from "../coordinator/executionFlow/executionFlowBlock";
+import { loadExecutionFlow } from "../coordinator/executionFlow/loadExecutionFlow";
+import { executionBudgetOf } from "../coordinator/coordinatorTools";
 import { createResolveItemTool } from "../coordinator/resolveItemTool";
 import { approvalOfTask } from "../questions/autoAnswer";
 import type { SessionAccess } from "../agentSessions/models/SessionAccess";
@@ -139,6 +144,7 @@ export class AgentToolset {
   /** The run's GitHub working copies while its agent has GitHub (write); removed by cleanUp(). */
   private readonly gitHub: GitHubWorkspace | null;
   private readonly committedSettlements = new Map<string, WriterSettlement | null>();
+  private executionFlow = "";
   private calledWorkerTasks: string[] = [];
   private closedCalls: string[] = [];
   /** Asks the person before a user action that needs their yes. */
@@ -198,6 +204,7 @@ export class AgentToolset {
     const toolset = new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination, userActions);
 
     await toolset.holdOpenActionApprovals();
+    await toolset.readExecutionFlow();
 
     return toolset;
   }
@@ -207,6 +214,22 @@ export class AgentToolset {
     if (!this.input.isAgentSession) {
       await this.actionApprover.holdOpenQuestions();
     }
+  }
+
+  // The Coordinator of an orchestrated flow is shown the whole flow when each run begins (user decision 2026-11-30); any other run reads none.
+  private async readExecutionFlow(): Promise<void> {
+    if (!this.flowWorkers?.isCoordinator) {
+      return;
+    }
+
+    const view = await loadExecutionFlow(this.context.deps, this.flowWorkers.executionId, { pbiId: this.task.pbiId, vault: this.task.vault }, () => executionBudgetOf(this.coordinatorSources()));
+
+    this.executionFlow = view ? executionFlowBlock(view) : "";
+  }
+
+  /** The first message's block about the Coordinator's whole flow (<execution-flow>); empty for any other run, and when the flow can't be read. */
+  executionFlowBlock(): string {
+    return this.executionFlow;
   }
 
   /** The first message's block of what waits in an Auto orchestrated execution for its Coordinator; empty for any other run. */
@@ -525,6 +548,7 @@ export class AgentToolset {
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
       { source: grantSource(agent, REPLY_TO_MAIL_INTEGRATION), tools: this.grantedBuiltIn(REPLY_TO_MAIL_INTEGRATION, replyToMailAction, actionContext) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
+      { source: grantSource(agent, COORDINATOR_REVIEWS_INTEGRATION), tools: this.input.isAgentSession ? [] : createCoordinatorReviewTools(agent, () => coordinatorReviewSourcesOf(deps, run, this.task, this.session.runId, this.flowWorkers)) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
       { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools(run) },
     ];

@@ -141,7 +141,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
   run.repos = await openRepos(context, session, await repoSources(context, task, writers), { vault: task.vault, ...repoOptions(task, session.runId, writers) });
 
   const toolset = await AgentToolset.open(context, session, task, { repos: run.repos, docsRoot: taskVaultRoot(deps, task), writers, depth: chainDepth(task), isAgentSession: agentSession !== null, runLimits: agentSession ? { maxTurns: agentSession.limits.maxTurns, budgetUsd: agentSession.budgetUsd } : undefined });
-  const firstMessage = agentSession?.firstMessage ?? await buildFirstMessage(deps.db, task, run, [...(await toolset.contextBlocks()), toolset.openItemsBlock()], toolset.webDocumentsBlock());
+  const firstMessage = agentSession?.firstMessage ?? await buildFirstMessage(deps.db, task, run, [...(await toolset.contextBlocks()), toolset.executionFlowBlock(), toolset.openItemsBlock()], toolset.webDocumentsBlock());
   const tools = agentSession ? toolset.tools(firstMessage).filter((tool) => !TOOLS_NOT_IN_SESSION.includes(tool.name)) : toolset.tools(firstMessage);
   const workspace = await writerWorkspace(writers, task);
   const capabilities = runCapabilities(agent.capabilities, workspace);
@@ -160,7 +160,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
     ...workspaceInput(workspace),
     systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), agentSession?.promptSection, skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
     firstMessage,
-    keptWithTask: await keptWithTask(deps.db, task, toolset.openItemsBlock()),
+    keptWithTask: await keptWithTask(deps.db, task, [toolset.executionFlowBlock(), toolset.openItemsBlock()].filter(Boolean).join("\n\n")),
     tools,
     limits: { ...(agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) }), subAgentMaxTurns: subAgentTurnLimitOf(agent) },
     perRunBudgetUsd: agentSession?.budgetUsd ?? agent.budgets.perRunUsd,

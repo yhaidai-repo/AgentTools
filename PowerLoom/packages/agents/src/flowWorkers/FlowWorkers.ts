@@ -1,4 +1,4 @@
-import { callNodeFor, flowApprovalOf, permissionsOf } from "@powerloom/core";
+import { callNodeFor, entryNodeOf, flowApprovalOf, permissionsOf } from "@powerloom/core";
 import { sessionRulesOf } from "../agentSessions/flowSessionRules";
 import { inTurns } from "../inTurns";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
@@ -7,6 +7,7 @@ import type { WorkerCallGuard } from "../taskCreation/models/WorkerCallGuard";
 import { bodyWithDoneWhen } from "../taskCreation/taskBody";
 import { NOBODY_ASKED_REASON, waitingReason } from "./approvalReasons";
 import { isAutoEntry } from "./isAutoEntry";
+import { isEntryTask } from "./isEntryTask";
 import type { FlowWorkerRule } from "./models/FlowWorkerRule";
 import type { OrchestratedCaller } from "./models/OrchestratedCaller";
 import type { WorkerApproval } from "./models/WorkerApproval";
@@ -29,6 +30,19 @@ export class FlowWorkers implements WorkerCallGuard {
     /** The worker tasks of the run's task that were not settled when the run began. */
     private readonly openAtStart: readonly string[] = [],
   ) {}
+
+  /** The run's task is of the flow's entry node, the Coordinator: a worker's tasks are its hand-offs, held for the Coordinator's yes
+   *  (workerHandOffHold), so no worker rule or approval of this class applies to them. */
+  get isEntry(): boolean {
+    const { definition, markers } = this.caller;
+
+    return definition !== null && entryNodeOf(definition)?.id === markers.flowNodeId;
+  }
+
+  /** The run is the Coordinator of an orchestrated flow: its task is the entry's own (isEntryTask), whatever the flow's mode. */
+  get isCoordinator(): boolean {
+    return isEntryTask(this.caller);
+  }
 
   /** The run is the Coordinator of an Auto orchestrated flow (isAutoEntry). */
   get isAutoEntry(): boolean {
@@ -71,9 +85,19 @@ export class FlowWorkers implements WorkerCallGuard {
       return null;
     }
 
-    const refusal = this.ownWaitRefusalOf(task) ?? await this.approvalRefusalOf(rule, task);
+    const refusal = this.ownWaitRefusalOf(task) ?? await this.approvalRefusalOf(rule, taskMessageOf(task));
 
     return refusal === null ? null : `no task for "${rule.workerId}": ${refusal}`;
+  }
+
+  /** Why a call to the worker that no task of the flow's edges stands for (the review's fix task) must not be made now: an Ask flow asks the user the
+   *  first time and waits for their answer. Null when it may be made. */
+  async callRefusalOf(workerId: string, message: string): Promise<string | null> {
+    const { definition } = this.caller;
+    const rule = workerRuleOf(workerId, definition ? flowApprovalOf(definition) : "ask", this.approvals.find((approval) => approval.workerId === workerId));
+    const refusal = await this.approvalRefusalOf(rule, message);
+
+    return refusal === null ? null : `no call to "${workerId}": ${refusal}`;
   }
 
   /** Whether any of the tasks is for a worker of the flow: the run waits for it once it commits. */
@@ -98,10 +122,10 @@ export class FlowWorkers implements WorkerCallGuard {
     return this.desk.waits();
   }
 
-  // The rule of the worker a task of the kind is for (callNodeFor); null when no edge leads to such a node.
+  // The rule of the worker a task of the kind is for (callNodeFor); null when no edge leads to such a node, or the run is a worker's.
   private workerRuleFor(kind: string): FlowWorkerRule | null {
     const { definition, markers } = this.caller;
-    const node = definition ? callNodeFor(definition, markers.flowNodeId, kind) : null;
+    const node = definition && this.isEntry ? callNodeFor(definition, markers.flowNodeId, kind) : null;
 
     if (!definition || !node) {
       return null;
@@ -117,9 +141,9 @@ export class FlowWorkers implements WorkerCallGuard {
     return task.dependsOn.includes(taskId) ? `depends_on names your own task ${taskId}, which waits for the task you create: leave it out` : null;
   }
 
-  private async approvalRefusalOf(rule: FlowWorkerRule, task: CreatedTask): Promise<string | null> {
+  private async approvalRefusalOf(rule: FlowWorkerRule, message: string): Promise<string | null> {
     if (rule.needsApproval) {
-      return this.askToCall(rule.workerId, taskMessageOf(task));
+      return this.askToCall(rule.workerId, message);
     }
 
     return rule.refusal;

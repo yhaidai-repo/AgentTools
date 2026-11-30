@@ -30,9 +30,9 @@ export function flowRunConfigOf(definition: FlowDefinition, node: FlowAgentNode,
   return { approval: approvalOf(definition, node), createTasks, mustHandOff: unique(required), loop: { round, max: loop.max, decider: loop.decider === node.id } };
 }
 
-// An orchestrated flow's edges are what its entry may call (permissionsOf): the entry may create the tasks of its workers (its
-// calls, all optional) and must hand off to none. A worker creates nothing, since only the entry delegates and no worker starts another,
-// and nothing hands back or goes round a loop. A flow of an unknown kind grants nothing.
+// An orchestrated flow's edges are what its entry may call (permissionsOf): the entry may create the tasks of every node it reaches (its
+// calls, all optional) and must hand off to none. A worker may create only what its own edges lead to (handOffsOf), and that is a hand-off
+// the Coordinator approves before the next node starts; nothing is required, hands back or goes round a loop. A flow of an unknown kind grants nothing.
 function permittedRunConfigOf(definition: FlowDefinition, node: FlowAgentNode): RunConfig {
   const createTasks = unique(callsOf(definition, node.id).map((call) => call.node.kind));
 

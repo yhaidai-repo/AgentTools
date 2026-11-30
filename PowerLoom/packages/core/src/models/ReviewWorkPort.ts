@@ -19,6 +19,7 @@ export interface ReviewWorkPort {
   syncPullRequests(vault: string): Promise<Outcome<void>>;
   // Queues the vault's GitHub pull request check.
   syncGitHubPullRequests(vault: string): Promise<Outcome<void>>;
-  // One fix task for the review's open comments, made by the API (one per review at a time); the task, or why none was made.
-  createReviewFixTask(vault: string, prId: number): Promise<Outcome<ReviewFixTask>>;
+  // One fix task for the review's open comments, made by the API (one per review at a time); the task, or why none was made. `runId` is the run
+  // of a flow's Coordinator, whose execution the task then belongs to as its worker task (review_fix; only for a review of its PBI or work branch).
+  createReviewFixTask(vault: string, prId: number, runId?: number): Promise<Outcome<ReviewFixTask>>;
 }

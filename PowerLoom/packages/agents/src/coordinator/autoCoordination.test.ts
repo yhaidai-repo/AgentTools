@@ -126,7 +126,7 @@ describe("resolve_item", () => {
     assert.match(reply.text, /Q-12-002 is answered; recorded in your decision log as an assumption/);
   });
 
-  it("takes a form's answers, a dismissal and a re-run, and refuses another action", () => {
+  it("takes a form's answers, a dismissal, a re-run and an approval, and refuses another action", () => {
     const tool = createResolveItemTool({ powerloomUrl: "http://powerloom.test", runId: 7 });
     const accepts = (input: unknown) => z.object(tool.input).safeParse(input).success;
 
@@ -134,7 +134,8 @@ describe("resolve_item", () => {
     assert.equal(accepts({ item: "HT-12-001", action: "answer", why: "Done by the worker.", answers: { cutoff: "30 days", confirm: true, tags: ["a"] } }), true);
     assert.equal(accepts({ item: "Q-12-002", action: "dismiss", why: "Asked twice." }), true);
     assert.equal(accepts({ item: "XT-12-002", action: "rerun", why: "The outage is over." }), true);
-    assert.equal(accepts({ item: "XT-12-002", action: "approve", why: "x" }), false);
+    assert.equal(accepts({ item: "Q-12-004", action: "approve", why: "The plan meets the task." }), true);
+    assert.equal(accepts({ item: "XT-12-002", action: "cancel", why: "x" }), false);
     assert.equal(accepts({ item: "XT-12-002", action: "rerun", why: "" }), false);
   });
 

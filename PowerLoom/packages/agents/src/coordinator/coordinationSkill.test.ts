@@ -7,6 +7,7 @@ import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { AgentDeps } from "../models/AgentDeps";
 import { readLoadedSkill } from "../skills/readLoadedSkill";
 import { loadStageSkills } from "../stage";
+import { renderGrantedBlocks } from "../grants/grantedPrompt";
 import { createCoordinatorTools } from "./coordinatorTools";
 
 const NAME = "powerloom-coordination";
@@ -65,6 +66,26 @@ describe("the shipped coordination skill", () => {
     const prompt = await readFile(new URL("../../prompts/coordinator.md", import.meta.url), "utf8");
 
     assert.match(prompt, /`powerloom-coordination` skill.*"How to call a worker" section/);
+  });
+
+  it("tells the Coordinator its flow, the held hand-offs and the code reviews, in the prompt (v9) and in the skill", async () => {
+    const prompt = await readFile(new URL("../../prompts/coordinator.md", import.meta.url), "utf8");
+    const [skill] = await loadSkills(FOLDERS, [NAME]);
+    const all = new Set(["plan_update", "record_decision", "execution_budget", "start_agent", "task_create", "resolve_item", "review_read", "review_answerComment", "review_fix"]);
+    const rendered = (names: Set<string>) => renderGrantedBlocks(prompt, names).text;
+    const withoutReviews = new Set([...all].filter((name) => !name.startsWith("review_")));
+    const withoutResolve = new Set([...all].filter((name) => name !== "resolve_item"));
+
+    assert.match(prompt, /^<!-- prompt: coordinator · version: v9 -->/);
+    assert.match(rendered(all), /`<execution-flow>` in your first message is the whole flow you coordinate.*Follow its order.*any node of the list.*through another worker/s);
+    assert.match(rendered(all), /hands its work on to the next node of the flow \(planning to implementation\).*approve it with `resolve_item` \(action approve\).*starts the next worker's task/s);
+    assert.match(rendered(all), /Code review: `review_read`.*`review_answerComment`.*`review_fix`.*your task waits for it/s);
+    assert.doesNotMatch(rendered(withoutReviews), /Code review:|review_fix/);
+    assert.doesNotMatch(rendered(withoutResolve), /action approve/);
+    assert.match(rendered(withoutResolve), /`<execution-flow>` in your first message/);
+    assert.match(skill.body, /`<execution-flow>`.*order the work is meant to go in, not a limit/);
+    assert.match(skill.body, /hand-off is held for you.*approve it with resolve_item \(action approve\).*In an Ask flow it waits for the person/s);
+    assert.match(skill.body, /review_read, review_answerComment and review_fix.*only for the reviews of your execution's PBI or work branch/s);
   });
 
   it("covers delegation, result validation, Auto defaults and shared resource limits", async () => {

@@ -87,9 +87,9 @@ const orchestrated: FlowDefinition = {
 const orchestratedNode = (id: string) => orchestrated.nodes.find((candidate) => candidate.id === id)!;
 
 describe("flowRunConfigOf in an orchestrated flow", () => {
-  it("lets the entry create the kinds of every worker it may call, each once, and hand off to none, whatever its edges carry", () => {
+  it("lets the entry create the kinds of every node it reaches, directly or through a worker's edge, each once, and hand off to none, whatever its edges carry", () => {
     assert.deepEqual(flowDefinitionProblems(orchestrated), []);
-    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("coordinate")), { approval: "auto", createTasks: ["implement", "research", "advice"], mustHandOff: [] });
+    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("coordinate")), { approval: "auto", createTasks: ["implement", "research", "advice", "review"], mustHandOff: [] });
   });
 
   it("gives an entry nothing to create when it may call no worker", () => {
@@ -98,15 +98,18 @@ describe("flowRunConfigOf in an orchestrated flow", () => {
     assert.deepEqual(flowRunConfigOf(alone, orchestratedNode("coordinate")), { approval: "auto", createTasks: [], mustHandOff: [] });
   });
 
-  it("lets no worker create, hand off or hand back anything, whatever edges lead into or out of it", () => {
-    for (const id of ["build", "build-2", "review", "scout", "advise"]) {
+  it("lets a worker create only what its own edges lead to, and must hand off to none", () => {
+    for (const id of ["build-2", "scout", "advise"]) {
       assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode(id)), { approval: "auto", createTasks: [], mustHandOff: [] }, id);
     }
+
+    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("build")), { approval: "auto", createTasks: ["review"], mustHandOff: [] });
+    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("review")), { approval: "auto", createTasks: ["implement"], mustHandOff: [] });
   });
 
   it("keeps no loop or round, even with a loop setting over a circle of its workers' edges", () => {
-    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("review"), 3), { approval: "auto", createTasks: [], mustHandOff: [] });
-    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("build"), 2), { approval: "auto", createTasks: [], mustHandOff: [] });
+    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("review"), 3), { approval: "auto", createTasks: ["implement"], mustHandOff: [] });
+    assert.deepEqual(flowRunConfigOf(orchestrated, orchestratedNode("build"), 2), { approval: "auto", createTasks: ["review"], mustHandOff: [] });
   });
 
   it("lets the entry create the same kinds whatever order the edges are in, with no call it must make", () => {
@@ -138,24 +141,29 @@ describe("flowRunConfigOf in an orchestrated flow", () => {
 });
 
 describe("callsOf and callNodeFor by kind", () => {
-  it("make each permission of an orchestrated flow's entry a call it may make, never one it must, and give its workers none", () => {
+  it("make each permission of an orchestrated flow's entry a call it may make, never one it must, and give a worker its own hand-offs", () => {
     assert.deepEqual(callsOf(orchestrated, "coordinate"), [
       { node: orchestratedNode("build"), required: false },
       { node: orchestratedNode("scout"), required: false },
       { node: orchestratedNode("build-2"), required: false },
       { node: orchestratedNode("advise"), required: false },
+      { node: orchestratedNode("review"), required: false },
+      { node: orchestratedNode("build"), required: false },
     ]);
-    assert.deepEqual(callsOf(orchestrated, "build"), []);
-    assert.deepEqual(callsOf(orchestrated, "review"), []);
+    assert.deepEqual(callsOf(orchestrated, "build"), [{ node: orchestratedNode("review"), required: false }]);
+    assert.deepEqual(callsOf(orchestrated, "review"), [{ node: orchestratedNode("build"), required: false }]);
+    assert.deepEqual(callsOf(orchestrated, "scout"), []);
   });
 
-  it("find in an orchestrated flow any worker the entry may call, the first of its kind, never a worker's call", () => {
+  it("find in an orchestrated flow any node the entry reaches, the first of its kind, and a worker's hand-off by its own edges", () => {
     assert.equal(callNodeFor(orchestrated, "coordinate", "implement")?.id, "build");
     assert.equal(callNodeFor(orchestrated, "coordinate", "research")?.id, "scout");
     assert.equal(callNodeFor(orchestrated, "coordinate", "advice")?.id, "advise");
-    assert.equal(callNodeFor(orchestrated, "coordinate", "review"), null);
-    assert.equal(callNodeFor(orchestrated, "build", "review"), null);
-    assert.equal(callNodeFor(orchestrated, "review", "implement"), null);
+    assert.equal(callNodeFor(orchestrated, "coordinate", "review")?.id, "review");
+    assert.equal(callNodeFor(orchestrated, "build", "review")?.id, "review");
+    assert.equal(callNodeFor(orchestrated, "review", "implement")?.id, "build");
+    assert.equal(callNodeFor(orchestrated, "build", "research"), null);
+    assert.equal(callNodeFor(orchestrated, "scout", "implement"), null);
   });
 
   it("keep a fixed flow's calls, whether it says fixed or leaves its kind out", () => {

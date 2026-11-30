@@ -29,8 +29,8 @@ export function reviewWorkPort(powerloom: PowerLoomClient): ReviewWorkPort {
     async syncPullRequests(vault) {
       return accepted(await powerloom.POST("/api/ado/pull-requests/sync", { body: { vault } }));
     },
-    async createReviewFixTask(vault, prId) {
-      const { data, error, response } = await powerloom.POST("/api/reviews/{prId}/fix-task", { params: { path: { prId } }, body: { vault } });
+    async createReviewFixTask(vault, prId, runId) {
+      const { data, error, response } = await powerloom.POST("/api/reviews/{prId}/fix-task", { params: { path: { prId } }, body: { vault, ...(runId === undefined ? {} : { runId }) } });
 
       return data ? { ok: true, value: { taskId: data.taskId, pbiId: data.pbiId, branch: data.branch, comments: data.comments, workItems: data.workItems.map(Number), skipped: data.skipped.map((entry) => ({ id: entry.id, taskId: entry.taskId })), leftOut: data.leftOut, message: fixTaskMessage(data) } } : powerloomFailure(error, response);
     },

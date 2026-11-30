@@ -5,8 +5,8 @@ using PowerLoom.Features.Flows.Models;
 namespace PowerLoom.Api.Tests.Flows;
 
 // Which nodes start with the execution, from the edges alone: a flow has no trigger node.
-// What an orchestrated flow's entry may call (PermissionsFrom), with no order taken from its edges; packages/core flowPermissions.test.ts
-// holds the same permission cases.
+// What an orchestrated flow's entry may call (PermissionsFrom): every node connected to it, directly or through worker edges, and a worker's
+// hand-offs (HandOffsFrom); packages/core flowPermissions.test.ts holds the same permission cases.
 public sealed class FlowGraphTests
 {
     // The entry is last on the canvas. e1 and e2 carry the call settings of earlier versions, e3 none; e4 is a worker's edge
@@ -121,10 +121,34 @@ public sealed class FlowGraphTests
     }
 
     [Fact]
-    public void The_entry_has_one_permission_per_edge_out_of_it_in_edge_order_whatever_call_settings_an_edge_was_saved_with()
+    public void The_entry_has_one_permission_per_edge_on_a_path_from_it_nearest_first_whatever_call_settings_an_edge_was_saved_with()
     {
         Assert.Null(FlowDefinitionRules.Check(Permissions));
-        Assert.Equal(["e1 build", "e2 review", "e3 scout"], PermissionsOf(Permissions, "coordinate"));
+        Assert.Equal(["e1 build", "e2 review", "e3 scout", "e4 build"], PermissionsOf(Permissions, "coordinate"));
+    }
+
+    [Fact]
+    public void A_node_two_edges_away_is_reached_whatever_the_canvas_order_and_a_node_no_path_from_the_entry_leads_to_is_not()
+    {
+        List<FlowEdgeInput> edges = [Edge("c2", "build", "review", "optional"), Edge("c1", "coordinate", "build", "optional"), Edge("c3", "audit", "scout", "optional")];
+        var chain = Orchestrated(edges, "auto", [Entry("coordinate"), Agent("build"), Agent("review"), Agent("scout"), Agent("audit")]);
+        var graph = FlowGraph.Of(chain);
+
+        Assert.Equal(["c1 build", "c2 review"], PermissionsOf(chain, "coordinate"));
+        Assert.Equal(["review"], graph.HandOffsFrom("build").Select(permission => permission.Node.Id));
+        Assert.Empty(graph.HandOffsFrom("audit"));
+        Assert.Empty(graph.HandOffsFrom("coordinate"));
+        Assert.Equal(["build", "review"], graph.OptionalKinds("coordinate"));
+        Assert.Equal(["review"], graph.OptionalKinds("build"));
+        Assert.Empty(graph.OptionalKinds("scout"));
+    }
+
+    [Fact]
+    public void A_cycle_of_worker_edges_is_followed_once_and_never_leads_back_into_the_entry()
+    {
+        List<FlowEdgeInput> edges = [Edge("a", "coordinate", "build", "optional"), Edge("b", "build", "review", "optional"), Edge("c", "review", "build", "optional"), Edge("d", "review", "coordinate", "optional")];
+
+        Assert.Equal(["a build", "b review", "c build"], PermissionsOf(Orchestrated(edges, "auto"), "coordinate"));
     }
 
     [Fact]
@@ -151,7 +175,7 @@ public sealed class FlowGraphTests
     {
         var reordered = Permissions with { Edges = [.. Enumerable.Reverse(Permissions.Edges)] };
 
-        Assert.Equal(["e3 scout", "e2 review", "e1 build"], PermissionsOf(reordered, "coordinate"));
+        Assert.Equal(["e3 scout", "e2 review", "e1 build", "e4 build"], PermissionsOf(reordered, "coordinate"));
     }
 
     [Fact]
@@ -164,11 +188,11 @@ public sealed class FlowGraphTests
     }
 
     [Fact]
-    public void No_worker_calls_another_and_the_entry_does_not_call_itself_through_an_edge_back_into_it_which_a_save_refuses()
+    public void The_entry_does_not_call_itself_through_an_edge_back_into_it_which_a_save_refuses()
     {
         var backIntoEntry = Permissions with { Edges = [.. Permissions.Edges, Edge("e5", "coordinate", "coordinate", "optional") with { Mode = "task" }] };
 
-        Assert.Equal(["e1", "e2", "e3"], FlowGraph.Of(backIntoEntry).PermissionsFrom("coordinate").Select(permission => permission.EdgeId));
+        Assert.Equal(["e1", "e2", "e3", "e4"], FlowGraph.Of(backIntoEntry).PermissionsFrom("coordinate").Select(permission => permission.EdgeId));
         Assert.Empty(PermissionsOf(backIntoEntry, "review"));
     }
 
@@ -226,14 +250,14 @@ public sealed class FlowGraphTests
     }
 
     [Fact]
-    public void Only_the_entry_of_an_orchestrated_flow_may_create_and_only_the_kinds_of_its_workers_once_each()
+    public void The_entry_of_an_orchestrated_flow_may_create_the_kinds_of_every_node_it_reaches_once_each_and_a_worker_only_those_of_its_own_edges()
     {
         var sameKind = Circle with { Nodes = [.. Circle.Nodes, Agent("build-2") with { Kind = "build" }], Edges = [.. Circle.Edges, Edge("o6", "coordinate", "build-2", "optional") with { Mode = "task" }] };
         var graph = FlowGraph.Of(sameKind);
 
-        Assert.Equal(["build", "scout", "advise"], graph.OptionalKinds("coordinate"));
-        Assert.Empty(graph.OptionalKinds("review"));
-        Assert.Empty(graph.OptionalKinds("build"));
+        Assert.Equal(["build", "scout", "advise", "review"], graph.OptionalKinds("coordinate"));
+        Assert.Equal(["build"], graph.OptionalKinds("review"));
+        Assert.Equal(["review"], graph.OptionalKinds("build"));
         Assert.Empty(graph.OptionalKinds("advise"));
     }
 

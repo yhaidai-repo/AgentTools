@@ -33,6 +33,7 @@ import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
+import { COORDINATOR_REVIEWS_INTEGRATION } from "./coordinator/reviews/coordinatorReviewTools";
 
 // The switches Config offers every agent (and the owned ones of the system agents): see AGENT_DEFAULTS for who has which on.
 // Outside systems PowerLoom can give an agent tools for, and PowerLoom's own grants; each one is switched on per agent in
@@ -147,6 +148,12 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: COORDINATOR_TOOLS_INTEGRATION,
     label: "Coordinator tools",
     description: "The agent may read the budget its run works within with execution_budget: its run's turns (approximate) and budget, its own and the shared daily budget (spent, reserved by runs in progress, limit, remaining) and the runner's free parallel slots. It sees budgets and changes none of them; the limits stay enforced as before. It may also keep records with its task: record_decision (what it decided, why, and whether it is an assumption taken without a person) and plan_update (a checklist of the work). The run page and the flow execution page show them, and the task's later runs read them. Starting agents (Agents it may start) and a coordinator skill's instructions are separate: switch those on apart.",
+  },
+  // The Coordinator's code-review tools are a grant of their own, apart from its tools and its skill (user decision 2026-11-30).
+  {
+    key: COORDINATOR_REVIEWS_INTEGRATION,
+    label: "Coordinator reviews",
+    description: "The agent, as the Coordinator of a flow execution, may read the code reviews of its PBI or work branch with review_read (each review's comments by severity, file, line and status, and the work items its comments link), answer a review comment in the person's place with review_answerComment (stored in PowerLoom, never posted to Azure DevOps), and start the review's fix task with review_fix: one task for the open comments, which is its worker task (its task waits for it and reads its result; an Ask flow asks the user to approve the fix agent first). Only reviews whose pull request links the execution's PBI or is on its work branch; any other is refused. Each answer and each fix task is kept in its decision log.",
   },
   // An agent-specific output tool belongs to the system agent that owns it (user decisions 2026-10-28 and 2026-10-29,
   // replacing 2026-10-22: granted like readers): always on there, offered to no other agent.
