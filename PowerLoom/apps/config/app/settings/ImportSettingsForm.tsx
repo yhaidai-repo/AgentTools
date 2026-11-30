@@ -31,7 +31,7 @@ export function ImportSettingsForm({ enabled, settings, status, trusted, hasAdo,
 
   return (
     <KeptForm action={action} className="panel settings-card">
-      <SettingsHead title="Mail sync" description={hasAdo ? "Reads the connected mailboxes: New mail flows start, and the mails matching the subjects below are synced as PBIs." : "Reads the connected mailboxes: New mail flows start."} enabled={enabled} />
+      <SettingsHead title="Mail sync" description={hasAdo ? "Reads the connected mailboxes: New mail flows start, and the work items linked in matching mails are synced." : "Reads the connected mailboxes: New mail flows start."} enabled={enabled} />
       <div className="settings-body">
         {status}
         <div className="field-grid">
