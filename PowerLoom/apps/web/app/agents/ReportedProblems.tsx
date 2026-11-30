@@ -8,7 +8,7 @@ import { TimeAgo } from "@/components/TimeAgo";
 // top row, under labelled columns (cause, tool, target, counts). Their claims; the calls themselves are in the list above.
 export function ReportedProblems({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (
-    <Panel title={<span>Failures agents reported <small>what went wrong in their own words, most reported first · the calls themselves are above</small></span>} aside={<small>{groups.length}</small>} table>
+    <Panel title="Failures agents reported" aside={<small>{groups.length}</small>} table>
       {groups.length === 0 ? <p className="panel-body hint">No problems reported in the period.</p> : <GroupTable groups={groups} palette={palette} />}
     </Panel>
   );
