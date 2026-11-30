@@ -14,6 +14,11 @@ export async function readWorkHours(db: PowerLoomDb, vault: string, host: string
   return (await readWorkHoursView(db, vault, host)).hours;
 }
 
+/** The zone the vault's schedules (task schedules and flow Schedule triggers) are read in: its Work hours zone, this PC's while it chose none. */
+export async function readScheduleZone(db: PowerLoomDb, vault: string, host: string = hostTimeZone()): Promise<string> {
+  return (await readWorkHours(db, vault, host)).timeZone;
+}
+
 export async function readWorkHoursView(db: PowerLoomDb, vault: string, host: string = hostTimeZone()): Promise<WorkHoursView> {
   return workHoursViewOf(await readValue<StoredWorkHours>(db, vaultSettingKey(vault, WORK_HOURS_KEY)), host);
 }

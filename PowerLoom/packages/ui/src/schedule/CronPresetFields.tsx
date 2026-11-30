@@ -1,18 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { cronOf, DAY_NAMES, DEFAULT_CRON, formOf, HOUR_STEPS, REPEAT_LABELS, REPEATS, scheduleProblem, type ScheduleForm, type ScheduleRepeat } from "@powerloom/core/src/schedulePreset";
-import { timeZoneChoices } from "../lib/timeZones";
 import type { CronPresetFieldsProps } from "../models/CronPresetFieldsProps";
-import { ScheduleZone } from "./ScheduleZone";
-import { useBrowserTimeZone } from "./useBrowserTimeZone";
 
 const OFF = "off";
 
-// A schedule's one line (user decision 2026-11-29), shared by Flow's Schedule trigger and the task form's Schedule: how often, at what
-// time, and the time zone those times are read in. Custom shows the raw cron for those who want it; it stays Custom while it is edited,
+// A schedule's one line (user decision 2026-11-29), shared by Flow's Schedule trigger and the task form's Schedule: how often and at what
+// time (read in the vault's Work hours zone: a schedule has no zone to pick, user decision 2026-12-01). Custom shows the raw cron for those who want it; it stays Custom while it is edited,
 // even when what was typed happens to equal a preset, and says as it is typed when the cron is not one the server would take.
-export function CronPresetFields({ cron, onChange, className, disabled = false, offLabel, zone, onZone }: CronPresetFieldsProps) {
+export function CronPresetFields({ cron, onChange, className, disabled = false, offLabel }: CronPresetFieldsProps) {
   const [isOff, setOff] = useState(offLabel !== undefined && cron.trim() === "");
   const [isCustom, setCustom] = useState(!isOff && formOf(cron).repeat === "custom");
   const form = formOf(cron.trim() === "" ? DEFAULT_CRON : cron);
@@ -65,16 +62,8 @@ export function CronPresetFields({ cron, onChange, className, disabled = false, 
         </label>
       )}
       {problem !== null && <p className="mail-filter-hint" role="alert">{problem}</p>}
-      {!isOff && zone !== undefined && onZone !== undefined && <ZoneSelect zone={zone} disabled={disabled} onZone={onZone} />}
     </div>
   );
-}
-
-function ZoneSelect({ zone, disabled, onZone }: { zone: string; disabled: boolean; onZone: (zone: string) => void }) {
-  const choices = useMemo(() => timeZoneChoices(new Date(), zone), [zone]);
-  const browserZone = useBrowserTimeZone();
-
-  return <ScheduleZone zone={zone} choices={choices} browserZone={browserZone} disabled={disabled} onChange={onZone} />;
 }
 
 function hasTime(repeat: ScheduleRepeat | typeof OFF): boolean {

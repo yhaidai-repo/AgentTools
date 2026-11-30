@@ -53,10 +53,10 @@ public static class SchedulesEndpoints
         return TypedResults.Ok(new TickResult(await scheduling.TickAsync(schedule, cancellation)));
     }
 
-    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType, row.TimeZone);
+    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType);
 
     private static Task<SavedScheduleTiming?> SavedTimingAsync(int? id, PowerLoomDbContext db, CancellationToken cancellation)
     {
-        return db.TaskSchedules.AsNoTracking().Where(row => row.Id == id).Select(row => new SavedScheduleTiming(row.Cron, row.TimeZone, row.Enabled)).SingleOrDefaultAsync(cancellation);
+        return db.TaskSchedules.AsNoTracking().Where(row => row.Id == id).Select(row => new SavedScheduleTiming(row.Cron, row.Enabled)).SingleOrDefaultAsync(cancellation);
     }
 }

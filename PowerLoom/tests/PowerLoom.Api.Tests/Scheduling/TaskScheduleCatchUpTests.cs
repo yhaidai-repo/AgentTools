@@ -1,6 +1,7 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Api.Tests.Vaults;
 using PowerLoom.Features.Tasks.Schedules;
 using PowerLoom.Features.Tasks.Schedules.Models;
 using PowerLoom.Infrastructure.Scheduling;
@@ -66,18 +67,27 @@ public sealed class TaskScheduleCatchUpTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_schedule_is_read_in_its_zone()
+    public async Task A_schedule_is_read_in_its_vault_s_zone()
     {
-        var id = await SaveScheduleAsync("Task in Kyiv", "0 9 * * *", "Europe/Kyiv");
+        await TestVaultZone.SetAsync(host, "Europe/Kyiv");
 
-        await TickAsync(new DateTimeOffset(2027, 3, 1, 7, 30, 0, TimeSpan.Zero), id);
+        try
+        {
+            var id = await SaveScheduleAsync("Task in Kyiv", "0 9 * * *");
 
-        Assert.Equal(new DateTimeOffset(2027, 3, 1, 7, 0, 0, TimeSpan.Zero), (await LastFiredAsync())[ScheduleKeys.LineOf(id)]);
+            await TickAsync(new DateTimeOffset(2027, 3, 1, 7, 30, 0, TimeSpan.Zero), id);
+
+            Assert.Equal(new DateTimeOffset(2027, 3, 1, 7, 0, 0, TimeSpan.Zero), (await LastFiredAsync())[ScheduleKeys.LineOf(id)]);
+        }
+        finally
+        {
+            await TestVaultZone.ResetAsync(host);
+        }
     }
 
-    private async Task<int> SaveScheduleAsync(string name, string cron, string? timeZone = null)
+    private async Task<int> SaveScheduleAsync(string name, string cron)
     {
-        var input = new ScheduleInput(null, name, PowerLoomHost.Vault, cron, true, "vault-review", "Review", null, [], timeZone);
+        var input = new ScheduleInput(null, name, PowerLoomHost.Vault, cron, true, "vault-review", "Review", null, []);
         var saved = await host.Host.PutJson(input, "/api/task-schedules").Receive<SavedSchedule>();
 
         return saved!.Id;

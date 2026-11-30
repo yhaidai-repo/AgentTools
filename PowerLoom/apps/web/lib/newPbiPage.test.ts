@@ -17,7 +17,7 @@ function source(path: string, ports: Record<string, unknown>) {
 
 function newPbiPage(react: unknown, pagePath = "../app/pbis/new/page.tsx", repos = TWO_REPOS, ado = true): () => ReactNode {
   const page = source(pagePath, {
-    "@powerloom/core": { ...core, enabledRepos: async () => repos, readVaultIntegrations: async () => ({ ado, github: false }) }, "@powerloom/ui": newPbiUiPort(react),
+    "@powerloom/core": { ...core, enabledRepos: async () => repos, readScheduleZone: async () => "UTC", readVaultIntegrations: async () => ({ ado, github: false }) }, "@powerloom/ui": newPbiUiPort(react),
     "@/components/Breadcrumbs": { Breadcrumbs: nothing }, "@/components/NoVault": { NoVault: nothing },
     "@/lib/currentVault": { currentVault: async () => "synthetic" }, "@/lib/db": { getDb: () => ({}) },
     "@/lib/agentConfig": { getAgentConfig: () => ({ list: async () => [] }) },

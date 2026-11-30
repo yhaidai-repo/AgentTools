@@ -1,7 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
-import { NextRuns, WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
+import { NextRuns, ScheduleWords, WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
 import Link from "next/link";
-import { AgentScheduleText } from "@/components/AgentScheduleText";
 import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -32,8 +31,8 @@ interface AgentHeaderProps {
   paused: boolean;
   /** Its runs in progress, oldest first. */
   running: { id: number; stage: string; itemId: string | null; pbiId: number | null; startedAt: Date }[];
-  /** The time zone its cron is read in (its own, the vaults' for the vault review); null = UTC. */
-  scheduleZone: string | null;
+  /** The zone its cron is read in: the vaults' Work hours zone, which is no setting of an agent. */
+  scheduleZone: string;
 }
 
 // An agent's header, on the shared work header (headers standard, user decision 2026-11-28): the last 30 days' numbers
@@ -61,11 +60,11 @@ export function AgentHeader(props: AgentHeaderProps) {
   );
 }
 
-function OwnFacts({ agent, scheduleZone }: { agent: AgentDefinition; scheduleZone: string | null }) {
+function OwnFacts({ agent, scheduleZone }: { agent: AgentDefinition; scheduleZone: string }) {
   return (
     <>
       <WorkFact label="Model"><span className="mono">{agent.model.model} · {agent.model.effort ?? "default"} effort</span></WorkFact>
-      <WorkFact label="Schedule">{agent.schedule ? <><AgentScheduleText cron={agent.schedule} timeZone={scheduleZone} /> <NextRuns cron={agent.schedule} timeZone={scheduleZone} /></> : "on demand"}</WorkFact>
+      <WorkFact label="Schedule">{agent.schedule ? <><ScheduleWords cron={agent.schedule} /> <NextRuns cron={agent.schedule} timeZone={scheduleZone} /></> : "on demand"}</WorkFact>
     </>
   );
 }

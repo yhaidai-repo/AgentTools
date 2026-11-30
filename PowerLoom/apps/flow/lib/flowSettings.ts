@@ -3,7 +3,7 @@ import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type M
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { VaultIntegrations } from "@powerloom/core/src/models/VaultIntegrations";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { customCronNote, scheduleProblem, zonedScheduleSummary } from "@powerloom/core/src/schedulePreset";
+import { customCronNote, scheduleProblem, scheduleSummary } from "@powerloom/core/src/schedulePreset";
 import { scheduleNextText } from "@powerloom/core/src/scheduleNextText";
 
 export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, schedule: null };
@@ -58,13 +58,13 @@ export function approvalLabel(approval: ApprovalMode): string {
   return APPROVAL_LABELS[approval];
 }
 
-/** When a Schedule flow runs next, on the viewer's clock ("Next: Tue 09:00, 13:00, 17:00 (your time)"); empty for any other trigger, a schedule the server would refuse, or while the browser's zone is not known yet. */
-export function nextRunNote(settings: FlowSettings, browserZone: string | null, now: Date): string {
+/** When a Schedule flow runs next, on the viewer's clock ("Next: Tue 09:00, 13:00, 17:00"): its cron is read in `scheduleZone`, the vault's Work hours zone. Empty for any other trigger, a schedule the server would refuse, or while the browser's zone is not known yet. */
+export function nextRunNote(settings: FlowSettings, scheduleZone: string, browserZone: string | null, now: Date): string {
   if (browserZone === null || settings.trigger !== SCHEDULE_TRIGGER || settings.schedule === null || scheduleProblemOf(settings) !== null) {
     return "";
   }
 
-  return scheduleNextText(settings.schedule.cron, settings.schedule.timeZone, NEXT_RUNS_SHOWN, browserZone, now);
+  return scheduleNextText(settings.schedule.cron, scheduleZone, NEXT_RUNS_SHOWN, browserZone, now);
 }
 
 /** The chip's tooltip: the trigger as named, the flows that share it, that it is not saved yet, and when it runs next. */
@@ -89,9 +89,9 @@ export function triggerName(trigger: FlowTrigger | null): string {
 }
 
 /** The trigger's pill: its name, and for New mail the sender (else the subject text) it waits for, for Schedule how often, so the pill says what starts the flow; "mailbox removed" when the filter names a mailbox that is gone. */
-export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false, browserZone: string | null = null): string {
+export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false): string {
   if (settings.trigger === SCHEDULE_TRIGGER && settings.schedule !== null) {
-    return `${triggerName(settings.trigger)} · ${zonedScheduleSummary(settings.schedule.cron, settings.schedule.timeZone, browserZone)}`;
+    return `${triggerName(settings.trigger)} · ${scheduleSummary(settings.schedule.cron)}`;
   }
 
   if (settings.trigger !== MAIL_TRIGGER) {
@@ -131,7 +131,7 @@ export function triggerFilterKey(settings: FlowSettings): string {
 
 /** The schedule as a save would send it: only a Schedule flow has one. Two settings with the same key save the same. */
 export function scheduleKey(settings: FlowSettings): string {
-  return JSON.stringify(settings.trigger === SCHEDULE_TRIGGER ? [settings.schedule?.cron.trim() ?? null, settings.schedule?.timeZone ?? null] : null);
+  return JSON.stringify(settings.trigger === SCHEDULE_TRIGGER ? [settings.schedule?.cron.trim() ?? null] : null);
 }
 
 /** How many of the other saved flows have the trigger (none has no sharing, and a schedule is each flow's own timetable: no event is shared). */

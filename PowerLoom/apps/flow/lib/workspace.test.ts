@@ -245,11 +245,11 @@ describe("a pipeline's dirty state", () => {
   it("is dirty when the schedule changed, but not when it is only written differently", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
-    const scheduled: FlowSettings = { trigger: "schedule", approval: "ask", triggerFilter: null, schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } };
+    const scheduled: FlowSettings = { trigger: "schedule", approval: "ask", triggerFilter: null, schedule: { cron: "0 9 * * 1-5" } };
     const snapshot = snapshotOf("Refine", definition, scheduled);
 
-    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, schedule: { cron: " 0 9 * * 1-5", timeZone: "Europe/Kyiv" } }), false);
-    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, schedule: { cron: "0 10 * * 1-5", timeZone: "Europe/Kyiv" } }), true);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, schedule: { cron: " 0 9 * * 1-5" } }), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, schedule: { cron: "0 10 * * 1-5" } }), true);
     assert.equal(isDirty(snapshot, "Refine", definition, { ...scheduled, trigger: null, schedule: null }), true);
   });
 

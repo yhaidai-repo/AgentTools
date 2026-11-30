@@ -7,23 +7,23 @@ import { ScheduleFields } from "./ScheduleFields";
 // The components are JSX; tsx compiles it to React.createElement, so React is in scope when they render.
 Object.assign(globalThis, { React });
 
-const render = (cron: string, isUnsaved = false) => renderToStaticMarkup(createElement(ScheduleFields, { schedule: { cron, timeZone: "Europe/Kyiv" }, disabled: false, isUnsaved, onChange: () => undefined }));
+const render = (cron: string, isUnsaved = false) => renderToStaticMarkup(createElement(ScheduleFields, { schedule: { cron }, disabled: false, isUnsaved, onChange: () => undefined }));
 
 describe("the Schedule trigger's line in the menu", () => {
-  it("is the shared preset fields in the menu's own look, with the saved time zone selected", () => {
+  it("is the shared preset fields in the menu's own look, with no time zone to pick", () => {
     const html = render("30 7 * * 1-5");
 
     assert.match(html, /<div class="mail-filter schedule-fields" role="group" aria-label="Schedule">/);
     assert.match(html, /<option value="weekdays" selected="">Weekdays<\/option>/);
     assert.match(html, /<input type="time" value="07:30"/);
-    assert.match(html, /<option value="Europe\/Kyiv" selected="">/);
+    assert.doesNotMatch(html, /Time zone|Europe\/Kyiv/);
   });
 
-  it("says as it is typed that a custom cron runs closer than 15 minutes, and keeps the time zone in view", () => {
+  it("says as it is typed that a custom cron runs closer than 15 minutes, and offers no time zone", () => {
     const html = render("* * * * *");
 
     assert.match(html, /<p class="mail-filter-hint" role="alert">Runs must be at least 15 minutes apart: every run is a paid one\.<\/p>/);
-    assert.match(html, /<span>Time zone<\/span>/);
+    assert.doesNotMatch(html, /Time zone/);
   });
 
   it("says a changed schedule is not saved yet, and says nothing once it is", () => {

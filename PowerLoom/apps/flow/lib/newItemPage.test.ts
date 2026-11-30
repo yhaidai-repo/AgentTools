@@ -31,7 +31,7 @@ function newItemPage(react: unknown, address: Record<string, string> = {}, pushe
   });
   const page = source("../app/tasks/new/page.tsx", {
     "@powerloom/ui": ui, "next/navigation": { notFound() { throw new Error("not found"); } },
-    "@powerloom/core": { ...core, enabledRepos: async () => repos, readVaultIntegrations: async () => ({ ado, github: false }) },
+    "@powerloom/core": { ...core, enabledRepos: async () => repos, readScheduleZone: async () => "UTC", readVaultIntegrations: async () => ({ ado, github: false }) },
     "@/components/NewTaskFlowSelect": select,
     "@/components/NoVault": { NoVault: nothing }, "@/lib/currentVault": { currentVault: async () => "synthetic" },
     "@/lib/agents": { loadAgentPalette: async () => ({ agents: [], agentModels: {} }) },
@@ -246,7 +246,7 @@ describe("Flow's New task action", () => {
     return form;
   }
 
-  const SAVED_SCHEDULE = { id: null, name: "Weekly plan", vault: "synthetic", cron: "0 7 * * 1", timeZone: "Europe/Kyiv", enabled: true, taskType: "planning", description: "Plan it", pbi: null, repos: [] };
+  const SAVED_SCHEDULE = { id: null, name: "Weekly plan", vault: "synthetic", cron: "0 7 * * 1", enabled: true, taskType: "planning", description: "Plan it", pbi: null, repos: [] };
 
   it("saves the schedule as Management does without a flow, creating and running nothing", async () => {
     const { actions, saved, created } = taskActions();

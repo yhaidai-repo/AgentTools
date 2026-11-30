@@ -19,9 +19,6 @@ public partial class TaskSchedule
 
     public string? TaskType { get; set; }
 
-    // The IANA time zone the cron is read in; null for a schedule from before zones, which is read in UTC.
-    public string? TimeZone { get; set; }
-
     public DateTime? LastRunAt { get; set; }
 
     public string? LastResult { get; set; }

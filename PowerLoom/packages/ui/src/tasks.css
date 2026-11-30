@@ -183,14 +183,27 @@
 /* One column per part, so the rows of the list line up: name, what it runs and when, the last tick, the buttons. */
 .item-row.schedule-row {
   display: grid;
-  grid-template-columns: 10px minmax(120px, 200px) minmax(0, 1fr) 190px auto;
+  grid-template-columns: 10px minmax(120px, 200px) minmax(0, 1fr) minmax(0, 190px) max-content;
   align-items: center;
   gap: 4px 12px;
 }
 
 .schedule-row .item-title {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   white-space: normal;
+}
+
+/* The last-run text shrinks and ends in an ellipsis (its full text is the cell's title); the buttons keep a space of their own. */
+.schedule-row .item-state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.schedule-row .actions {
+  flex: none;
+  justify-self: end;
 }
 
 /* Under the number tiles, as the header's notes zone. */

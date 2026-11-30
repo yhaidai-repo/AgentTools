@@ -42,3 +42,12 @@ it("shows separate unavailable and collecting states, then labels all three metr
   assert.match(html, /25 ms/);
   assert.match(html, /100 MiB/);
 });
+
+it("says once, in the subtitle, that each figure is the last observed interval, and never says the times are local", () => {
+  const history: PerformanceHistory = { from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300, points: [{ at: "2030-01-01T12:00:00Z", requestsPerMinute: 1.5, averageLatencyMs: 25, workingSetBytes: 104857600, observedMinutes: 2 }] };
+  const html = render(createElement(PerformanceCharts, { history }));
+
+  assert.equal([...html.matchAll(/last observed interval/gi)].length, 1);
+  assert.match(html, /five-minute intervals\. The figure under each title is the last observed interval\. Gaps mean no observations\./);
+  assert.doesNotMatch(html, /local time/);
+});

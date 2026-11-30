@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
-import { NEW_TASK_VALUES, defaultRepoChoice, enabledRepos, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
+import { NEW_TASK_VALUES, defaultRepoChoice, enabledRepos, pcCheckoutChoicesWithWorktrees, readScheduleZone } from "@powerloom/core";
 import type { TaskFormProps } from "@powerloom/ui";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { getDb } from "@/lib/db";
@@ -16,6 +16,7 @@ export async function newTaskFormProps(vault: string): Promise<TaskFormProps> {
   return {
     action: saveTaskAction,
     values: { ...NEW_TASK_VALUES, repos: defaultRepoChoice(repos) },
+    scheduleZone: await readScheduleZone(getDb(), vault),
     types: await userTaskTypes(),
     customTypes: await loadCustomTaskTypes(),
     repos,

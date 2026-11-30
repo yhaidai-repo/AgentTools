@@ -10485,6 +10485,36 @@
           }
         }
       },
+      "DeadLetterKind": {
+        "required": [
+          "messageType",
+          "exceptionType",
+          "saga",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "messageType": {
+            "type": "string"
+          },
+          "exceptionType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "saga": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DeadLettersDiscarded": {
         "required": [
           "count"
@@ -11186,15 +11216,11 @@
       },
       "FlowSchedule": {
         "required": [
-          "cron",
-          "timeZone"
+          "cron"
         ],
         "type": "object",
         "properties": {
           "cron": {
-            "type": "string"
-          },
-          "timeZone": {
             "type": "string"
           }
         }
@@ -12072,36 +12098,6 @@
             "items": {
               "$ref": "#/components/schemas/DeadLetterKind"
             }
-          }
-        }
-      },
-      "DeadLetterKind": {
-        "required": [
-          "messageType",
-          "exceptionType",
-          "saga",
-          "count"
-        ],
-        "type": "object",
-        "properties": {
-          "messageType": {
-            "type": "string"
-          },
-          "exceptionType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "saga": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "count": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },
@@ -14467,8 +14463,7 @@
           "vault",
           "cron",
           "enabled",
-          "taskType",
-          "timeZone"
+          "taskType"
         ],
         "type": "object",
         "properties": {
@@ -14492,12 +14487,6 @@
             "type": "boolean"
           },
           "taskType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "timeZone": {
             "type": [
               "null",
               "string"
@@ -14755,12 +14744,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "timeZone": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

@@ -155,9 +155,11 @@ public sealed class VaultReviewFollowsThisPcZoneMigrationTests(PowerLoomHost hos
         return db.Database.ExecuteSqlAsync($"INSERT INTO config (key, value) VALUES ({key}, {json}::jsonb)");
     }
 
-    private static Task StoreScheduleAsync(PowerLoomDbContext db, string vault, string cron, string? zone)
+    // SchedulesFollowTheVaultZone dropped the column, so the test puts it back inside its transaction, as the earlier migration left it.
+    private static async Task StoreScheduleAsync(PowerLoomDbContext db, string vault, string cron, string? zone)
     {
-        return db.Database.ExecuteSqlAsync($"INSERT INTO task_schedule (name, agent_id, task_type, vault, cron, time_zone, enabled) VALUES ('Vault review schedule', '*', 'vault-review', {vault}, {cron}, {zone}, true)");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE task_schedule ADD COLUMN IF NOT EXISTS time_zone text");
+        await db.Database.ExecuteSqlAsync($"INSERT INTO task_schedule (name, agent_id, task_type, vault, cron, time_zone, enabled) VALUES ('Vault review schedule', '*', 'vault-review', {vault}, {cron}, {zone}, true)");
     }
 
     private static Task SetAgentAsync(PowerLoomDbContext db, string schedule, string zone)
@@ -182,6 +184,8 @@ public sealed class VaultReviewFollowsThisPcZoneMigrationTests(PowerLoomHost hos
 
     private static async Task RunSqlAsync(PowerLoomDbContext db, IReadOnlyList<MigrationOperation> operations)
     {
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE task_schedule ADD COLUMN IF NOT EXISTS time_zone text");
+
         foreach (var operation in operations.OfType<SqlOperation>())
         {
             await db.Database.ExecuteSqlRawAsync(AsRawSql(operation.Sql));

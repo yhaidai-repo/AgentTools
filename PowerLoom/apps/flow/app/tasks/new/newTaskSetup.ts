@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, defaultRepoChoice, enabledRepos, modelPickerOf, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
+import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, defaultRepoChoice, enabledRepos, modelPickerOf, pcCheckoutChoicesWithWorktrees, readScheduleZone } from "@powerloom/core";
 import { appHref } from "@powerloom/ui";
 import { loadAgentPalette } from "@/lib/agents";
 import { configUrl } from "@/lib/configUrl";
@@ -29,6 +29,7 @@ export async function newTaskSetup(vault: string, flowId: string): Promise<NewTa
     form: {
       action: choice.kind === "flow" ? createTaskAndRunAction.bind(null, choice.flowId) : createTaskServerAction,
       values: { ...NEW_TASK_VALUES, type: flowType ?? NEW_TASK_VALUES.type, repos: defaultRepoChoice(repoNames) },
+      scheduleZone: await readScheduleZone(getDb(), vault),
       types: flowType ? [flowType] : [...USER_TASK_TYPES, ...custom],
       fixedType: flowType,
       customTypes: custom,

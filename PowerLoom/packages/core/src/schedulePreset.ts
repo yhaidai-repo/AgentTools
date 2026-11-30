@@ -1,6 +1,5 @@
 import type { FlowSchedule } from "@powerloom/db/src/models/FlowTrigger";
 import { minimumGapMinutes } from "./cronSpacing";
-import { zoneLabel } from "./zoneLabels";
 
 export type ScheduleRepeat = "daily" | "weekdays" | "weekly" | "hours" | "custom";
 
@@ -37,9 +36,8 @@ const HOURLY_CRON = /^(\d{1,2}) \* \* \* \*$/;
 const MONTHLY_CRON = /^(\d{1,2}) (\d{1,2}) (\d{1,2}) \* \*$/;
 const LISTED_DAYS_CRON = /^(\d{1,2}) (\d{1,2}) \* \* ([0-7](?:,[0-7])*)$/;
 const CUSTOM_SUMMARY = "Custom schedule";
-const NAMES_A_TIME = /\d{2}:\d{2}|Every (?:\d+ )?hours?$/;
 
-/** The cron a form stands for, read on the wall clock of the schedule's time zone. */
+/** The cron a form stands for, read on the wall clock of the vault's Work hours zone. */
 export function cronOf(form: ScheduleForm): string {
   const [hour, minute] = timeParts(form.time);
 
@@ -105,26 +103,14 @@ export function isFiveFields(cron: string): boolean {
   return cron.trim().split(/\s+/).length === FIELD_COUNT;
 }
 
-/** The zone label after a schedule's times: "(your time)" in this browser's zone, "(<zone>)" elsewhere; nothing while the browser is not known yet (the server render). */
-export function zoneSuffix(timeZone: string, browserZone: string | null): string {
-  return browserZone === null ? "" : ` ${zoneLabel(timeZone, browserZone)}`;
-}
-
-/** The summary with its zone label, when it names a time of day or a step from one; "Every 15 minutes" holds in any zone and takes none. */
-export function zonedScheduleSummary(cron: string, timeZone: string, browserZone: string | null): string {
-  const summary = scheduleSummary(cron);
-
-  return NAMES_A_TIME.test(summary) ? `${summary}${zoneSuffix(timeZone, browserZone)}` : summary;
-}
-
-/** The time zone of this browser: where a new schedule's "09:00" is read. */
+/** The time zone of this browser: the viewer's clock, which a schedule's next runs are shown on. */
 export function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-/** Every day at 09:00 in the browser's time zone. */
+/** Every day at 09:00, on the wall clock of the vault's Work hours zone. */
 export function defaultSchedule(): FlowSchedule {
-  return { cron: DEFAULT_CRON, timeZone: browserTimeZone() };
+  return { cron: DEFAULT_CRON };
 }
 
 // A custom cron the server would refuse for its spacing is not described as if it ran: the summary says it is not valid.

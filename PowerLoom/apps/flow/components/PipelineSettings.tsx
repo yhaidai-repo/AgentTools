@@ -8,7 +8,7 @@ import { approvalLabel, approvalToggleTitle, NEEDS_PULL_REQUEST_SOURCE, needsPul
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
-import { useIntegrations, useMailboxes } from "./PipelineContext";
+import { useIntegrations, useMailboxes, useScheduleZone } from "./PipelineContext";
 import { ScheduleFields } from "./ScheduleFields";
 import { TriggerIcon } from "./TriggerIcon";
 
@@ -38,12 +38,13 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   const mailboxes = useMailboxes();
   const mailboxRemoved = trigger === MAIL_TRIGGER && isMailboxRemoved(view.settings.triggerFilter, mailboxes);
   const browserZone = useBrowserTimeZone();
-  const summary = triggerSummary(view.settings, mailboxRemoved, browserZone);
+  const scheduleZone = useScheduleZone();
+  const summary = triggerSummary(view.settings, mailboxRemoved);
   const cron = triggerCronNote(view.settings);
   const integrations = useIntegrations();
   const named = cron === null ? summary : `${summary} (${cron})`;
   const marked = needsPullRequestSource(trigger, integrations) ? `${named} · ${NEEDS_PULL_REQUEST_SOURCE}` : named;
-  const title = triggerTitle(marked, note, view.triggerUnsaved, nextRunNote(view.settings, browserZone, new Date()));
+  const title = triggerTitle(marked, note, view.triggerUnsaved, nextRunNote(view.settings, scheduleZone, browserZone, new Date()));
   const changeFilter = (triggerFilter: MailTriggerFilter) => actions.setSettings(view.id, { triggerFilter });
   const changeSchedule = (schedule: FlowSchedule) => actions.setSettings(view.id, { schedule });
 

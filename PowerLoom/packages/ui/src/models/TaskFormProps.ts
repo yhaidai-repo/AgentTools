@@ -8,6 +8,8 @@ export interface TaskFormProps {
   /** The app's server action that creates the task (or saves the schedule); a refusal hands back what was typed. */
   action: (previous: TaskActionResult | null, form: FormData) => Promise<TaskActionResult>;
   values: TaskFormValues;
+  /** The zone the vault's schedules are read in (its Work hours zone): the schedule panel works out its next runs in it. */
+  scheduleZone: string;
   types: string[];
   /** Set: the type pills show only this type, chosen and read-only. */
   fixedType?: string;

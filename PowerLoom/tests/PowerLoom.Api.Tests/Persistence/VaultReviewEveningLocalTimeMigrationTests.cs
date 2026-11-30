@@ -135,9 +135,11 @@ public sealed class VaultReviewEveningLocalTimeMigrationTests(PowerLoomHost host
         await StoreScheduleAsync(db, Chosen, "0 6 * * *", "Europe/Kyiv");
     }
 
-    private static Task StoreScheduleAsync(PowerLoomDbContext db, string vault, string cron, string? zone)
+    // SchedulesFollowTheVaultZone dropped the column, so the test puts it back inside its transaction, as the earlier migration left it.
+    private static async Task StoreScheduleAsync(PowerLoomDbContext db, string vault, string cron, string? zone)
     {
-        return db.Database.ExecuteSqlAsync($"INSERT INTO task_schedule (name, agent_id, task_type, vault, cron, time_zone, enabled) VALUES ('Vault review schedule', '*', 'vault-review', {vault}, {cron}, {zone}, true)");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE task_schedule ADD COLUMN IF NOT EXISTS time_zone text");
+        await db.Database.ExecuteSqlAsync($"INSERT INTO task_schedule (name, agent_id, task_type, vault, cron, time_zone, enabled) VALUES ('Vault review schedule', '*', 'vault-review', {vault}, {cron}, {zone}, true)");
     }
 
     private static Task SetAgentScheduleAsync(PowerLoomDbContext db, string schedule)

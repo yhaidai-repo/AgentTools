@@ -29,7 +29,6 @@ public partial class TaskScheduleConfiguration : IEntityTypeConfiguration<TaskSc
             .HasColumnType("jsonb")
             .HasColumnName("params");
         entity.Property(e => e.TaskType).HasColumnName("task_type");
-        entity.Property(e => e.TimeZone).HasColumnName("time_zone");
         entity.Property(e => e.UpdatedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("updated_at");

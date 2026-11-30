@@ -725,7 +725,6 @@ export const taskSchedule = pgTable("task_schedule", {
   cron: text("cron").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   params: jsonb("params").$type<Record<string, unknown>>().notNull().default({}), // the task the tick creates (PowerLoom's TaskParams)
-  timeZone: text("time_zone"), // the IANA zone the cron is read in; null = UTC (a schedule from before zones)
   taskType: text("task_type"), // a schedule by task type (user decision 2026-10-14): its agent id is "*", params hold the task
   lastRunAt: ts("last_run_at"),
   lastResult: text("last_result"), // what the last tick did: the task it created, or why none

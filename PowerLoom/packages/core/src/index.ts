@@ -216,11 +216,10 @@ export { FACTS_KEY, readFactSettings } from "./factSettings";
 export { DEFAULT_RECHECK_DAYS, MAX_RECHECK_DAYS } from "./factPeriod";
 export type { FactSettings } from "./models/FactSettings";
 export { saveWorkHoursSettingsAction } from "./actions/saveWorkHoursSettingsAction";
-export { DEFAULT_WORK_HOURS, WORK_HOURS_KEY, readWorkHours, readWorkHoursView, workHoursViewOf } from "./workHours";
+export { DEFAULT_WORK_HOURS, WORK_HOURS_KEY, readScheduleZone, readWorkHours, readWorkHoursView, workHoursViewOf } from "./workHours";
 export { HOST_TIME_ZONE_VARIABLE, hostTimeZone } from "./hostTimeZone";
 export type { WorkHoursView } from "./models/WorkHoursView";
-export { readVaultReviewZone, scheduleZoneOf, vaultReviewZoneOf } from "./vaultReviewZone";
-export type { VaultReviewZone } from "./models/VaultReviewZone";
+export { readAgentScheduleZone } from "./agentScheduleZone";
 export type { WorkHours } from "./models/WorkHours";
 export type { StoredWorkHours } from "./models/StoredWorkHours";
 // PowerLoom Flow (phase 1): flows and their executions, saved through PowerLoom and read here.

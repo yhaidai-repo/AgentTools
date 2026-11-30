@@ -77,10 +77,10 @@ describe("flowWorkPort.saveFlow", () => {
     assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
   });
 
-  it("sends the Schedule trigger with its cron and time zone and reads them back; any other save sends none", async () => {
+  it("sends the Schedule trigger with its cron alone and reads it back; any other save sends none", async () => {
     const sent: { body?: any } = {};
     const scheduling = { PUT: async (_url: string, options: { body: any }) => (sent.body = options.body, { data: { id: "FL-1", vault: "work", name: "Flow", version: 1, definition: options.body.definition, trigger: options.body.trigger, schedule: options.body.schedule, createdAt: "2026-11-29T10:00:00Z", updatedAt: "2026-11-29T10:00:00Z" } }) } as unknown as PowerLoomClient;
-    const schedule = { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" };
+    const schedule = { cron: "0 9 * * 1-5" };
 
     const saved = await flowWorkPort(scheduling).saveFlow({ id: null, vault: "work", name: "Flow", definition, trigger: "schedule", schedule });
 

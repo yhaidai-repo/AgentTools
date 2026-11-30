@@ -39,7 +39,7 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
 // Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
-export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, searchPbi, pcCheckouts = [], flow, models, topPanel, text }: TaskFormProps) {
+export function TaskForm({ action: saveTaskAction, values, scheduleZone, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, searchPbi, pcCheckouts = [], flow, models, topPanel, text }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(fixedType ?? values.type);
@@ -94,7 +94,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
           )}
           sideBottom={(
             <>
-              {flow ? <TaskFlowPanel flow={flow} /> : <TaskSchedulePanel cron={cron} onCron={setCron} timeZone={values.timeZone ?? ""} isEditing={isEditing} enabled={shown.enabled} />}
+              {flow ? <TaskFlowPanel flow={flow} /> : <TaskSchedulePanel cron={cron} onCron={setCron} scheduleZone={scheduleZone} isEditing={isEditing} enabled={shown.enabled} />}
               {!isScheduled && !flow && <ApprovalPanel value={approval} type={type} onChange={setApproval} />}
               {!isScheduled && models && <ModelPanel picker={models} type={type} value={shown.model ?? ""} />}
             </>

@@ -18,7 +18,6 @@ export const agentDefinitionSchema = z.object({
   enabled: z.boolean(),
   color: agentColorSchema.optional(),
   schedule: z.string().regex(CRON, "cron needs 5 fields").nullable(),
-  scheduleTimeZone: z.string().min(1).nullable().optional(),
   model: z.object({
     provider: z.string().min(1),
     model: z.string().min(1),

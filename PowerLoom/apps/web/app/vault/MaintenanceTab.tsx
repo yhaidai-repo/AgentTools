@@ -1,4 +1,4 @@
-import { listVaultTaskSchedules, readFactFindings } from "@powerloom/core";
+import { listVaultTaskSchedules, readFactFindings, readScheduleZone } from "@powerloom/core";
 import { listTrash } from "@powerloom/vault";
 import type { ReactNode } from "react";
 import { Pager } from "@/components/Pager";
@@ -38,7 +38,7 @@ export async function MaintenanceTab({ root, vault, params, tabs }: { root: stri
     <>
       <div className="tab-bar">{tabs}</div>
       <div className="section-label">Maintenance jobs</div>
-      <ScheduleTable schedules={schedules} />
+      <ScheduleTable schedules={schedules} zone={await readScheduleZone(getDb(), vault)} />
       <VaultReviewRuns vault={vault} />
       <p className="hint">PowerLoom schedules the vault review when the vault is added; its cron is edited on the Tasks page. The drafts job (every 10 min) lists the vault's drafts and ends the merge tasks whose draft is gone; it makes no task.</p>
       <RegisterFilters register={register} onlyOpen={onlyOpen} rowsByRegister={rowsByRegister} />

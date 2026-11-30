@@ -46,7 +46,6 @@ export function submittedTaskValues(form: FormData): TaskFormValues {
     repos: form.getAll("repos").map(String).filter(Boolean),
     scheduleId: scheduleId === null ? null : Number(scheduleId),
     cron: text("cron"),
-    timeZone: text("timeZone"),
     enabled: form.get("enabled") === "on",
     approval: formApproval(form),
     model: text("model"),

@@ -22,12 +22,12 @@ function recordingRun(sent: Record<string, unknown>[]) {
 }
 
 describe("saveScheduleFromForm", () => {
-  it("sends the time zone the form posts, and none for a form without one", async () => {
+  it("sends the cron and no time zone, even from a form that still posts one", async () => {
     const sent: Record<string, unknown>[] = [];
 
     await saveScheduleFromForm(recordingRun(sent), "work", formOf({ timeZone: "Europe/Kyiv" }));
     await saveScheduleFromForm(recordingRun(sent), "work", formOf({}));
 
-    assert.deepEqual(sent.map((input) => [input.cron, input.timeZone]), [["0 9 * * 1", "Europe/Kyiv"], ["0 9 * * 1", null]]);
+    assert.deepEqual(sent.map((input) => [input.cron, "timeZone" in input]), [["0 9 * * 1", false], ["0 9 * * 1", false]]);
   });
 });

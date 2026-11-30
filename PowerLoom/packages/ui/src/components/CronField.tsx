@@ -20,7 +20,7 @@ export function CronField({ label, value, name = "cron", hint, required = true, 
       <span>{label}{hint && <small>{hint}</small>}</span>
       <span className="cron-control">
         <input name={name} value={cron} onChange={(event) => change(event.target.value)} required={required} placeholder={placeholder} />
-        {cron.trim() !== "" && <span className="cron-words">{timeZone ? <ScheduleWords cron={cron.trim()} timeZone={timeZone} /> : <CronText cron={cron.trim()} />}</span>}
+        {cron.trim() !== "" && <span className="cron-words">{timeZone ? <ScheduleWords cron={cron.trim()} /> : <CronText cron={cron.trim()} />}</span>}
         {cron.trim() !== "" && <NextRuns cron={cron.trim()} timeZone={timeZone ?? "UTC"} />}
       </span>
     </label>
