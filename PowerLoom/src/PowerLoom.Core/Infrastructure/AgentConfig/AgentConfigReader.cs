@@ -38,6 +38,32 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
         return values.Count == 0 ? DefaultGlobal : ParseGlobal(values[0]);
     }
 
+    // The system agents whose own edit a start replaced after `since`: the agent configuration records which fields (shipped.note).
+    public async Task<IReadOnlyList<AgentReplacement>> ReplacementsAsync(DateTime since, CancellationToken cancellation)
+    {
+        var rows = await QueryAsync($$"""
+            select jsonb_build_object('id', id, 'label', definition->>'label', 'at', definition#>>'{shipped,note,at}', 'edited', definition#>'{shipped,note,edited}')::text as "Value"
+            from agent_config.agent
+            where jsonb_typeof(definition#>'{shipped,note,edited}') = 'array'
+              and jsonb_array_length(definition#>'{shipped,note,edited}') > 0
+              and (definition#>>'{shipped,note,at}')::timestamptz > {{since}}
+            order by id
+            """, cancellation);
+
+        return rows.Select(ParseReplacement).ToList();
+    }
+
+    public async Task<DateTime?> FrameworkReplacedAtAsync(DateTime since, CancellationToken cancellation)
+    {
+        var rows = await QueryAsync($$"""
+            select value->>'frameworkReplacedAt' as "Value"
+            from agent_config.global
+            where id = 1 and (value->>'frameworkReplacedAt')::timestamptz > {{since}}
+            """, cancellation);
+
+        return rows.Count == 0 ? null : ParseTime(rows[0]);
+    }
+
     private async Task<List<string>> QueryAsync(FormattableString sql, CancellationToken cancellation)
     {
         try
@@ -71,6 +97,16 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
             root.TryGetProperty("capabilities", out var withIntegrations) ? SwitchedOn(withIntegrations, "integrations") : [],
             root.TryGetProperty("model", out var model) ? Text(model, "provider") ?? "" : "");
     }
+
+    private static AgentReplacement ParseReplacement(string row)
+    {
+        using var document = JsonDocument.Parse(row);
+        var root = document.RootElement;
+
+        return new AgentReplacement(Text(root, "id") ?? "", Text(root, "label") ?? "", ParseTime(Text(root, "at")!), Strings(root, "edited"));
+    }
+
+    private static DateTime ParseTime(string text) => DateTimeOffset.Parse(text, System.Globalization.CultureInfo.InvariantCulture).UtcDateTime;
 
     private static AgentsGlobal ParseGlobal(string value)
     {

@@ -26,3 +26,14 @@ export async function requestUpdate(powerloom: PowerLoomClient): Promise<UpdateR
     return { ok: false, message: UNREACHABLE, status: null };
   }
 }
+
+// "Got it" on the edits a deploy replaced: PowerLoom stops listing them. Null when PowerLoom can't be reached.
+export async function dismissReplacedEdits(powerloom: PowerLoomClient): Promise<UpdateStatus | null> {
+  try {
+    const { data } = await powerloom.POST("/api/update/replaced-edits/dismiss");
+
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}

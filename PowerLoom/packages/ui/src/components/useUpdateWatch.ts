@@ -18,12 +18,14 @@ export interface UpdateWatch {
   request: () => Promise<void>;
   later: () => void;
   close: () => void;
+  /** "Got it" on the replaced edits: PowerLoom stops listing them. */
+  gotIt: () => Promise<void>;
 }
 
 // The update popup's state: it asks its app's /api/update every minute (only while the tab is visible) and every few
 // seconds while an update goes on, so it notices PowerLoom restarting and coming back. A failed answer keeps the last
-// status shown. `requestUpdate`: the app's server action.
-export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>): UpdateWatch {
+// status shown. `requestUpdate`, `dismissReplacedEdits`: the app's server actions.
+export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>, dismissReplacedEdits?: () => Promise<UpdateStatus | null>): UpdateWatch {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [unreachableSinceMs, setUnreachableSinceMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -86,7 +88,15 @@ export function useUpdateWatch(requestUpdate: () => Promise<UpdateRequestAnswer>
     setLaterCommit(commit);
   };
 
-  return { notice, error, isRequesting, request, later, close: () => setSawUpdate(false) };
+  const gotIt = async () => {
+    const next = dismissReplacedEdits ? await dismissAnswer(dismissReplacedEdits) : null;
+
+    if (next) {
+      show(next);
+    }
+  };
+
+  return { notice, error, isRequesting, request, later, close: () => setSawUpdate(false), gotIt };
 }
 
 function isInProgress(status: UpdateStatus): boolean {
@@ -140,5 +150,13 @@ async function sendUpdateRequest(requestUpdate: () => Promise<UpdateRequestAnswe
     return await requestUpdate();
   } catch {
     return { ok: false, message: UNREACHABLE, status: null };
+  }
+}
+
+async function dismissAnswer(dismiss: () => Promise<UpdateStatus | null>): Promise<UpdateStatus | null> {
+  try {
+    return await dismiss();
+  } catch {
+    return null;
   }
 }

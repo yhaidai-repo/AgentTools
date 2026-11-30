@@ -12,7 +12,7 @@ namespace PowerLoom.Features.Updates;
 // fetches the release branch every few minutes and reports here; the web's popup asks for an update, and the task's next
 // check pulls the branch and redeploys after the agent runs in progress have finished. The containers never run git
 // or Docker themselves.
-public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvider clock)
+public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvider clock, ReplacedEditsStore replacedEdits)
 {
     public const string Key = "update";
 
@@ -28,6 +28,13 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         var record = await ReadAsync(cancellation);
 
         return await StatusAsync(record, cancellation);
+    }
+
+    public async Task<UpdateStatus> DismissReplacedEditsAsync(CancellationToken cancellation)
+    {
+        await replacedEdits.DismissAsync(cancellation);
+
+        return await StatusAsync(cancellation);
     }
 
     public async Task<Outcome<UpdateInstruction>> ReportCheckAsync(UpdateCheckReport report, CancellationToken cancellation)
@@ -92,6 +99,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
     private async Task<UpdateStatus> StatusAsync(UpdateRecord record, CancellationToken cancellation)
     {
         var runs = await CountRunsInProgressAsync(cancellation);
+        var replaced = await replacedEdits.ListAsync(cancellation);
 
         return new UpdateStatus(
             record.CommitsBehind > 0,
@@ -106,7 +114,8 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             record.Phase,
             record.Message,
             record.PhaseChangedAt,
-            runs);
+            runs,
+            replaced);
     }
 
     private Task<int> CountRunsInProgressAsync(CancellationToken cancellation)

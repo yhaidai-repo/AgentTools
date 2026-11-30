@@ -77,7 +77,7 @@ export const agentDefinitionSchema = z.object({
     canAssign: z.array(z.string()),
     handles: z.array(z.string()),
     waitFor: z.array(z.string()),
-    note: z.object({ fields: z.array(z.string()), at: z.string().datetime() }).optional(),
+    note: z.object({ fields: z.array(z.string()), edited: z.array(z.string()).optional(), at: z.string().datetime() }).optional(),
   }).optional(),
 }).superRefine(checkOptions).superRefine(checkIntegrations);
 

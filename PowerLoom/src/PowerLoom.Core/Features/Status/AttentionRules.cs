@@ -15,6 +15,7 @@ public static class AttentionRules
     public const string SyncComponent = "ado-sync";
     public const string BudgetComponent = "budget";
     public const string RunsComponent = "agent-runs";
+    public const string ReplacedEditsComponent = "replaced-edits";
 
     private const int SyncFailuresInARow = 3;
     private const decimal BudgetWarningShare = 0.8m;

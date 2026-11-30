@@ -572,6 +572,31 @@
         }
       }
     },
+    "/api/update/replaced-edits/dismiss": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Updates.UpdateEndpoints"
+        ],
+        "summary": "POST_api_update_replaced_edits_dismiss",
+        "description": "POST_api_update_replaced_edits_dismiss",
+        "operationId": "POST_api_update_replaced_edits_dismiss",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/update/check": {
       "put": {
         "tags": [
@@ -8971,6 +8996,30 @@
           },
           "message": {
             "type": "string"
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AttentionLink"
+            }
+          }
+        }
+      },
+      "AttentionLink": {
+        "required": [
+          "label",
+          "href"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
           }
         }
       },
@@ -12994,6 +13043,30 @@
           }
         }
       },
+      "ReplacedEdit": {
+        "required": [
+          "label",
+          "kept",
+          "href",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "kept": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RepoSummary": {
         "required": [
           "id",
@@ -16046,7 +16119,8 @@
           "phase",
           "message",
           "phaseChangedAt",
-          "runsInProgress"
+          "runsInProgress",
+          "replacedEdits"
         ],
         "type": "object",
         "properties": {
@@ -16120,6 +16194,12 @@
           "runsInProgress": {
             "type": "integer",
             "format": "int32"
+          },
+          "replacedEdits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacedEdit"
+            }
           }
         }
       },

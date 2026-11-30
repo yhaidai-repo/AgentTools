@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PowerLoom.Features.Skills.Models;
+using PowerLoom.Features.Updates;
+using PowerLoom.Features.Updates.Models;
 using PowerLoom.Infrastructure.Skills;
 using PowerLoom.Infrastructure.Skills.Models;
 using PowerLoom.Persistence;
@@ -14,13 +16,20 @@ namespace PowerLoom.Features.Skills;
 // edited text it replaces is kept as a revision first, to restore from the skill's page. While the shipped text stays
 // the same, an edit made on the Skills page stays what runs. One exception, the first start on skills shipped from git
 // (IsFirstShippedFromGit) keeps a local edit.
-public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles files, IOptions<SkillsOptions> options, ILogger<ShippedSkillsRefresher> logger)
+public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles files, IOptions<SkillsOptions> options, ReplacedEditsStore replacedEdits, ILogger<ShippedSkillsRefresher> logger)
 {
+    private const string KeptAsRevision = "saved as a revision";
+
+    // The edits this refresh replaced, told to the user after it (Features/Updates/ReplacedEditsStore).
+    private readonly List<ReplacedEdit> replaced = [];
+
     // Read by core's loadShippedSkill (SHIPPED_SKILLS_KEY) for the skill's page.
     public const string SettingKey = "skills:shipped";
 
     public async Task RefreshAsync(CancellationToken cancellation)
     {
+        replaced.Clear();
+
         var shipped = await files.ShippedAsync(cancellation);
         var fromGit = files.ShipsFromGit();
         var setting = await GlobalSettings.ReadAsync<ShippedSkillsSetting>(db, SettingKey, cancellation) ?? new ShippedSkillsSetting([]);
@@ -30,6 +39,9 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
             setting.Skills[skill.Name] = await ApplyAsync(skill, setting.Skills.GetValueOrDefault(skill.Name), fromGit, cancellation);
 
         var movedAny = await MoveRenamedAsync(setting, shipped, cancellation);
+
+        await TellReplacedAsync(cancellation);
+
         if (changed.Count == 0 && !movedAny)
             return;
 
@@ -62,7 +74,10 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
         var isEdited = current is not null && record?.Hash != SkillEditing.ContentHash(current);
 
         if (isEdited)
+        {
             await KeepEditAsync(renamed, current!, cancellation);
+            replaced.Add(ReplacedSkill(renamed));
+        }
 
         files.RemoveOwn(legacy);
         logger.LogInformation("skills: {Legacy} is now {Renamed}{Kept}", legacy, renamed, isEdited ? "; the edited text is kept as a revision of it" : "");
@@ -93,7 +108,7 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
     {
         var isTextApplied = previous is not null && HasShippedText(previous, skill);
         var keepsEdits = IsFirstShippedFromGit(previous, fromGit);
-        var record = isTextApplied ? previous! : await ApplyTextAsync(skill, keepsEdits, cancellation);
+        var record = isTextApplied ? previous! : await ApplyTextAsync(skill, previous, keepsEdits, cancellation);
 
         await WriteChangedFilesAsync(skill, previous, keepsEdits, cancellation);
 
@@ -108,7 +123,7 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
         return fromGit && previous?.FromGit != true;
     }
 
-    private async Task<ShippedSkillRecord> ApplyTextAsync(ShippedSkillFile skill, bool keepsEdits, CancellationToken cancellation)
+    private async Task<ShippedSkillRecord> ApplyTextAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, bool keepsEdits, CancellationToken cancellation)
     {
         var current = await files.ReadOwnAsync(skill.Name, cancellation);
         var record = new ShippedSkillRecord(SkillEditing.ContentHash(skill.Content), DateTime.UtcNow, null);
@@ -123,6 +138,9 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
 
         await files.WriteShippedAsync(skill.Name, skill.Content, cancellation);
         logger.LogInformation("skills: {Name} takes the shipped text{Kept}", skill.Name, revisionId is null ? "" : $"; the edited text is revision {revisionId}");
+
+        if (revisionId is not null && IsEdited(current!, previous))
+            replaced.Add(ReplacedSkill(skill.Name));
 
         return record with { ReplacedRevisionId = revisionId };
     }
@@ -171,6 +189,22 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
     private static Dictionary<string, string> FileHashes(ShippedSkillFile skill)
     {
         return skill.SupportingFiles.ToDictionary(file => file.Path, file => SkillEditing.ContentHash(file.Bytes));
+    }
+
+    private Task TellReplacedAsync(CancellationToken cancellation)
+    {
+        return replaced.Count == 0 ? Task.CompletedTask : replacedEdits.AddSkillsAsync(replaced, cancellation);
+    }
+
+    // The text that was there is a revision either way; it is the user's edit unless it is the text the last start shipped.
+    private static bool IsEdited(string current, ShippedSkillRecord? previous)
+    {
+        return previous is null || previous.Hash != SkillEditing.ContentHash(current);
+    }
+
+    private static ReplacedEdit ReplacedSkill(string name)
+    {
+        return new ReplacedEdit($"skill {name}", KeptAsRevision, $"/skills/{Uri.EscapeDataString(name)}", DateTime.UtcNow);
     }
 
     private async Task<int> KeepEditAsync(string name, string content, CancellationToken cancellation)

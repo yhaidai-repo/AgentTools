@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using PowerLoom.Features.Skills;
 using PowerLoom.Features.Skills.Models;
+using PowerLoom.Features.Updates;
+using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.Skills;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -293,7 +295,7 @@ public sealed class ShippedSkillsTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await new ShippedSkillsRefresher(db, new SkillFiles(new SkillFolders(db, options), options), options, NullLogger<ShippedSkillsRefresher>.Instance).RefreshAsync(CancellationToken.None);
+        await new ShippedSkillsRefresher(db, new SkillFiles(new SkillFolders(db, options), options), options, new ReplacedEditsStore(db, new AgentConfigReader(db), TimeProvider.System), NullLogger<ShippedSkillsRefresher>.Instance).RefreshAsync(CancellationToken.None);
     }
 
     private async Task ResetAsync()
