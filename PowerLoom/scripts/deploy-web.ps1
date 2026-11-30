@@ -31,7 +31,7 @@ param(
     [switch]$BuildOnly,
     [switch]$SkipBuild,
     [switch]$RollbackOnFailure,
-    # The updater moving a checkout from main to the release branch: the release's compose file mounts other folders.
+    # Passed by updaters that switch a checkout from main to the release branch; the checkout check no longer needs it.
     [switch]$BranchSwitch
 )
 
@@ -95,6 +95,6 @@ Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
     Assert-ComposeProject
     # The checkout check and every compose call below read the profiles from .env.
     Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
-    Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..') -AcceptBindChanges:$BranchSwitch
+    Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
     Invoke-PowerLoomDeployment
 }
