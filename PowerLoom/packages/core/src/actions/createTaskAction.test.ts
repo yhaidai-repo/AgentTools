@@ -102,7 +102,7 @@ describe("task_create with a priority", () => {
 describe("a schedule's time zone", () => {
   const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
 
-  it("goes to PowerLoom from schedule_save and from task_create with a cron, and is null when left out", async () => {
+  it("is never sent to PowerLoom from schedule_save or from task_create with a cron, a zone passed in is ignored", async () => {
     const sent: Record<string, unknown>[] = [];
     const context = recordingContext(sent as never);
 
@@ -110,24 +110,26 @@ describe("a schedule's time zone", () => {
     await runAction(createTaskAction, context, { ...plain, cron: "0 7 * * 1", timeZone: "Asia/Tokyo" });
     await runAction(saveScheduleAction, context, { vault: "work", name: "Plan the export", cron: "0 7 * * 1", type: "planning", description: "As CSV" });
 
-    assert.deepEqual(sent.map((value) => value.timeZone), ["Europe/Kyiv", "Asia/Tokyo", null]);
+    assert.equal(sent.length, 3);
+    assert.ok(sent.every((value) => !("timeZone" in value)));
   });
 
-  it("is refused on a task created now, creating nothing", async () => {
+  it("does not refuse a task created now that is sent with a zone: it is ignored", async () => {
     const sent: Record<string, unknown>[] = [];
 
-    const refused = await runAction(createTaskAction, recordingContext(sent as never), { ...plain, timeZone: "Europe/Kyiv" });
+    const created = await runAction(createTaskAction, recordingContext(sent as never), { ...plain, timeZone: "Europe/Kyiv" });
 
-    assert.equal(refused.ok, false);
-    assert.match(refused.ok ? "" : refused.error, /time zone belongs to a schedule/);
-    assert.equal(sent.length, 0);
+    assert.equal(created.ok, true);
+    assert.equal(sent.length, 1);
   });
 
-  it("is told to MCP clients with the 15 minute floor of the cron", () => {
+  it("is told to MCP clients: the cron runs in the vault's Work hours zone, with the 15 minute floor, and no zone is asked for", () => {
     const schema = JSON.stringify(z.toJSONSchema(saveScheduleAction.input, { io: "input" }));
 
-    assert.match(schema, /IANA time zone the cron is read in/);
+    assert.match(schema, /vault's Work hours time zone/);
     assert.match(schema, /never more often than every 15 minutes/);
+    assert.doesNotMatch(schema, /"timeZone"/);
+    assert.match(saveScheduleAction.description, /`timeZone` argument is ignored/);
   });
 });
 

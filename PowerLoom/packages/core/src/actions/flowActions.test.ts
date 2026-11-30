@@ -105,19 +105,19 @@ describe("the flow actions", () => {
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition }).triggerFilter, null);
   });
 
-  it("save the Schedule trigger with its cron and time zone, and read it back from flow_get's shape", async () => {
+  it("save the Schedule trigger with its cron alone (a zone sent is ignored), and read it back from flow_get's shape", async () => {
     const sent: unknown[] = [];
-    const flow = { id: "FL-004", vault: "work", name: "Plan", version: 1, definition, trigger: "schedule", schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" }, approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
+    const flow = { id: "FL-004", vault: "work", name: "Plan", version: 1, definition, trigger: "schedule", schedule: { cron: "0 9 * * 1-5" }, approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
     const context = { powerloom: { saveFlow: async (input: unknown) => (sent.push(input), { ok: true, value: flow }) } } as unknown as ActionContext;
     const input = saveFlowAction.input.parse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: " 0 9 * * 1-5 ", timeZone: " Europe/Kyiv " } });
 
     const saved = await saveFlowAction.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "schedule", approval: null, triggerFilter: null, schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "schedule", approval: null, triggerFilter: null, schedule: { cron: "0 9 * * 1-5" } }]);
     assert.deepEqual(saved, { ok: true, value: flow });
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition }).schedule, null);
-    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: "", timeZone: "UTC" } }).success, false);
-    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: "0 9 * * *" } }).success, false);
+    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: "" } }).success, false);
+    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "schedule", schedule: { cron: "0 9 * * *" } }).success, true);
   });
 
   it("delete, run and cancel through PowerLoom and pass its refusal on", async () => {

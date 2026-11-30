@@ -39,6 +39,13 @@ export function useIntegrations(): VaultIntegrations {
   return useContext(PipelineContext)?.integrations ?? NO_INTEGRATIONS;
 }
 
+const NO_ZONE = "UTC";
+
+/** The zone the vault's schedules are read in; UTC outside the workspace. */
+export function useScheduleZone(): string {
+  return useContext(PipelineContext)?.scheduleZone ?? NO_ZONE;
+}
+
 function useWorkspaceContext(): PipelineContextValue {
   const context = useContext(PipelineContext);
 

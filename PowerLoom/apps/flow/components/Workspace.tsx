@@ -49,6 +49,8 @@ interface WorkspaceProps {
   mailboxes: readonly MailboxChoice[] | null;
   /** Which outside systems the vault has, for the trigger menu. */
   integrations: VaultIntegrations;
+  /** The zone the vault's schedules are read in (its Work hours zone). */
+  scheduleZone: string;
   vault: string;
   /** The flow `?flow=` named: the view opens on its group. */
   focusFlowId: string | null;
@@ -65,7 +67,7 @@ export function Workspace(props: WorkspaceProps) {
 // One canvas with every pipeline of the vault, each edited in place and saved on its own. The palette floats on the left:
 // a drop lands in the pipeline under the pointer, or starts a new one on empty canvas. The search dims the other pipelines
 // and fits the view to the matches.
-function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, vault, focusFlowId }: WorkspaceProps) {
+function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, scheduleZone, vault, focusFlowId }: WorkspaceProps) {
   const router = useRouter();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const prefs = useWorkspacePrefs(vault);
@@ -240,7 +242,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, v
   const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
 
   return (
-    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentColors: palette.colors, pausedAgents, mailboxes, integrations }}>
+    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentColors: palette.colors, pausedAgents, mailboxes, integrations, scheduleZone }}>
       <div className="workspace">
         {prefs.ready && (
           <ReactFlow

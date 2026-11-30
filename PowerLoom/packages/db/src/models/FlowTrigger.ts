@@ -12,10 +12,9 @@ export const MAIL_TRIGGER = "mail.new" as const;
 
 export const SCHEDULE_TRIGGER = "schedule" as const;
 
-/** The Schedule trigger's setting (`flow.schedule`): `cron` is five fields read on the wall clock of the IANA time zone `timeZone` (the browser's when the flow was saved). */
+/** The Schedule trigger's setting (`flow.schedule`): `cron` is five fields read on the wall clock of the flow's vault (its Work hours zone, this PC's when none is chosen): a schedule has no zone of its own. */
 export interface FlowSchedule {
   cron: string;
-  timeZone: string;
 }
 
 /** The New mail trigger's setting (`flow.trigger_filter`): `mailbox` is one mailbox's id (empty = any), `sender` an address or a domain, `subject` a case-insensitive "contains"; both, when set, must match; `requireDmarcPass` adds the receiving server's DMARC verdict. */

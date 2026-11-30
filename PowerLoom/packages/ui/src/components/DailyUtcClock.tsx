@@ -15,5 +15,5 @@ export function DailyUtcClock({ utcHour }: { utcHour: number }) {
     return <>{utc}</>;
   }
 
-  return <><LocalTime date={next} shows="clock" /> your time ({utc})</>;
+  return <LocalTime date={next} shows="clock" />;
 }

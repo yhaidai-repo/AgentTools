@@ -15,9 +15,8 @@ namespace PowerLoom.Features.Tasks.Schedules;
 
 // Scheduled tasks (user decision 2026-10-03): a schedule's tick (or "Create now") creates the task the task form described,
 // for any agent that takes its type (user decision 2026-10-14; the vault review too since 2026-10-18). The agent's own
-// cron decides when the task is picked up. A new schedule saved without a zone is read in this PC's (user decision 2026-12-01); a saved one
-// without a zone keeps being read in UTC, as it was saved.
-public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation, IMessageBus bus, HostTimeZone host)
+// cron decides when the task is picked up. A schedule is read in its vault's Work hours zone (user decision 2026-12-01: it has no zone of its own).
+public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation, IMessageBus bus)
 {
     // Blocked counts too: a new task would fail the same way, so the user decides (Rerun or delete) first.
     private static readonly ItemStatus[] Waiting = [ItemStatus.Open, ItemStatus.InProgress, ItemStatus.Blocked];
@@ -45,7 +44,6 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         row.TaskType = task.Value.Type;
         row.Vault = input.Vault;
         row.Cron = input.Cron.Trim();
-        row.TimeZone = TimeZoneOf(input, row);
         row.Enabled = input.Enabled;
         row.Params = TaskParams.From(task.Value).ToJson();
         row.UpdatedAt = DateTime.UtcNow;
@@ -53,14 +51,6 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<TaskSchedule>.Success(row);
-    }
-
-    private string? TimeZoneOf(ScheduleInput input, TaskSchedule row)
-    {
-        if (!string.IsNullOrWhiteSpace(input.TimeZone))
-            return input.TimeZone.Trim();
-
-        return input.Id is null ? host.Id : row.TimeZone;
     }
 
     private static Outcome<NewTask> TaskOf(ScheduleInput input)

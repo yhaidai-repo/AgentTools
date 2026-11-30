@@ -1,11 +1,10 @@
 import type { ZonedDate } from "./models/ZonedDate";
 import { zonedDateOf } from "./zonedClock";
-import { YOUR_TIME } from "./zoneLabels";
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_IN_WEEK = 7;
 
-/** The runs of a schedule as a person reads them on their own clock: "Next: Tue 13:00, 17:00, 21:00 (your time)". Runs of one day share its name; a day a week or more away carries its date. Empty text for no runs. */
+/** The runs of a schedule as a person reads them on their own clock: "Next: Tue 13:00, 17:00, 21:00". Runs of one day share its name; a day a week or more away carries its date. Empty text for no runs. */
 export function nextRunsText(runs: readonly Date[], viewerZone: string, now: Date): string {
   if (runs.length === 0) {
     return "";
@@ -14,7 +13,7 @@ export function nextRunsText(runs: readonly Date[], viewerZone: string, now: Dat
   const days = groupByDay(runs, viewerZone);
   const text = days.map((day) => `${dayLabel(day.moment, viewerZone, now)} ${day.times.join(", ")}`).join(" · ");
 
-  return `Next: ${text} ${YOUR_TIME}`;
+  return `Next: ${text}`;
 }
 
 interface RunDay {

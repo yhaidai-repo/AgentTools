@@ -91,7 +91,7 @@ export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, 
 
 const VAULT_REVIEW_AGENT = "vault-review";
 
-// The vault review runs daily at 21:00 your time (user decision 2026-11-30): each vault's task is made at 21:00 in the vault's Work hours
+// The vault review runs daily at 21:00 (user decision 2026-11-30): each vault's task is made at 21:00 in the vault's Work hours
 // time zone and this agent takes the tasks up at 21:15, in the zone the vaults share or the first vault's when they differ.
 function zoneHint(agent: AgentDefinition, defaultZone: string | null, reviewZone: VaultReviewZone | undefined): string {
   if (agent.id !== VAULT_REVIEW_AGENT) {
@@ -100,7 +100,7 @@ function zoneHint(agent: AgentDefinition, defaultZone: string | null, reviewZone
 
   const differ = reviewZone?.vaultsDiffer ? ` The vaults have different Work hours time zones; the first vault's (${defaultZone}) is used.` : "";
 
-  return `daily at 21:00 your time: the tasks are made at 21:00 in each vault's Work hours time zone and picked up at 21:15 in ${defaultZone ?? "UTC"}; empty = the vaults' zone.${differ}`;
+  return `the tasks are made at 21:00 in each vault's Work hours time zone and picked up at 21:15 in ${defaultZone ?? "UTC"}; empty = the vaults' zone.${differ}`;
 }
 
 // On or off, when it runs (the cron also in words), which model and how hard it thinks.

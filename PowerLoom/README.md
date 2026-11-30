@@ -49,7 +49,7 @@ An install found only by its containers or its database volume, with no `.env`, 
 (`.\scripts\install.ps1`); a value without a parameter name (a second path after a space) stops the script.
 An `.env` that an earlier, failed run of `install.ps1` already gave a service token (`POWERLOOM_SERVICE_TOKEN`) and
 chat-history paths keeps working: the API uses that token, and the paths stay as they are.
-`POWERLOOM_TIME_ZONE` in `.env` is this PC's IANA time zone (e.g. `Asia/Bangkok`): `install.ps1` and every `deploy-web.ps1` write it from Windows' own zone while it is empty and never replace one you set; it is the zone of a vault whose Work hours were not chosen, and of the cleanup, vault review and schedules made without a zone (UTC when empty).
+`POWERLOOM_TIME_ZONE` in `.env` is this PC's IANA time zone (e.g. `Asia/Bangkok`): `install.ps1` and every `deploy-web.ps1` write it from Windows' own zone while it is empty and never replace one you set; it is the zone of a vault whose Work hours were not chosen, and so of its cleanup, vault review and every task schedule and flow Schedule trigger (UTC when empty).
 
 On a first install, its last step,
 `scripts/Set-AiProviders.ps1`, optionally sets the AI providers through the API: the Claude token, Connect Codex, the
@@ -279,16 +279,14 @@ always published, and an event no flow listens to is only recorded.
     New draft flow; not made again after the user edits or deletes it; tried again at each scan while the Tech-writer is not configured).
     See `docs/new-draft-trigger.md`.
   - `schedule` (the flow's own timetable, user decision 2026-11-29: one more choice in the trigger menu, no panel or node): the flow's
-    `schedule` (`flow.schedule` jsonb: `cron`, five fields, at most one run per 15 minutes, `timeZone`, the browser's IANA zone when the
-    schedule was made, and `savedAt`; the menu builds the cron from Every day, Weekdays, Every week on a day or Every N hours from a time,
+    `schedule` (`flow.schedule` jsonb: `cron`, five fields, at most one run per 15 minutes, and `savedAt`; it has no time zone of its own, the cron is read in the vault's Work hours zone; the menu builds the cron from Every day, Weekdays, Every week on a day or Every N hours from a time,
     or takes a raw one as Custom). `FlowScheduleCronSource` reads the flows with the trigger on every tick, finds the latest occurrence of
-    each cron up to the tick, in its zone, and publishes an event (key `flowId:occurrence minute`) when it is newer than the flow's last
+    each cron up to the tick, in its vault's zone, and publishes an event (key `flowId:occurrence minute`) when it is newer than the flow's last
     recorded schedule event and not from before `savedAt`: a normal tick and a catch-up after downtime are one path, so the latest missed
     occurrence runs once when the API is back, never a burst, and a recorded one never twice. The run is on a new task named after the
     flow and the occurrence's date (and time, for a schedule that fires more than once a day; no PBI). It is left out (outcome `skipped`)
     while the flow's previous scheduled execution is still active, so runs never pile up. Approval is the flow's own. Task schedules are
-    separate, but share the form's preset fields, the time zone (`task_schedule.time_zone`, the browser's when saved from the form, this PC's (`POWERLOOM_TIME_ZONE`) when saved without one, none =
-    UTC for a row from before it) and the 15 minute floor on a save (`CronSpacing`); one saved before the floor keeps ticking.
+    separate, but share the form's preset fields, the vault's Work hours zone (a task schedule has no zone column since `SchedulesFollowTheVaultZone`: this PC's `POWERLOOM_TIME_ZONE` while the vault chose none) and the 15 minute floor on a save (`CronSpacing`); one saved before the floor keeps ticking.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. `pr.newComment` is one batch
     per PR and sync (user decision 2026-11-14): every comment that check found new is in the one event, and its payload lists them

@@ -36,10 +36,10 @@ describe("cronText", () => {
 describe("cronText on the viewer's clock", () => {
   const zoneBefore = process.env.TZ;
   const winter = new Date("2026-12-01T00:00:00Z");
-  const readIn = (zone: string, cron: string, now = winter, zoneNote?: string) => {
+  const readIn = (zone: string, cron: string, now = winter) => {
     process.env.TZ = zone;
 
-    return cronText(cron, localReading(now, zoneNote));
+    return cronText(cron, localReading(now));
   };
 
   after(() => {
@@ -47,18 +47,17 @@ describe("cronText on the viewer's clock", () => {
   });
 
   it("reads the time of day in the zone", () => {
-    assert.equal(readIn("Asia/Bangkok", "30 7 * * *"), "daily at 14:30 (your time)");
-    assert.equal(readIn("Asia/Bangkok", "30 7 * * 1-5"), "weekdays at 14:30 (your time)");
-    assert.equal(readIn("Asia/Bangkok", "30 7 * * *", winter, " in Bangkok"), "daily at 14:30 in Bangkok");
+    assert.equal(readIn("Asia/Bangkok", "30 7 * * *"), "daily at 14:30");
+    assert.equal(readIn("Asia/Bangkok", "30 7 * * 1-5"), "weekdays at 14:30");
   });
 
   it("moves the weekdays where the zone is already in the next day", () => {
-    assert.equal(readIn("Asia/Bangkok", "0 22 * * 1-5"), "Tue, Wed, Thu, Fri, Sat at 05:00 (your time)");
-    assert.equal(readIn("Asia/Bangkok", "0 22 * * 0,6"), "Sun, Mon at 05:00 (your time)");
+    assert.equal(readIn("Asia/Bangkok", "0 22 * * 1-5"), "Tue, Wed, Thu, Fri, Sat at 05:00");
+    assert.equal(readIn("Asia/Bangkok", "0 22 * * 0,6"), "Sun, Mon at 05:00");
   });
 
   it("names a day once where cron names it twice", () => {
-    assert.equal(readIn("Asia/Kolkata", "0 22 * * 0,7"), "Mon at 03:30 (your time)");
+    assert.equal(readIn("Asia/Kolkata", "0 22 * * 0,7"), "Mon at 03:30");
   });
 
   it("does not roll a time out of range into another one", () => {
@@ -67,12 +66,12 @@ describe("cronText on the viewer's clock", () => {
   });
 
   it("moves the weekdays where the zone is still in the day before", () => {
-    assert.equal(readIn("America/New_York", "0 2 * * 1,7"), "Sun, Sat at 21:00 (your time)");
+    assert.equal(readIn("America/New_York", "0 2 * * 1,7"), "Sun, Sat at 21:00");
   });
 
   it("follows daylight saving at the next run", () => {
-    assert.equal(readIn("Europe/Kyiv", "0 6 * * *"), "daily at 08:00 (your time)");
-    assert.equal(readIn("Europe/Kyiv", "0 6 * * *", new Date("2027-06-01T00:00:00Z")), "daily at 09:00 (your time)");
+    assert.equal(readIn("Europe/Kyiv", "0 6 * * *"), "daily at 08:00");
+    assert.equal(readIn("Europe/Kyiv", "0 6 * * *", new Date("2027-06-01T00:00:00Z")), "daily at 09:00");
   });
 
   it("keeps an interval as it is and labels a form it can't word as (UTC)", () => {

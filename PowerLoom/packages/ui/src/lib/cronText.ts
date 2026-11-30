@@ -1,6 +1,5 @@
 import type { CronTimeReading } from "../models/CronTimeReading";
 import type { ReadCronTime } from "../models/ReadCronTime";
-import { YOUR_TIME } from "@powerloom/core/src/zoneLabels";
 import { nextUtcTime } from "./localTime";
 
 // A schedule's cron as people say it (user decision 2026-10-18): "*/5 * * * *" → "every 5 min", "0 */6 * * *" →
@@ -32,12 +31,12 @@ export function cronText(cron: string, read: ReadCronTime = utcReading): string 
 }
 
 /** Reads a cron's times on the viewer's clock, each at its next occurrence after `now` (daylight saving follows it). */
-export function localReading(now: Date, zoneNote = ` ${YOUR_TIME}`): ReadCronTime {
+export function localReading(now: Date): ReadCronTime {
   return (hour, minute) => {
     const next = nextUtcTime(hour, minute, now);
     const clock = `${pad(next.getHours())}:${pad(next.getMinutes())}`;
 
-    return { time: `${clock}${zoneNote}`, dayShift: next.getDay() - next.getUTCDay() };
+    return { time: clock, dayShift: next.getDay() - next.getUTCDay() };
   };
 }
 

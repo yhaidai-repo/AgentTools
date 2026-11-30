@@ -46,7 +46,7 @@ export function CleanupSettingsForm({ settings, usage, logDays: savedLogDays, la
 
   return (
     <KeptForm action={action} actions={{ run, preview: previewRun }} className="panel settings-card">
-      <SettingsHead title="Artefact cleanup" description={<>Daily at 21:00 your time (the Work hours zone, or this PC&apos;s when none is saved), and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database.</>} />
+      <SettingsHead title="Artefact cleanup" description={<>Daily at 21:00, and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database.</>} />
       <div className="settings-body">
         <CleanupPresetField active={presetOf(periods)} onPick={setPeriods} />
         <CleanupAreaRows usage={usage} periods={periods} savedPeriods={settings} onChange={changePeriod} logDays={logDays} savedLogDays={savedLogDays} onLogChange={changeLogPeriod} />

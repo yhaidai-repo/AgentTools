@@ -6,7 +6,4 @@ export interface CronPresetFieldsProps {
   disabled?: boolean;
   /** Set: a first choice with this label that means no schedule, an empty cron. */
   offLabel?: string;
-  /** The IANA zone the times are read in; with `onZone`, the fields end with the zone select. */
-  zone?: string;
-  onZone?: (zone: string) => void;
 }

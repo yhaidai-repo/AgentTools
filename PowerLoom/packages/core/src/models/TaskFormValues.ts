@@ -14,8 +14,6 @@ export interface TaskFormValues {
   repos: string[];
   scheduleId: number | null;
   cron: string;
-  /** The zone a schedule's cron is read in; empty or left out for a new schedule: the browser's. */
-  timeZone?: string;
   enabled: boolean;
   approval?: ApprovalMode;
   /** The model chosen in the Model select; empty or left out: the agent's own. */

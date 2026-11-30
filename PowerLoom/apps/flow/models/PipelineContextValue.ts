@@ -16,4 +16,6 @@ export interface PipelineContextValue {
   mailboxes: readonly MailboxChoice[] | null;
   /** Which outside systems the vault has: the trigger menu offers pull request triggers only with a source for them. */
   integrations: VaultIntegrations;
+  /** The zone the vault's schedules are read in (its Work hours zone): a Schedule trigger's next runs are worked out in it, never shown or chosen. */
+  scheduleZone: string;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, approvalLabel, approvalToggleTitle, isTriggerUnsaved, needsPullRequestSource, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, approvalLabel, approvalToggleTitle, isTriggerUnsaved, needsPullRequestSource, nextRunNote, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
@@ -23,7 +23,7 @@ describe("a flow's trigger and approval", () => {
   });
 
   it("sums a Schedule trigger up by how often it runs, and shares no event with other scheduled flows", () => {
-    const schedule = (cron: string): FlowSettings => ({ ...NO_SETTINGS, trigger: "schedule", schedule: { cron, timeZone: "Europe/Kyiv" } });
+    const schedule = (cron: string): FlowSettings => ({ ...NO_SETTINGS, trigger: "schedule", schedule: { cron } });
 
     assert.equal(triggerSummary(schedule("0 9 * * 1-5")), "Schedule · Weekdays at 09:00");
     assert.equal(triggerSummary(schedule("30 7 * * 3")), "Schedule · Every Wednesday at 07:30");
@@ -42,21 +42,28 @@ describe("a flow's trigger and approval", () => {
     assert.equal(sharedTriggerCount("schedule", [schedule("0 9 * * *"), schedule("0 7 * * *")]), 0);
   });
 
-  it("labels the pill's times with the browser's own clock or the schedule's zone, and a step with no time of day with neither", () => {
-    const kyiv: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } };
+  it("names the pill's times with no zone label, whatever zone the browser is in", () => {
+    const weekdays: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * 1-5" } };
 
-    assert.equal(triggerSummary(kyiv, false, "Europe/Kyiv"), "Schedule · Weekdays at 09:00 (your time)");
-    assert.equal(triggerSummary(kyiv, false, "Asia/Tokyo"), "Schedule · Weekdays at 09:00 (Europe/Kyiv)");
-    assert.equal(triggerSummary(kyiv, false, null), "Schedule · Weekdays at 09:00");
-    assert.equal(triggerSummary({ ...kyiv, schedule: { cron: "*/20 * * * *", timeZone: "Europe/Kyiv" } }, false, "Asia/Tokyo"), "Schedule · Every 20 minutes");
+    assert.equal(triggerSummary(weekdays), "Schedule · Weekdays at 09:00");
+    assert.equal(triggerSummary({ ...weekdays, schedule: { cron: "*/20 * * * *" } }), "Schedule · Every 20 minutes");
   });
 
-  it("keys the schedule by what a save sends, so a change of time, day or zone is a change, and only a Schedule flow has one", () => {
-    const schedule = (cron: string, timeZone = "Europe/Kyiv"): FlowSettings => ({ ...NO_SETTINGS, trigger: "schedule", schedule: { cron, timeZone } });
+  it("says when a Schedule flow runs next on the viewer's clock, its cron read in the vault's zone and no label after the times", () => {
+    const daily: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * *" } };
+    const now = new Date("2026-11-30T12:00:00Z");
+
+    assert.equal(nextRunNote(daily, "Asia/Bangkok", "Asia/Bangkok", now), "Next: Tue 09:00 · Wed 09:00 · Thu 09:00");
+    assert.equal(nextRunNote(daily, "UTC", "Asia/Bangkok", now), "Next: Tue 16:00 · Wed 16:00 · Thu 16:00");
+    assert.equal(nextRunNote(daily, "UTC", null, now), "");
+    assert.equal(nextRunNote({ ...daily, trigger: "ado.newBug" }, "UTC", "UTC", now), "");
+  });
+
+  it("keys the schedule by what a save sends, so a change of time or day is a change, and only a Schedule flow has one", () => {
+    const schedule = (cron: string): FlowSettings => ({ ...NO_SETTINGS, trigger: "schedule", schedule: { cron } });
 
     assert.equal(scheduleKey(schedule(" 0 9 * * * ")), scheduleKey(schedule("0 9 * * *")));
     assert.notEqual(scheduleKey(schedule("0 9 * * *")), scheduleKey(schedule("30 9 * * *")));
-    assert.notEqual(scheduleKey(schedule("0 9 * * *")), scheduleKey(schedule("0 9 * * *", "Asia/Tokyo")));
     assert.equal(scheduleKey({ ...schedule("0 9 * * *"), trigger: "ado.newPbi" }), scheduleKey(NO_SETTINGS));
   });
 
@@ -112,12 +119,11 @@ describe("a flow's trigger and approval", () => {
     assert.match(approvalToggleTitle("auto"), /^Auto: .*switch to Ask$/);
   });
 
-  it("finds a trigger changed since the last save: another trigger, filter, schedule or zone, but not the approval", () => {
-    const daily: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * *", timeZone: "Asia/Bangkok" } };
+  it("finds a trigger changed since the last save: another trigger, filter or schedule, but not the approval", () => {
+    const daily: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * *" } };
 
     assert.equal(isTriggerUnsaved(daily, daily), false);
-    assert.equal(isTriggerUnsaved({ ...daily, schedule: { cron: "0 9/4 * * *", timeZone: "Asia/Bangkok" } }, daily), true);
-    assert.equal(isTriggerUnsaved({ ...daily, schedule: { cron: "0 9 * * *", timeZone: "UTC" } }, daily), true);
+    assert.equal(isTriggerUnsaved({ ...daily, schedule: { cron: "0 9/4 * * *" } }, daily), true);
     assert.equal(isTriggerUnsaved({ ...daily, trigger: "ado.newBug", schedule: null }, daily), true);
     assert.equal(isTriggerUnsaved({ ...daily, approval: "auto" }, daily), false);
     assert.equal(isTriggerUnsaved({ ...NO_SETTINGS, trigger: "mail.new", triggerFilter: { sender: "a.test" } }, { ...NO_SETTINGS, trigger: "mail.new", triggerFilter: { sender: "b.test" } }), true);

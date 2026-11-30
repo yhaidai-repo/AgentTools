@@ -5,7 +5,6 @@ import { demonstrationTaskDescription, type DemonstrationInput } from "../demons
 import { readTaskSchedule } from "../taskSchedules";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
-import { scheduleTimeZone } from "./scheduleTimeZone";
 import { taskFields } from "./taskFields";
 
 interface SaveScheduleInput {
@@ -13,7 +12,6 @@ interface SaveScheduleInput {
   vault: string | null;
   name: string;
   cron: string;
-  timeZone: string | null;
   enabled: boolean;
   type: string;
   description: string;
@@ -25,13 +23,12 @@ interface SaveScheduleInput {
 // The schedule page's Save: a schedule by task type. An existing schedule keeps its vault.
 export const saveScheduleAction: Action<SaveScheduleInput, SavedSchedule> = {
   name: "schedule.save",
-  description: "Create or change a schedule by task type: on its cron (read in its time zone) it creates the described task for any agent taking the type, none while the last one still waits. Read it first with schedule_get when changing one. Ask the user for whatever they didn't say (name, cron, type, what to do, the PBI where the type needs one, a demonstration's inputs) and show them the schedule before saving.",
+  description: "Create or change a schedule by task type: on its cron (read in the vault's Work hours time zone, which a schedule cannot change; a `timeZone` argument is ignored) it creates the described task for any agent taking the type, none while the last one still waits. Read it first with schedule_get when changing one. Ask the user for whatever they didn't say (name, cron, type, what to do, the PBI where the type needs one, a demonstration's inputs) and show them the schedule before saving.",
   input: z.object({
     id: z.number().int().positive().nullable().default(null).describe("The schedule to change (schedule_list); null for a new one"),
     vault: vaultInput.nullable().default(null).describe("A new schedule's vault; a changed one keeps its own"),
     name: z.string().trim().min(1).max(120).describe("The schedule's name, also its tasks' title"),
-    cron: z.string().trim().min(1).describe("When it ticks, e.g. 0 7 * * 1; five fields, never more often than every 15 minutes (every run is a paid one). Read in timeZone"),
-    timeZone: scheduleTimeZone,
+    cron: z.string().trim().min(1).describe("When it ticks, e.g. 0 7 * * 1; five fields, never more often than every 15 minutes (every run is a paid one). Read in the vault's Work hours time zone (this PC's zone while the vault chose none)"),
     enabled: z.boolean().default(true).describe("Whether it ticks (default on)"),
     type: taskFields.type,
     description: taskFields.description,
@@ -57,7 +54,7 @@ export const saveScheduleAction: Action<SaveScheduleInput, SavedSchedule> = {
       return description;
     }
 
-    const saved = await context.powerloom.saveSchedule({ id: input.id, name: input.name, vault, cron: input.cron, timeZone: input.timeZone, enabled: input.enabled, taskType: input.type, description: description.value, pbi: input.pbi, repos: input.repos });
+    const saved = await context.powerloom.saveSchedule({ id: input.id, name: input.name, vault, cron: input.cron, enabled: input.enabled, taskType: input.type, description: description.value, pbi: input.pbi, repos: input.repos });
 
     return mapOutcome(saved, (schedule) => schedule);
   },

@@ -1,4 +1,4 @@
-import { listVaultTaskSchedules, taskFilterOf } from "@powerloom/core";
+import { listVaultTaskSchedules, readScheduleZone, taskFilterOf } from "@powerloom/core";
 import { TaskListView } from "@powerloom/ui";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -40,7 +40,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Search
       <RememberFilters vault={vault} />
       <TaskListView rows={rows} filter={filter} hrefs={taskHrefs} periods={rangeOptions()} SelectionForm={TaskSelectionForm} />
       <div className="section-label">Scheduled tasks</div>
-      <ScheduleTable schedules={await listVaultTaskSchedules(getDb(), vault)} />
+      <ScheduleTable schedules={await listVaultTaskSchedules(getDb(), vault)} zone={await readScheduleZone(getDb(), vault)} />
     </>
   );
 }

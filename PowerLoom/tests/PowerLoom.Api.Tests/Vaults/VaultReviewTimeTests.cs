@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Cleanup.Models;
+using PowerLoom.Features.Tasks.Schedules;
 using PowerLoom.Features.Vaults.Add;
+using PowerLoom.Features.Vaults.WorkHours;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -37,10 +39,27 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
         await SeedVaultAsync(ZonedVault, Bangkok);
 
         var schedule = await EnsureScheduleAsync(ZonedVault);
+        var entry = await ScheduleEntryAsync(schedule);
 
-        Assert.Equal(("0 21 * * *", Bangkok), (schedule.Cron, schedule.TimeZone));
-        Assert.True(CronDue.IsDue(schedule.Cron, NineInTheEvening, schedule.TimeZone));
-        Assert.False(CronDue.IsDue(schedule.Cron, NineInTheEvening.AddHours(-7), schedule.TimeZone));
+        Assert.Equal("0 21 * * *", schedule.Cron);
+        Assert.Equal(Bangkok, entry.TimeZone);
+        Assert.True(CronDue.IsDue(entry.Cron, NineInTheEvening, entry.TimeZone));
+        Assert.False(CronDue.IsDue(entry.Cron, NineInTheEvening.AddHours(-7), entry.TimeZone));
+    }
+
+    [Fact]
+    public async Task A_review_schedule_follows_a_later_change_of_the_Work_hours_zone()
+    {
+        await SeedVaultAsync(ZonedVault, Bangkok);
+
+        var schedule = await EnsureScheduleAsync(ZonedVault);
+
+        await SeedVaultAsync(ZonedVault, Kyiv);
+
+        var entry = await ScheduleEntryAsync(schedule);
+
+        Assert.Equal(Kyiv, entry.TimeZone);
+        Assert.False(CronDue.IsDue(entry.Cron, NineInTheEvening, entry.TimeZone));
     }
 
     [Fact]
@@ -49,10 +68,18 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
         await SeedVaultAsync(PlainVault, null);
 
         var schedule = await EnsureScheduleAsync(PlainVault);
+        var entry = await ScheduleEntryAsync(schedule);
 
-        Assert.Equal(("0 21 * * *", "UTC"), (schedule.Cron, schedule.TimeZone));
-        Assert.Equal(Bangkok, await ZoneOfVaultOnAsync(PlainVault, Bangkok));
-        Assert.Equal(Kyiv, await ZoneOfVaultOnAsync(ZonedVault, Bangkok, Kyiv));
+        Assert.Equal("0 21 * * *", schedule.Cron);
+        Assert.Equal("UTC", entry.TimeZone);
+    }
+
+    [Fact]
+    public void A_vault_missing_from_the_zones_is_read_in_the_PC_s_zone()
+    {
+        var zones = new[] { new VaultZone("a", Kyiv) };
+
+        Assert.Equal((Kyiv, Bangkok), (VaultZones.ZoneOf(zones, "a", new HostTimeZone(Bangkok)), VaultZones.ZoneOf(zones, "b", new HostTimeZone(Bangkok))));
     }
 
     [Theory]
@@ -124,13 +151,11 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Null(CronCatchUp.OccurrenceToRun(entry, today, NextMorning));
     }
 
-    private async Task<string> ZoneOfVaultOnAsync(string vault, string hostZone, string? chosen = null)
+    private async Task<CronEntry> ScheduleEntryAsync(TaskSchedule schedule)
     {
-        await SeedVaultAsync(vault, chosen);
+        var source = host.Host.Services.GetServices<ICronSource>().OfType<TaskScheduleCronSource>().Single();
 
-        using var scope = host.Host.Services.CreateScope();
-
-        return await VaultReviewTime.ZoneOfVaultAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), new HostTimeZone(hostZone), vault, CancellationToken.None);
+        return (await source.EntriesAsync(CancellationToken.None)).Single(entry => entry.Key == $"task-schedule:{schedule.Id}");
     }
 
     private async Task<CronEntry> EntryAsync()

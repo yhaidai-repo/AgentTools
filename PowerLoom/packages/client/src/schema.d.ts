@@ -4144,6 +4144,13 @@ export interface components {
             source: null | string;
             replayable: boolean;
         };
+        DeadLetterKind: {
+            messageType: string;
+            exceptionType: null | string;
+            saga: null | string;
+            /** Format: int32 */
+            count: number;
+        };
         DeadLettersDiscarded: {
             /** Format: int32 */
             count: number;
@@ -4312,7 +4319,6 @@ export interface components {
         };
         FlowSchedule: {
             cron: string;
-            timeZone: string;
         };
         FlowStepView: {
             nodeId: string;
@@ -4527,13 +4533,6 @@ export interface components {
                 [key: string]: number;
             };
             deadLetterKinds: components["schemas"]["DeadLetterKind"][];
-        };
-        DeadLetterKind: {
-            messageType: string;
-            exceptionType: null | string;
-            saga: null | string;
-            /** Format: int32 */
-            count: number;
         };
         MoveFlowInput: {
             position: components["schemas"]["FlowPosition"];
@@ -5106,7 +5105,6 @@ export interface components {
             cron: string;
             enabled: boolean;
             taskType: null | string;
-            timeZone: null | string;
         };
         SavedSettings: {
             enabled: boolean;
@@ -5164,7 +5162,6 @@ export interface components {
             description: null | string;
             pbi: null | string;
             repos: null | string[];
-            timeZone?: null | string;
         };
         ScheduleStatus: {
             key: string;

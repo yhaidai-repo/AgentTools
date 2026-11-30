@@ -16,7 +16,7 @@ afterEach(() => mock.timers.reset());
 
 const TASK_FIELDS = ["title", "description", "type", "pbi", "pcCheckout", "repos", "repos", "file", "cron", "approval", "model"];
 
-const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, types: ["research", "planning"], repos: ["repo-one", "repo-two"], accept: ".txt", cancelHref: "/tasks", models: modelPickerOf({ research: "claude-opus-5-5" }) };
+const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, scheduleZone: "UTC", types: ["research", "planning"], repos: ["repo-one", "repo-two"], accept: ".txt", cancelHref: "/tasks", models: modelPickerOf({ research: "claude-opus-5-5" }) };
 const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), searchParent: async () => [], accept: ".txt", cancelHref: "/pbis", listCrumb: { label: "Backlog", href: "/pbis" }, vault: "synthetic", repos: ["repo-one", "repo-two"], task };
 
 async function newPbiForm(over: Partial<NewPbiFormProps> = {}) {

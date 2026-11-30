@@ -2,6 +2,7 @@ using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Api.Tests.Vaults;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
@@ -12,7 +13,7 @@ using Wolverine.Tracking;
 
 namespace PowerLoom.Api.Tests.Flows;
 
-// The Schedule trigger: the flow's own cron and time zone, saved with the flow; the latest occurrence up to a tick that was not run yet
+// The Schedule trigger: the flow's own cron, saved with the flow and read in its vault's Work hours zone (the flow has no zone of its own); the latest occurrence up to a tick that was not run yet
 // runs the flow on a new task named after the flow and that occurrence's date, once however long the API was down, and is skipped while
 // the previous scheduled execution is active.
 [Collection(PowerLoomCollection.Name)]
@@ -33,6 +34,7 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
 
     public async Task DisposeAsync()
     {
+        await TestVaultZone.ResetAsync(host);
         await WithDbAsync(async db =>
         {
             var flows = await db.Flows.Where(flow => flow.Name.StartsWith(Prefix)).Select(flow => flow.Id).ToListAsync();
@@ -48,18 +50,18 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     [Fact]
     public async Task A_flow_saves_its_schedule_with_the_trigger_keeps_it_when_a_save_leaves_it_out_and_drops_it_with_another_trigger()
     {
-        var created = await SaveAsync(null, "Flow schedule save", FlowTriggers.Schedule, new FlowSchedule("  0 9 * * 1-5 ", " Europe/Kyiv "));
+        var created = await SaveAsync(null, "Flow schedule save", FlowTriggers.Schedule, new FlowSchedule("  0 9 * * 1-5 "));
         var savedAt = FlowScheduleJson.SavedAtOf((await LoadFlowAsync(created.Id)).Schedule);
         var kept = await SaveAsync(created.Id, "Flow schedule save", null, null);
         var keptAt = FlowScheduleJson.SavedAtOf((await LoadFlowAsync(created.Id)).Schedule);
-        var changed = await SaveAsync(created.Id, "Flow schedule save", FlowTriggers.Schedule, new FlowSchedule("30 6 * * *", Tokyo));
+        var changed = await SaveAsync(created.Id, "Flow schedule save", FlowTriggers.Schedule, new FlowSchedule("30 6 * * *"));
         var stored = (await LoadFlowAsync(created.Id)).Schedule;
-        var dropped = await SaveAsync(created.Id, "Flow schedule save", FlowTriggers.PrAssigned, new FlowSchedule("30 6 * * *", Tokyo));
+        var dropped = await SaveAsync(created.Id, "Flow schedule save", FlowTriggers.PrAssigned, new FlowSchedule("30 6 * * *"));
 
-        Assert.Equal(new FlowSchedule("0 9 * * 1-5", "Europe/Kyiv"), created.Schedule);
-        Assert.Equal((FlowTriggers.Schedule, new FlowSchedule("0 9 * * 1-5", "Europe/Kyiv")), (kept.Trigger, kept.Schedule));
-        Assert.Equal(new FlowSchedule("30 6 * * *", Tokyo), changed.Schedule);
-        Assert.Equal(new FlowSchedule("30 6 * * *", Tokyo), FlowScheduleJson.Parse(stored));
+        Assert.Equal(new FlowSchedule("0 9 * * 1-5"), created.Schedule);
+        Assert.Equal((FlowTriggers.Schedule, new FlowSchedule("0 9 * * 1-5")), (kept.Trigger, kept.Schedule));
+        Assert.Equal(new FlowSchedule("30 6 * * *"), changed.Schedule);
+        Assert.Equal(new FlowSchedule("30 6 * * *"), FlowScheduleJson.Parse(stored));
         Assert.Equal(savedAt, keptAt);
         Assert.True(savedAt > DateTime.UtcNow.AddMinutes(-5));
         Assert.True(FlowScheduleJson.SavedAtOf(stored) >= savedAt);
@@ -67,12 +69,28 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task A_schedule_flow_without_a_valid_cron_and_time_zone_is_refused()
+    public async Task A_schedule_flow_without_a_valid_cron_is_refused()
     {
         Assert.Contains("needs a schedule", await RefusedAsync("Flow schedule none", null));
-        Assert.Contains("\"every day\" isn't a cron expression", await RefusedAsync("Flow schedule cron", new FlowSchedule("every day", Tokyo)));
-        Assert.Contains("\"Mars/Base\" isn't a time zone", await RefusedAsync("Flow schedule zone", new FlowSchedule(NineInTheMorning, "Mars/Base")));
-        Assert.Contains("\"\" isn't a time zone", await RefusedAsync("Flow schedule blank", new FlowSchedule(NineInTheMorning, " ")));
+        Assert.Contains("\"every day\" isn't a cron expression", await RefusedAsync("Flow schedule cron", new FlowSchedule("every day")));
+    }
+
+    [Fact]
+    public async Task A_time_zone_sent_with_the_schedule_is_ignored_and_not_stored()
+    {
+        var body = JsonSerializer.SerializeToNode(Input(null, "Flow schedule old client", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        body["schedule"]!["timeZone"] = "Mars/Base";
+
+        var saved = await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(body).ToUrl("/api/flows");
+            scenario.StatusCodeShouldBeOk();
+        });
+        var flow = (await saved.ReadAsJsonAsync<SavedFlow>())!;
+
+        Assert.Equal(new FlowSchedule("0 9 * * *"), flow.Schedule);
+        Assert.DoesNotContain("timeZone", (await LoadFlowAsync(flow.Id)).Schedule);
     }
 
     [Theory]
@@ -81,9 +99,9 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     [InlineData("* * * * *")]
     public async Task A_schedule_that_fires_more_often_than_every_15_minutes_is_refused_and_one_every_15_is_kept(string cron)
     {
-        Assert.Contains("runs more often than every 15 minutes", await RefusedAsync("Flow schedule fast", new FlowSchedule(cron, "UTC")));
+        Assert.Contains("runs more often than every 15 minutes", await RefusedAsync("Flow schedule fast", new FlowSchedule(cron)));
 
-        var kept = await SaveAsync(null, "Flow schedule slowest", FlowTriggers.Schedule, new FlowSchedule("*/15 0-3 * * *", "UTC"));
+        var kept = await SaveAsync(null, "Flow schedule slowest", FlowTriggers.Schedule, new FlowSchedule("*/15 0-3 * * *"));
 
         Assert.Equal("*/15 0-3 * * *", kept.Schedule!.Cron);
     }
@@ -91,20 +109,18 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     [Fact]
     public async Task A_flow_saved_before_the_limit_can_be_saved_as_it_is_or_taken_off_the_schedule_but_not_changed_or_put_back_on_it()
     {
-        var frequent = new FlowSchedule("*/5 * * * *", "UTC");
-        var created = await SaveAsync(null, "Flow schedule before the limit", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *", "UTC"));
+        var frequent = new FlowSchedule("*/5 * * * *");
+        var created = await SaveAsync(null, "Flow schedule before the limit", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *"));
 
         await WithDbAsync(db => db.Database.ExecuteSqlAsync($"UPDATE flow SET schedule = {FlowScheduleJson.Stamped(frequent, null, DateTime.UtcNow)}::jsonb WHERE id = {created.Id}"));
 
         var asItIs = await SaveAsync(created.Id, "Flow schedule before the limit", FlowTriggers.Schedule, frequent);
-        var changed = await RefusedAsync(created.Id, "Flow schedule before the limit", new FlowSchedule("*/10 * * * *", "UTC"));
-        var otherZone = await RefusedAsync(created.Id, "Flow schedule before the limit", new FlowSchedule("*/5 * * * *", Tokyo));
+        var changed = await RefusedAsync(created.Id, "Flow schedule before the limit", new FlowSchedule("*/10 * * * *"));
         var off = await SaveAsync(created.Id, "Flow schedule before the limit", FlowTriggers.PrAssigned, null);
         var putBack = await RefusedAsync(created.Id, "Flow schedule before the limit", frequent);
 
         Assert.Equal(frequent, asItIs.Schedule);
         Assert.Contains("runs more often than every 15 minutes", changed);
-        Assert.Contains("runs more often than every 15 minutes", otherZone);
         Assert.Equal(FlowTriggers.PrAssigned, off.Trigger);
         Assert.Contains("runs more often than every 15 minutes", putBack);
     }
@@ -124,9 +140,9 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     public async Task A_flow_whose_stored_schedule_cannot_be_read_is_skipped_and_the_other_schedules_still_run()
     {
         var good = await ScheduledAsync("Flow schedule readable", "0 9 * * *", "UTC", Nov1);
-        var empty = (await SaveAsync(null, "Flow schedule empty", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *", "UTC"))).Id;
-        var broken = (await SaveAsync(null, "Flow schedule broken", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *", "UTC"))).Id;
-        var missing = (await SaveAsync(null, "Flow schedule missing", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *", "UTC"))).Id;
+        var empty = (await SaveAsync(null, "Flow schedule empty", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *"))).Id;
+        var broken = (await SaveAsync(null, "Flow schedule broken", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *"))).Id;
+        var missing = (await SaveAsync(null, "Flow schedule missing", FlowTriggers.Schedule, new FlowSchedule("0 9 * * *"))).Id;
 
         await WithDbAsync(async db =>
         {
@@ -142,7 +158,7 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task The_tick_reads_a_schedule_flows_cron_in_its_time_zone_and_names_the_task_after_the_flow_and_the_local_date()
+    public async Task The_tick_reads_a_schedule_flows_cron_in_its_vaults_zone_and_names_the_task_after_the_flow_and_the_local_date()
     {
         var flowId = await ScheduledAsync("Flow schedule daily", NineInTheMorning, Tokyo, Nov1);
         await SaveAsync(null, "Flow schedule not scheduled", FlowTriggers.PrAssigned, null);
@@ -284,11 +300,13 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
         Assert.Equal(2, (await ExecutionsAsync(flowId)).Count);
     }
 
-    // A flow with the Schedule trigger whose schedule was saved at `savedAt`, which decides the occurrences that count.
+    // A flow with the Schedule trigger in a vault that works in `zone`, whose schedule was saved at `savedAt`, which decides the occurrences that count.
     private async Task<string> ScheduledAsync(string name, string cron, string zone, DateTime savedAt)
     {
-        var flowId = (await SaveAsync(null, name, FlowTriggers.Schedule, new FlowSchedule(cron, zone))).Id;
-        var stored = JsonSerializer.Serialize(new { cron, timeZone = zone, savedAt }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        await TestVaultZone.SetAsync(host, zone);
+
+        var flowId = (await SaveAsync(null, name, FlowTriggers.Schedule, new FlowSchedule(cron))).Id;
+        var stored = JsonSerializer.Serialize(new { cron, savedAt }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
         await WithDbAsync(db => db.Database.ExecuteSqlAsync($"UPDATE flow SET schedule = {stored}::jsonb WHERE id = {flowId}"));
 
