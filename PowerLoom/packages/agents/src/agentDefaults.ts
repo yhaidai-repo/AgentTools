@@ -472,9 +472,9 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "vault-review",
     label: "Vault review",
-    description: "Reviews the vaults chosen in Settings: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, closes WWW/KI/OQ records the vault already settles or repeats, and re-checks the facts whose re-check date has passed.",
+    description: "Reviews the vaults chosen in Settings daily at 21:00 your time (it takes the tasks up at 21:15): decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, closes WWW/KI/OQ records the vault already settles or repeats, and re-checks the facts whose re-check date has passed.",
     enabled: true,
-    schedule: "15 6 * * *", // 15 minutes after the vault's review schedule creates its task (every day at 06:00 UTC)
+    schedule: "15 21 * * *", // 15 minutes after each vault's review schedule creates its task (21:00 in the vault's Work hours time zone); read in the vaults' zone (VaultReviewTime)
     model: { provider: "anthropic", model: "claude-sonnet-5" },
     limits: { maxTurns: 40, timeoutMinutes: 15 },
     budgets: { perRunUsd: 1, dailyUsd: 3 },

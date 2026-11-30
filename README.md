@@ -34,7 +34,7 @@ capture. PowerLoom keeps its clients for them; they stay switched off without th
   Mongo) through Microsoft's Azure MCP Server; every outside read goes to the data access log.
 - **Reviews**: pulls the PRs you review; you start a review, see comments with code, answer, close or re-run; test tasks per linked PBI.
 - **Vaults**: several Obsidian vaults as accounts; Add vault prepares the folder (rules, registers, MCP entry) and its
-  vault review schedule (daily, 06:00 UTC); the tech-writer moves drafts into verified notes; Vault page shows used and unused docs.
+  vault review schedule (daily at 21:00 your time, in the vault's Work hours time zone; the Vault review agent takes the tasks up at 21:15); the tech-writer moves drafts into verified notes; Vault page shows used and unused docs.
 - **Resume**: a task's next run continues the last conversation; results are kept as versions.
 - **Dashboard**: application state, agent costs and runs, delivery (sprints, pipeline rates); traces in Grafana.
 - **MCP server**: the whole system (PBIs, tasks, runs, agents, results, reviews, vault, usage) as tools for Claude Code

@@ -10,6 +10,8 @@ export interface UpdateAgentInput {
   color?: string | null;
   /** A cron, or null for manual runs only. */
   schedule?: string | null;
+  /** The IANA time zone the cron is read in; null puts it back to the default (UTC, the vaults' zone for the vault review). */
+  scheduleTimeZone?: string | null;
   model?: ModelChoice;
   limits?: { maxTurns: number; timeoutMinutes: number };
   budgets?: { perRunUsd: number; dailyUsd: number };

@@ -1,0 +1,152 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Agents.Dispatch;
+using PowerLoom.Features.Cleanup.Models;
+using PowerLoom.Features.Vaults.Add;
+using PowerLoom.Infrastructure.Scheduling;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+
+namespace PowerLoom.Api.Tests.Vaults;
+
+// The vault review follows the user's own time (user decision 2026-11-30, as the cleanup's 21:00): each vault's schedule makes its task at
+// 21:00 in the vault's Work hours zone and the Vault review agent takes the tasks up at 21:15 in the vaults' zone, once, also after the PC
+// was off in the evening. Asia/Bangkok is UTC+7: 21:00 there is 14:00 UTC.
+[Collection(PowerLoomCollection.Name)]
+public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
+{
+    private const string Bangkok = "Asia/Bangkok";
+    private const string Kyiv = "Europe/Kyiv";
+    // Digits first, so these sort ahead of any vault another test left: the agent takes the first vault's zone.
+    private const string ZonedVault = "00-review-time-bangkok";
+    private const string PlainVault = "00-review-time-plain";
+    private const string Agent = "vault-review";
+
+    private static readonly DateTimeOffset NineInTheEvening = new(2026, 12, 1, 14, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset QuarterPastNine = new(2026, 12, 1, 14, 15, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset NextMorning = new(2026, 12, 2, 2, 40, 0, TimeSpan.Zero);
+
+    public async Task InitializeAsync() => await RemoveSeededRowsAsync();
+
+    public async Task DisposeAsync() => await RemoveSeededRowsAsync();
+
+    [Fact]
+    public async Task A_new_vault_s_review_schedule_is_21_00_in_its_Work_hours_zone()
+    {
+        await SeedVaultAsync(ZonedVault, Bangkok);
+
+        var schedule = await EnsureScheduleAsync(ZonedVault);
+
+        Assert.Equal(("0 21 * * *", Bangkok), (schedule.Cron, schedule.TimeZone));
+        Assert.True(CronDue.IsDue(schedule.Cron, NineInTheEvening, schedule.TimeZone));
+        Assert.False(CronDue.IsDue(schedule.Cron, NineInTheEvening.AddHours(-7), schedule.TimeZone));
+    }
+
+    [Fact]
+    public async Task A_new_vault_without_a_zone_gets_21_00_UTC()
+    {
+        await SeedVaultAsync(PlainVault, null);
+
+        var schedule = await EnsureScheduleAsync(PlainVault);
+
+        Assert.Equal(("0 21 * * *", (string?)null), (schedule.Cron, schedule.TimeZone));
+    }
+
+    [Theory]
+    [InlineData(Bangkok, Bangkok, Bangkok, false)]
+    [InlineData(Bangkok, Kyiv, Bangkok, true)]
+    [InlineData(null, Kyiv, Kyiv, false)]
+    [InlineData(null, null, null, false)]
+    public void The_agent_takes_the_zone_the_vaults_share_or_the_first_vault_s_when_they_differ(string? first, string? second, string? expected, bool differ)
+    {
+        var zone = VaultReviewTime.AgentZoneOf([new VaultZone("a", first), new VaultZone("b", second)]);
+
+        Assert.Equal((expected, differ), (zone.TimeZone, zone.VaultsDiffer));
+    }
+
+    [Fact]
+    public async Task The_agent_s_pick_up_is_21_15_in_the_vaults_zone_when_its_Config_names_none()
+    {
+        await SeedVaultAsync(ZonedVault, Bangkok);
+        await StoreAgentAsync("15 21 * * *", null);
+
+        var entry = await EntryAsync();
+
+        Assert.Equal(("15 21 * * *", Bangkok), (entry.Cron, entry.TimeZone));
+        Assert.True(CronDue.IsDue(entry.Cron, QuarterPastNine, entry.TimeZone));
+        Assert.False(CronDue.IsDue(entry.Cron, NineInTheEvening, entry.TimeZone));
+    }
+
+    [Fact]
+    public async Task A_zone_saved_on_the_agent_wins_over_the_vaults()
+    {
+        await SeedVaultAsync(ZonedVault, Bangkok);
+        await StoreAgentAsync("15 21 * * *", Kyiv);
+
+        Assert.Equal(Kyiv, (await EntryAsync()).TimeZone);
+    }
+
+    [Fact]
+    public async Task A_pick_up_missed_while_PowerLoom_was_off_in_the_evening_runs_once_when_it_is_back_and_not_again()
+    {
+        await SeedVaultAsync(ZonedVault, Bangkok);
+        await StoreAgentAsync("15 21 * * *", null);
+
+        var entry = await EntryAsync();
+        var yesterday = new Dictionary<string, DateTimeOffset> { [entry.Key] = QuarterPastNine.AddDays(-1) };
+        var today = new Dictionary<string, DateTimeOffset> { [entry.Key] = QuarterPastNine };
+
+        Assert.NotNull(entry.CatchUpFrom);
+        Assert.Equal(QuarterPastNine, CronCatchUp.OccurrenceToRun(entry, yesterday, NextMorning));
+        Assert.Null(CronCatchUp.OccurrenceToRun(entry, today, NextMorning));
+    }
+
+    private async Task<CronEntry> EntryAsync()
+    {
+        var source = host.Host.Services.GetServices<ICronSource>().OfType<AgentCronSource>().Single();
+
+        return (await source.EntriesAsync(CancellationToken.None)).Single(entry => entry.Key == $"agent:{Agent}");
+    }
+
+    private async Task<TaskSchedule> EnsureScheduleAsync(string vault)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<VaultReviewSchedule>().EnsureAsync(vault, CancellationToken.None);
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().TaskSchedules.AsNoTracking().SingleAsync(schedule => schedule.Vault == vault && schedule.TaskType == "vault-review");
+    }
+
+    private async Task SeedVaultAsync(string vault, string? zone)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var key = WorkHoursKey(vault);
+        var value = zone is null ? "{}" : $$"""{"timeZone":"{{zone}}"}""";
+
+        await db.Database.ExecuteSqlAsync($"INSERT INTO vault (name, features) VALUES ({vault}, '{{}}'::jsonb) ON CONFLICT DO NOTHING");
+        await db.Database.ExecuteSqlAsync($"INSERT INTO config (key, value) VALUES ({key}, {value}::jsonb) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+    }
+
+    // The test host's other vault saved no zone, so the agent's zone is the one of the seeded vault.
+    private async Task StoreAgentAsync(string cron, string? zone)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"UPDATE agent_config.agent SET definition = jsonb_set(jsonb_set(jsonb_set(definition, '{{enabled}}', 'true'::jsonb), '{{schedule}}', to_jsonb({cron}::text)), '{{scheduleTimeZone}}', coalesce(to_jsonb({zone}::text), 'null'::jsonb)) WHERE id = {Agent}");
+    }
+
+    private static string WorkHoursKey(string vault) => $"vault:{vault}:workHours";
+
+    private async Task RemoveSeededRowsAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"DELETE FROM task_schedule WHERE vault IN ({ZonedVault}, {PlainVault})");
+        await db.Database.ExecuteSqlAsync($"DELETE FROM config WHERE key IN ({WorkHoursKey(ZonedVault)}, {WorkHoursKey(PlainVault)})");
+        await db.Database.ExecuteSqlAsync($"DELETE FROM vault WHERE name IN ({ZonedVault}, {PlainVault})");
+        await db.Database.ExecuteSqlAsync($"UPDATE agent_config.agent SET definition = (definition - 'scheduleTimeZone' - 'schedule') WHERE id = {Agent}");
+    }
+}

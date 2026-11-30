@@ -11,9 +11,10 @@ import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 describe("the shipped agents", () => {
   const vaultReview = () => AGENT_DEFAULTS.find((agent) => agent.id === "vault-review")!;
 
-  // User decision 2026-11-30: the vault review looks once a day, 15 minutes after each vault's schedule creates its task.
+  // User decision 2026-11-30: the vault review looks once a day, at 21:15 your time, 15 minutes after each vault's schedule creates its task (21:00).
   it("let the vault review look for its tasks once a day", () => {
-    assert.equal(vaultReview().schedule, "15 6 * * *");
+    assert.equal(vaultReview().schedule, "15 21 * * *");
+    assert.match(vaultReview().description, /daily at 21:00 your time/);
   });
 
   // Every vault's schedule creates one task a day; with batchSize 1 the second vault's task waited a day, then behind the next day's.

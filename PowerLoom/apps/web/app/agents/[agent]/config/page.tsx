@@ -1,4 +1,4 @@
-import { BLOCKER_KINDS, readVaultActionListings } from "@powerloom/core";
+import { BLOCKER_KINDS, readVaultActionListings, readVaultReviewZone, scheduleZoneOf } from "@powerloom/core";
 import { customActionVaults } from "@/lib/customActions";
 import { getDb } from "@/lib/db";
 import { taskTypeChoices } from "@/lib/taskTypes";
@@ -43,6 +43,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
   const since = fixedPeriodStart(HEADER_RANGE, new Date());
   const agents = await store.list();
   const spend = await spendToday({ agent: agent.id });
+  const reviewZone = await readVaultReviewZone(getDb());
 
   return (
     <>
@@ -56,6 +57,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         budgetReservedUsd={await budgetReservedToday(agent.id)}
         paused={isPaused(await store.getGlobal())}
         running={await loadRunningRuns(agent.id, vault)}
+        scheduleZone={scheduleZoneOf(agent, reviewZone)}
       />
       <AgentForm
         agent={agent}
@@ -71,6 +73,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         spentTodayUsd={spend.costUsd}
         estimatedRuns={spend.estimatedRuns}
         customActions={customActionVaults(await readVaultActionListings(getDb()), agent.capabilities)}
+        reviewZone={reviewZone}
       />
     </>
   );

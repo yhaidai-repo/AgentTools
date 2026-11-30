@@ -18,7 +18,7 @@ public sealed class CleanupCronSource(IServiceScopeFactory scopes) : ICronSource
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var vaults = await VaultZonesAsync(db, cancellation);
+        var vaults = await VaultZones.ReadAsync(db, cancellation);
         var limited = await VaultsWithLimitAsync(db, cancellation);
         var cleanups = vaults.Select(vault => new CronEntry($"cleanup:{vault.Vault}", Cron, new CleanUpArtefacts(vault.Vault), ZoneOf(vault), DateTimeOffset.MinValue));
         var limits = limited.Select(vault => new CronEntry($"cleanup-limit:{vault}", LimitCron, new CheckStorageLimit(vault)));
@@ -28,15 +28,6 @@ public sealed class CleanupCronSource(IServiceScopeFactory scopes) : ICronSource
 
     // A zone PowerLoom can't read would never be due: that vault's cleanup runs in UTC instead.
     private static string? ZoneOf(VaultZone vault) => CronDue.IsValid(Cron, vault.TimeZone) ? vault.TimeZone : null;
-
-    private static Task<List<VaultZone>> VaultZonesAsync(PowerLoomDbContext db, CancellationToken cancellation) =>
-        db.Database.SqlQuery<VaultZone>($"""
-            select v.name as "Vault", c.value->>'timeZone' as "TimeZone"
-            from vault v
-            left join config c on c.key = 'vault:' || v.name || ':' || {WorkHoursSettingsStore.SettingsKey}
-            where v.removed_at is null
-            order by v.name
-            """).ToListAsync(cancellation);
 
     private static Task<List<string>> VaultsWithLimitAsync(PowerLoomDbContext db, CancellationToken cancellation) =>
         db.Database.SqlQuery<string>($"""

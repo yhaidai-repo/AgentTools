@@ -95,7 +95,8 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
             options,
             root.TryGetProperty("budgets", out var budgets) ? Money(budgets, "dailyUsd") : AgentSummaryDefaults.DailyBudgetUsd,
             root.TryGetProperty("capabilities", out var withIntegrations) ? SwitchedOn(withIntegrations, "integrations") : [],
-            root.TryGetProperty("model", out var model) ? Text(model, "provider") ?? "" : "");
+            root.TryGetProperty("model", out var model) ? Text(model, "provider") ?? "" : "",
+            Text(root, "scheduleTimeZone"));
     }
 
     private static AgentReplacement ParseReplacement(string row)

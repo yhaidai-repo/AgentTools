@@ -47,6 +47,23 @@ describe("an agent's colour", () => {
   });
 });
 
+describe("an agent's schedule time zone", () => {
+  it("is optional, and null or a zone name is accepted", () => {
+    assert.ok(validateAgent(agentWith()).ok);
+    assert.ok(validateAgent(agentWith({ scheduleTimeZone: null })).ok);
+    assert.ok(validateAgent(agentWith({ scheduleTimeZone: "Asia/Bangkok" })).ok);
+    assert.ok(!validateAgent(agentWith({ scheduleTimeZone: "" })).ok);
+  });
+
+  it("is kept when a system agent is refreshed from the code, and absent when none is stored", () => {
+    const defaults = agentWith({ schedule: "15 21 * * *" });
+
+    assert.equal(mergeWithDefaults({ scheduleTimeZone: "Asia/Bangkok" }, defaults).scheduleTimeZone, "Asia/Bangkok");
+    assert.equal(mergeWithDefaults({ scheduleTimeZone: null }, defaults).scheduleTimeZone, null);
+    assert.equal("scheduleTimeZone" in mergeWithDefaults({}, defaults), false);
+  });
+});
+
 describe("the Coordinator tools switch", () => {
   const declared = [{ key: "coordinatorTools", label: "Coordinator tools", description: "" }];
 
