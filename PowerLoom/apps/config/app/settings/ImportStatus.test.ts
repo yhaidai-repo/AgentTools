@@ -46,6 +46,6 @@ it("marks a mailbox that gave up on mails or is not connected amber and says how
 });
 
 it("asks to connect a mailbox when there is none, and says so when PowerLoom can't be read", () => {
-  assert.match(render([]), /No mailbox connected: add one in Integrations → Mail\./);
+  assert.match(render([]), /No mailbox connected: add one in <a href="\/integrations">Integrations<\/a> \(IMAP, Microsoft or Google\)\./);
   assert.match(render(null), /isn&#x27;t reachable/);
 });
