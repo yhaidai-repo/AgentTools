@@ -467,13 +467,14 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     handles: ["review"],
     waitFor: [],
   },
-  // Picks up vault-review tasks: a schedule's (one waits at a time) or one the user creates (task type since 2026-10-18).
+  // Picks up vault-review tasks: a schedule's (one per vault, daily) or one the user creates (task type since 2026-10-18). It looks
+  // every hour like better-refinement and autotest, so with batchSize 1 a second vault's task waits an hour, not a day.
   {
     id: "vault-review",
     label: "Vault review",
     description: "Reviews the vaults chosen in Settings: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, and closes WWW/KI/OQ records the vault already settles or repeats.",
     enabled: true,
-    schedule: "15 6 * * *", // 15 minutes after the vault's review schedule creates its task (every day at 06:00 UTC)
+    schedule: "15 * * * *",
     model: { provider: "anthropic", model: "claude-sonnet-5" },
     limits: { maxTurns: 40, timeoutMinutes: 15 },
     budgets: { perRunUsd: 1, dailyUsd: 3 },
