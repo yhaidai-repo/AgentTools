@@ -141,6 +141,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         var stopped = await runStops.StopAsync(id, finishing);
 
         await CancelSettledTasksAsync(id, finishing);
+        await CancelledExecutionItems.DismissAsync(db, id, FlowExecutionHistory.HumanActor, finishing);
         await PbiChanges.PublishAsync(db, bus, await FlowAdvancer.TargetPbiIdAsync(db, execution, finishing), FlowExecutionHistory.HumanActor, finishing);
 
         return Outcome<CancelResult>.Success(new CancelResult(execution, stopped.Warnings));
@@ -300,6 +301,9 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
             FlowExecutionHistory.Add(db, seen.Id, seen.Status, to, FlowExecutionHistory.HumanActor);
 
         await CancelWaitingTasksAsync(seen.Id, cancellation);
+
+        if (to == FlowStatuses.Cancelled)
+            await CancelledExecutionItems.DismissAsync(db, seen.Id, FlowExecutionHistory.HumanActor, cancellation);
 
         return null;
     }
