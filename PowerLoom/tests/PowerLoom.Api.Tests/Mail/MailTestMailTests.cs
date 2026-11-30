@@ -1,12 +1,14 @@
 using System.Net;
 using Alba;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Contracts;
 using PowerLoom.MailIntegration.Client.Models;
+using PowerLoom.MailIntegration.Features.Senders;
 using PowerLoom.MailIntegration.Settings;
 
 namespace PowerLoom.Api.Tests.Mail;
 
-// The "send a test mail" of a mailbox: to the mailbox's own address only, and only when that address is trusted.
+// The "send a test mail" of a mailbox: to the mailbox's own address only, and that needs no trusted address.
 [Collection(PowerLoomCollection.Name)]
 public sealed class MailTestMailTests(PowerLoomHost host) : IAsyncLifetime
 {
@@ -25,8 +27,6 @@ public sealed class MailTestMailTests(PowerLoomHost host) : IAsyncLifetime
     {
         var mailbox = await ConnectSenderAsync();
 
-        await _kit.TrustAsync(Own);
-
         var check = await PostOkAsync(mailbox.Id);
 
         var mail = Assert.Single(Sender.Sent);
@@ -38,13 +38,46 @@ public sealed class MailTestMailTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_test_mail_to_an_address_that_is_not_trusted_is_refused_and_nothing_is_sent()
+    public async Task The_test_mail_is_sent_although_the_own_address_is_not_trusted()
     {
         var mailbox = await ConnectSenderAsync();
 
-        var body = await RefusedAsync(mailbox.Id, HttpStatusCode.Conflict);
+        var check = await PostOkAsync(mailbox.Id);
 
-        Assert.Contains("isn't a trusted address", body);
+        Assert.True(check.Ok);
+        Assert.Equal(Own, Assert.Single(Sender.Sent).To);
+    }
+
+    [Fact]
+    public async Task The_own_address_send_refuses_any_other_address_even_when_it_differs_only_by_domain()
+    {
+        var mailbox = await ConnectSenderAsync();
+
+        var outcome = await SendToOwnAddressAsync(mailbox, "other@mailbox.test");
+
+        Assert.False(outcome.Ok);
+        Assert.Empty(Sender.Sent);
+    }
+
+    [Fact]
+    public async Task The_own_address_send_ignores_the_case_of_the_address()
+    {
+        var mailbox = await ConnectSenderAsync();
+
+        var outcome = await SendToOwnAddressAsync(mailbox, Own.ToUpperInvariant());
+
+        Assert.True(outcome.Ok);
+        Assert.Single(Sender.Sent);
+    }
+
+    [Fact]
+    public async Task Any_other_mail_to_an_untrusted_address_is_still_refused()
+    {
+        var mailbox = await ConnectSenderAsync();
+
+        var outcome = await Resolve<TrustedSends>().SendAsync(mailbox, new OutgoingMail(Own, "Hello", "Body"), CancellationToken.None);
+
+        Assert.False(outcome.Ok);
         Assert.Empty(Sender.Sent);
     }
 
@@ -53,7 +86,6 @@ public sealed class MailTestMailTests(PowerLoomHost host) : IAsyncLifetime
     {
         var mailbox = await ConnectSenderAsync();
 
-        await _kit.TrustAsync(Own);
         Sender.SendFailure = "SMTP refused the sign-in.";
 
         var check = await PostOkAsync(mailbox.Id);
@@ -65,8 +97,6 @@ public sealed class MailTestMailTests(PowerLoomHost host) : IAsyncLifetime
     public async Task A_mailbox_without_an_smtp_host_is_refused()
     {
         var (mailbox, _) = await _kit.ConnectAsync(MailboxKinds.Imap);
-
-        await _kit.TrustAsync(Own);
 
         var body = await RefusedAsync(mailbox.Id, HttpStatusCode.Conflict);
 
@@ -92,6 +122,11 @@ public sealed class MailTestMailTests(PowerLoomHost host) : IAsyncLifetime
     {
         await RefusedAsync("mbx-unknown", HttpStatusCode.NotFound);
     }
+
+    private Task<Outcome<MailServerCheck>> SendToOwnAddressAsync(MailboxConnection mailbox, string to) =>
+        Resolve<TrustedSends>().SendToOwnAddressAsync(mailbox, new OutgoingMail(to, "Hello", "Body"), CancellationToken.None);
+
+    private T Resolve<T>() where T : notnull => host.Host.Services.CreateScope().ServiceProvider.GetRequiredService<T>();
 
     private async Task<MailboxConnection> ConnectSenderAsync()
     {
