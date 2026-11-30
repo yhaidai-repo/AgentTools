@@ -30,7 +30,7 @@ public sealed class ChatLaunchers(IEnumerable<IChatLauncher> launchers, IOptions
         return Outcome<IChatLauncher>.Success(launcher);
     }
 
-    // "Continue with <label>": the chosen app's name, "agent" when it isn't a registered one.
+    // "Chat with <label>": the chosen app's name, "agent" when it isn't a registered one.
     public async Task<string> LabelAsync(CancellationToken cancellation) => (await ChosenAsync(cancellation))?.Label ?? "agent";
 
     // The chosen app even while it can't open a chat; null when the saved id isn't registered.

@@ -480,7 +480,7 @@ export async function saveWorkHoursAction(_previous: ActionResult | null, form: 
   return saved.ok ? { ok: true, message: "Saved the work hours." } : { ok: false, message: saved.error };
 }
 
-// The app chats open in: "Continue with …" and "Configure with …" follow it.
+// The app chats open in: "Chat with …" and "Configure with …" follow it.
 export async function saveChatAppAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const saved = await powerloom.PUT("/api/chats/app", { body: { launcher: field(form, "launcher") } });
   const label = saved.data?.apps.find((app) => app.id === saved.data?.current)?.label ?? "the chosen app";

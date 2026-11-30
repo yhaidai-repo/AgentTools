@@ -14,7 +14,7 @@ export interface ItemParts {
   StopButton: ComponentType<TaskButtonProps>;
   /** The upload fields' accept attribute. */
   accept: string;
-  /** Beside Continue: the web app's "Continue with <agent>". */
+  /** Beside Continue: the web app's "Chat with <agent>". */
   continueAction?: ReactNode;
   /** The web app's run watcher, which refreshes the page once when a run starts or ends. */
   watch?: ReactNode;

@@ -79,7 +79,7 @@ A question is short and templated: the question (1-2 sentences, at most 300 char
 short options (at most 100 characters each) with the recommended one marked. A finding has what was found, its impact and a
 suggested action (each at most 300 characters) and its evidence as references or links (at most 8 entries of 200 characters each). The create tools refuse longer text
 and name the field. A question made by a hand-off keeps the agent-to-agent package apart, in the item's `data.handoffContext`
-(`ref_read` returns it in `data`); the item page shows it collapsed as Context and the Continue chat's hand-off section
+(`ref_read` returns it in `data`); the item page shows it collapsed as Context and the agent chat's hand-off section
 carries it in full. Notes use the vault's `_templates/question.md` and `_templates/finding.md` when present.
 
 ## Files from attachments and mail
@@ -229,6 +229,6 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `skill_create`, `skill_save`, `skill_restore`, `skill_remove` | creates a skill, rewrites a skill in PowerLoom's or your skills folder, puts a revision of one back, moves one to its folder's .trash |
 | `skill_folders_save` | sets which folders of your skills root agents search, their order, and where uploads go |
 | `deadletter_replay`, `deadletter_discard`, `deadletter_discardAll` | runs a message PowerLoom gave up on again, drops it for good, or drops every dead letter at once (name the count to the user first) |
-| `chat_open` | opens a Continue chat or a vault's setup chat |
+| `chat_open` | opens an agent chat or a vault's setup chat |
 
 Settings themselves (tokens, connections, switches) are changed on the Settings page of PowerLoom's Configuration app (`http://127.0.0.1:3130/settings` by default; the port is `CONFIG_PORT`); `settings_get` reads them.

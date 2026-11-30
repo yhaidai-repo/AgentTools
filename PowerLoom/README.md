@@ -149,7 +149,7 @@ docker compose up -d --build
   then copies the `.env` token into the vault's row). Leave the three empty on a new install.
 - Settings → AI providers, one for the whole PowerLoom (global `config` rows): the Claude token (`claudeToken`; without it
   the agent-runner uses `CLAUDE_CODE_OAUTH_TOKEN` from `.env` and reports that at start-up as `claudeEnvToken`) and the
-  chat app "Continue with …" opens (`chatApp`; else `CONTINUE_LAUNCHER`, else Claude). An agent whose provider isn't
+  chat app "Chat with …" opens (`chatApp`; else `CONTINUE_LAUNCHER`, else Claude). An agent whose provider isn't
   connected is blocked at once with "Connect <provider> in Settings → AI providers"; the Agents page offers only
   connected providers' models.
 - Codex (provider `openai-codex`, the ChatGPT plan): **Connect Codex** in Settings → AI providers has the agent-runner run
@@ -164,8 +164,8 @@ docker compose up -d --build
   Configure with Claude or Codex also installs PowerLoom's chat skills (`ChatSkills`) from `skills/` where that app reads them.
 - Rebuild only after checking `agent_run` for a run without `ended_at`.
 
-## Continue in an existing chat
-- **Continue with …** on a PBI, item or review offers **New chat** / **Existing chat**, with title/folder search and
+## Open an existing chat
+- **Chat with …** on a PBI, item or review offers **New chat** / **Existing chat**, with title/folder search and
   the current project's conversations first. Configure still starts a new chat.
 - Codex opens the selected conversation with the handoff prompt prefilled. Claude copies the prompt, shows
   “Prompt copied. Paste it into the selected Claude chat.”, then opens the selected local Code session.

@@ -1,4 +1,4 @@
-// An existing chat in the agent app that "Continue with <agent>" can open again.
+// An existing chat in the agent app that "Chat with <agent>" can open again.
 export interface ChatConversation {
   id: string;
   title: string;

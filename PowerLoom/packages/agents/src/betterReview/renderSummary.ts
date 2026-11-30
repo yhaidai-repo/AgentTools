@@ -7,7 +7,7 @@ import type { ReviewerNote } from "./models/ReviewerNote";
 const VERDICTS: Record<BetterReviewSummary["verdict"], string> = { ready: "Ready to merge", ready_with_fixes: "Changes required before merge", not_ready: "Not ready" };
 const CRITERION_MARKS: Record<CriterionCheck["status"], string> = { met: "✓ met", partly: "◐ partly", not_met: "✗ not met", not_verifiable: "? not verifiable", out_of_scope: "– out of scope" };
 
-// The review's summary as markdown (code_review.summary_md): what the review page, the Continue chat and the next run
+// The review's summary as markdown (code_review.summary_md): what the review page, the agent chat and the next run
 // read; the structured result goes to code_review.details.
 export function renderSummary(result: BetterReviewSummary, notes: ReviewerNote[], checks: CheckReport | null = null): string {
   return [

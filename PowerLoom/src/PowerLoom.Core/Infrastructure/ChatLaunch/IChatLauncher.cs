@@ -9,7 +9,7 @@ public interface IChatLauncher
 {
     string Id { get; }
 
-    // The button says "Continue with <label>".
+    // The button says "Chat with <label>".
     string Label { get; }
 
     Outcome<OpenedChat> Open(ChatRequest request);

@@ -18,7 +18,7 @@ const INTENT_LINES: Record<NewHandoff["intent"], string> = {
 const MAX_WORKER_RESULT_CHARS = 12_000;
 
 // The one hand-off renderer (user decision 2026-10-28): what the receiving agent reads first, the human task's body and
-// the Continue chat's section are all rendered here, so an agent and a person see the same package.
+// the agent chat's section are all rendered here, so an agent and a person see the same package.
 
 /** (a) The receiving agent's first block: the hand-offs that created its task, the outcomes of the hand-offs it waits
  *  for, the results of the workers' tasks it waited for, then its own previous result. Empty when there is none of them. */
@@ -71,7 +71,7 @@ export function handoffContextMarkdown(handoff: NewHandoff): string {
   return packageMarkdown(handoff);
 }
 
-/** (c) The Continue chat note's section on an item: where it came from and how what it waits for closed; null when no
+/** (c) The agent chat note's section on an item: where it came from and how what it waits for closed; null when no
  *  hand-off touches it. */
 export function handoffChatSection(context: HandoffContext): string | null {
   const parts = [...context.incoming.map(packageMarkdown), ...context.dependencies.map(outcomeMarkdown)];

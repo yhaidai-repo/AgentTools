@@ -33,7 +33,7 @@ import type { WorkSchedulePort } from "./WorkSchedulePort";
 export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort, VaultWorkPort, CaptureWorkPort, AgentWorkPort, DiagnosticsPort, FlowWorkPort, CodeRulesWorkPort, WorkSchedulePort, ProblemReportPort, MailReplyPort {
   // Queues a stored record for its vault's file: the WWW log, or a finding into a project's register.
   addRecord(kind: "www" | "open-question" | "known-issue", sourceId: string): Promise<void>;
-  // "Continue with <agent>": writes the chat note (with the item's hand-off section, when it has one) and returns the
+  // "Chat with <agent>": writes the chat note (with the item's hand-off section, when it has one) and returns the
   // link that opens the chat.
   openChat(target: ChatTarget, destination?: ChatDestination, handoff?: string | null): Promise<Outcome<ChatLaunch>>;
   // Deletes the PBI in PowerLoom (data now, its notes right after); refused while an agent runs on it.

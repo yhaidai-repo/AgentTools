@@ -142,7 +142,7 @@ services:
     environment:
       DATABASE_URL: *db-url
       VAULT_PATH: ${VAULT_PATH}
-      BACKLOG_MOUNT: /vault  # read-only here: "Continue with Claude" waits for the handoff note
+      BACKLOG_MOUNT: /vault  # read-only here: "Chat with Claude" waits for the handoff note
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills  # same as agent-runner, to list the skills an agent may use
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link and the flow tag on a task
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link and the redirect of the old /settings
@@ -152,7 +152,7 @@ services:
       DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # … DevHub too, which is no profile
       SKILLS_PATH: ${SKILLS_PATH}
       VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log (the Configuration app adds vaults from its own mount)
-      # "Continue with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.
+      # "Chat with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}
       REPOS_ROOT: ${REPOS_ROOT:-}
       REPOS_MOUNT: /repos  # Settings → Repositories checks a local repo's folder here

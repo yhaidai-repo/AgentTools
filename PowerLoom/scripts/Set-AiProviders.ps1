@@ -8,7 +8,7 @@
 # -ClaudeToken: the token `claude setup-token` prints; else asked (Enter skips), offering $env:CLAUDE_CODE_OAUTH_TOKEN
 #   first when this shell has one (it is saved only on a yes).
 # -ConnectCodex: connect Codex with the ChatGPT plan without asking (a device code: open the link, enter the code).
-# -ChatApp: the app "Continue with ..." opens; asked only when more than one is connected.
+# -ChatApp: the app "Chat with ..." opens; asked only when more than one is connected.
 # -NonInteractive: ask nothing; only what the parameters give is set.
 param(
     [string]$Api,
@@ -235,7 +235,7 @@ function Get-ChatAppChoice([string]$current, $connected) {
     }
 
     $labels = for ($index = 0; $index -lt $connected.Count; $index++) { "$($index + 1)) $($connected[$index].label)" }
-    $answer = Read-Host "Chat app for Continue with ... ($($labels -join ', '); Enter keeps $(Get-AppLabel $connected $current))"
+    $answer = Read-Host "Chat app for Chat with ... ($($labels -join ', '); Enter keeps $(Get-AppLabel $connected $current))"
 
     return $answer -match "^\d+$" -and [int]$answer -ge 1 -and [int]$answer -le $connected.Count ? $connected[[int]$answer - 1].id : ""
 }

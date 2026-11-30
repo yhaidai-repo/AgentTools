@@ -1,5 +1,5 @@
 // What a layout (a server component) reads for the Vaults dialog: it uses the file system, so it isn't in the main entry,
-// which client components import. The Continue button's server part (it reads the launcher) is here for the same reason.
+// which client components import. The chat button's server part (it reads the launcher) is here for the same reason.
 export { ContinueChat } from "./server/ContinueChat";
 export { freeVaultFolders } from "./server/freeVaultFolders";
 export { vaultsRootText } from "./server/vaultsRootText";

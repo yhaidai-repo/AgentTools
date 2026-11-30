@@ -10,7 +10,7 @@ export function isOpen(item: { status: string }): boolean {
   return OPEN_STATUSES.includes(item.status);
 }
 
-// Whether "Continue with <agent>" shows for the item, in Management and Flow.
+// Whether "Chat with <agent>" shows for the item, in Management and Flow.
 export function canContinueInChat(item: { assignee: string; kind: string; status: string }): boolean {
   if (agentIdOf(item.assignee) !== null) {
     return true;

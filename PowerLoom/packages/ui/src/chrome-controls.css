@@ -217,7 +217,7 @@
   font-size: 12px;
 }
 
-/* "Continue with …" as a split button: the main part opens a new chat, the arrow lists the other ways. */
+/* "Chat with …" as a split button: the main part opens a new chat, the arrow lists the other ways. */
 .split-button {
   display: inline-flex;
   align-items: stretch;

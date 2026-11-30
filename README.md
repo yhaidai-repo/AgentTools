@@ -21,7 +21,7 @@ capture. PowerLoom keeps its clients for them; they stay switched off without th
 ## PowerLoom features
 
 - **Backlog sync**: pulls your PBIs and bugs from Azure DevOps per vault and sprint; imports from an inbox folder.
-- **Agent pipeline**: refinement → research → design on each PBI, then "Continue with Claude" (or Codex, the chat app
+- **Agent pipeline**: refinement → research → design on each PBI, then "Chat with Claude" (or Codex, the chat app
   chosen in Settings → AI providers) opens a desktop chat with the handoff note to implement it. Agents decide the next
   task; questions and human tasks wait for your answer.
 - **Two providers**: agents run on Claude (a `claude setup-token` token) or on Codex with your ChatGPT plan (Connect

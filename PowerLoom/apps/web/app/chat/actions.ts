@@ -7,7 +7,7 @@ import { powerloom } from "@/lib/powerloom";
 import { revalidatePath } from "next/cache";
 import { runWebAction } from "@/lib/actionContext";
 
-// "Continue with <agent>" on a PBI, an item or a review: the command prepares what the chat reads, then the browser opens
+// "Chat with <agent>" on a PBI, an item or a review: the command prepares what the chat reads, then the browser opens
 // the link in the agent app.
 export async function openChatServerAction(target: ChatTarget, destination?: ChatDestination): Promise<ContinueResult> {
   const opened = await runWebAction(openChatAction, { target, destination });

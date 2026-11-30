@@ -1,6 +1,6 @@
 namespace PowerLoom.Infrastructure.ChatLaunch;
 
-// PC paths a "continue with <agent>" chat needs: the chat runs on the PC, not in the containers.
+// PC paths a "chat with <agent>" chat needs: the chat runs on the PC, not in the containers.
 public sealed class ChatOptions
 {
     public const string Section = "Chat";
