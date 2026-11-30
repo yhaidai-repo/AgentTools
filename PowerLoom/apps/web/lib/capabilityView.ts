@@ -1,5 +1,6 @@
-import { actionOf, CAPABILITY_GROUPS, capabilityOf, type CapabilityGroup, type CapabilityKey, type OwnedAction, type ToolCatalogRow, type ToolConnectionCount } from "@powerloom/core";
+import { actionOf, CAPABILITY_GROUPS, capabilityOf, WORK_SECTIONS, workSectionOf, type CapabilityGroup, type CapabilityKey, type OwnedAction, type ToolCatalogRow, type ToolConnectionCount } from "@powerloom/core";
 import type { CapabilityTools } from "@/models/CapabilityTools";
+import type { ToolSection } from "@/models/ToolSection";
 import type { ToolSort } from "@/models/ToolSort";
 
 export const TOOL_SORTS: { key: ToolSort; label: string }[] = [
@@ -11,6 +12,9 @@ export const TOOL_SORTS: { key: ToolSort; label: string }[] = [
 // Shown after the sorted groups, in this order, and only when they hold a tool: the vaults' own actions and the owned
 // tools are a different kind from the capabilities, and Other is what is left.
 const TRAILING: CapabilityKey[] = ["custom", "actions", "other"];
+
+// Links made before the Work group merged "Work items" and "Tasks and flows" still open it.
+const RENAMED_GROUPS: Record<string, CapabilityKey> = { workItems: "work", tasks: "work" };
 
 type Ranked = { name: string; calls: number };
 
@@ -41,9 +45,11 @@ export function toolOwners(rows: ToolCatalogRow[], actions: OwnedAction[]): Map<
   return new Map(owned.filter((entry): entry is readonly [string, string] => entry[1] !== undefined));
 }
 
-/** The group the URL names, else the first one that holds a tool (the first when none does), so a view filtered to one agent never opens on an empty group. */
+/** The group the URL names (an old key opens its merged group), else the first one that holds a tool (the first when none does), so a view filtered to one agent never opens on an empty group. */
 export function selectedGroup(groups: CapabilityTools[], key: string | undefined): CapabilityTools {
-  return groups.find((group) => group.key === key) ?? groups.find((group) => group.tools.length > 0) ?? groups[0];
+  const wanted = key === undefined ? undefined : (RENAMED_GROUPS[key] ?? key);
+
+  return groups.find((group) => group.key === wanted) ?? groups.find((group) => group.tools.length > 0) ?? groups[0];
 }
 
 /** The groups in the order of `order` (the keys of the unfiltered view), so filtering by agent does not reshuffle them; a group `order` lacks goes last. */
@@ -67,5 +73,15 @@ export function connectionsByTool(counts: ToolConnectionCount[]): Map<string, To
 function toolsOfGroup(group: CapabilityGroup, rows: ToolCatalogRow[], sort: ToolSort, actions: OwnedAction[]): CapabilityTools {
   const tools = rows.filter((row) => capabilityOf(row, actions) === group.key).sort((left, right) => ORDERS[sort](left, right) || left.name.localeCompare(right.name));
 
-  return { ...group, calls: tools.reduce((sum, tool) => sum + tool.calls, 0), tools };
+  return { ...group, calls: tools.reduce((sum, tool) => sum + tool.calls, 0), tools, sections: sectionsOf(group.key, tools) };
+}
+
+function sectionsOf(key: CapabilityKey, tools: ToolCatalogRow[]): ToolSection[] {
+  if (key !== "work") {
+    return tools.length > 0 ? [{ title: null, tools }] : [];
+  }
+
+  const sections = WORK_SECTIONS.map((section) => ({ title: section.title, tools: tools.filter((tool) => workSectionOf(tool) === section.key) }));
+
+  return sections.filter((section) => section.tools.length > 0);
 }

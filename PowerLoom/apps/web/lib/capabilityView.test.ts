@@ -18,14 +18,14 @@ describe("capabilityTools", () => {
   it("orders the groups by their calls, most first, keeping their own order on equal calls, and leaves out an empty Other", () => {
     const groups = capabilityTools(ROWS, "most", []);
 
-    assert.deepEqual(groups.slice(0, 4).map((group) => [group.key, group.calls]), [["browser", 5], ["data", 2], ["tasks", 1], ["code", 0]]);
-    assert.equal(groups.length, 17);
+    assert.deepEqual(groups.slice(0, 4).map((group) => [group.key, group.calls]), [["browser", 5], ["data", 2], ["work", 1], ["code", 0]]);
+    assert.equal(groups.length, 16);
     assert.deepEqual(groups[1].tools.map((tool) => tool.name), ["sql_query", "sql_describe"]);
   });
 
   it("brings unused tools first when least used, and orders by name when asked", () => {
     assert.deepEqual(capabilityTools(ROWS, "least", []).find((group) => group.key === "data")?.tools.map((tool) => tool.name), ["sql_describe", "sql_query"]);
-    assert.deepEqual(capabilityTools(ROWS, "name", []).slice(0, 4).map((group) => group.name), ["Azure", "Azure DevOps", "Browser", "Built-in (Claude, Codex)"]);
+    assert.deepEqual(capabilityTools(ROWS, "name", []).slice(0, 4).map((group) => group.name), ["Administration", "Azure", "Azure DevOps", "Browser"]);
   });
 
   it("puts the owned tools in Actions, after the sorted groups and before Other, with their owning agent", () => {
@@ -83,10 +83,28 @@ describe("capabilityTools", () => {
 });
 
 describe("selectedGroup", () => {
+  it("shows the Work group in three sections in order, each sorted by the chosen sort, and no sections elsewhere", () => {
+    const rows = [row("flow_run", "PowerLoom commands", 1), row("task_create", "PowerLoom commands", 9), row("pbi_get", "PowerLoom commands", 2), row("start_agent", "Agents it may start", 0), row("task_edit", "PowerLoom commands", 3), row("sql_query", "Read SQL (SQL Server)", 0)];
+
+    const groups = capabilityTools(rows, "most", []);
+    const sectionsOf = (key: string) => groups.find((group) => group.key === key)?.sections.map((section) => [section.title, section.tools.map((tool) => tool.name)]);
+
+    assert.deepEqual(sectionsOf("work"), [["PBIs and bugs", ["pbi_get"]], ["Tasks", ["task_create", "task_edit"]], ["Flows and coordination", ["flow_run", "start_agent"]]]);
+    assert.deepEqual(sectionsOf("data"), [[null, ["sql_query"]]]);
+    assert.equal(groups.find((group) => group.key === "admin")?.tools.some((tool) => tool.name === "start_agent"), false);
+  });
+
+  it("opens Work for the keys of the groups it replaced", () => {
+    const groups = capabilityTools(ROWS, "most", []);
+
+    assert.equal(selectedGroup(groups, "tasks").key, "work");
+    assert.equal(selectedGroup(groups, "workItems").key, "work");
+  });
+
   it("takes the group the URL names, else the first in order", () => {
     const groups = capabilityTools(ROWS, "most", []);
 
-    assert.equal(selectedGroup(groups, "tasks").key, "tasks");
+    assert.equal(selectedGroup(groups, "work").key, "work");
     assert.equal(selectedGroup(groups, "nope").key, "browser");
     assert.equal(selectedGroup(groups, undefined).key, "browser");
   });

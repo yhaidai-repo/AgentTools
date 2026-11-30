@@ -6,10 +6,12 @@ import { StackedBar } from "@/components/StackedBar";
 import { outcomeParts } from "@/lib/callOutcomes";
 import { toolBadgeOf } from "@/lib/toolBadge";
 import { agentsOf, ALL_AGENTS, isOfferedToChats, type ToolCatalogRow } from "@/lib/toolUsage";
+import type { ToolSection } from "@/models/ToolSection";
 import { ToolDetail } from "./ToolDetail";
 
 interface ToolRowsProps {
-  tools: ToolCatalogRow[];
+  /** The chosen group's tools, in the sections it shows. */
+  sections: ToolSection[];
   /** The owning agent's name of each owned tool (the Actions group). */
   owners: Map<string, string>;
   connections: Map<string, ToolConnectionCount[]>;
@@ -20,8 +22,8 @@ interface ToolRowsProps {
 
 // The chosen group's tools: name, what it does, MCP when chats get it, calls in the period by outcome, and the agents
 // whose Config grants it (or, filtered to one agent, whether that one has it); a row opens its parameters and the connections it reached.
-export function ToolRows({ tools, owners, connections, palette, agent }: ToolRowsProps) {
-  if (tools.length === 0) {
+export function ToolRows({ sections, owners, connections, palette, agent }: ToolRowsProps) {
+  if (sections.length === 0) {
     return <p className="hint">No tool of this group for the agent chosen.</p>;
   }
 
@@ -34,7 +36,12 @@ export function ToolRows({ tools, owners, connections, palette, agent }: ToolRow
         <span className="num">Calls</span>
         <span>Agents</span>
       </div>
-      {tools.map((tool) => <ToolRow key={tool.name} tool={tool} owner={owners.get(tool.name)} connections={connections.get(tool.name) ?? []} palette={palette} agent={agent} />)}
+      {sections.map((section) => (
+        <Fragment key={section.title ?? ""}>
+          {section.title && <h3 className="tool-section-title">{section.title}</h3>}
+          {section.tools.map((tool) => <ToolRow key={tool.name} tool={tool} owner={owners.get(tool.name)} connections={connections.get(tool.name) ?? []} palette={palette} agent={agent} />)}
+        </Fragment>
+      ))}
     </div>
   );
 }

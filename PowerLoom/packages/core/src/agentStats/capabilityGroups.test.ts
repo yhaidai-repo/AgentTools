@@ -17,7 +17,7 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "read_test_cases", source: "Azure DevOps (read)" }), "azureDevOps");
     assert.equal(capabilityOf({ name: "github_push", source: "GitHub (write)" }), "github");
     assert.equal(capabilityOf({ name: "github_issues", source: "GitHub (read)" }), "github");
-    assert.equal(capabilityOf({ name: "record_estimate", source: "Give estimates" }), "workItems");
+    assert.equal(capabilityOf({ name: "record_estimate", source: "Give estimates" }), "work");
     assert.equal(capabilityOf({ name: "read_file", source: "Read repositories" }), "code");
     assert.equal(capabilityOf({ name: "add_review_comment", source: "Review pull requests (Better Review)" }), "code");
     assert.equal(capabilityOf({ name: "read_confluence_page", source: "Confluence (read)" }), "confluence");
@@ -32,44 +32,44 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "read_file", source: "Sandbox (run commands)" }), "sandbox");
     assert.equal(capabilityOf({ name: "apply_patch", source: "Sandbox (run commands)" }), "sandbox");
     assert.equal(capabilityOf({ name: "http_request", source: "Browser (recorded)" }), "browser");
-    assert.equal(capabilityOf({ name: "bug_report", source: "Report bugs" }), "workItems");
+    assert.equal(capabilityOf({ name: "bug_report", source: "Report bugs" }), "work");
   });
 
   it("splits PowerLoom's own actions by name", () => {
-    assert.equal(capabilityOf({ name: "task_create", source: ACTIONS_SOURCE }), "tasks");
-    assert.equal(capabilityOf({ name: "task_edit", source: ACTIONS_SOURCE }), "tasks");
-    assert.equal(capabilityOf({ name: "flow_run", source: ACTIONS_SOURCE }), "tasks");
+    assert.equal(capabilityOf({ name: "task_create", source: ACTIONS_SOURCE }), "work");
+    assert.equal(capabilityOf({ name: "task_edit", source: ACTIONS_SOURCE }), "work");
+    assert.equal(capabilityOf({ name: "flow_run", source: ACTIONS_SOURCE }), "work");
     assert.equal(capabilityOf({ name: "vault_notes", source: ACTIONS_SOURCE }), "vault");
     assert.equal(capabilityOf({ name: "register_add", source: ACTIONS_SOURCE }), "vault");
     assert.equal(capabilityOf({ name: "fact_propose", source: ACTIONS_SOURCE }), "vault");
     assert.equal(capabilityOf({ name: "finding_submit", source: ACTIONS_SOURCE }), "vault");
     assert.equal(capabilityOf({ name: "www_create", source: ACTIONS_SOURCE }), "vault");
     assert.equal(capabilityOf({ name: "failure_reports", source: ACTIONS_SOURCE }), "diagnostics");
-    assert.equal(capabilityOf({ name: "bug_report", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "bug_report", source: ACTIONS_SOURCE }), "work");
     assert.equal(capabilityOf({ name: "sandbox_save_settings", source: ACTIONS_SOURCE }), "sandbox");
-    assert.equal(capabilityOf({ name: "pbi_read", source: ACTIONS_SOURCE }), "workItems");
-    assert.equal(capabilityOf({ name: "pbi_get", source: ACTIONS_SOURCE }), "workItems");
-    assert.equal(capabilityOf({ name: "item_close", source: ACTIONS_SOURCE }), "workItems");
-    assert.equal(capabilityOf({ name: "testcase_list", source: ACTIONS_SOURCE }), "workItems");
-    assert.equal(capabilityOf({ name: "ref_read", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "pbi_read", source: ACTIONS_SOURCE }), "work");
+    assert.equal(capabilityOf({ name: "pbi_get", source: ACTIONS_SOURCE }), "work");
+    assert.equal(capabilityOf({ name: "item_close", source: ACTIONS_SOURCE }), "work");
+    assert.equal(capabilityOf({ name: "testcase_list", source: ACTIONS_SOURCE }), "work");
+    assert.equal(capabilityOf({ name: "ref_read", source: ACTIONS_SOURCE }), "work");
     assert.equal(capabilityOf({ name: "codeRules_read", source: ACTIONS_SOURCE }), "vault");
     assert.equal(capabilityOf({ name: "pullRequests_sync", source: ACTIONS_SOURCE }), "code");
   });
 
   it("groups the tools every agent has by name", () => {
-    assert.equal(capabilityOf({ name: "hand_off", source: EVERY_AGENT }), "tasks");
-    assert.equal(capabilityOf({ name: "write_result", source: EVERY_AGENT }), "tasks");
+    assert.equal(capabilityOf({ name: "hand_off", source: EVERY_AGENT }), "work");
+    assert.equal(capabilityOf({ name: "write_result", source: EVERY_AGENT }), "work");
     assert.equal(capabilityOf({ name: "read_doc", source: EVERY_AGENT }), "vault");
-    assert.equal(capabilityOf({ name: "read_pbi", source: EVERY_AGENT }), "workItems");
-    assert.equal(capabilityOf({ name: "read_attachment", source: EVERY_AGENT }), "workItems");
-    assert.equal(capabilityOf({ name: "read_ref", source: EVERY_AGENT }), "workItems");
-    assert.equal(capabilityOf({ name: "write_fix_result", source: EVERY_AGENT }), "tasks");
+    assert.equal(capabilityOf({ name: "read_pbi", source: EVERY_AGENT }), "work");
+    assert.equal(capabilityOf({ name: "read_attachment", source: EVERY_AGENT }), "work");
+    assert.equal(capabilityOf({ name: "read_ref", source: EVERY_AGENT }), "work");
+    assert.equal(capabilityOf({ name: "write_fix_result", source: EVERY_AGENT }), "work");
     assert.equal(capabilityOf({ name: "record_finding", source: EVERY_AGENT }), "vault");
     assert.equal(capabilityOf({ name: "report_failure", source: EVERY_AGENT }), "diagnostics");
     assert.equal(capabilityOf({ name: "list_repos", source: EVERY_AGENT }), "code");
-    assert.equal(capabilityOf({ name: "request_document", source: EVERY_AGENT }), "workItems");
-    assert.equal(capabilityOf({ name: "fetch_document", source: EVERY_AGENT }), "workItems");
-    assert.equal(capabilityOf({ name: "save_document_notes", source: EVERY_AGENT }), "workItems");
+    assert.equal(capabilityOf({ name: "request_document", source: EVERY_AGENT }), "work");
+    assert.equal(capabilityOf({ name: "fetch_document", source: EVERY_AGENT }), "work");
+    assert.equal(capabilityOf({ name: "save_document_notes", source: EVERY_AGENT }), "work");
     assert.equal(capabilityOf({ name: "azure_storage_list", source: SEEN_IN_CALLS_ONLY }), "azure");
   });
 
@@ -106,7 +106,7 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "traces_list", source: ACTIONS_SOURCE }), "diagnostics");
     assert.equal(capabilityOf({ name: "trace_get", source: ACTIONS_SOURCE }), "diagnostics");
     assert.equal(capabilityOf({ name: "logs_read", source: SEEN_IN_CALLS_ONLY }), "diagnostics");
-    assert.equal(capabilityOf({ name: "run_events", source: ACTIONS_SOURCE }), "tasks");
+    assert.equal(capabilityOf({ name: "run_events", source: ACTIONS_SOURCE }), "work");
   });
 
   it("puts every tool of an owned grant in actions, whatever its name says", () => {
@@ -114,7 +114,7 @@ describe("capabilityOf", () => {
 
     assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }, actions), "actions");
     assert.equal(capabilityOf({ name: "fix_link", source: "writeRefinement" }, actions), "actions");
-    assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }), "tasks");
+    assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }), "work");
   });
 
   it("puts a user action's tool in custom actions, whatever its name says, also when only seen in calls", () => {
@@ -134,9 +134,15 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "deadletter_replay", source: ACTIONS_SOURCE }), "admin");
     assert.equal(capabilityOf({ name: "skill_get", source: "Skills" }), "admin");
     assert.equal(capabilityOf({ name: "usage_summary", source: ACTIONS_SOURCE }), "admin");
-    assert.equal(capabilityOf({ name: "start_agent", source: "Agents it may start" }), "admin");
+    assert.equal(capabilityOf({ name: "agent_update", source: ACTIONS_SOURCE }), "admin");
     assert.equal(capabilityOf({ name: "search_docs", source: EVERY_AGENT }), "vault");
-    assert.equal(capabilityOf({ name: "plan_update", source: "Coordinator tools" }), "tasks");
+    assert.equal(capabilityOf({ name: "plan_update", source: "Coordinator tools" }), "work");
+  });
+
+  it("puts the session tools in work, not administration", () => {
+    for (const name of ["start_agent", "send_to_agent", "agent_status", "stop_agent"]) {
+      assert.equal(capabilityOf({ name, source: "Agents it may start" }), "work");
+    }
   });
 
   it("puts a tool that fits no group in other", () => {
