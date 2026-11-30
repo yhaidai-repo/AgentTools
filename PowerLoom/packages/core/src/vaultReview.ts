@@ -26,7 +26,7 @@ export async function reviewCandidates(db: PowerLoomDb, index: VaultIndex, optio
   const reviewable = index.notes.filter((note) => !isProtectedNote(note.path) && !settled(note));
 
   return {
-    stale: reviewable.filter((note) => isUnused(index, note, options)),
+    stale: staleNotes(index, reviewable, options),
     unlinked: reviewable.filter((note) => index.linksTo(note.path).length === 0),
     deadLinks: index.deadLinks().filter((link) => isLinkEditable(link.from)),
     records: openRecords(index).filter((record) => !settledRecord(record)),
@@ -53,8 +53,23 @@ function openRecords(index: VaultIndex): MaintenanceRecord[] {
   return index.notes.flatMap((note) => maintenanceRecords(note.path, note.content)).filter((record) => record.isOpen && record.kind !== "facts");
 }
 
-// "Never used" means something only once the log is older than staleDays (logs began 2026-09-30).
-function isUnused(index: VaultIndex, note: ScannedNote, options: VaultReviewOptions): boolean {
+// Oldest last use first, so notes unused for the longest come before the rest.
+function staleNotes(index: VaultIndex, notes: ScannedNote[], options: VaultReviewOptions): ScannedNote[] {
+  return notes
+    .map((note) => ({ note, lastUse: lastUseOf(index, note) }))
+    .filter((entry) => isUnused(index, entry.lastUse, options))
+    .sort((a, b) => a.lastUse - b.lastUse)
+    .map((entry) => entry.note);
+}
+
+// The latest of the last read and the last change on disk (a change covers creation): a note edited within the period
+// is in use however little it was read.
+export function lastUseOf(index: VaultIndex, note: ScannedNote): number {
+  return Math.max(index.lastUse(note.path)?.getTime() ?? 0, note.mtime.getTime());
+}
+
+// "Never read" means something only once the log is older than staleDays (logs began 2026-09-30).
+function isUnused(index: VaultIndex, lastUse: number, options: VaultReviewOptions): boolean {
   const cutoff = daysBefore(options.now, options.staleDays);
   const logStart = index.logStartedAt();
 
@@ -62,9 +77,7 @@ function isUnused(index: VaultIndex, note: ScannedNote, options: VaultReviewOpti
     return false;
   }
 
-  const lastUse = index.lastUse(note.path);
-
-  return !lastUse || lastUse < cutoff;
+  return lastUse < cutoff.getTime();
 }
 
 // A note is settled while the tech-writer task its `actualize` created waits, and for staleDays after any decision
