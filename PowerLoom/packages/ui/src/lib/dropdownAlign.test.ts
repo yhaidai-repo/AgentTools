@@ -49,3 +49,23 @@ describe("dropdownMenuClass", () => {
     assert.equal(dropdownMenuClass("right", false, true), "dropdown-menu align-right opens-up");
   });
 });
+
+describe("a menu kept clear of the window's edges and the top bar", () => {
+  it("moves to the other side when the wanted one would end within the edge gap", () => {
+    assert.equal(fittingAlign("left", { left: 560, right: 600 }, 235, 800, 12), "right");
+    assert.equal(fittingAlign("left", { left: 560, right: 600 }, 235, 800), "left");
+  });
+
+  it("opens up only as high as the bar's bottom", () => {
+    const fit = fittingVertical({ top: 150, bottom: 180 }, 900, 400, 100);
+
+    assert.equal(fit.up, false);
+    assert.equal(fittingVertical({ top: 300, bottom: 330 }, 900, 340, 100).maxHeight, 178);
+  });
+
+  it("compares the sizes on screen when the page zooms the menu", () => {
+    assert.equal(fittingVertical({ top: 40, bottom: 60 }, 300, 400, 0, 0.5).up, false);
+    assert.equal(fittingVertical({ top: 40, bottom: 60 }, 300, 400, 0, 1).up, false);
+    assert.equal(fittingVertical({ top: 40, bottom: 60 }, 300, 400, 0, 2).maxHeight, 159);
+  });
+});

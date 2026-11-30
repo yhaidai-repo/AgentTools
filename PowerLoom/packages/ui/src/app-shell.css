@@ -117,29 +117,58 @@
   }
 }
 
-/* Too narrow for one line: the longest menu (Configuration, with its status dots and counts) needs 970px for the bar,
-   1000px with the page margins. Then the brand and the vault share the first row and the page links wrap onto a row of
-   their own under them, so no link hides behind the vault or scrolls out of sight. */
+/* Too narrow for one line: the brand and the vault share the first row and the page links wrap onto a row of their own
+   under them, so no link hides behind the vault or scrolls out of sight. AppHeader sets data-fit="wrapped" when the links
+   don't fit (keepBarFitted); the media query below is the same layout for a bar nobody has measured yet (server-rendered,
+   no script), so the two blocks must stay equal (topBarNarrow.test.ts). */
+.bar[data-fit="wrapped"] {
+  flex-wrap: wrap;
+  width: 100%;
+  border-radius: 24px;
+}
+
+.bar[data-fit="wrapped"] .bar-sep {
+  display: none;
+}
+
+.bar[data-fit="wrapped"] .brand {
+  margin-right: auto;
+}
+
+.bar[data-fit="wrapped"] .bar-vault {
+  order: 2;
+}
+
+.bar[data-fit="wrapped"] .bar-nav {
+  order: 3;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 4px 4px;
+  margin: 0;
+  overflow: visible;
+}
+
 @media (max-width: 1000px) {
-  .bar {
+  .bar:not([data-fit]) {
     flex-wrap: wrap;
     width: 100%;
     border-radius: 24px;
   }
 
-  .bar-sep {
+  .bar:not([data-fit]) .bar-sep {
     display: none;
   }
 
-  .brand {
+  .bar:not([data-fit]) .brand {
     margin-right: auto;
   }
 
-  .bar-vault {
+  .bar:not([data-fit]) .bar-vault {
     order: 2;
   }
 
-  .bar-nav {
+  .bar:not([data-fit]) .bar-nav {
     order: 3;
     flex: 1 1 100%;
     flex-wrap: wrap;
