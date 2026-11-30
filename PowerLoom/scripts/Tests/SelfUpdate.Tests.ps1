@@ -751,6 +751,40 @@ Describe 'Updating a release checkout' {
         $reports[-1] | Should -BeLike '/api/update/check*'
         $log | Should -Contain "Final check reported: $short -> $short, 0 behind."
     }
+    It 'logs the edits the update replaced, one line each, after the final check' {
+        $script:log = [Collections.Generic.List[string]]::new()
+        $script:Api = 'http://api.test'; $script:EnvFile = Join-Path $TestDrive '.env'
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+        Mock Get-ServiceTokenHeaders { @{} }
+        Mock Invoke-RestMethod { [pscustomobject]@{ replacedEdits = @(
+            [pscustomobject]@{ label = 'Coordinator prompt'; kept = 'saved in history'; href = '/agents/coordinator/config' },
+            [pscustomobject]@{ label = 'skill powerloom-coordination'; kept = 'saved as a revision'; href = '/skills/powerloom-coordination' }) } }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        $lines = @($log | Where-Object { $_ -like 'Replaced your edit of*' })
+        $lines | Should -Be @(
+            'Replaced your edit of Coordinator prompt (saved in history): /agents/coordinator/config',
+            'Replaced your edit of skill powerloom-coordination (saved as a revision): /skills/powerloom-coordination')
+        $log.IndexOf($lines[0]) | Should -BeGreaterThan ($log.FindIndex({ param($line) $line -like 'Final check reported*' }))
+        Should -Invoke Invoke-RestMethod -ParameterFilter { $Uri -eq 'http://api.test/api/update' -and $Method -eq 'Get' } -Times 1 -Exactly
+    }
+    It 'logs no replaced-edit line when the update replaced nothing or the list can''t be read' -ForEach @(
+        @{ Case = 'nothing replaced'; Fails = $false },
+        @{ Case = 'the API does not answer'; Fails = $true }
+    ) {
+        $script:log = [Collections.Generic.List[string]]::new()
+        $script:Api = 'http://api.test'; $script:EnvFile = Join-Path $TestDrive '.env'
+        $script:fails = $Fails
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+        Mock Get-ServiceTokenHeaders { @{} }
+        Mock Invoke-RestMethod { if ($script:fails) { throw 'API restarting' }; [pscustomobject]@{ replacedEdits = @() } }
+
+        { Invoke-Update (Get-ReleaseCheck) } | Should -Not -Throw
+
+        $log | Where-Object { $_ -like 'Replaced your edit of*' } | Should -BeNullOrEmpty
+        $reports | Should -Contain "/api/update/progress idle Updated to $($repos.Latest.Substring(0, 7))."
+    }
     It 'logs the final check''s warning instead of a report when PowerLoom never takes it' {
         $script:log = [Collections.Generic.List[string]]::new()
         Mock Write-Host { param($Object) $script:log.Add("$Object") }

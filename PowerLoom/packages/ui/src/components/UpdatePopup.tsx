@@ -1,11 +1,12 @@
 "use client";
 
-import type { UpdateRequestAnswer } from "@powerloom/core";
+import type { UpdateRequestAnswer, UpdateStatus } from "@powerloom/core";
 import type { ReactNode } from "react";
 import { releaseNotesView } from "../lib/releaseNotes";
 import { noticeKey } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
 import { ReleaseNotesBody } from "./ReleaseNotesBody";
+import { ReplacedEditsList } from "./ReplacedEditsList";
 import { TimeAgo } from "./TimeAgo";
 import { type NoticeFold, useNoticeFold } from "./useNoticeFold";
 import { type UpdateWatch, useUpdateWatch } from "./useUpdateWatch";
@@ -37,12 +38,20 @@ const TONES: Record<ShownKind, string> = {
   failed: "error",
 };
 
+interface UpdatePopupProps {
+  requestUpdate: () => Promise<UpdateRequestAnswer>;
+  /** Server action behind "Got it" on the edits a deploy replaced. */
+  dismissReplacedEdits: () => Promise<UpdateStatus | null>;
+  /** The Management app's address, for the links to where the old versions are kept; empty in Management itself. */
+  managementUrl?: string;
+}
+
 // The self-update's popup in the top-right corner, under the menu, of every page of every app (user requests 2026-11-27,
 // 2026-11-29): it offers an update the release branch has, and once Update is clicked it follows the host's updater through
 // the restart. Each app gives its own server action and serves /api/update. Every notice can be minimised to a small pill
 // that opens it again, or closed until a newer one (useNoticeFold).
-export function UpdatePopup({ requestUpdate }: { requestUpdate: () => Promise<UpdateRequestAnswer> }) {
-  const watch = useUpdateWatch(requestUpdate);
+export function UpdatePopup({ requestUpdate, dismissReplacedEdits, managementUrl = "" }: UpdatePopupProps) {
+  const watch = useUpdateWatch(requestUpdate, dismissReplacedEdits);
   const fold = useNoticeFold(noticeKey(watch.notice));
   const { notice } = watch;
 
@@ -57,7 +66,7 @@ export function UpdatePopup({ requestUpdate }: { requestUpdate: () => Promise<Up
   return (
     <aside className={`update-popup tone-${TONES[notice.kind]}`} role="status" aria-live="polite">
       <NoticeHead kind={notice.kind} title={noticeTitle(notice)} fold={fold} />
-      <NoticeBody notice={notice} watch={watch} error={watch.error} />
+      <NoticeBody notice={notice} watch={watch} error={watch.error} managementUrl={managementUrl} />
     </aside>
   );
 }
@@ -101,10 +110,10 @@ function NoticeTitleText({ kind, title = TITLES[kind] }: { kind: ShownKind; titl
 }
 
 // The text, then a foot with the request's error and the actions, as a PowerLoom card has its Save at its foot.
-function NoticeBody({ notice, watch, error }: { notice: UpdateNotice; watch: UpdateWatch; error: string | null }) {
+function NoticeBody({ notice, watch, error, managementUrl }: { notice: UpdateNotice; watch: UpdateWatch; error: string | null; managementUrl: string }) {
   return (
     <>
-      <div className="update-body"><NoticeText notice={notice} /></div>
+      <div className="update-body"><NoticeText notice={notice} managementUrl={managementUrl} /></div>
       <NoticeFoot notice={notice} watch={watch} error={error} />
     </>
   );
@@ -134,13 +143,13 @@ function noticeActions(notice: UpdateNotice, watch: UpdateWatch): ReactNode {
     case "check-failing":
       return <LaterAction watch={watch} />;
     case "updated":
-      return <ReloadActions watch={watch} />;
+      return <ReloadActions watch={watch} hasReplacedEdits={notice.replacedEdits.length > 0} />;
     default:
       return null;
   }
 }
 
-function NoticeText({ notice }: { notice: UpdateNotice }) {
+function NoticeText({ notice, managementUrl }: { notice: UpdateNotice; managementUrl: string }) {
   switch (notice.kind) {
     case "available":
       return <ReleaseNotesBody sections={notice.releaseNotes} />;
@@ -170,7 +179,12 @@ function NoticeText({ notice }: { notice: UpdateNotice }) {
         </>
       );
     case "updated":
-      return <p>{notice.message ?? "The new version runs."} Reload to use it.</p>;
+      return (
+        <>
+          <p>{notice.message ?? "The new version runs."} Reload to use it.</p>
+          {notice.replacedEdits.length > 0 ? <ReplacedEditsList edits={notice.replacedEdits} managementUrl={managementUrl} /> : null}
+        </>
+      );
     case "failed":
       return <p>{notice.message ?? "The updater reported no reason."}</p>;
     default:
@@ -191,9 +205,10 @@ function LaterAction({ watch }: { watch: UpdateWatch }) {
   return <button type="button" className="secondary" onClick={watch.later}>Later</button>;
 }
 
-function ReloadActions({ watch }: { watch: UpdateWatch }) {
+function ReloadActions({ watch, hasReplacedEdits }: { watch: UpdateWatch; hasReplacedEdits: boolean }) {
   return (
     <>
+      {hasReplacedEdits ? <button type="button" className="secondary" onClick={() => void watch.gotIt()}>Got it</button> : null}
       <button type="button" className="secondary" onClick={watch.close}>Close</button>
       <button type="button" onClick={() => window.location.reload()}>Reload</button>
     </>

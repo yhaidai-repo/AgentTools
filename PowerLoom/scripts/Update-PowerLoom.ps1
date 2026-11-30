@@ -467,6 +467,7 @@ function Invoke-Update([hashtable]$check) {
     Remove-SavedImages
     Send-Progress "idle" "Updated to $target."
     Send-FinalCheck
+    Write-ReplacedEdits
 }
 
 # The check after an update, so the popup stops offering what was just installed; the log says what it found and whether
@@ -480,6 +481,27 @@ function Send-FinalCheck {
     }
 
     Write-Host "Final check reported: $(Format-FinalCheck $check)"
+}
+
+# What the deploy replaced of the user's own edits (the status the popup reads), one line each, so the log says it too.
+function Write-ReplacedEdits {
+    foreach ($edit in Get-ReplacedEdits) {
+        Write-Host "Replaced your edit of $($edit.label) ($($edit.kept)): $($edit.href)"
+    }
+}
+
+# The API's list, empty when it can't be read: the update is over, and the popup shows the list as well.
+function Get-ReplacedEdits {
+    try {
+        $status = Invoke-RestMethod -Method Get -Uri "$Api/api/update" -Headers (Get-ServiceTokenHeaders $EnvFile) -TimeoutSec 30
+
+        return @($status.replacedEdits)
+    }
+    catch {
+        Write-Host "The edits this update replaced could not be read: $($_.Exception.Message)"
+
+        return @()
+    }
 }
 
 function Format-FinalCheck([hashtable]$check) {

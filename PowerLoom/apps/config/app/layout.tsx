@@ -4,7 +4,7 @@ import { chatLauncherState } from "@powerloom/client";
 import { ActivityBar, AppHeader, UpdatePopup, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
-import { requestUpdateAction } from "@/app/updateActions";
+import { dismissReplacedEditsAction, requestUpdateAction } from "@/app/updateActions";
 import { addVaultServerAction, removeVaultServerAction } from "@/app/vaults/actions";
 import { EnvLine } from "@/components/EnvLine";
 import { NavLinks } from "@/components/NavLinks";
@@ -61,7 +61,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
           <EnvLine />
         </main>
-        <UpdatePopup requestUpdate={requestUpdateAction} />
+        <UpdatePopup requestUpdate={requestUpdateAction} dismissReplacedEdits={dismissReplacedEditsAction} managementUrl={managementUrl()} />
       </body>
     </html>
   );

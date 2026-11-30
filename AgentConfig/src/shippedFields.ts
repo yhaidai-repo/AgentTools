@@ -43,6 +43,31 @@ export function replacedFields(stored: Partial<AgentDefinition>, merged: AgentDe
   return CODE_OWNED_FIELDS.filter((field) => stored[field] !== undefined && !isSame(stored[field], merged[field]));
 }
 
+// The replaced fields the user had edited themselves, not ones that only held the value the code shipped before: the
+// edits worth telling the user about. A skill the user added is kept, so only a removed shipped skill is an edit. Without
+// the shipped record only the prompt can be told (a stored prompt is always an edit).
+export function editedFields(stored: Partial<AgentDefinition>, replaced: string[]): string[] {
+  return replaced.filter((field) => isEdited(stored, field));
+}
+
+function isEdited(stored: Partial<AgentDefinition>, field: string): boolean {
+  if (field === "prompt") {
+    return Boolean(stored.prompt);
+  }
+
+  const previous = stored.shipped?.[field as ShippedField];
+
+  if (previous === undefined) {
+    return false;
+  }
+
+  if (field === "skills") {
+    return (previous as string[]).some((skill) => !stored.skills?.includes(skill));
+  }
+
+  return !isSame((stored as Record<string, unknown>)[field], previous);
+}
+
 // Empty = the prompt file applies.
 function promptFields(stored: Partial<AgentDefinition>, isUnchanged: boolean): Pick<AgentDefinition, "prompt" | "promptVersion"> {
   if (!isUnchanged) {

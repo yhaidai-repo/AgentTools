@@ -432,6 +432,7 @@ export type { ChatLaunch } from "./models/ChatLaunch";
 export type { ChatDestination } from "./models/ChatDestination";
 export type { ChatLauncherState } from "./models/ChatLauncherState";
 export type { ReleaseNoteSection } from "./models/ReleaseNoteSection";
+export type { ReplacedEdit } from "./models/ReplacedEdit";
 export type { UpdatePhase } from "./models/UpdatePhase";
 export type { UpdateRequestAnswer } from "./models/UpdateRequestAnswer";
 export type { UpdateStatus } from "./models/UpdateStatus";

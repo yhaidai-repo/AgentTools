@@ -60,7 +60,7 @@ function restartNotice(awayMs: number): UpdateNotice {
 
 function idleNotice(status: UpdateStatus, input: UpdateNoticeInput): UpdateNotice {
   if (input.sawUpdate) {
-    return { kind: "updated", message: status.message };
+    return { kind: "updated", message: status.message, replacedEdits: status.replacedEdits ?? [] };
   }
 
   if (status.available && !isPutOff(status, input.laterCommit)) {

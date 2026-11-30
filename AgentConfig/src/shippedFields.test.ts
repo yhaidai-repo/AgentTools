@@ -67,7 +67,7 @@ describe("refreshSystemAgent", () => {
     assert.deepEqual(agent.skills, ["checklist-v2", "project-style"]);
     assert.deepEqual(agent.handles, ["design"]);
     assert.deepEqual(replaced, ["description", "prompt", "skills", "handles"]);
-    assert.deepEqual(agent.shipped?.note, { fields: replaced, at: NOW.toISOString() });
+    assert.deepEqual(agent.shipped?.note, { fields: replaced, edited: ["prompt"], at: NOW.toISOString() });
   });
 
   it("keeps an edit made after the upgrade until the code changes that field again", () => {
@@ -117,6 +117,20 @@ describe("refreshSystemAgent", () => {
 
     assert.deepEqual(replaced, ["canAssign"]);
     assert.deepEqual(swapped.replaced, []);
+  });
+
+  it("notes as edited only what the user changed: an edited prompt, a removed shipped skill, an own value", () => {
+    const own = storedByOlderVersion({ prompt: "", skills: ["project-style"], handles: ["own-type"] });
+    const untouched = storedByOlderVersion({ prompt: "" });
+
+    assert.deepEqual(refreshSystemAgent(own, shippedAgent(), SHIPPED_SKILLS, NOW).agent.shipped?.note?.edited, ["skills", "handles"]);
+    assert.deepEqual(refreshSystemAgent(untouched, shippedAgent(), SHIPPED_SKILLS, NOW).agent.shipped?.note?.edited, []);
+  });
+
+  it("notes only the prompt as edited on a copy stored before the shipped record", () => {
+    const { shipped: _, ...beforeRecord } = storedByOlderVersion();
+
+    assert.deepEqual(refreshSystemAgent(beforeRecord, shippedAgent(), SHIPPED_SKILLS, NOW).agent.shipped?.note?.edited, ["prompt"]);
   });
 
   it("adds a new system agent as the code ships it, without a note", () => {

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PowerLoom.Features.Status.Models;
 using PowerLoom.Features.Status.Probes;
+using PowerLoom.Features.Updates;
 using PowerLoom.Infrastructure.Health;
 using PowerLoom.Infrastructure.Runner;
 using PowerLoom.Infrastructure.Scheduling;
@@ -24,6 +25,7 @@ public sealed class SystemStatusReader(
     OutsideAccessProbe outside,
     CleanupStatusProbe cleanups,
     ConfluenceStatusProbe confluence,
+    ReplacedEditsStore replacedEdits,
     TimeProvider clock)
 {
     public async Task<SystemStatus> ReadAsync(CancellationToken cancellation)
@@ -37,7 +39,7 @@ public sealed class SystemStatusReader(
         var syncs = await runs.RecentSyncsAsync(cancellation);
         var budgetStatus = await budget.ReadAsync(now, cancellation);
         var outsideReport = OutsideAccessRules.Evaluate(await outside.ReadAsync(now, cancellation));
-        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, syncs, budgetStatus).Concat(outsideReport.Attention).ToList();
+        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, syncs, budgetStatus).Concat(outsideReport.Attention).Concat(ReplacedEditsAttention.Of(await replacedEdits.ListAsync(cancellation))).ToList();
 
         return new SystemStatus(now, database, tickerStatus, runnerStatus, await confluence.IsConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, await schedules.ReadAsync(now, cancellation), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
     }

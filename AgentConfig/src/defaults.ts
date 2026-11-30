@@ -2,7 +2,7 @@ import type { AgentDefinition } from "./models/AgentDefinition";
 import type { AgentsGlobal } from "./models/AgentsGlobal";
 import type { SystemAgentRefresh } from "./models/SystemAgentRefresh";
 import { actionSwitches } from "./actionGrants";
-import { codeOwnedFields, replacedFields, shippedFieldsOf } from "./shippedFields";
+import { codeOwnedFields, editedFields, replacedFields, shippedFieldsOf } from "./shippedFields";
 
 // A system agent's stored copy merged with the code: the user's settings come from the stored copy, the code-owned
 // fields from the code as shippedFields decides. shippedSkillNames: every skill the system agents ship, which tells a
@@ -15,7 +15,7 @@ export function refreshSystemAgent(stored: Partial<AgentDefinition>, defaults: A
   const merged = { ...userSettings(stored, defaults), ...codeOwnedFields(stored, defaults, shippedSkillNames) } as AgentDefinition;
   const replaced = replacedFields(stored, merged);
   const shipped = defaults.shipped ?? shippedFieldsOf(defaults, "");
-  const note = replaced.length > 0 ? { fields: replaced, at: now.toISOString() } : stored.shipped?.note;
+  const note = replaced.length > 0 ? { fields: replaced, edited: editedFields(stored, replaced), at: now.toISOString() } : stored.shipped?.note;
 
   return { agent: { ...merged, shipped: note ? { ...shipped, note } : shipped }, replaced };
 }

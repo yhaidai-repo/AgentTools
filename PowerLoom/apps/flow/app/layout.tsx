@@ -4,7 +4,7 @@ import { ActivityBar, AppHeader, ConfirmHost, UpdatePopup, VaultSelect, VaultsDi
 import { chatLauncherState } from "@powerloom/client";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
-import { requestUpdateAction } from "@/app/updateActions";
+import { dismissReplacedEditsAction, requestUpdateAction } from "@/app/updateActions";
 import { addVaultServerAction, removeVaultServerAction } from "@/app/vaults/actions";
 import { NavLinks } from "@/components/NavLinks";
 import { configUrl } from "@/lib/configUrl";
@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         <main>{children}</main>
         <ConfirmHost />
-        <UpdatePopup requestUpdate={requestUpdateAction} />
+        <UpdatePopup requestUpdate={requestUpdateAction} dismissReplacedEdits={dismissReplacedEditsAction} managementUrl={webUrl()} />
       </body>
     </html>
   );

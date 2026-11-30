@@ -23,6 +23,7 @@ function status(overrides: Partial<UpdateStatus> = {}): UpdateStatus {
     message: null,
     phaseChangedAt: null,
     runsInProgress: 0,
+    replacedEdits: [],
     ...overrides,
   };
 }
@@ -56,11 +57,19 @@ describe("updateNotice", () => {
     assert.equal(updateNotice(input({ unreachableSinceMs: NOW - 30 * MINUTE })).kind, "available");
   });
 
+  it("lists the edits a deploy replaced in the updated notice, and none from an older API", () => {
+    const replaced = [{ label: "Coordinator prompt", kept: "saved in history", href: "/agents/coordinator/config", at: "2026-11-28T11:58:00Z" }];
+    const older = { ...status({ available: false }), replacedEdits: undefined } as unknown as UpdateStatus;
+
+    assert.deepEqual(updateNotice(input({ status: status({ available: false, message: "Updated to 2222222.", replacedEdits: replaced }), sawUpdate: true })), { kind: "updated", message: "Updated to 2222222.", replacedEdits: replaced });
+    assert.deepEqual(updateNotice(input({ status: older, sawUpdate: true })), { kind: "updated", message: null, replacedEdits: [] });
+  });
+
   it("follows a requested update through the restart to updated", () => {
     assert.deepEqual(updateNotice(input({ status: status({ phase: "requested" }) })), { kind: "requested", checkedAt: "2026-11-28T11:55:00Z", checkProblem: null });
     assert.deepEqual(updateNotice(input({ status: status({ phase: "updating", runsInProgress: 2 }), sawUpdate: true })), { kind: "updating", runsInProgress: 2 });
     assert.equal(updateNotice(input({ sawUpdate: true, unreachableSinceMs: NOW - MINUTE })).kind, "restarting");
-    assert.deepEqual(updateNotice(input({ status: status({ available: false, message: "Updated to 2222222." }), sawUpdate: true })), { kind: "updated", message: "Updated to 2222222." });
+    assert.deepEqual(updateNotice(input({ status: status({ available: false, message: "Updated to 2222222." }), sawUpdate: true })), { kind: "updated", message: "Updated to 2222222.", replacedEdits: [] });
   });
 
   it("says PowerLoom isn't answering when a restart takes over ten minutes", () => {

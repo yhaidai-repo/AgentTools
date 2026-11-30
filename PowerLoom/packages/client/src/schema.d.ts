@@ -236,6 +236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/update/replaced-edits/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_update_replaced_edits_dismiss
+         * @description POST_api_update_replaced_edits_dismiss
+         */
+        post: operations["POST_api_update_replaced_edits_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/update/check": {
         parameters: {
             query?: never;
@@ -3763,6 +3783,11 @@ export interface components {
             component: string;
             severity: components["schemas"]["StateLevel"];
             message: string;
+            links?: null | components["schemas"]["AttentionLink"][];
+        };
+        AttentionLink: {
+            label: string;
+            href: string;
         };
         AuthorizeMailboxRequest: {
             redirectUri: null | string;
@@ -4744,6 +4769,13 @@ export interface components {
         RemovedVault: {
             vault: string;
         };
+        ReplacedEdit: {
+            label: string;
+            kept: string;
+            href: string;
+            /** Format: date-time */
+            at: string;
+        };
         RepoSummary: {
             id: string;
             name: string;
@@ -5489,6 +5521,7 @@ export interface components {
             phaseChangedAt: null | string;
             /** Format: int32 */
             runsInProgress: number;
+            replacedEdits: components["schemas"]["ReplacedEdit"][];
         };
         UpdatedPbi: {
             /** Format: int32 */
@@ -5965,6 +5998,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UpdateStatus"];
                 };
+            };
+        };
+    };
+    POST_api_update_replaced_edits_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
