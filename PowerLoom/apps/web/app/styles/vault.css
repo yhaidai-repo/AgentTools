@@ -91,6 +91,12 @@ main > .fold-panel + .panel {
   border-radius: 50%;
 }
 
+.agent-dots i.unlisted {
+  box-sizing: border-box;
+  border: 1.5px solid;
+  background: transparent;
+}
+
 .agent-dots span {
   margin-left: 5px;
 }

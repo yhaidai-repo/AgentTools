@@ -3,6 +3,7 @@ name: powerloom-create-branch
 description: "Create or reuse a work item's git branch in any repo: \"#<id> <title>\", PBI-<id> or TASK-<id> → <type>/<id>-<short-description> from the repo's base. Reuses the run's or stored branch, puts a child item on its top parent's branch, never pushes, uses a worktree when another branch has active work. Use when asked to create, start or open a branch for a task, PBI or bug."
 metadata:
   audience: powerloom
+  category: tools
 ---
 
 # Create or reuse a work item's branch

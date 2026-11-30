@@ -3,6 +3,7 @@ name: powerloom-coordination
 description: "Coordinate PowerLoom work: split and delegate with standalone briefs, keep a checklist and a decision log, monitor workers and resources, validate results, and respect Ask/Auto decisions, budgets and parallel slots. Select independently of the Coordinator tools and session grants."
 metadata:
   audience: powerloom
+  category: planning
 ---
 
 # Coordinating work in PowerLoom

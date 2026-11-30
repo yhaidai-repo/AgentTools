@@ -11,8 +11,10 @@ export interface SkillListRow {
   folderSource: SkillSource;
   category: string;
   audience: SkillAudience;
-  /** The ids of the agents that use it. */
-  agents: string[];
+  /** The ids of the enabled agents that list it. */
+  holders: string[];
+  /** The ids of the enabled agents that loaded it in the period without listing it. */
+  loaders: string[];
   loads: number;
   lastLoadedAt: Date | null;
   alwaysTokens: number;
