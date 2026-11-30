@@ -1,6 +1,8 @@
 import { ITEM_TEXT_LIMITS, type Action } from "@powerloom/core";
 import { declarationLines } from "../declarationLines";
 import type { ApprovalCall } from "../models/ApprovalCall";
+import { inputSummary } from "./inputSummary";
+import { plainReason } from "./plainReason";
 
 const TITLE_MAX = 120;
 // A person says yes to what they can read in full: a call with a longer input isn't asked about.
@@ -16,12 +18,16 @@ export function approvalTitle({ action }: ApprovalCall): string {
   return `Approve the action ${action.name}`.slice(0, TITLE_MAX);
 }
 
-export function approvalGoal(who: string, { action }: ApprovalCall, where: string): string {
-  return `May ${who} run the action "${action.name}" ${where}?`.slice(0, ITEM_TEXT_LIMITS.question);
+/** The question: who wants to run which action, where, and with what input (cut to fit; the details hold all of it). */
+export function approvalGoal(who: string, { action, input }: ApprovalCall, where: string): string {
+  const ask = `May ${who} run ${action.name} ${where}?`;
+  const withInput = `${ask} With: `;
+
+  return `${withInput}${inputSummary(input, ITEM_TEXT_LIMITS.question - withInput.length)}`.slice(0, ITEM_TEXT_LIMITS.question);
 }
 
 export function approvalReason(action: Action<unknown, unknown>): string {
-  return `It needs your yes before it runs. ${declarationLines(action).join("; ")}`.slice(0, ITEM_TEXT_LIMITS.why);
+  return `${plainReason(action)} It needs your yes before it runs.`.slice(0, ITEM_TEXT_LIMITS.why);
 }
 
 /** What the person approves, in full: the action, what it declares and the input. */

@@ -18,11 +18,12 @@ function oneAgentFlow(id: string, kind: string, approval = "ask") {
   return { id, name: id, settings: { approval }, definition: { nodes: [{ id: "step", type: "agent", agent: kind, kind, title: kind, runs: 1, position: { x: 0, y: 0 } }], edges: [] } };
 }
 
+const TWO_REPOS = [{ name: "repo-one" }, { name: "repo-two" }];
 const FLOWS = [oneAgentFlow("FL-1", "planning", "auto"), oneAgentFlow("FL-2", "research")];
 
 // New item. `address` is its query, which the Flow select changes through the router; `runs` keeps the
 // flow each created task was to run.
-function newItemPage(react: unknown, address: Record<string, string> = {}, pushed: string[] = [], runs: string[] = []): () => ReactNode {
+function newItemPage(react: unknown, address: Record<string, string> = {}, pushed: string[] = [], runs: string[] = [], repos = TWO_REPOS): () => ReactNode {
   const ui = newPbiUiPort(react);
   const newTask = source("./newTask.ts", {});
   const select = source("../components/NewTaskFlowSelect.tsx", {
@@ -30,7 +31,7 @@ function newItemPage(react: unknown, address: Record<string, string> = {}, pushe
   });
   const page = source("../app/tasks/new/page.tsx", {
     "@powerloom/ui": ui, "next/navigation": { notFound() { throw new Error("not found"); } },
-    "@powerloom/core": { ...core, enabledRepos: async () => [{ name: "repo-one" }] },
+    "@powerloom/core": { ...core, enabledRepos: async () => repos },
     "@/components/NewTaskFlowSelect": select,
     "@/components/NoVault": { NoVault: nothing }, "@/lib/currentVault": { currentVault: async () => "synthetic" },
     "@/lib/agents": { loadAgentPalette: async () => ({ agents: [], agentModels: {} }) },
@@ -79,7 +80,7 @@ describe("Flow's New item PBI form", () => {
   it("shows the shared PBI and bug fields, the vault's repositories, and Cancel to the tasks", async () => {
     const page = await shownNewPbi((react) => newItemPage(react));
 
-    assert.deepEqual(page, { pbiFields: PBI_FIELDS, bugFields: BUG_FIELDS, repos: ["repo-one"], cancel: "/tasks" });
+    assert.deepEqual(page, { pbiFields: PBI_FIELDS, bugFields: BUG_FIELDS, repos: ["repo-one", "repo-two"], cancel: "/tasks" });
   });
 
   it("is not found for a flow the vault does not have", async () => {
@@ -137,7 +138,12 @@ describe("Flow's task form", () => {
 
   it("is titled, crumbed and footed as Management's New item: the list is the only app difference", async () => {
     const screen = componentScreen();
-    const nodes = await screen.render(newItemPage(screen.reactPort)());
+    const element = newItemPage(screen.reactPort);
+    const opened = await screen.render(element());
+
+    find(opened, "button", (button) => textOf(button) === "PBI").props.onClick();
+
+    const nodes = await screen.render(element());
 
     assert.equal(textOf(find(nodes, "h1", () => true)), "New item");
     assert.equal(textOf(find(nodes, "nav", (node) => node.props["aria-label"] === "Breadcrumb")), "Tasks/New item");
@@ -147,6 +153,10 @@ describe("Flow's task form", () => {
   it("keeps the Flow select in one place under the Item pills, on Task only, so the form does not jump", async () => {
     const screen = componentScreen();
     const element = newItemPage(screen.reactPort);
+    const opened = await screen.render(element());
+
+    find(opened, "button", (button) => textOf(button) === "PBI").props.onClick();
+
     const pbi = await screen.render(element());
 
     find(pbi, "button", (button) => textOf(button) === "Task").props.onClick();
@@ -159,18 +169,33 @@ describe("Flow's task form", () => {
     assert.ok(textOf(panels[1]).startsWith("Flow"));
   });
 
-  it("opens on the PBI form without a flow, and has the Schedule field on Task", async () => {
+  it("opens on Task without a flow, as Management's New item from the Tasks page does, with the Schedule field; the PBI pill shows the PBI form", async () => {
     const screen = componentScreen();
     const element = newItemPage(screen.reactPort);
-    const pbi = await screen.render(element());
-
-    find(pbi, "button", (button) => textOf(button) === "Task").props.onClick();
-
     const task = await screen.render(element());
 
-    assert.deepEqual(fieldNames(pbi), PBI_FIELDS);
+    find(task, "button", (button) => textOf(button) === "PBI").props.onClick();
+
+    const pbi = await screen.render(element());
+
     assert.ok(fieldNames(task).includes("cron"));
     assert.equal(shown(task).some((node) => textOf(node).includes("Schedule trigger")), false);
+    assert.deepEqual(fieldNames(pbi), PBI_FIELDS);
+  });
+
+  it("chooses the vault's only enabled repository on the PBI form and on the task form", async () => {
+    const screen = componentScreen();
+    const element = newItemPage(screen.reactPort, {}, [], [], [{ name: "repo-one" }]);
+    const task = await screen.render(element());
+
+    find(task, "button", (button) => textOf(button) === "PBI").props.onClick();
+
+    const pbi = await screen.render(element());
+    const chosenOnPbi = shown(pbi).filter((node) => node.props.name === "repo").map((node) => node.props.value);
+    const tickedOnTask = shown(task).filter((node) => node.props.name === "repos").map((node) => node.props.defaultChecked);
+
+    assert.deepEqual(chosenOnPbi, ["repo-one"]);
+    assert.deepEqual(tickedOnTask, [true]);
   });
 
   it("has no second Task or PBI switch above the form: the Item pills alone choose", async () => {

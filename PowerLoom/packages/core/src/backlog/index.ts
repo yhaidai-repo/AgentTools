@@ -2,7 +2,7 @@
 export { flowExecutionIds, loadBacklogRows, loadChangedAt, loadLastSyncedAt } from "./backlogRows";
 export { descendantRows, groupBacklogRows, groupChangedAt } from "./backlogGroups";
 export { pbiTitleOf } from "./pbiTitleOf";
-export { PBI_CHOICE_LIMIT, pbiSearchPattern, searchPbis } from "./searchPbis";
+export { PBI_CHOICE_LIMIT, pbiIdStartPattern, pbiSearchPattern, searchPbis } from "./searchPbis";
 export type { PbiChoice } from "../models/PbiChoice";
 export { listBacklogRows, toBacklogListRow } from "./backlogList";
 export type { BacklogRow } from "../models/BacklogRow";

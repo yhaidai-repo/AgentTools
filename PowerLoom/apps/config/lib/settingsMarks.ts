@@ -20,27 +20,27 @@ export interface MarkInputs {
 
 // Each header link's dot and count, read once in the layout; Sync pulses amber while a connected mailbox can't be read or gave up on mails.
 export async function settingsMarks(db: PowerLoomDb, current: string): Promise<SettingsMarks> {
-  const inputs = await readMarkInputs(db, current);
-  const isQuiet = inputs.adoActive && ((await loadMail(current))?.mailboxes.some(mailboxHasProblem) ?? false);
+  const [inputs, mail] = await Promise.all([readMarkInputs(db, current), loadMail(current)]);
+  const isQuiet = inputs.adoActive && (mail?.mailboxes.some(mailboxHasProblem) ?? false);
 
   return marksOf(inputs, isQuiet);
 }
 
+// Every page's layout waits for these, so they are asked together, not one after the other.
 async function readMarkInputs(db: PowerLoomDb, current: string): Promise<MarkInputs> {
-  const ado = await readAdoSettings(db, current);
-  const github = await readGitHubSettings(db, current);
+  const [ado, github, repos, readSql, localSql, localMongo, readAzure, devHub, providers] = await Promise.all([
+    readAdoSettings(db, current),
+    readGitHubSettings(db, current),
+    listVaultRepos(db, current),
+    readReadSqlSettings(db, current),
+    readLocalSqlSettings(db, current),
+    readLocalMongoSettings(db, current),
+    readReadAzureSettings(db, current),
+    readDevHubSettings(db, current),
+    loadAiProviders(),
+  ]);
 
-  return {
-    adoActive: isAdoActive(ado),
-    gitHubActive: isGitHubActive(github),
-    repos: await listVaultRepos(db, current),
-    readSql: await readReadSqlSettings(db, current),
-    localSql: await readLocalSqlSettings(db, current),
-    localMongo: await readLocalMongoSettings(db, current),
-    readAzure: await readReadAzureSettings(db, current),
-    devHubOn: (await readDevHubSettings(db, current)).enabled,
-    providers: await loadAiProviders(),
-  };
+  return { adoActive: isAdoActive(ado), gitHubActive: isGitHubActive(github), repos, readSql, localSql, localMongo, readAzure, devHubOn: devHub.enabled, providers };
 }
 
 export function marksOf(inputs: MarkInputs, isQuiet: boolean): SettingsMarks {

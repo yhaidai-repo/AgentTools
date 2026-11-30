@@ -8,15 +8,16 @@ import { BUG_FIELDS, PBI_FIELDS, SENT_FOR_FILLED_BUG, filledBugForm, newPbiUiPor
 
 class Redirect extends Error {}
 
+const TWO_REPOS = [{ name: "repo-one" }, { name: "repo-two" }];
 const nothing = () => null;
 
 function source(path: string, ports: Record<string, unknown>) {
   return loadModule(new URL(path, import.meta.url), ports);
 }
 
-function newPbiPage(react: unknown, pagePath = "../app/pbis/new/page.tsx"): () => ReactNode {
+function newPbiPage(react: unknown, pagePath = "../app/pbis/new/page.tsx", repos = TWO_REPOS): () => ReactNode {
   const page = source(pagePath, {
-    "@powerloom/core": { ...core, enabledRepos: async () => [{ name: "repo-one" }] }, "@powerloom/ui": newPbiUiPort(react),
+    "@powerloom/core": { ...core, enabledRepos: async () => repos }, "@powerloom/ui": newPbiUiPort(react),
     "@/components/Breadcrumbs": { Breadcrumbs: nothing }, "@/components/NoVault": { NoVault: nothing },
     "@/lib/currentVault": { currentVault: async () => "synthetic" }, "@/lib/db": { getDb: () => ({}) },
     "@/lib/agentConfig": { getAgentConfig: () => ({ list: async () => [] }) },
@@ -32,7 +33,7 @@ describe("Management's New PBI", () => {
   it("shows the shared PBI and bug fields, the vault's repositories, and Cancel to the Backlog", async () => {
     const page = await shownNewPbi(newPbiPage);
 
-    assert.deepEqual(page, { pbiFields: PBI_FIELDS, bugFields: BUG_FIELDS, repos: ["repo-one"], cancel: "/pbis" });
+    assert.deepEqual(page, { pbiFields: PBI_FIELDS, bugFields: BUG_FIELDS, repos: ["repo-one", "repo-two"], cancel: "/pbis" });
   });
 
   it("is titled New item, crumbed from the Backlog and footed as Flow's, whichever Item is chosen", async () => {
@@ -62,6 +63,19 @@ describe("Management's New PBI", () => {
     assert.equal(textOf(find(nodes, "nav", (node) => node.props["aria-label"] === "Breadcrumb")), "Tasks/New item");
     assert.ok(fieldNames(nodes).includes("cron"));
     assert.equal(fieldNames(nodes).includes("parentId"), false);
+  });
+
+  it("chooses the vault's only enabled repository on the PBI form and on the task form", async () => {
+    const screen = componentScreen();
+    const element = newPbiPage(screen.reactPort, "../app/pbis/new/page.tsx", [{ name: "repo-one" }]);
+    const pbi = await screen.render(element());
+
+    find(pbi, "button", (button) => textOf(button) === "Task").props.onClick();
+
+    const task = await screen.render(element());
+
+    assert.deepEqual(shown(pbi).filter((node) => node.props.name === "repo").map((node) => node.props.value), ["repo-one"]);
+    assert.deepEqual(shown(task).filter((node) => node.props.name === "repos").map((node) => node.props.defaultChecked), [true]);
   });
 
   it("shows Approval and the Schedule presets on Task, and the PBI picker, with no Flow select", async () => {

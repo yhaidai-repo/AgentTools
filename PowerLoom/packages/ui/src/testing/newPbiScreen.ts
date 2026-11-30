@@ -24,6 +24,10 @@ export function newPbiUiPort(react: unknown) {
 export async function shownNewPbi(pageOf: (react: unknown) => () => ReactNode) {
   const screen = componentScreen();
   const element = pageOf(screen.reactPort);
+  const opened = await screen.render(element());
+
+  find(opened, "button", (button) => textOf(button) === "PBI").props.onClick();
+
   const pbi = await screen.render(element());
 
   find(pbi, "button", (button) => textOf(button) === "Bug").props.onClick();

@@ -11,6 +11,7 @@ import type { OutsideToolResult } from "./models/OutsideToolResult";
 import type { WaitTexts } from "./models/WaitTexts";
 import { defineOutsideTool } from "./outsideAccess";
 import { acquireDevHub } from "./devHubLease";
+import { missingLocalDependency } from "./devHubSwitchCheck";
 import { DEV_HUB_SOURCES } from "./devHubSources/devHubSources";
 import type { DevHubSources } from "./devHubSources/models/DevHubSources";
 import { readPcCheckoutsGranted } from "./pcCheckouts/readPcCheckoutsGrant";
@@ -338,13 +339,19 @@ function switchDependencyTool(deps: AgentDeps, context: OutsideAccessContext, ac
     input: {
       service: SERVICE_INPUT,
       dependency: z.string().min(1).describe("The dependency to switch, as stack_status names it in the service's Targets"),
-      target: z.string().min(1).describe("The target to use: local, or the stack's environment such as dev"),
+      target: z.string().min(1).describe("The target to use: local (the dependency's service must be in your stack: start_service it first), or the stack's environment such as dev"),
       project: PROJECT_INPUT,
     },
     resource: (input) => resourceOf(access, input.service, input.project),
     request: (input) => `switch ${input.dependency} of ${input.service} to ${input.target}${inProject(input.project)}`,
     handler: async (input) => {
       const project = projectAccess(access, input.project);
+      const missing = await missingLocalDependency(project.client, input.dependency, input.target);
+
+      if (missing !== null) {
+        return { text: missing, isError: true, refusal: missing };
+      }
+
       const answer = await project.client.switchDependency(input.service, { dependency: input.dependency, target: input.target, owner });
 
       return serviceResult(project, answer, `${input.service}: ${input.dependency} now points at ${input.target}.`);

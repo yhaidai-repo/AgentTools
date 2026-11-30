@@ -6,7 +6,7 @@ import { parsePbiReference } from "../pbiAdmin";
 /** How many matches a picker lists. */
 export const PBI_CHOICE_LIMIT = 10;
 
-// The vault's PBIs whose title holds the text (any case) or whose id starts with it, newest change first, at most `limit`:
+// The vault's PBIs whose title holds the text (any case) or, for a number, whose id starts with it, newest change first, at most `limit`:
 // the database filters, sorts and cuts. Blank text lists the latest ones.
 export async function searchPbis(db: PowerLoomDb, vault: string, text: string, limit: number): Promise<PbiChoice[]> {
   return db
@@ -31,5 +31,15 @@ function matchesText(text: string): SQL | undefined {
     return undefined;
   }
 
-  return or(ilike(workItem.title, pattern), sql`${workItem.adoId}::text like ${pattern.replace(/^%/, "")}`);
+  const byTitle = ilike(workItem.title, pattern);
+  const idStart = pbiIdStartPattern(text);
+
+  return idStart === null ? byTitle : or(byTitle, sql`${workItem.adoId}::text like ${idStart}`);
+}
+
+/** The LIKE pattern for ids starting with the text, only when the text is a number (#102, PBI-102, a pasted link): words never name an id. */
+export function pbiIdStartPattern(text: string): string | null {
+  const needle = String(parsePbiReference(text) ?? text.trim().replace(/^#/, ""));
+
+  return /^\d+$/.test(needle) ? `${needle}%` : null;
 }
