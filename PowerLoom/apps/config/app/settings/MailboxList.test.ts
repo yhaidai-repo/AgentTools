@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { MailKind } from "@/lib/mailKinds";
+import { MailboxList } from "./MailboxList";
+
+function render(kind: MailKind): string {
+  // Match the isolated JSX runner's React binding without changing Next's component compilation.
+  const previous = Reflect.get(globalThis, "React");
+
+  Reflect.set(globalThis, "React", React);
+
+  try {
+    return renderToStaticMarkup(createElement(MailboxList, { kind, mailboxes: [], hasGoogleClient: true }));
+  } finally {
+    if (previous === undefined) {
+      Reflect.deleteProperty(globalThis, "React");
+    } else {
+      Reflect.set(globalThis, "React", previous);
+    }
+  }
+}
+
+it("names its own kind when it has no mailbox, never claiming the vault has none", () => {
+  assert.match(render("microsoft365"), /No Microsoft mailboxes\./);
+  assert.match(render("gmail"), /No Gmail mailboxes\./);
+  assert.match(render("imap"), /No IMAP mailboxes\./);
+  assert.equal(render("gmail").includes("No mailboxes yet"), false);
+});

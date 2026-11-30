@@ -17,7 +17,7 @@ export function GoogleCalendarStatus({ values }: { values: GoogleCalendarValues 
       <CalendarStatusLines values={values} />
       {isUsable && (
         <form action={action}>
-          <CreateCalendarRow result={result} isCreating={isCreating} />
+          <CreateCalendarRow result={result} isCreating={isCreating} hasCalendar={values.hasCalendar} />
         </form>
       )}
     </div>
