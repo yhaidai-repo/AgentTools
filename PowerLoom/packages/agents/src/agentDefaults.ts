@@ -472,7 +472,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "vault-review",
     label: "Vault review",
-    description: "Reviews the vaults chosen in Settings daily at 21:00 your time (it takes the tasks up at 21:15): decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, closes WWW/KI/OQ records the vault already settles or repeats, and re-checks the facts whose re-check date has passed.",
+    description: "Reviews the vaults chosen in Settings. It creates its tasks daily at 21:00 your time and takes them up at 21:15: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, closes WWW/KI/OQ records the vault already settles or repeats, and re-checks the facts whose re-check date has passed.",
     enabled: true,
     schedule: "15 21 * * *", // 15 minutes after each vault's review schedule creates its task (21:00 in the vault's Work hours time zone); read in the vaults' zone (VaultReviewTime)
     model: { provider: "anthropic", model: "claude-sonnet-5" },
@@ -546,7 +546,7 @@ AGENT_DEFAULTS.push({
 
 // The quarantine worker (coordinator plan, Inspector): looks inside a suspicious file in a sandbox with no network and reports in a fixed form. Its grants are the sandbox for
 // files alone and write_result's report form, nothing else; after the first start it is an ordinary agent the user edits in Configuration. Run it with agent_run or a flow node, or
-// let an agent with agent sessions start it. Nothing schedules it.
+// let an agent with agent sessions start it. Nothing schedules it. Its one task type is its own, `inspection`: it never takes a task of a kind another agent handles.
 AGENT_DEFAULTS.push({
   id: "inspector",
   label: "Inspector",
@@ -562,7 +562,7 @@ AGENT_DEFAULTS.push({
   optionSpecs: withToolsetOptions([]),
   integrationSpecs: INTEGRATIONS,
   canAssign: [],
-  handles: [],
+  handles: ["inspection"],
   waitFor: [],
 });
 

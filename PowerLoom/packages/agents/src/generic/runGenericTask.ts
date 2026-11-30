@@ -165,7 +165,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
     limits: { ...(agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) }), subAgentMaxTurns: subAgentTurnLimitOf(agent) },
     perRunBudgetUsd: agentSession?.budgetUsd ?? agent.budgets.perRunUsd,
     observe: (event) => toolset.observe(event),
-    hasRequiredOutput: () => toolset.result.isWritten,
+    hasRequiredOutput: () => toolset.hasResultAtEnd(),
   };
 }
 

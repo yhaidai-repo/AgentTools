@@ -36,13 +36,18 @@ export function sessionFacts(session: RunSession): string {
   return facts.filter((fact) => fact !== null).join(" · ");
 }
 
-// A sub-agent says which model it ran on, or that the trace did not record it, and what it cost: its share needs the model.
+// A sub-agent says which model it ran on, or that the trace did not record it, and what it cost: its share needs the model. A
+// background task says its model the same way; the run's cost is not split to it.
 function subAgentFacts(session: RunSession): string[] {
-  if (session.kind !== "subagent") {
-    return [];
+  if (session.kind === "background_task") {
+    return [modelFact(session)];
   }
 
-  return [session.modelLabel ?? session.model ?? "model not recorded", costFact(session)];
+  return session.kind === "subagent" ? [modelFact(session), costFact(session)] : [];
+}
+
+function modelFact(session: RunSession): string {
+  return session.modelLabel ?? session.model ?? "model not recorded";
 }
 
 function costFact(session: RunSession): string {

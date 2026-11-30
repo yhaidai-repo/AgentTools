@@ -43,8 +43,16 @@ describe("a session's facts in the Sessions list", () => {
     assert.match(sessionFacts(session({ costShare: null })), /Claude Sonnet 5\.5 · cost is part of the run's$/);
   });
 
-  it("leave the main session and a background task without a model or a cost share", () => {
+  it("leave the main session without a model or a cost share", () => {
     assert.doesNotMatch(sessionFacts(session({ kind: "main", model: null, modelLabel: null, costShare: null })), /model|cost/);
-    assert.doesNotMatch(sessionFacts(session({ kind: "background_task", model: null, modelLabel: null, costShare: null })), /model|cost/);
+  });
+
+  it("give a background task its model like a sub-agent, or say it was not recorded, and no cost share", () => {
+    const unknown = sessionFacts(session({ kind: "background_task", model: null, modelLabel: null, costShare: null }));
+    const known = sessionFacts(session({ kind: "background_task", costShare: null }));
+
+    assert.match(unknown, /model not recorded$/);
+    assert.match(known, /Claude Sonnet 5\.5$/);
+    assert.doesNotMatch(`${unknown} ${known}`, /cost|≈/);
   });
 });

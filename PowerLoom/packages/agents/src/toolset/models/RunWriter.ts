@@ -5,6 +5,7 @@ import type { ReadLog } from "../../evidence/ReadLog";
 import type { CreatedTask } from "../../taskCreation/models/CreatedTask";
 import type { RepoSource } from "../../models/RepoSource";
 import type { OpenReposOptions } from "../../models/OpenReposOptions";
+import type { ResultDraft } from "../../result/models/ResultDraft";
 import type { ResultFormat } from "../../result/models/ResultFormat";
 import type { SharedRunState } from "./SharedRunState";
 import type { WriterRunContext } from "./WriterRunContext";
@@ -40,6 +41,8 @@ export interface RunWriter {
   /** Why write_result may not say complete yet, told to the agent while it can still act; null when it may. Only for an
    *  output that exists before the commit: settlement() is the check after it. */
   completionProblem?(): string | null;
+  /** The run's result as the writer's own output states it, used when the agent ended without calling write_result (an instruction in the task can steer it off). Null when the writer has no output yet. */
+  impliedResult?(): ResultDraft | null;
   /** Why a hand_off the run is about to note can't be made for the writer's work, told to the agent; null when it may. */
   handOffProblem?(task: CreatedTask, earlier: readonly CreatedTask[]): string | null;
   /** Blocks the writer adds to the first message: what its tools work on (a draft, a note, a PR checked out here). */

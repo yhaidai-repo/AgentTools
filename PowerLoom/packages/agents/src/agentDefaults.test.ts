@@ -14,7 +14,7 @@ describe("the shipped agents", () => {
   // User decision 2026-11-30: the vault review looks once a day, at 21:15 your time, 15 minutes after each vault's schedule creates its task (21:00).
   it("let the vault review look for its tasks once a day", () => {
     assert.equal(vaultReview().schedule, "15 21 * * *");
-    assert.match(vaultReview().description, /daily at 21:00 your time/);
+    assert.match(vaultReview().description, /creates its tasks daily at 21:00 your time and takes them up at 21:15/);
   });
 
   // Every vault's schedule creates one task a day; with batchSize 1 the second vault's task waited a day, then behind the next day's.

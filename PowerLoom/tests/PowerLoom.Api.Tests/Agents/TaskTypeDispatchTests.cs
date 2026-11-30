@@ -41,6 +41,17 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         Assert.Equal([PinnedBetter], none);
     }
 
+    // The Inspector takes the type "inspection" and no other: a research task for any agent is never offered to it, whoever is free.
+    [Fact]
+    public async Task An_agent_with_a_type_of_its_own_is_offered_no_task_of_a_type_other_agents_handle()
+    {
+        await SeedAsync();
+
+        var inspector = await OpenTaskIdsAsync("type-test-inspector", ["inspection"], explicitRun: true);
+
+        Assert.Empty(inspector);
+    }
+
     // The schedule and the flow engine dispatch without Explicit: a fix task changes a pull request's branch, so only a person's run
     // (Run now, agent_run) starts it.
     [Fact]
