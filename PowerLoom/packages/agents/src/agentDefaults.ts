@@ -477,7 +477,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     schedule: "15 21 * * *", // 15 minutes after each vault's review schedule creates its task (21:00 in the vault's Work hours time zone); read in the vaults' zone (VaultReviewTime)
     model: { provider: "anthropic", model: "claude-sonnet-5" },
     limits: { maxTurns: 40, timeoutMinutes: 15 },
-    budgets: { perRunUsd: 1, dailyUsd: 3 },
+    budgets: { perRunUsd: 5, dailyUsd: 30 },
     capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [VAULT_REVIEW_INTEGRATION]: true } },
     skills: ["powerloom-vault-review", "powerloom-documentation"],
     options: { batchSize: 5, maxFailures: 3, staleDays: 15, maxNotesPerRun: 10, maxLinkFixesPerRun: 30, maxRecordsPerRun: 15, maxFactsPerRun: 10, repoRefreshMinutes: 30 },

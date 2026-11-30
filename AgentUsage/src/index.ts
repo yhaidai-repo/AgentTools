@@ -1,7 +1,7 @@
 export { PriceBook, baseModel } from "./PriceBook";
 export { UsageTracker } from "./UsageTracker";
 export { SubSessionSpend } from "./SubSessionSpend";
-export { BudgetGuard } from "./BudgetGuard";
+export { BudgetGuard, RESERVATION_HOLD_REASON } from "./BudgetGuard";
 export type { ReservedStart } from "./BudgetGuard";
 export { BudgetReservations, SHARED_BUDGET_RESERVATIONS } from "./BudgetReservations";
 export type { BudgetReservation } from "./BudgetReservations";

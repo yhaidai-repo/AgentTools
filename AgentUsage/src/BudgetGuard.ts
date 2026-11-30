@@ -7,6 +7,10 @@ import type { DailyBudgetSnapshot } from "./models/DailyBudgetSnapshot";
 import type { UsageLabels } from "./models/UsageLabels";
 import type { UsageStore } from "./models/UsageStore";
 
+// Starts a refusal that runs in progress caused (their reservations), not the spend. PowerLoom's dispatch reads it
+// (BudgetHold.ReservationMarker) to start the agent's held tasks again once a run ends and releases its reservation.
+export const RESERVATION_HOLD_REASON = "Waiting: runs in progress hold";
+
 // A start that holds its share: `reservation` is null when the start was refused.
 export interface ReservedStart extends BudgetDecision {
   reservation: BudgetReservation | null;
@@ -62,10 +66,20 @@ export class BudgetGuard {
 
   private checkDaily(daily: DailyBudgetSnapshot): BudgetDecision {
     const scope = Object.keys(daily.match).length > 0 ? JSON.stringify(daily.match) : "all runs";
-    const held = daily.reservedUsd > 0 ? ` plus $${daily.reservedUsd.toFixed(4)} reserved by runs in progress` : "";
 
-    return daily.spentUsd + daily.reservedUsd < daily.limitUsd
-      ? { allowed: true, reason: null }
-      : { allowed: false, reason: `Daily budget reached for ${scope}: $${daily.spentUsd.toFixed(4)}${held} of $${daily.limitUsd.toFixed(2)}` };
+    if (daily.spentUsd + daily.reservedUsd < daily.limitUsd) {
+      return { allowed: true, reason: null };
+    }
+
+    return { allowed: false, reason: daily.spentUsd >= daily.limitUsd ? spentReason(daily, scope) : reservedReason(daily, scope) };
   }
+}
+
+function spentReason(daily: DailyBudgetSnapshot, scope: string): string {
+  return `Daily budget reached for ${scope}: $${daily.spentUsd.toFixed(2)} spent of $${daily.limitUsd.toFixed(2)}`;
+}
+
+// The reservations of runs in progress are the cause, not the spend: they are released when those runs end.
+function reservedReason(daily: DailyBudgetSnapshot, scope: string): string {
+  return `${RESERVATION_HOLD_REASON} the daily budget for ${scope} ($${daily.reservedUsd.toFixed(2)} reserved, $${daily.spentUsd.toFixed(2)} spent, of $${daily.limitUsd.toFixed(2)})`;
 }

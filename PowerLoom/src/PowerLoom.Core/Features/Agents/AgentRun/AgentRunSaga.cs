@@ -125,7 +125,7 @@ public sealed class AgentRunSaga : Saga
             return [];
         }
 
-        return await DispatchAgainAsync(task, agents, cancellation);
+        return await DispatchAgainAsync(task, db, agents, cancellation);
     }
 
     public async Task Handle(AgentRunTimeoutDue message, PowerLoomDbContext db, IMessageBus bus, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
@@ -143,19 +143,35 @@ public sealed class AgentRunSaga : Saga
         MarkCompleted();
     }
 
-    private static async Task<OutgoingMessages> DispatchAgainAsync(LocalItem? task, AgentConfigReader agents, CancellationToken cancellation)
+    private async Task<OutgoingMessages> DispatchAgainAsync(LocalItem? task, PowerLoomDbContext db, AgentConfigReader agents, CancellationToken cancellation)
     {
         var messages = new OutgoingMessages();
+        var reopenedAgents = await ReopenedTaskAgentsAsync(task, agents, cancellation);
 
-        if (task is not { Status: ItemStatus.Open })
-            return messages;
+        foreach (var agentId in reopenedAgents)
+            messages.Add(new DispatchAgent(agentId).DelayedFor(task!.Attempts > 0 ? RetryBackoff.DelayAfter(task.Attempts) : RedispatchDelay));
 
-        var delay = task.Attempts > 0 ? RetryBackoff.DelayAfter(task.Attempts) : RedispatchDelay;
-
-        foreach (var agentId in await TaskAssigneeAgents.OfAsync(task, agents, cancellation))
-            messages.Add(new DispatchAgent(agentId).DelayedFor(delay));
+        if (!reopenedAgents.Contains(AgentId) && await HasTaskHeldForReservationAsync(db, agents, cancellation))
+            messages.Add(new DispatchAgent(AgentId).DelayedFor(RedispatchDelay));
 
         return messages;
+    }
+
+    private static async Task<List<string>> ReopenedTaskAgentsAsync(LocalItem? task, AgentConfigReader agents, CancellationToken cancellation)
+    {
+        if (task is not { Status: ItemStatus.Open })
+            return [];
+
+        return (await TaskAssigneeAgents.OfAsync(task, agents, cancellation)).ToList();
+    }
+
+    // This run's reservation of the agent's daily budget is released now, so a task the runner refused while it was held can start. A
+    // task held because the spend itself reached the budget has another reason and is not asked again until the next day.
+    private async Task<bool> HasTaskHeldForReservationAsync(PowerLoomDbContext db, AgentConfigReader agents, CancellationToken cancellation)
+    {
+        var agent = await agents.ReadAsync(AgentId, cancellation);
+
+        return agent is not null && await OpenAgentTasks.AnyHeldForReservationAsync(db, agent.Id, agent.Handles, cancellation);
     }
 
     // A callback or timeout after the saga ended (the runner answered after the timeout, or was restarted and recovered
