@@ -94,11 +94,11 @@ describe("the Coordinator tools switch", () => {
     assert.deepEqual(AGENT_DEFAULTS.filter((agent) => agent.capabilities.integrations[COORDINATOR_TOOLS_INTEGRATION] === true).map((agent) => agent.id), ["coordinator"]);
   });
 
-  it("ships the Coordinator with both coordination grants, workers to start and no writing tools", () => {
+  it("ships the Coordinator with its coordination grants (tools, reviews and the skill), workers to start and no writing tools", () => {
     const coordinator = AGENT_DEFAULTS.find((agent) => agent.id === "coordinator")!;
     const workers = (coordinator.canStartAgents ?? []).map((id) => AGENT_DEFAULTS.some((agent) => agent.id === id));
 
-    assert.deepEqual(coordinator.capabilities.integrations, { [COORDINATOR_TOOLS_INTEGRATION]: true });
+    assert.deepEqual(coordinator.capabilities.integrations, { [COORDINATOR_TOOLS_INTEGRATION]: true, coordinatorReviews: true });
     assert.deepEqual(coordinator.skills, ["powerloom-coordination"]);
     assert.deepEqual(coordinator.handles, ["coordination"]);
     assert.deepEqual(workers, [true, true]);

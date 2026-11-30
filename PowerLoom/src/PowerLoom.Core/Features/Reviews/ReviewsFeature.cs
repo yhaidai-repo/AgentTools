@@ -7,6 +7,7 @@ public static class ReviewsFeature
     public static IServiceCollection AddReviewsFeature(this IServiceCollection services)
     {
         services.AddScoped<ReviewFixPlans>();
+        services.AddScoped<ReviewFixRunScope>();
         services.AddScoped<ReviewFixTasks>();
 
         return services;

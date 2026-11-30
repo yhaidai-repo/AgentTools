@@ -8,6 +8,13 @@ export function flowData(context: TaskCommitContext): Partial<Pick<FlowMarkers, 
   return context.flow ? { flowNodeId: context.flow.flowNodeId } : {};
 }
 
+// The key of the node whose task this is (`data.key`); a task that only inherited the flow's markers has none.
+export function flowKeyOf(task: { data: unknown }): string | null {
+  const key = (task.data as { key?: unknown } | null)?.key;
+
+  return typeof key === "string" ? key : null;
+}
+
 export function flowExecutionIdOf(context: TaskCommitContext): string | null {
   return context.flow?.flowExecutionId ?? null;
 }

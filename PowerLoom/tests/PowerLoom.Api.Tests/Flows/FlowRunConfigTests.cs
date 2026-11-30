@@ -69,10 +69,10 @@ public sealed class FlowRunConfigTests
     }
 
     [Fact]
-    public void An_orchestrated_entry_may_create_the_kinds_of_all_its_workers_once_each_and_must_hand_off_none_whatever_its_edges_carry()
+    public void An_orchestrated_entry_may_create_the_kinds_of_every_node_it_reaches_once_each_and_must_hand_off_none_whatever_its_edges_carry()
     {
         Assert.Null(FlowDefinitionRules.Check(Orchestrated));
-        Assert.Equal("""{"approval":"auto","createTasks":["build","scout","advise"],"mustHandOff":[]}""", JsonOf(Orchestrated, "coordinate"));
+        Assert.Equal("""{"approval":"auto","createTasks":["build","scout","advise","review"],"mustHandOff":[]}""", JsonOf(Orchestrated, "coordinate"));
     }
 
     [Fact]
@@ -84,19 +84,22 @@ public sealed class FlowRunConfigTests
     }
 
     [Fact]
-    public void An_orchestrated_worker_may_create_hand_off_or_hand_back_nothing_whatever_edges_lead_into_or_out_of_it()
+    public void An_orchestrated_worker_may_create_only_what_its_own_edges_lead_to_and_must_hand_off_none()
     {
-        foreach (var node in new[] { "build", "build-2", "review", "scout", "advise" })
+        foreach (var node in new[] { "build-2", "scout", "advise" })
         {
             Assert.Equal((node, Nothing), (node, JsonOf(Orchestrated, node)));
         }
+
+        Assert.Equal("""{"approval":"auto","createTasks":["review"],"mustHandOff":[]}""", JsonOf(Orchestrated, "build"));
+        Assert.Equal("""{"approval":"auto","createTasks":["build"],"mustHandOff":[]}""", JsonOf(Orchestrated, "review"));
     }
 
     [Fact]
     public void An_orchestrated_flow_keeps_no_loop_or_round_even_with_a_loop_setting_over_a_circle_of_its_workers()
     {
-        Assert.Equal(Nothing, JsonOf(Orchestrated, "review", 3));
-        Assert.Equal(Nothing, JsonOf(Orchestrated, "build", 2));
+        Assert.Equal("""{"approval":"auto","createTasks":["build"],"mustHandOff":[]}""", JsonOf(Orchestrated, "review", 3));
+        Assert.Equal("""{"approval":"auto","createTasks":["review"],"mustHandOff":[]}""", JsonOf(Orchestrated, "build", 2));
     }
 
     [Fact]

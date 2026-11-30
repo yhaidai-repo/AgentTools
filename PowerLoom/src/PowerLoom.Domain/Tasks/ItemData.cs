@@ -12,12 +12,16 @@ public static class ItemData
     // (packages/core WorkerApprovalMark).
     public const string WorkerApprovalKey = "workerApproval";
 
+    // The question that holds a worker's hand-off to another node of an orchestrated flow carries the hand-off under this key of its data
+    // (packages/core WorkerHandOffMark; HandOffStarts): the Coordinator on Auto, or a person on Ask, approves it before the next node starts.
+    public const string WorkerHandOffKey = "workerHandOff";
+
     // The question that asks a person whether one call of a user action that needs their yes may run carries what it approves under this
     // key of its data (packages/core ActionApprovalMark).
     public const string ActionApprovalKey = "actionApproval";
 
     // The keys of the questions that ask a person's permission for what an agent or a chat wants to do: whoever asked can't answer them.
-    public static readonly IReadOnlyList<string> PermissionKeys = [WorkerApprovalKey, ActionApprovalKey];
+    public static readonly IReadOnlyList<string> PermissionKeys = [WorkerApprovalKey, WorkerHandOffKey, ActionApprovalKey];
 
     // A question only the user answers carries this key of its data (hand_off's user_decides, e.g. behaviour the user sees that no
     // source decides).

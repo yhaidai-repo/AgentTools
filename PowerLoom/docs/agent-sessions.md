@@ -62,9 +62,12 @@ caller is told the user cancelled it, and the caller's run carries on.
   connected).
 
 ## In an orchestrated flow
-For a run on a flow node of an `orchestrated` flow, the edges out of the entry node replace the Config's list of agents; a
-worker node has no edges, so its run may message nobody. A fixed flow keeps the Config's list.
-- Every edge allows both ways of calling its worker: a live session (`start_agent`, `send_to_agent`) and a task
+For a run on a flow node of an `orchestrated` flow, the nodes connected to the entry replace the Config's list of agents: every
+node on an edge path from the entry, directly or through worker edges (coordinator -> planning -> implementation: both are workers
+it may call; user decision 2026-11-30), nearest first (`permissionsOf`, `FlowGraph.PermissionsFrom`: the same in TypeScript and
+C#). The edges give the order the work is meant to go in, never a limit, and a node no path from the entry reaches never runs. A
+worker run may message nobody (its edges are its hand-offs, below). A fixed flow keeps the Config's list.
+- Every node it may call allows both ways of calling its worker: a live session (`start_agent`, `send_to_agent`) and a task
   (`task_create`, `hand_off`), each with the tools the entry's agent was granted. The entry chooses per call (the
   `powerloom-coordination` skill, "How to call a worker"). An Auto flow allows the calls at once; an Ask flow once a person
   approved the agent (below).
@@ -75,9 +78,10 @@ worker node has no edges, so its run may message nobody. A fixed flow keeps the 
 - A flow task whose execution can't be read gets no session tools.
 
 ### Tasks for workers
-- The entry's task (its run config, set by the flow) may create the task kinds of its workers and no others, whatever its
-  agent's "may hand on" list says; each task is pinned to the node's agent (of two workers that handle one kind, the one the
-  earlier edge leads to). A worker's task creates nothing, also a later one made after the node's first task closed.
+- The entry's task (its run config, set by the flow) may create the task kinds of every node it reaches and no others, whatever its
+  agent's "may hand on" list says; each task is pinned to the node's agent (of two workers that handle one kind, the nearer one,
+  then the earlier edge). A worker's task may create only the kinds its own edges lead to (`handOffsOf`, `HandOffsFrom`), and each of
+  those is held (next section), also a later one made after the node's first task closed.
 - While the node's task is still open, a further call joins it instead of making another task (as in a fixed flow): a
   `hand_off` adds its package (a run of the task already going doesn't see it), a `task_create` adds nothing of its
   message. What either one `depends_on` is added to the task's waits. The tool result says so, naming the joined task
@@ -131,6 +135,29 @@ tasks such a run creates.
   one, its Coordinator resolves it (next section).
 - Ask runs answer nothing: a person confirms and resolves them.
 
+## Worker hand-offs (user decision 2026-11-30)
+A worker's `hand_off` or `task_create` for a node its own edges lead to (planning handing on to implementation) does not start that node
+by itself, in either mode. The run's commit writes a question in its place (`workerHandOffHold`; `data.workerHandOff`, packages/core
+`WorkerHandOffMark`): two buttons, Approve and Reject, no recommendation or default, written open and unanswered (it counts as a
+permission, `ItemData.PermissionKeys`, so no chat or agent answers it through `/api/items/{id}/close`). Its mark carries the task as the
+hand-off would have written it (the item spec, with its hand-off package).
+- **Approving** it writes that task (`HandOffStarts.CloseAndStartAsync`, used by `CloseItemEndpoint` and `CoordinatorResolution`): the close and the
+  start are one transaction, so an approval that starts nothing (an unreadable package, an execution that ended, an edge the flow no
+  longer has, a mark whose execution or run isn't the question's own) is refused whole with a Conflict and the question stays open. The
+  task goes through the same item writer as any run's tasks, placed in the node's step, with its hand-off row credited to the worker's
+  run, as a task of the flow's entry (parent = the entry's task, which also waits for it, `data.dependsOn`), so the Coordinator reads its
+  `<worker-result>`. The question records it (`data.startedTask`). Rejecting or dismissing it writes nothing; a question still open when
+  its execution is cancelled, started over or finished is dismissed (`HandOffStarts.DismissHeldAsync`).
+- The tool refuses a hand-off that names what its own run creates (`depends_on` or package items `new:<n>`): the task is written after the
+  run, when approved. `resolve_item` `answer` on a hand-off is refused ("approve or dismiss it").
+- **Auto:** the question is an open item of the execution, so it wakes the Coordinator like any other (`CoordinatorItems`); it resolves
+  it with `resolve_item`: `approve` (starts the task; at most 10 per execution, `CoordinatorCaps.MaxHandOffApprovalsPerExecution`,
+  which stops flows that go round) or `dismiss` (rejects it). `answer` with the form's `decision` works too. It is never person-only.
+- **Ask:** it waits for a person, who approves it on its item page. The execution stays open while it waits. The Coordinator's task is not
+  woken by it: it waits for the task the approval starts.
+- A fixed flow is unchanged: its hand-offs start the next node at once. The worker approval of an Ask flow (the first call to a worker) does
+  not apply to a worker's hand-off: the hand-off question is its approval.
+
 ## The Coordinator of an Auto orchestrated flow (user decision 2026-11-26)
 "Auto should be for sure Auto": nothing in an Auto orchestrated execution waits for a person while an agent can act. The
 entry's run (the Coordinator) answers or resolves in the person's place, risky matters included (deleting data, production
@@ -168,7 +195,8 @@ tool, with no Config switch, source "Coordinator of an Auto flow" (also on Only 
 - `resolve_item(item, action, why, answer?, answers?)` → `POST /api/runs/{runId}/coordinator/resolve`. `answer`: answer a
   question or finish a person's task (`done`), with its form's `answers` ({fieldId: value}) or a text answer, through the
   checks a person's answer goes through (a form's, a repo question's repos); `dismiss`: dismiss a question, cancel a person's
-  task, or cancel a worker's task that is open or blocked; `rerun`: re-run a blocked worker task.
+  task, or cancel a worker's task that is open or blocked (for a worker's hand-off: reject it); `rerun`: re-run a blocked worker task;
+  `approve`: approve a worker's hand-off, which starts the next agent's task (the answer names it, `startedTask`).
 - Each action is one decision in the entry task's log, marked an assumption, with `why` and the item
   (`coordination.decisions[].resolved`: item, action, raising task). These don't count against the log's 40 (their own caps
   bound them). The item's status history names `coordinator:<execution>` as the actor, a stored answer says
@@ -199,7 +227,7 @@ entry's result names them. The entry's task is not Done while a worker task it c
   can't write an approval answered.
 
 **Caps** (`CoordinatorCaps`, counted from the entry task's resolved decisions, which belong to the execution): 20 answers and
-dismissals per execution; 5 answers to items one task raised (a worker that still asks after that is asking the same thing: its
+dismissals per execution (approvals and re-runs have their own: 10 hand-off approvals); 5 answers to items one task raised (a worker that still asks after that is asking the same thing: its
 task is blocked "Re-run or cancel it" and asks no more); 3 re-runs per task. A cap that is reached refuses with the reason, the
 item is marked as shown to that run, and it waits for a person.
 
@@ -215,7 +243,7 @@ runs keep failing.
 
 ## The execution of an orchestrated flow
 - Its one step is the entry. A worker without a task is `skipped` from the start (the diagram: "may be called", then "no
-  task"); the diagram draws only the entry's calls, dashed.
+  task"); the diagram draws what the entry may call, dashed, each from the node its edge leaves.
 - It is done once the entry's task is Done and nothing inside the execution is open (an Auto one: no agent task of it is open;
   items for a person stay open, see above). Only the entry's task cancelled,
   dismissed or deleted cancels it: a worker's task a person cancelled doesn't.
@@ -226,6 +254,33 @@ runs keep failing.
   page says to press Cancel again. The execution goes on, and the entry's task, which waits for it, runs again. A run that
   finished before the stop reached it stays done. Only the execution's own workers (`cancelFlowWorker`, the Flow app's
   function, no chat tool).
+
+## What the Coordinator is told: `<execution-flow>` (user decision 2026-11-30)
+Every run of an orchestrated flow's entry task, in either mode, gets the whole flow in its first message (and a continued conversation's
+note), read when the run begins, so each run has a fresh one (`loadExecutionFlow`, `executionFlowBlock`): the flow's name and approval
+mode; every node connected to the entry in order, with its id, agent, task kind, the agent's description, where its edges lead and, for a
+worker, its step (done, running, blocked, waiting, cancelled or not started, with its task, latest run and that run's cost, and the first
+line of its last result); the open comments of the reviews of the PBI or work branch by severity; the budget left (the reading of
+`execution_budget`). One set of queries (`readFlowExecution`, `readFlowExecutionRuns`, the agents, one review query, one read of the usage
+records), none per node: the latest run of each step's task with only the first line of its result, never the runs' bodies. It is marked as data, and
+the text of other agents in it can't close the block or open another (every `<` of it is escaped, `escapeBlockText`, as in the other blocks of
+the first message). If the flow can't be read the run still starts, with a block that says so in one line. Its prompt step is shown only
+when the block is there.
+
+## Coordinator reviews (user decision 2026-11-30)
+A grant of its own in agent Config, "Coordinator reviews" (`coordinatorReviews`), on for the shipped `coordinator`. Three tools, only in
+the run of a flow's entry task and only for reviews whose pull request links the execution's PBI or is on its work branch
+(`reviewScope`; any other review or comment is refused with the reason):
+- `review_read(prId?)`: the reviews of the execution with their open comments by severity, or one review as `review_get` reads it (the
+  same action, with the usage records): comments with severity, file, line, status and the answer, the linked work items, the tasks.
+- `review_answerComment(commentId, answer, why)`: the action's own tool (one job, one tool: the A8 guard refuses a run tool beside an action),
+  narrowed to the execution's reviews: the answer is stored in PowerLoom, never posted to Azure DevOps. Kept in the decision log as an
+  assumption.
+- `review_fix(prId, why)`: `review_createFixTask`'s code (`POST /api/reviews/{prId}/fix-task` with the run's id, `ReviewFixRunScope`
+  checks the scope again): the one fix task for the open comments, made a worker task of the execution (parent = the entry's task), so the
+  Coordinator waits for it like any worker's. In an Ask flow the first call asks the person to approve the fix agent and starts nothing; the
+  API checks that approval too (a person's Approve of the fix agent's worker question for the execution), so a call that skips the runner
+  meets the gate. The review must be of the execution's vault and PBI or work branch. Kept in the decision log.
 
 ## Records kept with the task: decisions and checklist
 Part of the "Coordinator tools" grant, for any agent that has it (not only the Coordinator, not only in a flow).

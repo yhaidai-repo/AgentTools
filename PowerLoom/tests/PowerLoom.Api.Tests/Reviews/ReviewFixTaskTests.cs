@@ -1,6 +1,7 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Api.Tests.Flows;
 using PowerLoom.Features.Reviews.FixTask;
 using PowerLoom.Features.Reviews.FixTask.Models;
 using PowerLoom.Persistence;
@@ -13,10 +14,14 @@ namespace PowerLoom.Api.Tests.Reviews;
 // The review's one fix task (user decision 2026-11-14), made by the user only: a `fix` task on the PR's PBI whose note names the PR's source
 // branch and lists the open comments; comments an open fix task has are left out, and calls at the same time make one task.
 [Collection(PowerLoomCollection.Name)]
-public sealed class ReviewFixTaskTests(PowerLoomHost host)
+public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
 {
     private const int Pbi = 73001;
     private const int Pr = 73002;
+
+    public Task InitializeAsync() => OrchestratedTestExecution.SeedAgentsAsync(host);
+
+    public Task DisposeAsync() => OrchestratedTestExecution.CleanUpAsync(host);
 
     [Fact]
     public async Task The_fix_task_lists_the_open_and_answered_comments_on_the_PRs_source_branch_and_leaves_withdrawn_fixed_and_outdated_ones_out()
@@ -165,6 +170,94 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         Assert.Contains("isn't a pull request of vault another-vault", await refused.ReadAsTextAsync());
     }
 
+    // User decision 2026-11-30: a flow Coordinator's call (its run) makes the review's fix task a worker task of its execution, for a review of the
+    // execution's PBI or work branch only.
+    [Fact]
+    public async Task A_Coordinators_fix_task_is_a_worker_task_of_its_execution_under_its_own_task_for_a_review_of_its_PBI()
+    {
+        await SeedReviewAsync(Pr + 90, [Pbi]);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var made = await CreateForRunAsync(Pr + 90, started.RunId);
+
+        Assert.True(made.Ok, made.Problem?.Detail);
+
+        var task = await LoadAsync(made.Value.TaskId);
+
+        Assert.Equal((started.EntryId, started.ExecutionId, ItemKinds.Fix, Pbi), (task.ParentId, task.FlowExecutionId, task.Kind, task.PbiId));
+        Assert.DoesNotContain("flowNodeId", task.Data ?? "");
+    }
+
+    [Fact]
+    public async Task A_Coordinators_fix_task_is_made_for_a_review_on_its_PBIs_work_branch_too_and_for_no_other_review()
+    {
+        await SeedWorkItemAsync(Pbi + 5, "Product Backlog Item");
+        await SeedReviewAsync(Pr + 91, [Pbi + 5], sourceRef: "refs/heads/feature/work-branch");
+        await SeedReviewAsync(Pr + 92, [Pbi + 5], sourceRef: "refs/heads/feature/elsewhere");
+        await SetWorkBranchAsync(Pbi, "feature/work-branch");
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var onBranch = await CreateForRunAsync(Pr + 91, started.RunId);
+        var other = await CreateForRunAsync(Pr + 92, started.RunId);
+
+        Assert.True(onBranch.Ok, onBranch.Problem?.Detail);
+        Assert.Equal(started.EntryId, (await LoadAsync(onBranch.Value.TaskId)).ParentId);
+        Assert.Equal(403, other.Problem!.Status);
+        Assert.Contains($"Pull request {Pr + 92} is no review of this flow execution's PBI or work branch", other.Problem.Detail);
+        Assert.Empty(await FixTasksOfAsync(Pr + 92));
+    }
+
+    [Fact]
+    public async Task An_Ask_flows_Coordinator_gets_the_fix_task_only_once_a_person_approved_the_fix_agent_for_its_execution()
+    {
+        await SeedReviewAsync(Pr + 94, [Pbi]);
+        await OrchestratedTestExecution.SeedFixAgentAsync(host);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+        var before = await CreateForRunAsync(Pr + 94, started.RunId);
+
+        await SeedApprovalAsync(started, "Approve");
+
+        var approved = await CreateForRunAsync(Pr + 94, started.RunId);
+
+        Assert.Equal(409, before.Problem!.Status);
+        Assert.Contains("has not approved the agent that takes fix tasks", before.Problem.Detail);
+        Assert.True(approved.Ok, approved.Problem?.Detail);
+        Assert.Equal(started.EntryId, (await LoadAsync(approved.Value.TaskId)).ParentId);
+    }
+
+    [Fact]
+    public async Task A_rejected_approval_or_one_another_worker_got_does_not_open_the_Ask_gate()
+    {
+        await SeedReviewAsync(Pr + 95, [Pbi]);
+        await OrchestratedTestExecution.SeedFixAgentAsync(host);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+
+        await SeedApprovalAsync(started, "Reject");
+        await SeedApprovalAsync(started, "Approve", OrchestratedTestExecution.Builder);
+
+        var refused = await CreateForRunAsync(Pr + 95, started.RunId);
+
+        Assert.Equal(409, refused.Problem!.Status);
+        Assert.Empty(await FixTasksOfAsync(Pr + 95));
+    }
+
+    [Fact]
+    public async Task A_fix_task_for_a_run_that_is_no_running_Coordinator_is_refused_and_a_person_s_call_makes_a_task_of_no_execution()
+    {
+        await SeedReviewAsync(Pr + 93, [Pbi]);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var refused = await CreateForRunAsync(Pr + 93, started.RunId + 100_000);
+        var person = await CreateAsync(Pr + 93);
+        var task = await LoadAsync(person.TaskId);
+
+        Assert.Equal(403, refused.Problem!.Status);
+        Assert.Contains("is no running Coordinator of an orchestrated flow execution", refused.Problem.Detail);
+        Assert.Equal((null, null), (task.ParentId, task.FlowExecutionId));
+    }
+
     [Fact]
     public async Task The_open_work_items_the_comments_link_go_into_the_task_next_to_the_comments_and_closed_ones_are_left_out()
     {
@@ -253,6 +346,30 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         return await scope.ServiceProvider.GetRequiredService<ReviewFixTasks>().CreateAsync(vault, prId, CancellationToken.None);
     }
 
+    private async Task<PowerLoom.Contracts.Outcome<ReviewFixResult>> CreateForRunAsync(int prId, long runId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<ReviewFixTasks>().CreateAsync(PowerLoomHost.Vault, prId, runId, CancellationToken.None);
+    }
+
+    // What the runner's askWorkerApproval writes and a person's click answers: the worker approval question of the execution's entry node.
+    private async Task SeedApprovalAsync(StartedExecution started, string decision, string workerId = OrchestratedTestExecution.FixAgent)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var data = System.Text.Json.JsonSerializer.Serialize(new { workerApproval = new { executionId = started.ExecutionId, nodeId = "lead", workerId }, answer = new { values = new { decision }, by = "human" } });
+
+        scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Add(new LocalItem { Id = OrchestratedTestExecution.NewId("Q"), Kind = ItemKinds.Question, FlowExecutionId = started.ExecutionId, ParentId = started.EntryId, Vault = PowerLoomHost.Vault, Title = "Approve the agent", Status = ItemStatus.Answered, Assignee = "human", Data = data, HeldBy = "[]" });
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().SaveChangesAsync();
+    }
+
+    private async Task SetWorkBranchAsync(int adoId, string branch)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.Where(item => item.AdoId == adoId).ExecuteUpdateAsync(set => set.SetProperty(item => item.WorkBranch, branch));
+    }
+
     private async Task<LocalItem> LoadAsync(string id)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -303,14 +420,14 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         await db.SaveChangesAsync();
     }
 
-    private async Task SeedReviewAsync(int prId, int[] linked, bool comments = true)
+    private async Task SeedReviewAsync(int prId, int[] linked, bool comments = true, string sourceRef = "refs/heads/feature/archive")
     {
         await SeedWorkItemAsync(Pbi, "Product Backlog Item");
 
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.PullRequests.Add(new PullRequest { Id = prId, Vault = PowerLoomHost.Vault, RepoId = "fix-repo", RepoName = "Orders", Title = "Archive expired orders", SourceRef = "refs/heads/feature/archive", TargetRef = "refs/heads/main", SourceCommit = "c1", WorkItemIds = System.Text.Json.JsonSerializer.Serialize(linked), Url = "https://example.invalid", IsListed = true, Iteration = 1 });
+        db.PullRequests.Add(new PullRequest { Id = prId, Vault = PowerLoomHost.Vault, RepoId = "fix-repo", RepoName = "Orders", Title = "Archive expired orders", SourceRef = sourceRef, TargetRef = "refs/heads/main", SourceCommit = "c1", WorkItemIds = System.Text.Json.JsonSerializer.Serialize(linked), Url = "https://example.invalid", IsListed = true, Iteration = 1 });
         db.CodeReviews.Add(new CodeReview { PrId = prId, Status = ReviewStatus.Active });
         await db.SaveChangesAsync();
 

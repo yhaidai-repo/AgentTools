@@ -10061,6 +10061,12 @@
           },
           "status": {
             "type": "string"
+          },
+          "startedTask": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13251,6 +13257,13 @@
         "properties": {
           "vault": {
             "type": "string"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },

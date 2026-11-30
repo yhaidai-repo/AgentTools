@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isWorkerNode, permissionsOf, workerNodeIdsOf } from "./flowPermissions";
+import { handOffsOf, isWorkerNode, permissionsOf, workerNodeIdsOf } from "./flowPermissions";
 import type { ApprovalMode } from "./models/ApprovalMode";
 import { flowApprovalOf, flowDefinitionProblems, type FlowAgentNode, type FlowDefinition, type FlowEdge } from "./models/FlowDefinition";
 
@@ -42,13 +42,38 @@ describe("isWorkerNode", () => {
 });
 
 describe("permissionsOf", () => {
-  it("gives the entry one permission per edge out of it, in edge order, with no call settings, whatever an edge was saved with", () => {
+  it("gives the entry one permission per edge on a path from it, nearest first, with no call settings, whatever an edge was saved with", () => {
     assert.deepEqual(flowDefinitionProblems(orchestrated), []);
     assert.deepEqual(permissionsOf(orchestrated, "coordinate"), [
-      { edgeId: "e1", node: build },
-      { edgeId: "e2", node: review },
-      { edgeId: "e3", node: scout },
+      { edgeId: "e1", from: "coordinate", node: build },
+      { edgeId: "e2", from: "coordinate", node: review },
+      { edgeId: "e3", from: "coordinate", node: scout },
+      { edgeId: "e4", from: "review", node: build },
     ]);
+  });
+
+  it("reaches a node two edges away, whatever the canvas order, and no node a path from the entry doesn't lead to", () => {
+    const chain = flow([
+      { id: "c2", from: "build", to: "review", kind: "optional" },
+      { id: "c1", from: "coordinate", to: "build", kind: "optional" },
+      { id: "c3", from: "audit", to: "scout", kind: "optional" },
+    ], "auto", [coordinate, build, review, scout, audit]);
+
+    assert.deepEqual(permissionsOf(chain, "coordinate").map((permission) => [permission.edgeId, permission.from, permission.node.id]), [["c1", "coordinate", "build"], ["c2", "build", "review"]]);
+    assert.deepEqual(handOffsOf(chain, "build").map((permission) => permission.node.id), ["review"]);
+    assert.deepEqual(handOffsOf(chain, "audit"), []);
+    assert.deepEqual(handOffsOf(chain, "coordinate"), []);
+  });
+
+  it("follows a cycle of worker edges once and never leads back into the entry", () => {
+    const circle = flow([
+      { id: "a", from: "coordinate", to: "build", kind: "optional" },
+      { id: "b", from: "build", to: "review", kind: "optional" },
+      { id: "c", from: "review", to: "build", kind: "optional" },
+      { id: "d", from: "review", to: "coordinate", kind: "optional" },
+    ]);
+
+    assert.deepEqual(permissionsOf(circle, "coordinate").map((permission) => permission.edgeId), ["a", "b", "c"]);
   });
 
   it("keeps edges apart that lead to the same worker, or to workers of the same kind", () => {
@@ -62,9 +87,9 @@ describe("permissionsOf", () => {
 
     assert.deepEqual(flowDefinitionProblems(twice), []);
     assert.deepEqual(permissionsOf(twice, "coordinate"), [
-      { edgeId: "a", node: build },
-      { edgeId: "b", node: build },
-      { edgeId: "c", node: buildAgain },
+      { edgeId: "a", from: "coordinate", node: build },
+      { edgeId: "b", from: "coordinate", node: build },
+      { edgeId: "c", from: "coordinate", node: buildAgain },
     ]);
   });
 
@@ -79,7 +104,7 @@ describe("permissionsOf", () => {
     const reordered: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges].reverse() };
     const byEdge = (definition: FlowDefinition) => new Map(permissionsOf(definition, "coordinate").map((permission) => [permission.edgeId, permission]));
 
-    assert.deepEqual(permissionsOf(reordered, "coordinate").map((permission) => permission.edgeId), ["e3", "e2", "e1"]);
+    assert.deepEqual(permissionsOf(reordered, "coordinate").map((permission) => permission.edgeId), ["e3", "e2", "e1", "e4"]);
     assert.deepEqual(byEdge(reordered), byEdge(orchestrated));
   });
 
@@ -87,13 +112,14 @@ describe("permissionsOf", () => {
     assert.deepEqual(permissionsOf(orchestrated, "review"), []);
     assert.deepEqual(permissionsOf(orchestrated, "build"), []);
     assert.deepEqual(permissionsOf(orchestrated, "audit"), []);
+    assert.deepEqual(handOffsOf(orchestrated, "audit"), []);
     assert.deepEqual(permissionsOf(orchestrated, "nowhere"), []);
   });
 
-  it("lets no worker call another, and the entry not call itself through an edge back into it, which a save refuses", () => {
+  it("lets the entry not call itself through an edge back into it, which a save refuses", () => {
     const backIntoEntry: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges, { id: "e5", from: "coordinate", to: "coordinate", kind: "optional", mode: "task" }] };
 
-    assert.deepEqual(permissionsOf(backIntoEntry, "coordinate").map((permission) => permission.edgeId), ["e1", "e2", "e3"]);
+    assert.deepEqual(permissionsOf(backIntoEntry, "coordinate").map((permission) => permission.edgeId), ["e1", "e2", "e3", "e4"]);
     assert.deepEqual(permissionsOf(backIntoEntry, "review"), []);
   });
 

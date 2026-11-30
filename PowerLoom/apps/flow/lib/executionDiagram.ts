@@ -86,7 +86,7 @@ function drawingOf(definition: SavedDefinition, cards: readonly DiagramCard[]): 
   return { connectors: drawnEdgesOf(definition).flatMap((edge) => connectorOf(edge, areas)), loops: storedLoopsOf(definition).flatMap((loop) => loopChipOf(loop, definition.edges, areas)) };
 }
 
-// A fixed flow draws its edges as saved. An orchestrated flow draws what its entry may call, each as an optional call, as the canvas does.
+// A fixed flow draws its edges as saved. An orchestrated flow draws what its entry may call, each as an optional call from the node it leaves, as the canvas does.
 function drawnEdgesOf(definition: SavedDefinition): readonly SavedEdge[] {
   if (flowKindOf(definition) !== "orchestrated") {
     return definition.edges;
@@ -94,7 +94,7 @@ function drawnEdgesOf(definition: SavedDefinition): readonly SavedEdge[] {
 
   const entry = entryNodeOf(definition);
 
-  return entry === null ? [] : permissionsOf(definition, entry.id).map((permission): SavedEdge => ({ id: permission.edgeId, from: entry.id, to: permission.node.id, kind: "optional" }));
+  return entry === null ? [] : permissionsOf(definition, entry.id).map((permission): SavedEdge => ({ id: permission.edgeId, from: permission.from, to: permission.node.id, kind: "optional" }));
 }
 
 function connectorOf(edge: SavedEdge, areas: ReadonlyMap<string, Area>): DiagramConnector[] {

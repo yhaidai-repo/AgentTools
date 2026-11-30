@@ -18,6 +18,8 @@ export interface TaskCommitContext {
   repos?: string[];
   /** The flow execution and node the creating task belongs to (PowerLoom Flow): what it creates inherits them. */
   flow?: FlowMarkers | null;
+  /** The creating task's own node key (`data.key`): set on a node's own task only, so an orchestrated flow knows its entry's run from a task that only inherited the node. */
+  flowKey?: string | null;
   /** The creating task's approval (default ask). On auto, a question with a suggested default is answered with it, a review that gates
    *  what follows is approved, and the tasks it creates run on auto. */
   approval?: ApprovalMode;

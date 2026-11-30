@@ -42,13 +42,15 @@ function recordDecisionTool(target: CoordinationRecordTarget) {
     annotations: { readOnly: false, destructive: false },
     description: `Record a decision that must outlive your run: what you decided, why, and whether it is an assumption you took without a person. It is kept with your task at once, shown to the user, and read by the task's later runs in their first message. A recorded decision can't be edited or removed (record the new one when you change your mind); a task keeps at most ${COORDINATION_LIMITS.decisions}.`,
     input: DECISION_INPUT,
-    handler: async (input) => {
-      const step = { rootRunId: target.runId, stepKey: `coordination-decision:${randomUUID()}` };
-      const decision = { what: input.what, why: input.why, assumption: input.assumption };
-
-      return keep(target, step, { kind: "coordination-decision", payload: decision }, "Recorded with your task.");
-    },
+    handler: async (input) => keepDecision(target, { what: input.what, why: input.why, assumption: input.assumption }),
   });
+}
+
+/** Keeps one decision with the run's task at once (what record_decision does, and what a review tool did for the log); a refusal is the agent's to read. */
+export async function keepDecision(target: CoordinationRecordTarget, decision: { what: string; why: string; assumption: boolean }): Promise<{ text: string; isError?: boolean }> {
+  const step = { rootRunId: target.runId, stepKey: `coordination-decision:${randomUUID()}` };
+
+  return keep(target, step, { kind: "coordination-decision", payload: decision }, "Recorded with your task.");
 }
 
 function planUpdateTool(target: CoordinationRecordTarget) {

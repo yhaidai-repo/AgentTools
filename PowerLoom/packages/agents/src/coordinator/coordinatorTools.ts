@@ -30,12 +30,13 @@ function executionBudgetTool(sources: CoordinatorSources) {
     annotations: { readOnly: true, destructive: false },
     description: "Read the budget your run works within, as PowerLoom counts it now: your run's turns (approximateTurns counts your own tool calls, close to the runtime's turns; sub-agents don't count against maxTurns), its sub-agents' turns (subAgentTurns, all together; each is capped at subAgentMaxTurns) and budget with what remains, your agent's and the shared daily budget (spent, reserved by runs in progress, limit and remaining, below zero once overrun), and the runner's free parallel slots, or why they are unknown. Only your own run; it changes nothing, and the limits stay enforced as before.",
     input: {},
-    handler: async () => {
-      const report = { run: runOf(sources.use()), daily: await dailyOf(sources), slots: await slotsOf(sources.slots) };
-
-      return { text: JSON.stringify(report, null, 2) };
-    },
+    handler: async () => ({ text: JSON.stringify(await executionBudgetOf(sources), null, 2) }),
   });
+}
+
+/** What execution_budget reads, as the Coordinator's <execution-flow> block reads it too: the run's use, the daily budgets and the runner's slots. */
+export async function executionBudgetOf(sources: CoordinatorSources) {
+  return { run: runOf(sources.use()), daily: await dailyOf(sources), slots: await slotsOf(sources.slots) };
 }
 
 // The run's turns come from the run meter, which counts the main agent's tool calls: near the runtime's turn count, not the same.

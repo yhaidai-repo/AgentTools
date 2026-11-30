@@ -12,6 +12,7 @@ import { isApprovalReview } from "./isApprovalReview";
 import { explicitRunModelData, runModelData } from "./runModelData";
 import { flowData, flowExecutionIdOf, inheritedRound } from "./taskFlowData";
 import { flowSpecOf, placementKindOf, type FlowPlacementPlan } from "./flowPlacement";
+import { workerHandOffHold } from "./workerHandOffHold";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { PartialResultMark } from "./models/PartialResultMark";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
@@ -113,8 +114,9 @@ async function itemOfTask(db: PowerLoomDb, context: TaskCommitContext, task: Cre
 
   const target = targetOf(task.assignee)!;
   const plan = await flowSpecOf(db, context, task, target);
+  const item = target.scope === "global" ? docsTaskItem(context, task, target, plan, alias) : agentTaskItem(context, task, target, plan, alias);
 
-  return target.scope === "global" ? docsTaskItem(context, task, target, plan, alias) : agentTaskItem(context, task, target, plan, alias);
+  return plan.handOffTo ? workerHandOffHold({ context, task, node: plan.handOffTo, item, alias, vault: vaultOf(context), packageMarkdown: task.handoff ? handoffContextMarkdown(newHandoffOf(context, task)) : null }) : item;
 }
 
 // Inside a flow a node's task inherits from the execution's target (flowSpecOf puts it in the node's data), anywhere else from the creating task.
@@ -205,7 +207,7 @@ function questionItem(context: TaskCommitContext, created: CreatedTask, alias: s
 }
 
 // The vault of the item: a task without a PBI lives in the creating task's vault; one of a PBI takes the PBI's (PowerLoom reads it).
-function vaultOf(context: TaskCommitContext): string | null {
+export function vaultOf(context: TaskCommitContext): string | null {
   return context.pbiId === null ? context.vault : null;
 }
 

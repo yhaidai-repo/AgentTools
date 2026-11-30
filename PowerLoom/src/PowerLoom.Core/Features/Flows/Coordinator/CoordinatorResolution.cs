@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
@@ -7,17 +6,21 @@ using PowerLoom.Domain.Tasks.Forms.Models;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Coordinator.Models;
 using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.WorkerHandOffs;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Wolverine;
 
 namespace PowerLoom.Features.Flows.Coordinator;
 
-// An Auto orchestrated flow's Coordinator answers or dismisses an open item of its own execution, or re-runs a blocked task of it, in a
-// person's place (user decision 2026-11-26: Auto is not interrupted). What it may touch is decided here from stored data alone
+// An Auto orchestrated flow's Coordinator answers or dismisses an open item of its own execution, re-runs a blocked task of it, or approves a
+// worker's hand-off to the next node (which starts that node's task, HandOffStarts), in a person's place (user decision 2026-11-26: Auto is
+// not interrupted). What it may touch is decided here from stored data alone
 // (CoordinatorScope, CoordinatorItems, CoordinatorPersonOnly), bounded by CoordinatorCaps. Each action is recorded in the entry task's
 // decision log as an assumption, the item's status history names the Coordinator and its execution, and an answer is stored as the
 // Coordinator's. The entry task's row is locked for the action, so calls made together are counted against the caps one after the other,
@@ -120,6 +123,12 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         if (request.Action == CoordinatorActions.Rerun)
             return RerunAsync(execution, item, cancellation);
 
+        if (request.Action == CoordinatorActions.Approve)
+            return ApproveHandOffAsync(execution, item, cancellation);
+
+        if (request.Action == CoordinatorActions.Answer && WorkerHandOffMarks.IsHandOff(item))
+            return Task.FromResult(Outcome<CoordinatorResolved>.Failure(Problem.Invalid($"{item.Id} is a worker's hand-off: approve or dismiss it.")));
+
         return AgentStages.IsAgentTask(item.Assignee) ? CancelTaskAsync(execution, item, request, cancellation) : CloseForPersonAsync(execution, item, request, runId, cancellation);
     }
 
@@ -132,6 +141,18 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         await TaskRerun.ReopenAsync(db, item, startOver: false, cancellation, ActorOf(execution));
 
         return Resolved(item);
+    }
+
+    // Approve is the Approve button of the hand-off's question: the close starts the next node's task, in the same transaction (HandOffStarts).
+    // A hand-off that starts nothing is refused whole, so the question stays open.
+    private async Task<Outcome<CoordinatorResolved>> ApproveHandOffAsync(CoordinatedExecution execution, LocalItem item, CancellationToken cancellation)
+    {
+        if (!WorkerHandOffMarks.IsHandOff(item))
+            return Outcome<CoordinatorResolved>.Failure(Problem.Conflict($"{item.Id} is no worker's hand-off, so there is nothing to approve: answer or dismiss it instead."));
+
+        var answers = new Dictionary<string, JsonElement> { [WorkerHandOffMarks.DecisionField] = JsonSerializer.SerializeToElement(WorkerHandOffMarks.ApproveOption) };
+
+        return await CloseAsync(execution, item, new CloseItemRequest(item.Id, item.PbiId, CloseDecision.Answer, null, false, answers), cancellation);
     }
 
     private async Task<Outcome<CoordinatorResolved>> CancelTaskAsync(CoordinatedExecution execution, LocalItem item, CoordinatorResolveRequest request, CancellationToken cancellation)
@@ -172,9 +193,12 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         if (problem is not null)
             return Outcome<CoordinatorResolved>.Failure(problem);
 
-        var status = await ItemClosing.CloseAsync(db, item, close, cancellation, ActorOf(execution), AnsweredBy);
+        var closed = await HandOffStarts.CloseAndStartAsync(db, item, async () => Outcome<ItemStatus>.Success(await ItemClosing.CloseAsync(db, item, close, cancellation, ActorOf(execution), AnsweredBy)), cancellation);
 
-        await AccessAnchors.AfterCloseAsync(db, item, status, cancellation);
+        if (!closed.Ok)
+            return Outcome<CoordinatorResolved>.Failure(closed.Problem);
+
+        await AccessAnchors.AfterCloseAsync(db, item, closed.Value, cancellation);
 
         return Resolved(item);
     }
@@ -215,6 +239,7 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         var verb = action switch
         {
             CoordinatorActions.Rerun => "Re-ran",
+            CoordinatorActions.Approve => "Approved",
             CoordinatorActions.Answer => "Answered",
             _ => "Dismissed",
         };
@@ -225,7 +250,7 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
 
     private static string Shortened(string text) => text.Length <= WhatMax ? text : text[..(WhatMax - 1)] + "…";
 
-    private static Outcome<CoordinatorResolved> Resolved(LocalItem item) => Outcome<CoordinatorResolved>.Success(new CoordinatorResolved(item.Id, new KebabCaseNameTranslator().TranslateMemberName(item.Status.ToString())));
+    private static Outcome<CoordinatorResolved> Resolved(LocalItem item) => Outcome<CoordinatorResolved>.Success(new CoordinatorResolved(item.Id, new KebabCaseNameTranslator().TranslateMemberName(item.Status.ToString()), ItemData.StringOf(item.Data, HandOffStarts.StartedTaskKey)));
 
     private static Problem? RequestProblem(CoordinatorResolveRequest request)
     {

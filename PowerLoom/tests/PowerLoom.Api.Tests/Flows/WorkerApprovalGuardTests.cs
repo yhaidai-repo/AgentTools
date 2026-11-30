@@ -1,9 +1,9 @@
-using System.Text.Json;
 using PowerLoom.Features.Agents.RunOutputs;
 using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Tasks.CloseItem;
 using PowerLoom.Persistence.Entities;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Flows;
 
@@ -22,6 +22,18 @@ public sealed class WorkerApprovalGuardTests
         Assert.Null(PermissionApprovalGuard.ProblemOf(ItemWith(approval), FactProposalGuard.Person));
         Assert.Null(AnsweredPermissionApprovals.ProblemOf([Spec(approval)]));
         Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(approval, "answered")]));
+    }
+
+    [Fact]
+    public void A_workers_hand_off_to_the_next_node_is_guarded_like_a_permission_and_a_run_writes_it_open_and_unanswered()
+    {
+        const string hold = """{"workerHandOff":{"executionId":"FX-1","fromTaskId":"XT-1-001","fromNodeId":"plan","toNodeId":"build","toAgent":"builder","toKind":"implement","runId":7,"item":{}}}""";
+
+        Assert.Equal(403, PermissionApprovalGuard.ProblemOf(ItemWith(hold), "chat:claude-code")?.Status);
+        Assert.Null(PermissionApprovalGuard.ProblemOf(ItemWith(hold), FactProposalGuard.Person));
+        Assert.Null(AnsweredPermissionApprovals.ProblemOf([Spec(hold)]));
+        Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(hold, "answered")]));
+        Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(hold) with { AutoAnswer = new ItemAutoAnswer("Auto", Json("""{"answer":{"by":"auto"}}""")) }]));
     }
 
     [Theory]

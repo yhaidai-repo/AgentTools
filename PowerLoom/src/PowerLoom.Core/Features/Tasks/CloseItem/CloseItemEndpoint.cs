@@ -5,6 +5,7 @@ using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.WorkerHandOffs;
 using PowerLoom.Features.Schedule;
 using PowerLoom.Features.Tasks.CloseItem.Models;
 using PowerLoom.Infrastructure.Http;
@@ -48,7 +49,7 @@ public static class CloseItemEndpoint
 
         // A module's answer may have acted (a mail sent) by the time it closes, so a caller who leaves doesn't stop that close.
         var closing = proposal is null ? cancellation : CancellationToken.None;
-        Func<Task<Outcome<ItemStatus>>> held = () => ItemClosing.CloseHeldAsync(db, found.Value!, closeRequest, closing);
+        Func<Task<Outcome<ItemStatus>>> held = () => HandOffStarts.CloseAndStartAsync(db, found.Value!, () => ItemClosing.CloseHeldAsync(db, found.Value!, closeRequest, closing), closing);
         var answered = proposal is null ? held : () => proposal.CloseAsync(found.Value!, closeRequest, held, cancellation);
         var closed = await factAnswers.CloseAsync(found.Value!, closeRequest, () => scheduleAnswers.CloseAsync(found.Value!, closeRequest, answered, cancellation), cancellation);
 

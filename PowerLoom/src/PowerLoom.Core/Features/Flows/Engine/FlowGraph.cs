@@ -8,8 +8,9 @@ namespace PowerLoom.Features.Flows.Engine;
 // itself; the engine creates only the nodes that start the execution. A node fed only by optional edges may or may not get
 // a task (its upstream agent may create it), so it can't block the execution either.
 // That is a fixed flow (FlowKinds). An orchestrated flow starts with its one entry node only: its edges are what that node may call
-// (PermissionsFrom), never an order, so it has no predecessors, required calls, hand-backs or loops. It calls each worker in a live
-// session or through a task, as often as the work needs; an edge's MaxCalls and Mode are not read.
+// (PermissionsFrom), never a requirement, so it has no predecessors, required calls, hand-backs or loops. It may call every node connected
+// to it, directly or through worker edges (user decision 2026-11-30), in a live session or through a task, as often as the work needs; a
+// worker's own edges are its hand-offs (HandOffsFrom), and an edge's MaxCalls and Mode are not read.
 public sealed class FlowGraph
 {
     private readonly List<FlowNodeInput> _agentNodes;
@@ -67,9 +68,13 @@ public sealed class FlowGraph
         _ => [],
     };
 
-    /// <summary>What the node may call: in an orchestrated flow, one permission per edge out of its one entry node, in edge order
+    /// <summary>What the node may call: in an orchestrated flow, one permission per edge on a path from its one entry node, nearest first
     /// (FlowPermission). No other node has any, nor does any node of another kind. packages/core permissionsOf mirrors it.</summary>
     public IReadOnlyList<FlowPermission> PermissionsFrom(string nodeId) => _entry?.Id == nodeId ? _permissions : [];
+
+    /// <summary>What a worker may hand on: the permissions that leave it. None for the entry, for a node no path from the entry reaches, and in
+    /// any other kind. packages/core handOffsOf mirrors it.</summary>
+    public IReadOnlyList<FlowPermission> HandOffsFrom(string nodeId) => _entry is null || _entry.Id == nodeId ? [] : _permissions.Where(permission => permission.From == nodeId).ToList();
 
     /// <summary>The loops of the flow (closed circles of calls, FlowLoops), each with its maximum rounds.</summary>
     public IReadOnlyList<FlowLoop> Loops => _loops;
@@ -120,7 +125,8 @@ public sealed class FlowGraph
         return entries.Count == 1 ? entries[0] : null;
     }
 
-    // An edge back into the entry is refused by a save; should a snapshot hold one, the entry still can't call itself.
+    // The edges on a path from the entry, nearest first: the entry's own, then those of the nodes they lead to, and so on. An edge back into the
+    // entry is refused by a save; should a snapshot hold one, the entry still can't call itself.
     private List<FlowPermission> PermissionsOf(FlowDefinitionInput definition)
     {
         if (_entry is null)
@@ -128,17 +134,35 @@ public sealed class FlowGraph
             return [];
         }
 
-        return definition.Edges.Where(edge => edge.From == _entry.Id && edge.To != _entry.Id && _nodes.ContainsKey(edge.To)).Select(PermissionOf).ToList();
+        var reached = new HashSet<string> { _entry.Id };
+        var pending = new Queue<string>([_entry.Id]);
+        var permissions = new List<FlowPermission>();
+
+        while (pending.Count > 0)
+        {
+            var leaving = EdgesLeaving(definition, pending.Dequeue());
+
+            permissions.AddRange(leaving.Select(PermissionOf));
+            leaving.Select(edge => edge.To).Distinct().Where(id => reached.Add(id)).ToList().ForEach(pending.Enqueue);
+        }
+
+        return permissions;
+    }
+
+    private List<FlowEdgeInput> EdgesLeaving(FlowDefinitionInput definition, string nodeId)
+    {
+        return definition.Edges.Where(edge => edge.From == nodeId && edge.To != _entry!.Id && edge.To != nodeId && _nodes.ContainsKey(edge.To)).ToList();
     }
 
     private FlowPermission PermissionOf(FlowEdgeInput edge)
     {
-        return new FlowPermission(edge.Id, _nodes[edge.To]);
+        return new FlowPermission(edge.Id, edge.From, _nodes[edge.To]);
     }
 
+    // What a node of an orchestrated flow may create: the kinds of its permissions (the entry) or of its hand-offs (a worker).
     private List<string> WorkerKinds(string nodeId)
     {
-        return PermissionsFrom(nodeId).Select(permission => permission.Node.Kind!).Distinct(StringComparer.Ordinal).ToList();
+        return PermissionsFrom(nodeId).Concat(HandOffsFrom(nodeId)).Select(permission => permission.Node.Kind!).Distinct(StringComparer.Ordinal).ToList();
     }
 
     // The optional edges whose source is not reachable from the target through any edge: the ones that really feed it.

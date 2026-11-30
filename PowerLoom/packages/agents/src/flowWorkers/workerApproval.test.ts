@@ -124,7 +124,7 @@ describe("the tasks of an orchestrated flow's workers", () => {
 
   it("keeps a worker's task its own, so it creates nothing, also when it follows the node's first task", async () => {
     const definition = orchestrated([{ to: "plan", mode: "task" }]);
-    const context = { pbiId: 12, vault: "docs", parentTaskId: "XT-12-001", agent: "coordinator", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: "lead" } };
+    const context = { pbiId: 12, vault: "docs", parentTaskId: "XT-12-001", agent: "coordinator", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: "lead" }, flowKey: "FX-1:lead" };
     const run = await taskRun([{ to: "plan", mode: "task" }]);
 
     await run.create(inputFor("planner", "Plan the fix"));

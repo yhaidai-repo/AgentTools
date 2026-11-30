@@ -12,6 +12,7 @@ export type { HandoffSender } from "../models/HandoffSender";
 export type { HandoffView } from "../models/HandoffView";
 export type { NewHandoff } from "../models/NewHandoff";
 export type { PreviousResult } from "../models/PreviousResult";
+export { escapeBlockText } from "./escapeBlockText";
 export type { RunHandoff } from "../models/RunHandoff";
 export type { ReviewAnswers } from "../models/ReviewAnswers";
 export type { WorkerResult } from "../models/WorkerResult";

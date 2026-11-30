@@ -2,7 +2,7 @@
 import { FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
 import { z } from "zod";
 import { flowLoopsOf, MOST_LOOP_ROUNDS } from "../flowLoops";
-import { entryNodeOf, permissionsOf } from "../flowPermissions";
+import { entryNodeOf, handOffsOf, permissionsOf } from "../flowPermissions";
 import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
 import { FLOW_KINDS, flowKindOf, type FlowKind } from "./FlowKind";
 
@@ -13,8 +13,9 @@ import { FLOW_KINDS, flowKindOf, type FlowKind } from "./FlowKind";
 // start with the execution. A required edge makes the target wait for the source; an optional edge says the
 // source's agent may create the target (today's canAssign). Positions are the canvas's.
 // That is a fixed flow (`kind` fixed or left out, FlowKind). An orchestrated flow starts with its one entry node only (`entry`, the
-// Coordinator): its edges are the workers that node may call, as the backend's FlowGraph reads them, each in a live session or through a
-// task, as often as the work needs (the Coordinator chooses per call; run limits and budgets bound it). Whether a person approves the
+// Coordinator): it may call every node connected to it, directly or through worker edges (the edges give the order the work is meant to go
+// in, not a limit), as the backend's FlowGraph reads them, each in a live session or through a task, as often as the work needs (the
+// Coordinator chooses per call; run limits and budgets bound it). A worker's own edges are its hand-offs, which the Coordinator approves. Whether a person approves the
 // calls is the flow's mode alone (flowApprovalOf); an `approval` an edge was saved with is dropped on reading. An edge's `maxCalls` and
 // `mode`, which earlier versions set, are accepted and ignored.
 
@@ -44,7 +45,7 @@ export const flowEdgeSchema = z.object({
   id: z.string().trim().min(1).describe("The edge's id, unique in the flow"),
   from: nodeId,
   to: nodeId,
-  kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task. In an orchestrated flow the edges are only what the entry node may call, whichever word they carry"),
+  kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task. In an orchestrated flow the edges are only what the entry node may call and the order the work is meant to go in, whichever word they carry"),
   maxCalls: z.int32().optional().describe("Ignored: kept for flows and calls saved with it. Nothing caps the entry node's calls but run limits and budgets"),
   mode: z.string().optional().describe("Ignored: kept for flows and calls saved with it. The entry node chooses per call between a live agent session and a task"),
 });
@@ -106,10 +107,10 @@ export function flowDefinitionProblems(definition: FlowDefinition, trigger: stri
 
 export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
   nodes: z.array(flowNodeSchema).describe("The agent nodes"),
-  edges: z.array(flowEdgeSchema).describe("What follows what; in an orchestrated flow, the workers the entry node may call"),
+  edges: z.array(flowEdgeSchema).describe("What follows what; in an orchestrated flow, the nodes the entry node may call (every node connected to it, directly or through worker edges) and the order the work is meant to go in"),
   approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
   loops: z.array(flowLoopSchema).optional().describe("The maximum rounds of each loop, as passes in total (a closed circle of calls, which needs an optional call back to its first node); a save finds the loops itself and keeps the `max` given here"),
-  kind: z.enum(FLOW_KINDS).optional().describe("fixed (the default when left out): the edges are the order of the nodes and the nodes nothing leads into start the execution. orchestrated: only the entry node (the Coordinator) starts, and its edges are the workers it may call; an orchestrated flow has no loops"),
+  kind: z.enum(FLOW_KINDS).optional().describe("fixed (the default when left out): the edges are the order of the nodes and the nodes nothing leads into start the execution. orchestrated: only the entry node (the Coordinator) starts, and it may call every node connected to it, directly or through worker edges; an orchestrated flow has no loops"),
 }).superRefine((definition, context) => {
   for (const message of flowDefinitionProblems(definition)) {
     context.addIssue({ code: "custom", message });
@@ -307,7 +308,8 @@ export interface FlowCall {
 
 /**
  * The calls of the node `fromNodeId`, in edge order. Fixed: every edge out of it that leads to an agent node. Orchestrated: the entry's
- * permissions (permissionsOf), each a call it may make, never one it must; a worker calls nothing. Any other kind: none.
+ * permissions (permissionsOf: every node on a path from it), a worker's its hand-offs (handOffsOf), each a call it may make, never one it must.
+ * Any other kind: none.
  */
 export function callsOf(definition: FlowDefinition, fromNodeId: string): FlowCall[] {
   if (flowKindOf(definition) !== "fixed") {
@@ -322,7 +324,7 @@ export function callsOf(definition: FlowDefinition, fromNodeId: string): FlowCal
 }
 
 function permittedCallsOf(definition: FlowDefinition, fromNodeId: string): FlowCall[] {
-  return permissionsOf(definition, fromNodeId).map((permission) => ({ node: permission.node, required: false }));
+  return [...permissionsOf(definition, fromNodeId), ...handOffsOf(definition, fromNodeId)].map((permission) => ({ node: permission.node, required: false }));
 }
 
 /** The node a task of `kind` created by the node `fromNodeId` is for: the first node of that kind it calls (callsOf: required or optional, or an orchestrated entry's workers); null when the flow names none. */

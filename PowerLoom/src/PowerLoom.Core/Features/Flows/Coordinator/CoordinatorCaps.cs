@@ -18,6 +18,10 @@ public static class CoordinatorCaps
     // then blocked so it can't ask on (CoordinatorResolution).
     public const int MaxAnswersPerRaisingTask = 5;
 
+    // Approvals of a worker's hand-off to the next node in one execution: a flow that keeps handing work between its nodes is going round,
+    // and a person should look at it.
+    public const int MaxHandOffApprovalsPerExecution = 10;
+
     // Re-runs of one task: a task that ends blocked this often will not finish by running it again.
     public const int MaxRerunsPerTask = 3;
 
@@ -46,7 +50,12 @@ public static class CoordinatorCaps
     {
         var done = ResolvedOf(record);
 
-        return action == CoordinatorActions.Rerun ? RerunProblem(done, raisedBy) : ResolutionProblem(done, action, raisedBy);
+        return action switch
+        {
+            CoordinatorActions.Rerun => RerunProblem(done, raisedBy),
+            CoordinatorActions.Approve => ApprovalProblem(done),
+            _ => ResolutionProblem(done, action, raisedBy),
+        };
     }
 
     /// <summary>True when the refused action is an answer to a task that keeps asking: that task is blocked as well.</summary>
@@ -64,9 +73,16 @@ public static class CoordinatorCaps
         return reruns < MaxRerunsPerTask ? null : Problem.Conflict($"You have re-run {taskId} {MaxRerunsPerTask} times, the most per task: it stays blocked for a person. Say so in your result.");
     }
 
+    private static Problem? ApprovalProblem(List<CoordinatorAction> done)
+    {
+        var approved = done.Count(action => action.Action == CoordinatorActions.Approve);
+
+        return approved < MaxHandOffApprovalsPerExecution ? null : Problem.Conflict($"You have approved {MaxHandOffApprovalsPerExecution} hand-offs in this flow execution, the most it allows: the work is going round, so what is still held waits for a person. Say so in your result.");
+    }
+
     private static Problem? ResolutionProblem(List<CoordinatorAction> done, string action, string raisedBy)
     {
-        if (done.Count(resolved => resolved.Action != CoordinatorActions.Rerun) >= MaxResolutionsPerExecution)
+        if (done.Count(resolved => resolved.Action is CoordinatorActions.Answer or CoordinatorActions.Dismiss) >= MaxResolutionsPerExecution)
             return Problem.Conflict($"You have answered or dismissed {MaxResolutionsPerExecution} items in this flow execution, the most it allows: what is still open waits for a person. Say so in your result.");
 
         if (action == CoordinatorActions.Answer && AnswersTo(done, raisedBy) >= MaxAnswersPerRaisingTask)

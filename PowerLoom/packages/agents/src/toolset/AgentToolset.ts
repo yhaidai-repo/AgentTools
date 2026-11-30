@@ -58,6 +58,8 @@ import { actionToolOf, stagedActionToolOf } from "../actionTool";
 import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
+import { COORDINATOR_REVIEWS_INTEGRATION, createCoordinatorReviewTools } from "../coordinator/reviews/coordinatorReviewTools";
+import { coordinatorReviewSourcesOf } from "../coordinator/reviews/coordinatorReviewSources";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
 import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
@@ -71,6 +73,7 @@ import { stagedTaskCreation } from "../taskCreation/stagedTaskCreation";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { RefusedUserChoices } from "../handoff/RefusedUserChoices";
 import { assignableTypesOf } from "../taskCreation/assignableTypesOf";
+import { flowKeyOf } from "../taskCreation/taskFlowData";
 import { joinedOpenTaskOf, loopRefusalOf } from "../taskCreation/flowCalls";
 import type { JoinGuard } from "../taskCreation/joinNote";
 import type { LoopGuard } from "../taskCreation/loopProblems";
@@ -97,6 +100,9 @@ import type { ToolsetInput } from "./models/ToolsetInput";
 import { depthOf, taskLimits } from "./taskLimits";
 import { AGENT_SESSION_SOURCE, AUTO_COORDINATION_SOURCE, grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
 import { AutoCoordination } from "../coordinator/AutoCoordination";
+import { executionFlowBlock, executionFlowUnavailable } from "../coordinator/executionFlow/executionFlowBlock";
+import { loadExecutionFlow } from "../coordinator/executionFlow/loadExecutionFlow";
+import { executionBudgetOf } from "../coordinator/coordinatorTools";
 import { createResolveItemTool } from "../coordinator/resolveItemTool";
 import { approvalOfTask } from "../questions/autoAnswer";
 import type { SessionAccess } from "../agentSessions/models/SessionAccess";
@@ -139,6 +145,7 @@ export class AgentToolset {
   /** The run's GitHub working copies while its agent has GitHub (write); removed by cleanUp(). */
   private readonly gitHub: GitHubWorkspace | null;
   private readonly committedSettlements = new Map<string, WriterSettlement | null>();
+  private executionFlow = "";
   private calledWorkerTasks: string[] = [];
   private closedCalls: string[] = [];
   /** Asks the person before a user action that needs their yes. */
@@ -198,6 +205,7 @@ export class AgentToolset {
     const toolset = new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination, userActions);
 
     await toolset.holdOpenActionApprovals();
+    await toolset.readExecutionFlow();
 
     return toolset;
   }
@@ -207,6 +215,26 @@ export class AgentToolset {
     if (!this.input.isAgentSession) {
       await this.actionApprover.holdOpenQuestions();
     }
+  }
+
+  // The Coordinator of an orchestrated flow is shown the whole flow when each run begins (user decision 2026-11-30); any other run reads none.
+  private async readExecutionFlow(): Promise<void> {
+    if (!this.flowWorkers?.isCoordinator) {
+      return;
+    }
+
+    try {
+      const view = await loadExecutionFlow(this.context.deps, this.flowWorkers.executionId, { pbiId: this.task.pbiId, vault: this.task.vault }, () => executionBudgetOf(this.coordinatorSources()));
+
+      this.executionFlow = view ? executionFlowBlock(view) : "";
+    } catch (error) {
+      this.executionFlow = executionFlowUnavailable(this.flowWorkers.executionId, error);
+    }
+  }
+
+  /** The first message's block about the Coordinator's whole flow (<execution-flow>); empty for any other run, and when the flow can't be read. */
+  executionFlowBlock(): string {
+    return this.executionFlow;
   }
 
   /** The first message's block of what waits in an Auto orchestrated execution for its Coordinator; empty for any other run. */
@@ -289,7 +317,7 @@ export class AgentToolset {
   // never ends half done; the run then fails and is counted. Until PowerLoom numbers them the tasks are named `new:<n>`.
   private async commitAll(deps: TaskContext["deps"], runId: number, stoppedEarly: boolean): Promise<CommittedToolset> {
     const repos = repoCatalogNames(this.input.repos.repos);
-    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), approval: approvalOfTask(this.task.data), runModel: runModelOf(this.task.data) };
+    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), flowKey: flowKeyOf(this.task), approval: approvalOfTask(this.task.data), runModel: runModelOf(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
     const tasks = this.input.tasks ? [] : this.tasks;
     const taskStep = { outputs: [...(await createdTaskOutputs(deps.db, target, tasks)), ...askedDependencyOutputs(tasks)], ids: null as string[] | null };
@@ -504,7 +532,7 @@ export class AgentToolset {
 
   private writingGroups(log: ReadLog, run: ActionAgentRun): ToolGroup[] {
     const { deps, agent } = this.context;
-    const assignable = assignableTypesOf(this.task, agent.canAssign);
+    const assignable = this.flowWorkers?.creatableKinds() ?? assignableTypesOf(this.task, agent.canAssign);
     const hasCreateTask = assignable.length > 0;
     const flow = flowMarkersOf(this.task);
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
@@ -525,6 +553,7 @@ export class AgentToolset {
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
       { source: grantSource(agent, REPLY_TO_MAIL_INTEGRATION), tools: this.grantedBuiltIn(REPLY_TO_MAIL_INTEGRATION, replyToMailAction, actionContext) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
+      { source: grantSource(agent, COORDINATOR_REVIEWS_INTEGRATION), tools: this.input.isAgentSession ? [] : createCoordinatorReviewTools(agent, () => coordinatorReviewSourcesOf(deps, run, this.task, this.session.runId, this.flowWorkers)) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
       { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools(run) },
     ];

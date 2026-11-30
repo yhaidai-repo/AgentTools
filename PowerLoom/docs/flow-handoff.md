@@ -55,6 +55,10 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   `nodes: [{id, type: "agent", agent, kind, title, runs?, position}]` (a flow has no trigger node since item Q),
   `edges: [{id, from, to, kind: "required" | "optional"}]`. At least one agent node, unique ids, no cycle through required edges,
   each node's `kind` must be in its agent's `handles`.
+- **Orchestrated flows** (`kind: "orchestrated"`): the edges are permissions, not a sequence the engine runs. The entry (the Coordinator) may
+  call every node connected to it, directly or through worker edges; a worker's hand-off to the next node is held as a question the
+  Coordinator approves (Auto) or a person does (Ask), and approving it starts that node's task with the hand-off's package. See
+  [agent sessions](agent-sessions.md#worker-hand-offs-user-decision-2026-11-30).
 - **API**: `PUT /api/flows`, `DELETE /api/flows/{id}` (409 while an execution runs), `POST /api/flows/{id}/run`
   (`{vault, target: {kind: "pbi", pbiId} | {kind: "task", itemId}}`), `POST /api/flow-executions/{id}/cancel`,
   `POST /api/flow-executions/{id}/rerun` (`{vault, nodeIds?, startOver?}`) and `.../start-over` (`{vault, cancelRunning?}`, answers the new
