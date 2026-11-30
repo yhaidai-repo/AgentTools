@@ -7,7 +7,7 @@ namespace PowerLoom.Features.Vaults.Add;
 
 // Every vault is reviewed on a schedule (user decision 2026-10-24: a fresh install reviews its vaults as this PC does):
 // the schedule the Tasks page would save, every day at 06:00 UTC (user decision 2026-11-12, twice a week before; the
-// vault-review agent's own schedule takes the task 15 minutes later). A vault that has one (a restored vault) keeps it;
+// vault-review agent looks for tasks every hour). A vault that has one (a restored vault) keeps it;
 // the DailyVaultReview migration moved the schedules made before to daily.
 public sealed class VaultReviewSchedule(PowerLoomDbContext db, TaskScheduling scheduling)
 {
