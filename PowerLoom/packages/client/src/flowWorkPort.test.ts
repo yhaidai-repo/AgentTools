@@ -92,6 +92,21 @@ describe("flowWorkPort.saveFlow", () => {
     assert.equal(sent.body.schedule, null);
   });
 
+  it("sends the New mail filter with its mailbox, sender, subject and DMARC choice and reads all four back", async () => {
+    const sent: { body?: any } = {};
+    const mailing = { PUT: async (_url: string, options: { body: any }) => (sent.body = options.body, { data: { id: "FL-1", vault: "work", name: "Flow", version: 1, definition: options.body.definition, trigger: options.body.trigger, triggerFilter: options.body.triggerFilter, createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z" } }) } as unknown as PowerLoomClient;
+    const triggerFilter = { mailbox: "mbx-347f2a19", sender: "vendor.test", subject: "[PowerLoom report]", requireDmarcPass: true };
+
+    const saved = await flowWorkPort(mailing).saveFlow({ id: "FL-1", vault: "work", name: "Flow", definition, trigger: "mail.new", triggerFilter });
+
+    assert.deepEqual(sent.body.triggerFilter, triggerFilter);
+    assert.deepEqual(saved.ok ? saved.value.triggerFilter : null, triggerFilter);
+
+    await flowWorkPort(echoing(sent)).saveFlow({ id: "FL-1", vault: "work", name: "Flow", definition });
+
+    assert.equal(sent.body.triggerFilter, null);
+  });
+
   it("sends a loop's maximum with the definition and reads the loops back; a flow without loops sends none", async () => {
     const sent: { body?: any } = {};
     const looping: FlowDefinition = { ...definition, edges: [...definition.edges, { id: "e3", from: "build", to: "plan", kind: "optional" }], loops: [{ closingEdge: "e3", max: 5 }] };

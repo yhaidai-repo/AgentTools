@@ -93,6 +93,18 @@ describe("a flow's trigger and approval", () => {
     assert.equal(triggerFilterKey({ ...NO_SETTINGS, trigger: "ado.newPbi", triggerFilter: { sender: "vendor.test" } }), triggerFilterKey(NO_SETTINGS));
   });
 
+  it("marks the trigger unsaved when only one of the mailbox, sender, subject or DMARC fields changed, so the Save button appears", () => {
+    const mail = (triggerFilter: FlowSettings["triggerFilter"]): FlowSettings => ({ ...NO_SETTINGS, trigger: "mail.new", triggerFilter });
+    const saved = mail({ sender: "vendor.test", subject: "[PowerLoom report]" });
+    const changes = [{ mailbox: "mbx-1" }, { sender: "other.test" }, { subject: "invoice" }, { requireDmarcPass: true }];
+
+    assert.equal(isTriggerUnsaved(saved, saved), false);
+
+    for (const change of changes) {
+      assert.equal(isTriggerUnsaved(mail({ ...saved.triggerFilter, ...change }), saved), true, JSON.stringify(change));
+    }
+  });
+
   it("names the mode the flow is in on the approval chip, not the one a click would switch to", () => {
     assert.equal(approvalLabel("ask"), "Ask");
     assert.equal(approvalLabel("auto"), "Auto");
