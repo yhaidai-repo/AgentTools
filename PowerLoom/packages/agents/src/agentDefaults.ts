@@ -546,7 +546,7 @@ AGENT_DEFAULTS.push({
 
 // The quarantine worker (coordinator plan, Inspector): looks inside a suspicious file in a sandbox with no network and reports in a fixed form. Its grants are the sandbox for
 // files alone and write_result's report form, nothing else; after the first start it is an ordinary agent the user edits in Configuration. Run it with agent_run or a flow node, or
-// let an agent with agent sessions start it. Nothing schedules it.
+// let an agent with agent sessions start it. Nothing schedules it. Its one task type is its own, `inspection`: it never takes a task of a kind another agent handles.
 AGENT_DEFAULTS.push({
   id: "inspector",
   label: "Inspector",
@@ -562,7 +562,7 @@ AGENT_DEFAULTS.push({
   optionSpecs: withToolsetOptions([]),
   integrationSpecs: INTEGRATIONS,
   canAssign: [],
-  handles: [],
+  handles: ["inspection"],
   waitFor: [],
 });
 

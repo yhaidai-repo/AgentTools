@@ -19,6 +19,7 @@ import { INSPECTION_FORMAT } from "./InspectionFormat";
 import { INSPECTION_REPORT_INTEGRATION } from "./InspectionWriter";
 import { ONLY_GRANTED_INTEGRATION } from "../toolset/onlyGranted";
 import { stoppedResult } from "../limits/earlyStops";
+import { withShippedFields } from "../deps/shippedDefaults";
 
 const inspector = (): AgentDefinition => structuredClone(AGENT_DEFAULTS.find((agent) => agent.id === "inspector")!);
 const grantedOf = (agent: AgentDefinition): string[] => Object.entries(agent.capabilities.integrations).filter(([, on]) => on).map(([key]) => key).sort();
@@ -28,7 +29,8 @@ describe("the Inspector preset", () => {
   it("grants only the files-only sandbox and the report form, and nothing else", () => {
     assert.deepEqual(grantedOf(inspector()), EXPECTED_GRANTS);
     assert.equal(inspector().capabilities.webAccess, false);
-    assert.deepEqual([inspector().canAssign, inspector().canStartAgents ?? [], inspector().handles, inspector().waitFor, inspector().skills], [[], [], [], [], []]);
+    assert.deepEqual([inspector().canAssign, inspector().canStartAgents ?? [], inspector().waitFor, inspector().skills], [[], [], [], []]);
+    assert.deepEqual(inspector().handles, ["inspection"]);
     assert.equal(inspector().schedule, null);
   });
 
@@ -61,6 +63,29 @@ describe("the Inspector preset", () => {
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
+  });
+
+  it("takes the shipped task type back from a stored copy that was given a kind another agent handles, so it never takes that agent's tasks", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "inspector-handles-"));
+
+    try {
+      const store = new JsonFileAgentConfigStore(join(folder, "agents.json"));
+      const earlier = AGENT_DEFAULTS.map((agent) => (agent.id === "inspector" ? { ...agent, handles: [] } : agent));
+
+      await store.ensureDefaults(await withShippedFields(earlier), GLOBAL_DEFAULTS);
+      await store.save({ ...(await store.get("inspector"))!, handles: ["research"] });
+      await store.ensureDefaults(await withShippedFields(AGENT_DEFAULTS), GLOBAL_DEFAULTS);
+
+      assert.deepEqual((await store.get("inspector"))?.handles, ["inspection"]);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("shares no task type with any other shipped agent", () => {
+    const others = AGENT_DEFAULTS.filter((agent) => agent.id !== "inspector").flatMap((agent) => agent.handles);
+
+    assert.deepEqual(inspector().handles.filter((type) => others.includes(type)), []);
   });
 
   it("keeps its sandbox grant in an agent session, where the full sandbox grant is removed", () => {
