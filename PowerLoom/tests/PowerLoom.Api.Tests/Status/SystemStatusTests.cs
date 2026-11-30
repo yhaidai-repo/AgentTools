@@ -100,6 +100,25 @@ public sealed class SystemStatusTests(PowerLoomHost host)
         return new DataAccess { Vault = PowerLoomHost.Vault, AgentId = "research", RunId = 1, Tool = $"{kind}_tool", Kind = kind, Resource = resource, Target = resource, Request = "probe", Outcome = outcome, Reason = reason, StartedAt = startedAt };
     }
 
+    [Fact]
+    public async Task The_dead_letters_are_counted_per_cause_by_the_database()
+    {
+        var store = host.Host.Services.GetRequiredService<IMessageStore>();
+
+        foreach (var index in Enumerable.Range(1, 3))
+        {
+            var envelope = new Envelope(new VaultProbe(PowerLoomHost.Vault, $"kind-{index}")) { Id = Guid.NewGuid(), MessageType = "kind-probe", Data = [], Destination = new Uri("local://vault") };
+
+            await store.Inbox.MoveToDeadLetterStorageAsync(envelope, new InvalidOperationException("Saga of type X.CountedKindSaga and id 1 was updated"));
+        }
+
+        var status = await host.Host.GetAsJson<SystemStatus>("/api/status");
+        var kind = status!.Messaging.DeadLetterKinds.Single(entry => entry.MessageType == "kind-probe");
+
+        Assert.Equal(("CountedKindSaga", 3), (kind.Saga, kind.Count));
+        Assert.Contains("InvalidOperationException", kind.ExceptionType);
+    }
+
     private async Task<Guid> StoreDeadLetterAsync()
     {
         var store = host.Host.Services.GetRequiredService<IMessageStore>();

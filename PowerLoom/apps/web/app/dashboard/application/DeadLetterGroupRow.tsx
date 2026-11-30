@@ -9,7 +9,7 @@ import type { DeadLetterGroup } from "./deadLetterGroups";
 // letters, each with Replay and Discard, are behind Details.
 export function DeadLetterGroupRow({ group }: { group: DeadLetterGroup }) {
   const [isOpen, setIsOpen] = useState(false);
-  const count = group.letters.length;
+  const count = group.total;
 
   return (
     <div className="dead-letter-group">
@@ -19,6 +19,7 @@ export function DeadLetterGroupRow({ group }: { group: DeadLetterGroup }) {
         <span className="item-state"><TimeAgo date={group.letters[0].sentAt} /></span>
         <button type="button" className="secondary" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>{isOpen ? "Hide details" : "Details"}</button>
       </div>
+      {isOpen && count > group.letters.length && <p className="hint">{group.letters.length} of {count} shown, the latest.</p>}
       {isOpen && group.letters.map((letter) => <DeadLetterRow key={letter.id} letter={letter} />)}
     </div>
   );

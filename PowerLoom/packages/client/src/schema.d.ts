@@ -4521,6 +4521,14 @@ export interface components {
             incomingByType: {
                 [key: string]: number;
             };
+            deadLetterKinds: components["schemas"]["DeadLetterKind"][];
+        };
+        DeadLetterKind: {
+            messageType: string;
+            exceptionType: null | string;
+            saga: null | string;
+            /** Format: int32 */
+            count: number;
         };
         MoveFlowInput: {
             position: components["schemas"]["FlowPosition"];

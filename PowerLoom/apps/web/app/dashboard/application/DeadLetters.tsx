@@ -1,7 +1,7 @@
 import { Panel } from "@/components/Panel";
 import type { DeadLetter } from "@/lib/deadLetters";
 import { DeadLetterGroupRow } from "./DeadLetterGroupRow";
-import { groupDeadLetters } from "./deadLetterGroups";
+import { groupDeadLetters, type DeadLetterKind } from "./deadLetterGroups";
 import { DiscardAllDeadLettersButton } from "./DiscardAllDeadLettersButton";
 
 const SHOWN = 10;
@@ -9,8 +9,8 @@ const SHOWN = 10;
 // Messages PowerLoom gave up on after its retries: errors outside a single run. They belong to the whole PowerLoom, not
 // a vault. Letters of one kind show as one plain line with their count (the raw letters are behind Details); the latest kinds
 // show, whatever their age; `total` is every dead letter PowerLoom holds (null while its status is unknown).
-export function DeadLetters({ letters, total }: { letters: DeadLetter[] | null; total: number | null }) {
-  const groups = letters ? groupDeadLetters(letters) : null;
+export function DeadLetters({ letters, total, kinds }: { letters: DeadLetter[] | null; total: number | null; kinds: DeadLetterKind[] }) {
+  const groups = letters ? groupDeadLetters(letters, kinds) : null;
 
   return (
     <div id="dead-letters" className="gap-top">

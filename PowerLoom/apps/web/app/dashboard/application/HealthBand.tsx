@@ -24,7 +24,7 @@ function SystemTile({ status }: { status: SystemStatus }) {
   const tone: Tone = issues === 0 ? "good" : worstTone(status.attention.map((item) => toneOfState(item.severity)));
 
   return (
-    <StatTile label="System" value={issues === 0 ? "All OK" : `${issues} ${issues === 1 ? "issue" : "issues"}`} note={issues === 0 ? "every part answers" : <AttentionList items={status.attention} />} tone={tone} />
+    <StatTile label="System" value={issues === 0 ? "All OK" : `${issues} ${issues === 1 ? "issue" : "issues"}`} note={issues === 0 ? "every part answers" : <AttentionList items={status.attention} deadLetters={status.messaging.deadLetters} />} tone={tone} />
   );
 }
 

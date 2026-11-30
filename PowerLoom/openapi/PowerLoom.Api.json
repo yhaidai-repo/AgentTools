@@ -12010,7 +12010,8 @@
           "scheduled",
           "deadLetters",
           "deadLettersLast24h",
-          "incomingByType"
+          "incomingByType",
+          "deadLetterKinds"
         ],
         "type": "object",
         "properties": {
@@ -12036,6 +12037,42 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "deadLetterKinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeadLetterKind"
+            }
+          }
+        }
+      },
+      "DeadLetterKind": {
+        "required": [
+          "messageType",
+          "exceptionType",
+          "saga",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "messageType": {
+            "type": "string"
+          },
+          "exceptionType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "saga": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

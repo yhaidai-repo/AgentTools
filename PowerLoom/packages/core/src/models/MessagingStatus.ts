@@ -5,4 +5,5 @@ export interface MessagingStatus {
   deadLetters: number;
   deadLettersLast24h: number;
   incomingByType: Record<string, number>;
+  deadLetterKinds: { messageType: string; exceptionType: string | null; saga: string | null; count: number }[];
 }
