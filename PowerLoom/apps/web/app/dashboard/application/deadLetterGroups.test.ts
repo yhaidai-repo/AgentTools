@@ -42,6 +42,25 @@ describe("groupDeadLetters", () => {
     assert.deepEqual(groupDeadLetters(letters, kinds).map((group) => [group.letters.length, group.total]), [[50, 6516]]);
   });
 
+  it("makes a group of its own for a cause the database counts but no loaded letter has, so the groups add up", () => {
+    const letters = Array.from({ length: 50 }, (_, index) => letter(`s${index}`, SAGA_CONFLICT, SAGA_MESSAGE));
+    const kinds = [
+      { messageType: "AdvanceRun", exceptionType: SAGA_CONFLICT, saga: "AgentRunSaga", count: 6549 },
+      { messageType: "SyncPbis", exceptionType: "System.TimeoutException", saga: null, count: 10 },
+      { messageType: "SyncPbis", exceptionType: null, saga: null, count: 5 },
+      { messageType: "", exceptionType: null, saga: null, count: 3 },
+    ];
+    const groups = groupDeadLetters(letters, kinds);
+
+    assert.deepEqual(groups.map((group) => [group.summary, group.letters.length, group.total]), [
+      ["Run state changed twice at once (AgentRunSaga)", 50, 6549],
+      ["Timeout error while handling SyncPbis", 0, 10],
+      ["Failed while handling SyncPbis", 0, 5],
+      ["Other errors", 0, 3],
+    ]);
+    assert.equal(groups.reduce((sum, group) => sum + group.total, 0), 6567);
+  });
+
   it("falls back to the letters loaded when no count is known, and never counts fewer than it loaded", () => {
     const letters = [letter("a", SAGA_CONFLICT, SAGA_MESSAGE), letter("b", SAGA_CONFLICT, SAGA_MESSAGE)];
 

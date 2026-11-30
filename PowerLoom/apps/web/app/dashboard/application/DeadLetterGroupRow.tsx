@@ -16,8 +16,8 @@ export function DeadLetterGroupRow({ group }: { group: DeadLetterGroup }) {
       <div className="item-row">
         <span className="dot error" />
         <span className="item-title">{group.summary}{count > 1 && <span className="muted"> ×{count}</span>}</span>
-        <span className="item-state"><TimeAgo date={group.letters[0].sentAt} /></span>
-        <button type="button" className="secondary" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>{isOpen ? "Hide details" : "Details"}</button>
+        <span className="item-state">{group.letters.length > 0 && <TimeAgo date={group.letters[0].sentAt} />}</span>
+        {group.letters.length > 0 && <button type="button" className="secondary" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>{isOpen ? "Hide details" : "Details"}</button>}
       </div>
       {isOpen && count > group.letters.length && <p className="hint">{group.letters.length} of {count} shown, the latest.</p>}
       {isOpen && group.letters.map((letter) => <DeadLetterRow key={letter.id} letter={letter} />)}
