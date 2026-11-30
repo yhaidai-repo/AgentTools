@@ -27,7 +27,7 @@ public sealed class MailKitImapSessions : IImapSessions
         {
             client.Dispose();
 
-            throw new MailRequestException(502, $"The IMAP server {mailbox.ImapHost}:{mailbox.ImapPort} refused the connection (TLS is required; the password is never sent without it): {error.Message}");
+            throw new MailRequestException(502, MailAttempt.Describe("IMAP", $"{mailbox.ImapHost}:{mailbox.ImapPort}", mailbox.ImapUser, error, "TLS is required and the password is never sent without it: check the security and the port (TLS: IMAP 993)."));
         }
     }
 

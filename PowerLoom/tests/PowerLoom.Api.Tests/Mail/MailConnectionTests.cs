@@ -266,6 +266,37 @@ public sealed class MailConnectionTests(PowerLoomHost host) : IAsyncLifetime
         return await result.ReadAsTextAsync();
     }
 
+    [Fact]
+    public async Task An_app_password_is_saved_without_the_spaces_gmail_shows_it_with()
+    {
+        var saved = await host.Host.PutJson(Imap(null, "Grouped", " abcd efgh	ijkl  mnop "), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
+
+        Assert.Equal("abcdefghijklmnop", await StoredPasswordAsync());
+
+        await host.Host.PutJson(Imap(saved!.Id, "Grouped", "wxyz 1234 abcd 5678"), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
+
+        Assert.Equal("wxyz1234abcd5678", await StoredPasswordAsync());
+    }
+
+    [Fact]
+    public async Task An_empty_or_blank_app_password_keeps_the_saved_one()
+    {
+        var saved = await host.Host.PutJson(Imap(null, "Kept", "abcd efgh"), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
+
+        await host.Host.PutJson(Imap(saved!.Id, "Kept", " 	 "), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
+        await host.Host.PutJson(Imap(saved.Id, "Kept", ""), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
+
+        Assert.Equal("abcdefgh", await StoredPasswordAsync());
+    }
+
+    private async Task<string> StoredPasswordAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<MailSettingsStore>().ReadAsync(PowerLoomHost.Vault, CancellationToken.None);
+
+        return stored.Mailboxes.Single().ImapPassword;
+    }
+
     private static SaveMailboxRequest Imap(string? id, string name, string? password)
     {
         return new SaveMailboxRequest(id, name, MailboxKinds.Imap, true, null, "imap.example.com", null, null, "me", password);

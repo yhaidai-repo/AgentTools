@@ -217,7 +217,7 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         mailbox.ImapSsl = request.ImapSsl ?? true;
         mailbox.ImapUser = request.ImapUser!.Trim();
         mailbox.DmarcAuthservId = request.DmarcAuthservId is null ? mailbox.DmarcAuthservId : request.DmarcAuthservId.Trim();
-        mailbox.ImapPassword = KeptOr(mailbox.ImapPassword, request.ImapPassword);
+        mailbox.ImapPassword = KeptOr(mailbox.ImapPassword, WithoutWhitespace(request.ImapPassword));
         mailbox.Account = mailbox.ImapUser;
         ApplySmtp(mailbox, request);
     }
@@ -241,6 +241,9 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         mailbox.SmtpPort = SmtpSecurities.DefaultPort;
         mailbox.SmtpSecurity = SmtpSecurities.Tls;
     }
+
+    // Gmail shows an app password in groups ("abcd efgh ijkl mnop"); the server wants it without the spaces.
+    private static string? WithoutWhitespace(string? entered) => entered is null ? null : string.Concat(entered.Where(letter => !char.IsWhiteSpace(letter)));
 
     private static string KeptOr(string saved, string? entered) => string.IsNullOrWhiteSpace(entered) ? saved : entered.Trim();
 
