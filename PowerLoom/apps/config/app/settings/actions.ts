@@ -27,7 +27,7 @@ export async function saveAdoIntegration(_previous: ActionResult | null, form: F
   const missing = enabled ? missingAdoFields(form) : [];
 
   if (missing.length > 0) {
-    return { ok: false, message: `Fill in ${missing.join(", ")} to switch Azure DevOps on.` };
+    return { ok: false, message: `To switch Azure DevOps on, fill in: ${missing.join(", ")}.` };
   }
 
   const saved = await powerloom.PUT("/api/vaults/{vault}/ado/connection", {

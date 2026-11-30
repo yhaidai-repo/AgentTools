@@ -28,3 +28,11 @@ it("names its own kind when it has no mailbox, never claiming the vault has none
   assert.match(render("imap"), /No IMAP mailboxes\./);
   assert.equal(render("gmail").includes("No mailboxes yet"), false);
 });
+
+it("offers the Add mailbox form folded, so a saved mailbox's form never stays open below its row", () => {
+  const html = render("imap");
+
+  assert.match(html, /<details class="add-form"><summary>\+ Add mailbox<\/summary>/);
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.doesNotMatch(html, /Saved\./);
+});

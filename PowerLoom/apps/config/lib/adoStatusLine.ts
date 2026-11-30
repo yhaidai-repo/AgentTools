@@ -6,7 +6,12 @@ export function isAdoConnected(values: AdoIntegrationValues): boolean {
   return values.enabled && [values.orgUrl, values.project, values.team, values.user].every(Boolean) && values.hasPat;
 }
 
-export function adoStatusLine(values: AdoIntegrationValues): string {
+// `typedEnabled` is the switch as it stands in the form: once it differs from the saved one, the line says what the save will do.
+export function adoStatusLine(values: AdoIntegrationValues, typedEnabled: boolean = values.enabled): string {
+  if (typedEnabled !== values.enabled) {
+    return typedEnabled ? "Fill in the fields and save to connect." : "Save to switch the integration off.";
+  }
+
   if (isAdoConnected(values)) {
     return `Connected to ${values.project}.`;
   }
