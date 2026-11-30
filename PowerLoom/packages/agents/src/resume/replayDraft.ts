@@ -1,5 +1,5 @@
 import type { AgentEvent, ConversationStore, PastToolCall, ToolDefinition } from "@agenttools/runtime";
-import { FORMER_TOOL_NAMES } from "./formerToolNames";
+import { FORMER_TOOL_NAMES } from "@powerloom/core";
 import type { ReplayCall } from "./models/ReplayCall";
 import type { ReplayOptions } from "./models/ReplayOptions";
 import type { ReplayReport } from "./models/ReplayReport";

@@ -63,6 +63,17 @@ describe("capabilityTools", () => {
     assert.deepEqual([...toolOwners(rows, actions)], [["write_refinement", "Refinement"]]);
   });
 
+  it("keeps the vault tools of owned grants in Vault, with no owner tag", () => {
+    const actions = [{ key: "reviewVault", label: "Review a vault", owner: "vault-review", ownerName: "Vault review" }];
+    const rows = [row("list_due_facts", "Review a vault", 1), row("request_actualization", "Review a vault", 1), row("vault_registers", "Review a vault", 5), row("write_review_summary", "Review a vault", 2)];
+
+    const groups = capabilityTools(rows, "name", actions);
+
+    assert.deepEqual(groups.find((group) => group.key === "vault")?.tools.map((tool) => tool.name), ["list_due_facts", "request_actualization", "vault_registers"]);
+    assert.deepEqual(groups.find((group) => group.key === "actions")?.tools.map((tool) => tool.name), ["write_review_summary"]);
+    assert.deepEqual([...toolOwners(rows, actions)], [["write_review_summary", "Vault review"]]);
+  });
+
   it("groups the user actions on their own, after the sorted groups and before Actions and Other, only when there are any", () => {
     const rows = [...ROWS, row("custom_echo", "Custom actions", 40), row("mystery_tool", "PowerLoom commands", 9)];
 

@@ -8,6 +8,7 @@ import type { ToolOffer } from "../models/ToolOffer";
 import type { VaultActionListing } from "../models/VaultActionListing";
 import { BUILT_IN_CATALOG_TOOLS } from "./builtInTools";
 import { customActionRows } from "./customActionRows";
+import { countsUnderCurrentNames, isFormerName } from "./formerCounts";
 import { loggedAccessOf } from "./loggedAccess";
 import { CATALOG_TOOLS } from "./toolCatalog.generated";
 import { CHAT_HOLDER, holdersOf } from "./toolGrants";
@@ -43,7 +44,7 @@ export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known:
     addOffer(rows, offer, defined);
   }
 
-  for (const count of counts) {
+  for (const count of countsUnderCurrentNames(counts, defined)) {
     addCount(rows, count, lastOffered);
   }
 
@@ -70,7 +71,7 @@ function definedRow(tool: CatalogTool, agents: AgentDefinition[]): ToolCatalogRo
 
 // A tool the definitions have is held by the agents its grants name, whatever a run was given; the offers add the others.
 function addOffer(rows: Map<string, ToolCatalogRow>, offer: ToolOffer, defined: ReadonlySet<string>): void {
-  for (const tool of offer.tools.filter((offered) => !defined.has(offered.name))) {
+  for (const tool of offer.tools.filter((offered) => !defined.has(offered.name) && !isFormerName(offered.name, defined))) {
     const row = rows.get(tool.name) ?? { ...tool, kind: null, ...NO_CALLS, holders: [], parameters: null, annotations: null };
 
     rows.set(tool.name, { ...row, ...tool, parameters: tool.parameters ?? row.parameters, annotations: tool.annotations ?? row.annotations, holders: [...new Set([...row.holders, offer.holder])] });

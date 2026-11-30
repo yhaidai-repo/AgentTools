@@ -119,6 +119,31 @@ describe("toolCatalog", () => {
     assert.deepEqual(rows.find((row) => row.name === "sql_query")?.callers, ["planning", "chat"]);
   });
 
+  it("counts the calls of a removed tool under the tool that replaced it and lists no row for the old name", () => {
+    const definitions = [defined("vault_registers", "PowerLoom commands", null, []), defined("vault_notes", "PowerLoom commands", null, [])];
+    const counts = [count("list_open_records", 3, 1, ["tech-writer"]), count("vault_registers", 5, 0, ["chat", "vault-review"]), count("list_notes", 2, 0, ["vault-review"]), count("list_register", 1, 0, ["chat"])];
+    const rows = toolCatalog([], counts, [], [], definitions);
+    const registers = rows.find((row) => row.name === "vault_registers");
+
+    assert.deepEqual(rows.map((row) => row.name).sort(), ["vault_notes", "vault_registers"]);
+    assert.deepEqual([registers?.calls, registers?.ok, registers?.failed, registers?.callers], [10, 9, 1, ["chat", "tech-writer", "vault-review"]]);
+    assert.equal(rows.find((row) => row.name === "vault_notes")?.calls, 2);
+  });
+
+  it("lists no row for a removed tool a stored offer still names", () => {
+    const definitions = [defined("skill_get", "PowerLoom commands", null, [])];
+    const offer = { holder: "planning", offeredAt: "2026-11-01T00:00:00Z", tools: [{ name: "use_skill", summary: "Load.", source: "Skills" }] };
+    const rows = toolCatalog([offer], [count("use_skill", 4, 0, ["planning"])], [], [], definitions);
+
+    assert.deepEqual(rows.map((row) => [row.name, row.calls]), [["skill_get", 4]]);
+  });
+
+  it("still lists a removed name that has no replacement as seen in calls only", () => {
+    const rows = toolCatalog([], [count("report_bug", 2, 0, ["planning"])], [], [], DEFINITIONS);
+
+    assert.equal(rows.find((row) => row.name === "report_bug")?.source, SEEN_IN_CALLS_ONLY);
+  });
+
   it("gives a tool only seen in calls its description and parameters from when it was last offered", () => {
     const parameters = [{ name: "url", type: "string", required: true, description: "The page" }];
     const known = [{ name: "save_document_notes", summary: "Save what a web page says.", source: EVERY_AGENT, parameters, annotations: { readOnly: false } }];
