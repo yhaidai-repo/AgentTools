@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Domain.Tasks;
@@ -9,12 +7,13 @@ using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Coordinator;
 using PowerLoom.Features.Flows.Coordinator.Models;
-using PowerLoom.Features.Flows.Models;
+using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Tasks.CloseItem.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Flows;
 
@@ -54,6 +53,104 @@ public sealed class WorkerHandOffTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(new[] { (held.PlanTask, Planner, "continue", Package) }, handoff);
         Assert.Equal((CoordinatorActions.Approve, held.Hold, true, Why), (decision.Resolved!.Action, decision.Resolved.ItemId, decision.Assumption, decision.Why));
         Assert.Equal(resolved.StartedTask, ItemData.StringOf(hold.Data, "startedTask"));
+        Assert.Contains(started.Id, ItemData.StringsOf((await LoadAsync(held.EntryId)).Data, "dependsOn"));
+    }
+
+    [Fact]
+    public async Task The_entry_waits_for_the_started_task_when_a_person_approves_on_Ask_so_it_is_not_woken_to_find_it_running()
+    {
+        var held = await HoldAsync(RunConfigs.Ask);
+
+        await CloseAsync(held.Hold, AnswerOf("Approve"), FactProposalGuard.Person);
+
+        var started = Assert.Single(await TasksOfNodeAsync(held.ExecutionId, "build"));
+
+        Assert.Equal([started], ItemData.StringsOf((await LoadAsync(held.EntryId)).Data, "dependsOn"));
+    }
+
+    [Fact]
+    public async Task Answer_is_refused_for_a_hand_off_whatever_the_form_says_so_the_cap_and_the_start_rule_are_never_skipped()
+    {
+        var held = await HoldAsync(RunConfigs.Auto);
+        var answers = new Dictionary<string, JsonElement> { ["decision"] = JsonSerializer.SerializeToElement("Approve") };
+
+        var (status, body) = await ResolveAsync(held.RunId, new CoordinatorResolveRequest(held.Hold, CoordinatorActions.Answer, Why, "Approve", answers));
+
+        Assert.Equal(400, status);
+        Assert.Contains("approve or dismiss it", body);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(held.Hold)).Status);
+        Assert.Empty(await TasksOfNodeAsync(held.ExecutionId, "build"));
+    }
+
+    [Fact]
+    public async Task An_approval_that_starts_nothing_is_refused_whole_for_the_Coordinator_and_for_a_person_and_the_question_stays_open()
+    {
+        var unreadable = await HoldAsync(RunConfigs.Auto, brokenPackage: true);
+        var notAnEdge = await HoldAsync(RunConfigs.Ask, toNodeId: "lead");
+        var foreign = await HoldAsync(RunConfigs.Ask, markExecutionId: "FX-OTHER");
+
+        var (coordinator, body) = await ResolveAsync(unreadable.RunId, new CoordinatorResolveRequest(unreadable.Hold, CoordinatorActions.Approve, Why));
+        var edge = await CloseAsync(notAnEdge.Hold, AnswerOf("Approve"), FactProposalGuard.Person);
+        var other = await CloseAsync(foreign.Hold, AnswerOf("Approve"), FactProposalGuard.Person);
+
+        Assert.Equal(409, coordinator);
+        Assert.Contains("can't be approved", body);
+        Assert.Equal((409, 409), (edge, other));
+
+        foreach (var held in new[] { unreadable, notAnEdge, foreign })
+        {
+            var hold = await LoadAsync(held.Hold);
+
+            Assert.Equal((ItemStatus.Open, null), (hold.Status, ItemAnswers.Read(hold.Data)?.By));
+            Assert.Empty(await TasksOfNodeAsync(held.ExecutionId, "build"));
+        }
+
+        Assert.Empty(CoordinationData.Of((await LoadAsync(unreadable.EntryId)).Data).Decisions);
+    }
+
+    [Fact]
+    public async Task A_cancelled_execution_dismisses_its_open_hand_offs_and_an_approval_after_it_is_refused()
+    {
+        var held = await HoldAsync(RunConfigs.Ask);
+
+        await host.Host.Scenario(scenario => scenario.Post.Url($"/api/flow-executions/{held.ExecutionId}/cancel"));
+
+        var hold = await LoadAsync(held.Hold);
+        var late = await CloseAsync(held.Hold, AnswerOf("Approve"), FactProposalGuard.Person);
+
+        Assert.Equal(ItemStatus.Dismissed, hold.Status);
+        Assert.Equal(409, late);
+        Assert.Empty(await TasksOfNodeAsync(held.ExecutionId, "build"));
+    }
+
+    [Fact]
+    public async Task An_approval_for_an_execution_that_ended_without_dismissing_it_is_refused_with_the_reason()
+    {
+        var held = await HoldAsync(RunConfigs.Ask);
+
+        await CancelExecutionAsync(held.ExecutionId);
+
+        var late = await CloseAsync(held.Hold, AnswerOf("Approve"), FactProposalGuard.Person);
+
+        Assert.Equal(409, late);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(held.Hold)).Status);
+        Assert.Empty(await TasksOfNodeAsync(held.ExecutionId, "build"));
+    }
+
+    [Fact]
+    public async Task An_execution_that_finishes_dismisses_the_hand_offs_nobody_approved()
+    {
+        var held = await HoldAsync(RunConfigs.Auto);
+
+        await using (var scope = host.Host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await db.LocalItems.Where(item => item.Id == held.EntryId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.Done));
+            await scope.ServiceProvider.GetRequiredService<FlowAdvancer>().AdvanceAsync(held.ExecutionId, CancellationToken.None);
+        }
+
+        Assert.Equal(ItemStatus.Dismissed, (await LoadAsync(held.Hold)).Status);
     }
 
     [Fact]
@@ -131,7 +228,7 @@ public sealed class WorkerHandOffTests(PowerLoomHost host) : IAsyncLifetime
     private static CloseRequest AnswerOf(string decision) => new(null, CloseDecision.Answer, null, false, Answers: new Dictionary<string, JsonElement> { ["decision"] = JsonSerializer.SerializeToElement(decision) });
 
     // An execution of Lead (entry) -> Planner -> Builder, the entry's task running, the planner's task done and its hand-off held.
-    private async Task<HeldHandOff> HoldAsync(string approval)
+    private async Task<HeldHandOff> HoldAsync(string approval, bool brokenPackage = false, string toNodeId = "build", string? markExecutionId = null)
     {
         var started = await OrchestratedTestExecution.StartAsync(host, approval);
 
@@ -149,13 +246,13 @@ public sealed class WorkerHandOffTests(PowerLoomHost host) : IAsyncLifetime
 
         var hold = NewId("Q");
 
-        db.LocalItems.Add(new LocalItem { Id = hold, Kind = ItemKinds.Question, FlowExecutionId = started.ExecutionId, ParentId = planTask, Vault = PowerLoomHost.Vault, Title = "Start Build: Build the plan", Status = ItemStatus.Open, Assignee = "human", Data = HoldData(started.ExecutionId, planTask, planRun.Id), HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = hold, Kind = ItemKinds.Question, FlowExecutionId = started.ExecutionId, ParentId = planTask, Vault = PowerLoomHost.Vault, Title = "Start Build: Build the plan", Status = ItemStatus.Open, Assignee = "human", Data = HoldData(markExecutionId ?? started.ExecutionId, planTask, planRun.Id, brokenPackage, toNodeId), HeldBy = "[]" });
         await db.SaveChangesAsync();
 
         return new HeldHandOff(started.ExecutionId, started.EntryId, started.RunId, planTask, hold);
     }
 
-    private static string HoldData(string executionId, string planTask, long planRunId)
+    private static string HoldData(string executionId, string planTask, long planRunId, bool brokenPackage, string toNodeId)
     {
         var item = new
         {
@@ -164,7 +261,7 @@ public sealed class WorkerHandOffTests(PowerLoomHost host) : IAsyncLifetime
             flow = new { joins = true, nodeKey = $"{executionId}:build", predecessorKeys = Array.Empty<string>(), approvalFromTaskId = (string?)null, nodeAssignee = $"agent:{Builder}", nodeData = new { flowNodeId = "build", key = $"{executionId}:build" }, notNodeData = new { flowNodeId = "build" } },
             handoff = new { fromTaskId = planTask, fromAgent = Planner, toKind = "agent", intent = "continue", gate = "none", body = Package, refs = new { results = Array.Empty<string>(), items = Array.Empty<string>(), notes = Array.Empty<string>() } },
         };
-        var mark = new { executionId, fromTaskId = planTask, fromNodeId = "plan", toNodeId = "build", toAgent = Builder, toKind = ItemKinds.Test, runId = planRunId, item };
+        var mark = new { executionId, fromTaskId = planTask, fromNodeId = "plan", toNodeId, toAgent = Builder, toKind = ItemKinds.Test, runId = planRunId, item = brokenPackage ? (object)new { } : item };
 
         return JsonSerializer.Serialize(new { why = "The plan is done", options = new[] { "Approve", "Reject" }, form = JsonDocument.Parse(Form).RootElement, workerHandOff = mark }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }

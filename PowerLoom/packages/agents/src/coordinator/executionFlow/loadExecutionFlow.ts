@@ -1,17 +1,19 @@
-import type { UsageStore } from "@agenttools/usage";
-import { entryNodeOf, flowApprovalOf, permissionsOf, readFlow, readFlowExecution, readFlowExecutionRuns, type FlowExecution, type FlowExecutionRun, type FlowExecutionStep } from "@powerloom/core";
 import type { AgentDefinition } from "@agenttools/config";
+import type { UsageStore } from "@agenttools/usage";
+import { entryNodeOf, flowApprovalOf, permissionsOf, readFlowExecution, type FlowExecution, type FlowExecutionStep } from "@powerloom/core";
 import type { AgentDeps } from "../../models/AgentDeps";
-import { reviewsOfExecution } from "../reviews/reviewScope";
 import type { ReviewScopeTask } from "../reviews/models/ReviewScopeTask";
+import { reviewsOfExecution } from "../reviews/reviewScope";
 import type { ExecutionFlowBudget } from "./models/ExecutionFlowBudget";
 import type { ExecutionFlowNode } from "./models/ExecutionFlowNode";
 import type { ExecutionFlowStep } from "./models/ExecutionFlowStep";
 import type { ExecutionFlowView } from "./models/ExecutionFlowView";
+import type { StepResult } from "./models/StepResult";
+import { readFlowName, readStepResults } from "./readStepResults";
 
-/** What the Coordinator's run reads of its whole flow, in one set of queries whatever the number of nodes and runs: the execution and its steps,
- *  the flow's name, the runs' results, the agents, the reviews of the PBI, the costs of the steps' latest runs and the budget left. Null when the
- *  execution or its entry can't be read. */
+/** What the Coordinator's run reads of its whole flow, in a fixed set of queries whatever the number of nodes and runs: the execution and its
+ *  steps, the flow's name, the latest run of each step's task with the first line of its result, the agents, the reviews of the PBI, the costs
+ *  of those runs and the budget left. Null when the execution or its entry can't be read. */
 export async function loadExecutionFlow(deps: AgentDeps, executionId: string, task: ReviewScopeTask, budget: () => Promise<ExecutionFlowBudget>): Promise<ExecutionFlowView | null> {
   const execution = await readFlowExecution(deps.db, executionId, task.vault);
   const entry = execution ? entryNodeOf(execution.definition) : null;
@@ -20,14 +22,15 @@ export async function loadExecutionFlow(deps: AgentDeps, executionId: string, ta
     return null;
   }
 
-  const [flow, runs, agents, reviews, budgetLeft] = await Promise.all([readFlow(deps.db, execution.flowId, task.vault), readFlowExecutionRuns(deps.db, executionId), deps.config.list(), reviewsOfExecution(deps.db, task), budget()]);
-  const costs = await costsOf(deps.usageStore, execution);
+  const taskIds = execution.steps.flatMap((step) => (step.itemId === null ? [] : [step.itemId]));
+  const [name, results, agents, reviews, budgetLeft] = await Promise.all([readFlowName(deps.db, execution.flowId, task.vault), readStepResults(deps.db, taskIds), deps.config.list(), reviewsOfExecution(deps.db, task), budget()]);
+  const costs = await costsOf(deps.usageStore, execution, [...results.values()]);
 
-  return { executionId, flowName: flow?.name ?? execution.flowId, approval: flowApprovalOf(execution.definition), nodes: nodesOf(execution, runs, agents, costs), reviews, budget: budgetLeft };
+  return { executionId, flowName: name ?? execution.flowId, approval: flowApprovalOf(execution.definition), nodes: nodesOf(execution, results, agents, costs), reviews, budget: budgetLeft };
 }
 
 /** The nodes connected to the entry, the entry first and then in the order its edges give (nearest first), each with its step. */
-export function nodesOf(execution: FlowExecution, runs: readonly FlowExecutionRun[], agents: readonly AgentDefinition[], costs: ReadonlyMap<number, number>): ExecutionFlowNode[] {
+export function nodesOf(execution: FlowExecution, results: ReadonlyMap<string, StepResult>, agents: readonly AgentDefinition[], costs: ReadonlyMap<number, number>): ExecutionFlowNode[] {
   const { definition } = execution;
   const entry = entryNodeOf(definition)!;
   const permissions = permissionsOf(definition, entry.id);
@@ -37,18 +40,21 @@ export function nodesOf(execution: FlowExecution, runs: readonly FlowExecutionRu
     const node = definition.nodes.find((candidate) => candidate.id === id);
     const leadsTo = [...new Set(permissions.filter((permission) => permission.from === id).map((permission) => permission.node.id))];
     const description = agents.find((agent) => agent.id === node?.agent)?.description ?? "";
-    const step = id === entry.id ? null : stepOf(execution.steps.find((candidate) => candidate.nodeId === id), runs, costs);
+    const step = id === entry.id ? null : stepOf(execution.steps.find((candidate) => candidate.nodeId === id), results, costs);
 
     return node ? [{ id, title: node.title, agent: node.agent, kind: node.kind, description, isEntry: id === entry.id, leadsTo, step }] : [];
   });
 }
 
-function stepOf(step: FlowExecutionStep | undefined, runs: readonly FlowExecutionRun[], costs: ReadonlyMap<number, number>): ExecutionFlowStep {
+function stepOf(step: FlowExecutionStep | undefined, results: ReadonlyMap<string, StepResult>, costs: ReadonlyMap<number, number>): ExecutionFlowStep {
   if (!step) {
     return { state: "not started", taskId: null, runId: null, costUsd: null, result: null };
   }
 
-  return { state: stateOf(step), taskId: step.itemId, runId: step.lastRunId, costUsd: step.lastRunId === null ? null : costs.get(step.lastRunId) ?? null, result: resultOf(step, runs) };
+  const latest = step.itemId === null ? undefined : results.get(step.itemId);
+  const runId = latest?.runId ?? step.lastRunId;
+
+  return { state: stateOf(step), taskId: step.itemId, runId, costUsd: runId === null ? null : costs.get(runId) ?? null, result: resultOf(latest) };
 }
 
 // The step's task status in the words the prompt uses.
@@ -58,17 +64,14 @@ function stateOf(step: FlowExecutionStep): string {
   return states[step.status] ?? step.status;
 }
 
-// The first line of the latest result the step's task wrote, with its status: the one line the Coordinator needs to decide what to call next.
-function resultOf(step: FlowExecutionStep, runs: readonly FlowExecutionRun[]): string | null {
-  const latest = runs.filter((run) => run.taskId === step.itemId && run.parentRunId === null && run.resultBody !== null).at(-1);
-  const line = latest?.resultBody?.split("\n").map((text) => text.trim()).find((text) => text !== "");
-
-  return latest && line ? `${latest.resultStatus ?? "result"}: ${line}` : null;
+// The first line of the latest run's result with its status: the one line the Coordinator needs to decide what to call next.
+function resultOf(latest: StepResult | undefined): string | null {
+  return latest?.firstLine ? `${latest.resultStatus ?? "result"}: ${latest.firstLine}` : null;
 }
 
 // The cost of each step's latest run, in one read of the usage records since the execution began.
-async function costsOf(usage: UsageStore, execution: FlowExecution): Promise<Map<number, number>> {
-  const runIds = execution.steps.flatMap((step) => (step.lastRunId === null ? [] : [String(step.lastRunId)]));
+async function costsOf(usage: UsageStore, execution: FlowExecution, latest: readonly StepResult[]): Promise<Map<number, number>> {
+  const runIds = latest.map((result) => String(result.runId));
 
   if (runIds.length === 0) {
     return new Map();

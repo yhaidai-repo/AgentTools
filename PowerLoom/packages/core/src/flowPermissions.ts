@@ -52,7 +52,9 @@ function reachedEdgesOf(definition: FlowDefinition, entry: FlowAgentNode): FlowE
 }
 
 function edgesLeaving(definition: FlowDefinition, nodeId: string, entryId: string): FlowEdge[] {
-  return definition.edges.filter((edge) => edge.from === nodeId && edge.to !== entryId && edge.to !== nodeId);
+  const known = new Set(definition.nodes.map((node) => node.id));
+
+  return definition.edges.filter((edge) => edge.from === nodeId && edge.to !== entryId && edge.to !== nodeId && known.has(edge.to));
 }
 
 /**

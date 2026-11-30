@@ -73,6 +73,7 @@ import { stagedTaskCreation } from "../taskCreation/stagedTaskCreation";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { RefusedUserChoices } from "../handoff/RefusedUserChoices";
 import { assignableTypesOf } from "../taskCreation/assignableTypesOf";
+import { flowKeyOf } from "../taskCreation/taskFlowData";
 import { joinedOpenTaskOf, loopRefusalOf } from "../taskCreation/flowCalls";
 import type { JoinGuard } from "../taskCreation/joinNote";
 import type { LoopGuard } from "../taskCreation/loopProblems";
@@ -99,7 +100,7 @@ import type { ToolsetInput } from "./models/ToolsetInput";
 import { depthOf, taskLimits } from "./taskLimits";
 import { AGENT_SESSION_SOURCE, AUTO_COORDINATION_SOURCE, grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
 import { AutoCoordination } from "../coordinator/AutoCoordination";
-import { executionFlowBlock } from "../coordinator/executionFlow/executionFlowBlock";
+import { executionFlowBlock, executionFlowUnavailable } from "../coordinator/executionFlow/executionFlowBlock";
 import { loadExecutionFlow } from "../coordinator/executionFlow/loadExecutionFlow";
 import { executionBudgetOf } from "../coordinator/coordinatorTools";
 import { createResolveItemTool } from "../coordinator/resolveItemTool";
@@ -222,9 +223,13 @@ export class AgentToolset {
       return;
     }
 
-    const view = await loadExecutionFlow(this.context.deps, this.flowWorkers.executionId, { pbiId: this.task.pbiId, vault: this.task.vault }, () => executionBudgetOf(this.coordinatorSources()));
+    try {
+      const view = await loadExecutionFlow(this.context.deps, this.flowWorkers.executionId, { pbiId: this.task.pbiId, vault: this.task.vault }, () => executionBudgetOf(this.coordinatorSources()));
 
-    this.executionFlow = view ? executionFlowBlock(view) : "";
+      this.executionFlow = view ? executionFlowBlock(view) : "";
+    } catch (error) {
+      this.executionFlow = executionFlowUnavailable(this.flowWorkers.executionId, error);
+    }
   }
 
   /** The first message's block about the Coordinator's whole flow (<execution-flow>); empty for any other run, and when the flow can't be read. */
@@ -312,7 +317,7 @@ export class AgentToolset {
   // never ends half done; the run then fails and is counted. Until PowerLoom numbers them the tasks are named `new:<n>`.
   private async commitAll(deps: TaskContext["deps"], runId: number, stoppedEarly: boolean): Promise<CommittedToolset> {
     const repos = repoCatalogNames(this.input.repos.repos);
-    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), approval: approvalOfTask(this.task.data), runModel: runModelOf(this.task.data) };
+    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), flowKey: flowKeyOf(this.task), approval: approvalOfTask(this.task.data), runModel: runModelOf(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
     const tasks = this.input.tasks ? [] : this.tasks;
     const taskStep = { outputs: [...(await createdTaskOutputs(deps.db, target, tasks)), ...askedDependencyOutputs(tasks)], ids: null as string[] | null };
@@ -527,7 +532,7 @@ export class AgentToolset {
 
   private writingGroups(log: ReadLog, run: ActionAgentRun): ToolGroup[] {
     const { deps, agent } = this.context;
-    const assignable = assignableTypesOf(this.task, agent.canAssign);
+    const assignable = this.flowWorkers?.creatableKinds() ?? assignableTypesOf(this.task, agent.canAssign);
     const hasCreateTask = assignable.length > 0;
     const flow = flowMarkersOf(this.task);
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);

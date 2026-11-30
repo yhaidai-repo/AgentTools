@@ -196,7 +196,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         await SeedReviewAsync(Pr + 92, [Pbi + 5], sourceRef: "refs/heads/feature/elsewhere");
         await SetWorkBranchAsync(Pbi, "feature/work-branch");
 
-        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
         var onBranch = await CreateForRunAsync(Pr + 91, started.RunId);
         var other = await CreateForRunAsync(Pr + 92, started.RunId);
 
@@ -205,6 +205,42 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(403, other.Problem!.Status);
         Assert.Contains($"Pull request {Pr + 92} is no review of this flow execution's PBI or work branch", other.Problem.Detail);
         Assert.Empty(await FixTasksOfAsync(Pr + 92));
+    }
+
+    [Fact]
+    public async Task An_Ask_flows_Coordinator_gets_the_fix_task_only_once_a_person_approved_the_fix_agent_for_its_execution()
+    {
+        await SeedReviewAsync(Pr + 94, [Pbi]);
+        await OrchestratedTestExecution.SeedFixAgentAsync(host);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+        var before = await CreateForRunAsync(Pr + 94, started.RunId);
+
+        await SeedApprovalAsync(started, "Approve");
+
+        var approved = await CreateForRunAsync(Pr + 94, started.RunId);
+
+        Assert.Equal(409, before.Problem!.Status);
+        Assert.Contains("has not approved the agent that takes fix tasks", before.Problem.Detail);
+        Assert.True(approved.Ok, approved.Problem?.Detail);
+        Assert.Equal(started.EntryId, (await LoadAsync(approved.Value.TaskId)).ParentId);
+    }
+
+    [Fact]
+    public async Task A_rejected_approval_or_one_another_worker_got_does_not_open_the_Ask_gate()
+    {
+        await SeedReviewAsync(Pr + 95, [Pbi]);
+        await OrchestratedTestExecution.SeedFixAgentAsync(host);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+
+        await SeedApprovalAsync(started, "Reject");
+        await SeedApprovalAsync(started, "Approve", OrchestratedTestExecution.Builder);
+
+        var refused = await CreateForRunAsync(Pr + 95, started.RunId);
+
+        Assert.Equal(409, refused.Problem!.Status);
+        Assert.Empty(await FixTasksOfAsync(Pr + 95));
     }
 
     [Fact]
@@ -315,6 +351,16 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<ReviewFixTasks>().CreateAsync(PowerLoomHost.Vault, prId, runId, CancellationToken.None);
+    }
+
+    // What the runner's askWorkerApproval writes and a person's click answers: the worker approval question of the execution's entry node.
+    private async Task SeedApprovalAsync(StartedExecution started, string decision, string workerId = OrchestratedTestExecution.FixAgent)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var data = System.Text.Json.JsonSerializer.Serialize(new { workerApproval = new { executionId = started.ExecutionId, nodeId = "lead", workerId }, answer = new { values = new { decision }, by = "human" } });
+
+        scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Add(new LocalItem { Id = OrchestratedTestExecution.NewId("Q"), Kind = ItemKinds.Question, FlowExecutionId = started.ExecutionId, ParentId = started.EntryId, Vault = PowerLoomHost.Vault, Title = "Approve the agent", Status = ItemStatus.Answered, Assignee = "human", Data = data, HeldBy = "[]" });
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().SaveChangesAsync();
     }
 
     private async Task SetWorkBranchAsync(int adoId, string branch)

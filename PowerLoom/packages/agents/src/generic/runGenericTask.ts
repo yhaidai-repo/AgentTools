@@ -145,7 +145,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
   const tools = agentSession ? toolset.tools(firstMessage).filter((tool) => !TOOLS_NOT_IN_SESSION.includes(tool.name)) : toolset.tools(firstMessage);
   const workspace = await writerWorkspace(writers, task);
   const capabilities = runCapabilities(agent.capabilities, workspace);
-  const instructions = grantedPrompt(prompt.text, grantedNames(tools, capabilities));
+  const instructions = grantedPrompt(prompt.text, grantedNames(tools, capabilities, toolset.executionFlowBlock() === "" ? [] : ["executionFlow"]));
 
   run.toolset = toolset;
   // An agent session is a narrower run of the same agent: the Tools tab keeps showing what its own tasks are offered.

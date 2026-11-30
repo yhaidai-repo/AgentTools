@@ -6,6 +6,7 @@ using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
+using PowerLoom.Features.Flows.WorkerHandOffs;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Infrastructure.Runner;
 using PowerLoom.Persistence;
@@ -318,6 +319,8 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
         foreach (var task in waiting)
             await ItemStatusChange.CancelIfWaitingAsync(db, task, FlowExecutionHistory.HumanActor, cancellation);
+
+        await HandOffStarts.DismissHeldAsync(db, executionId, FlowExecutionHistory.HumanActor, cancellation);
     }
 
     // The stopped runs have kept what they have and blocked their tasks since the first pass read them, so the tasks are read again.

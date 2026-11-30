@@ -1,14 +1,13 @@
-using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Flows;
 
@@ -19,6 +18,7 @@ internal static class OrchestratedTestExecution
     public const string Lead = "orchestrated-lead";
     public const string Planner = "orchestrated-planner";
     public const string Builder = "orchestrated-builder";
+    public const string FixAgent = "orchestrated-fixer";
     public const string IdMark = "-OE-";
 
     public static async Task SeedAgentsAsync(PowerLoomHost host)
@@ -31,13 +31,22 @@ internal static class OrchestratedTestExecution
         await SeedAgentAsync(db, Builder, ItemKinds.Test);
     }
 
+    /// <summary>An enabled agent that takes fix tasks, which the Ask gate of a Coordinator's fix task looks for.</summary>
+    public static async Task SeedFixAgentAsync(PowerLoomHost host)
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await SeedAgentAsync(db, FixAgent, ItemKinds.Fix, enabled: true);
+    }
+
     public static async Task CleanUpAsync(PowerLoomHost host)
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
         await FlowTestExecutions.CancelActiveAsync(db);
-        await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Lead}, {Planner}, {Builder})");
+        await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Lead}, {Planner}, {Builder}, {FixAgent})");
     }
 
     /// <summary>Starts the execution; the entry's target task belongs to the PBI when one is given.</summary>
@@ -69,9 +78,9 @@ internal static class OrchestratedTestExecution
 
     public static string NewId(string prefix) => $"{prefix}{IdMark}{Guid.NewGuid():N}"[..22];
 
-    private static Task SeedAgentAsync(PowerLoomDbContext db, string id, string kind)
+    private static Task SeedAgentAsync(PowerLoomDbContext db, string id, string kind, bool enabled = false)
     {
-        var definition = JsonSerializer.Serialize(new { id, label = id, enabled = false, handles = new[] { kind }, waitFor = Array.Empty<string>(), limits = new { timeoutMinutes = 1 } });
+        var definition = JsonSerializer.Serialize(new { id, label = id, enabled, handles = new[] { kind }, waitFor = Array.Empty<string>(), limits = new { timeoutMinutes = 1 } });
 
         return db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({id}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
     }

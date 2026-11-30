@@ -38,8 +38,9 @@ async function runOf(nodeId: string, edges: Record<string, unknown>[], approval:
   return { definition, flow, tasks, assignable, create: (input: object) => create.handler(input as never), handOff: (input: object) => handOff.handler(input as never) };
 }
 
-function contextOf(nodeId: string, parentTaskId = "XT-12-002") {
-  return { pbiId: 12, vault: "docs", parentTaskId, agent: "planner", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: nodeId } };
+// The creating task's key is its node's, as a node's own task has it; a task that only inherited the node has none.
+function contextOf(nodeId: string, parentTaskId = "XT-12-002", flowKey: string | null = `FX-1:${nodeId}`) {
+  return { pbiId: 12, vault: "docs", parentTaskId, agent: "planner", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: nodeId }, flowKey };
 }
 
 type Items = { items: Record<string, any>[] };
@@ -58,6 +59,23 @@ describe("what the Coordinator may call in an orchestrated flow", () => {
     assert.equal((await runOf("lead", TWO_EDGES_AWAY, "ask")).flow.isCoordinator, true);
     assert.equal((await runOf("lead", TWO_EDGES_AWAY, "auto")).flow.isCoordinator, true);
     assert.equal((await runOf("plan", TWO_EDGES_AWAY)).flow.isCoordinator, false);
+  });
+
+  it("is not the Coordinator for a task that only inherited the entry's node: no live session, no worker rule, no kinds of the entry's", async () => {
+    const definition = orchestrated(TWO_EDGES_AWAY, "ask") as unknown as FlowDefinition;
+    const inherited = { ...(flowTaskOf("lead") as object), data: { flowNodeId: "lead" } } as never;
+    const flow = (await openFlowWorkers(coordinatorContext(orchestratedDb(definition)), inherited, 7))!;
+
+    assert.equal(flow.isCoordinator, false);
+    assert.deepEqual(flow.sessionRules, []);
+    assert.equal(flow.creatableKinds(), null);
+    assert.equal(flow.callsWorker([{ assignee: "planner" } as CreatedTask]), false);
+  });
+
+  it("gives the Coordinator the kinds of every node its definition reaches, whatever its task's stored run config says", async () => {
+    const run = await runOf("lead", TWO_EDGES_AWAY);
+
+    assert.deepEqual(run.flow.creatableKinds(), ["planner", "reviewer"]);
   });
 
   it("gives a worker its own hand-offs only, and no live session", async () => {
@@ -104,6 +122,34 @@ describe("a worker's hand-off to another node of an orchestrated flow", () => {
     assert.equal(run.flow.callsWorker(run.tasks), false);
     assert.deepEqual(run.flow.workerTasksOf(run.tasks, ["XT-12-005"]), []);
     assert.equal(await run.flow.taskRefusalOf(run.tasks[0]), null);
+  });
+
+  it("holds the hand-off of a task that only inherited the entry's node too, and the entry's own call is the one with the entry's key", async () => {
+    const run = await runOf("lead", TWO_EDGES_AWAY);
+
+    await run.create(inputFor("reviewer", "Review the fix"));
+
+    const itemsOf = async (context: ReturnType<typeof contextOf>) => ((await createdTaskOutputs(orchestratedDb(run.definition), context, run.tasks))[0].payload as Items).items;
+    const [held] = await itemsOf(contextOf("lead", "XT-12-009", null));
+    const [own] = await itemsOf(contextOf("lead", "XT-12-001"));
+
+    assert.equal(held.kind, "question");
+    assert.equal(held.data.workerHandOff.toNodeId, "review");
+    assert.equal(own.kind, "reviewer");
+    assert.equal(own.data.workerHandOff, undefined);
+  });
+
+  it("refuses a worker's hand-off that names what its own run creates, which doesn't exist when the hand-off is approved", async () => {
+    const run = await runOf("plan", TWO_EDGES_AWAY);
+    const named = { ...inputFor("reviewer", "Review the fix"), depends_on: ["new:1"] };
+
+    await run.create(inputFor("reviewer", "Review first"));
+
+    const refused = await run.create(named);
+
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /can't depend on or name what this run creates \(new:<n>\)/);
+    assert.equal(run.tasks.length, 1);
   });
 
   it("starts the next node at once in a fixed flow, whose hand-offs are unchanged", async () => {

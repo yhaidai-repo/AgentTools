@@ -1,14 +1,14 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
-using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Flows.Models;
+using PowerLoom.Features.Flows.WorkerHandOffs;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using System.Text.Json;
 using Wolverine;
 
 namespace PowerLoom.Features.Flows.Engine;
@@ -94,6 +94,9 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             toDispatch = AgentsToDispatch(tasks, created).ToList();
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
+
+            if (execution.Status != FlowStatuses.Running)
+                await HandOffStarts.DismissHeldAsync(db, execution.Id, Actor, cancellation);
 
             if (execution.Status == FlowStatuses.Done)
                 await FlowCompletion.ApplyAsync(db, execution, pbiId, cancellation);

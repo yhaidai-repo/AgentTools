@@ -1,4 +1,4 @@
-import { callNodeFor, entryNodeOf, flowApprovalOf, permissionsOf } from "@powerloom/core";
+import { callNodeFor, callsOf, flowApprovalOf, permissionsOf } from "@powerloom/core";
 import { sessionRulesOf } from "../agentSessions/flowSessionRules";
 import { inTurns } from "../inTurns";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
@@ -31,15 +31,9 @@ export class FlowWorkers implements WorkerCallGuard {
     private readonly openAtStart: readonly string[] = [],
   ) {}
 
-  /** The run's task is of the flow's entry node, the Coordinator: a worker's tasks are its hand-offs, held for the Coordinator's yes
-   *  (workerHandOffHold), so no worker rule or approval of this class applies to them. */
-  get isEntry(): boolean {
-    const { definition, markers } = this.caller;
-
-    return definition !== null && entryNodeOf(definition)?.id === markers.flowNodeId;
-  }
-
-  /** The run is the Coordinator of an orchestrated flow: its task is the entry's own (isEntryTask), whatever the flow's mode. */
+  /** The run is the Coordinator of an orchestrated flow: its task is the entry's own, by the entry node's key (isEntryTask), whatever the flow's
+   *  mode. A task that only inherited the entry's node is not: it has no permission of the entry's, and a worker's tasks are its hand-offs, held for
+   *  the Coordinator's yes (workerHandOffHold), so no worker rule or approval of this class applies to them. */
   get isCoordinator(): boolean {
     return isEntryTask(this.caller);
   }
@@ -67,7 +61,7 @@ export class FlowWorkers implements WorkerCallGuard {
   get sessionRules(): FlowWorkerRule[] {
     const { definition, markers } = this.caller;
 
-    return definition ? sessionRulesOf(permissionsOf(definition, markers.flowNodeId), this.callerId, flowApprovalOf(definition), this.approvals) : [];
+    return definition && this.isCoordinator ? sessionRulesOf(permissionsOf(definition, markers.flowNodeId), this.callerId, flowApprovalOf(definition), this.approvals) : [];
   }
 
   /** Asks the user about the worker (once per run) and says why nothing is sent now. */
@@ -77,17 +71,26 @@ export class FlowWorkers implements WorkerCallGuard {
     return questionId === null ? NOBODY_ASKED_REASON : waitingReason(questionId);
   }
 
-  /** Why a task must not be created now for the worker it is for, or null. */
+  /** Why a task must not be created now for the worker it is for, or null. A worker's hand-off to the next node is held, so what it names must
+   *  exist already. */
   async taskRefusalOf(task: CreatedTask): Promise<string | null> {
     const rule = this.workerRuleFor(task.assignee);
 
     if (!rule) {
-      return null;
+      return this.handOffRefusalOf(task);
     }
 
     const refusal = this.ownWaitRefusalOf(task) ?? await this.approvalRefusalOf(rule, taskMessageOf(task));
 
     return refusal === null ? null : `no task for "${rule.workerId}": ${refusal}`;
+  }
+
+  /** The kinds of task the Coordinator may create, from the execution's definition snapshot: every node it reaches, whatever run config its task
+   *  was made with, so a task made before the flow reached further offers the same nodes as its live sessions. Null for any other run. */
+  creatableKinds(): string[] | null {
+    const { definition, markers } = this.caller;
+
+    return definition && this.isCoordinator ? [...new Set(callsOf(definition, markers.flowNodeId).map((call) => call.node.kind))] : null;
   }
 
   /** Why a call to the worker that no task of the flow's edges stands for (the review's fix task) must not be made now: an Ask flow asks the user the
@@ -125,13 +128,22 @@ export class FlowWorkers implements WorkerCallGuard {
   // The rule of the worker a task of the kind is for (callNodeFor); null when no edge leads to such a node, or the run is a worker's.
   private workerRuleFor(kind: string): FlowWorkerRule | null {
     const { definition, markers } = this.caller;
-    const node = definition && this.isEntry ? callNodeFor(definition, markers.flowNodeId, kind) : null;
+    const node = definition && this.isCoordinator ? callNodeFor(definition, markers.flowNodeId, kind) : null;
 
     if (!definition || !node) {
       return null;
     }
 
     return workerRuleOf(node.agent, flowApprovalOf(definition), this.approvals.find((approval) => approval.workerId === node.agent));
+  }
+
+  // A worker's hand-off is written when it is approved, after this run: it can't name what this run creates (new:<n>), which doesn't exist then.
+  private handOffRefusalOf(task: CreatedTask): string | null {
+    const { definition, markers } = this.caller;
+    const isHandOff = definition !== null && callNodeFor(definition, markers.flowNodeId, task.assignee) !== null;
+    const names = [...task.dependsOn, ...(task.handoff?.package.refs.items ?? [])];
+
+    return isHandOff && names.some((name) => name.startsWith("new:")) ? "a hand-off to the next node starts after the Coordinator approves it, so it can't depend on or name what this run creates (new:<n>): name items that exist already" : null;
   }
 
   // The caller waits for every task it calls a worker with, so one that waited for the caller in turn would never start.

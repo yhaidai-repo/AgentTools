@@ -46,7 +46,7 @@ function sourcesOf(options: { inScope?: number[]; commentPr?: Record<string, num
       return options.fixFails ? { ok: false, error: options.fixFails } : { ok: true, value: { taskId: "XT-12-009", pbiId: 12, branch: "feature/x", comments: ["RC-12-001"], workItems: [], skipped: [], leftOut: [], message: "XT-12-009 created on PBI-12 with 1 comment(s), branch feature/x." } };
     },
   };
-  const flowWorkers = options.entry === false ? null : { isEntry: true, callRefusalOf: async (workerId: string, message: string) => { calls.asked.push({ workerId, message }); return options.refusal ?? null; } };
+  const flowWorkers = options.entry === false ? null : { isCoordinator: true, callRefusalOf: async (workerId: string, message: string) => { calls.asked.push({ workerId, message }); return options.refusal ?? null; } };
   const fetcher = (async (request: Request) => {
     const body = await request.json() as { outputs: { payload: Calls["decisions"][number] }[] };
 

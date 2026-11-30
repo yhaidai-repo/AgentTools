@@ -23,7 +23,7 @@ const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPb
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 // An edge as an earlier version saved it, with a call limit: it is not read.
 const SAVED_EDGE = [{ to: "plan", mode: "task", maxCalls: 1 }];
-const COMMIT = { pbiId: 12, vault: "docs", parentTaskId: "XT-12-001", agent: "coordinator", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: "lead" } };
+const COMMIT = { pbiId: 12, vault: "docs", parentTaskId: "XT-12-001", agent: "coordinator", runId: 7, depth: 0, docsVault: "docs", flow: { flowExecutionId: "FX-1", flowNodeId: "lead" }, flowKey: "FX-1:lead" };
 const COMPLETE = { status: "complete" as const, body: "# Delegated", data: null, evidence: [], waitingFor: [] };
 
 function inputFor(title: string, dependsOn: string[] = []) {

@@ -1,5 +1,5 @@
 import { pullRequest, reviewComment, type PowerLoomDb } from "@powerloom/db";
-import { and, count, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { ExecutionReview } from "./models/ExecutionReview";
 import type { ReviewScopeTask } from "./models/ReviewScopeTask";
 
@@ -8,13 +8,18 @@ import type { ReviewScopeTask } from "./models/ReviewScopeTask";
 // (ReviewFixRunScope).
 const TO_FIX = ["open", "answered"] as const;
 
+// A branch without its refs/heads/ prefix, as ReviewFixNote.BranchName and core's branchName read it: only the prefix, never the same words inside a name.
+function branchNameOf(column: SQL | AnyColumn): SQL {
+  return sql`regexp_replace(${column}, '^refs/heads/', '')`;
+}
+
 export function reviewScopeOf(task: ReviewScopeTask): SQL {
   if (task.pbiId === null) {
     return sql`false`;
   }
 
   const linksPbi = sql`${pullRequest.workItemIds} @> jsonb_build_array(${task.pbiId}::int)`;
-  const isOnWorkBranch = sql`replace(${pullRequest.sourceRef}, 'refs/heads/', '') = (select work_branch from work_item where ado_id = ${task.pbiId})`;
+  const isOnWorkBranch = sql`${branchNameOf(pullRequest.sourceRef)} = (select ${branchNameOf(sql`work_branch`)} from work_item where ado_id = ${task.pbiId})`;
 
   return and(eq(pullRequest.vault, task.vault), sql`(${linksPbi} or ${isOnWorkBranch})`)!;
 }
@@ -50,10 +55,8 @@ export async function reviewsOfExecution(db: PowerLoomDb, task: ReviewScopeTask)
 function reviewsOf(rows: { prId: number; title: string; severity: string | null; open: number }[]): ExecutionReview[] {
   const reviews = new Map<number, ExecutionReview>(rows.map((row) => [row.prId, { prId: row.prId, title: row.title, openComments: {} }]));
 
-  rows.forEach((row) => {
-    if (row.severity !== null) {
-      reviews.get(row.prId)!.openComments[row.severity] = Number(row.open);
-    }
+  rows.filter((row) => row.severity !== null).forEach((row) => {
+    reviews.get(row.prId)!.openComments[row.severity!] = Number(row.open);
   });
 
   return [...reviews.values()];

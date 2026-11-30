@@ -49,7 +49,7 @@ public static class CloseItemEndpoint
 
         // A module's answer may have acted (a mail sent) by the time it closes, so a caller who leaves doesn't stop that close.
         var closing = proposal is null ? cancellation : CancellationToken.None;
-        Func<Task<Outcome<ItemStatus>>> held = () => ItemClosing.CloseHeldAsync(db, found.Value!, closeRequest, closing);
+        Func<Task<Outcome<ItemStatus>>> held = () => HandOffStarts.CloseAndStartAsync(db, found.Value!, () => ItemClosing.CloseHeldAsync(db, found.Value!, closeRequest, closing), closing);
         var answered = proposal is null ? held : () => proposal.CloseAsync(found.Value!, closeRequest, held, cancellation);
         var closed = await factAnswers.CloseAsync(found.Value!, closeRequest, () => scheduleAnswers.CloseAsync(found.Value!, closeRequest, answered, cancellation), cancellation);
 
@@ -59,7 +59,6 @@ public static class CloseItemEndpoint
         var status = closed.Value;
 
         await AccessAnchors.AfterCloseAsync(db, found.Value!, status, cancellation);
-        await HandOffStarts.AfterCloseAsync(db, found.Value!, status, cancellation);
         await PbiChanges.PublishItemAsync(db, bus, request.AdoId, id, Actor, cancellation);
         await flows.AdvanceForTaskAsync(found.Value!, cancellation);
 

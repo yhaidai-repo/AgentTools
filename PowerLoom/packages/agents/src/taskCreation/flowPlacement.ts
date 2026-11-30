@@ -38,7 +38,8 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
   const model = await inheritedModelData(db, context, task, flow.flowExecutionId);
   const notNodeData = { ...followUpData(snapshot, context, node), ...model.notNode };
   const isOrchestrated = flowKindOf(snapshot.definition) === "orchestrated";
-  const isFromEntry = entryNodeOf(snapshot.definition)?.id === flow.flowNodeId;
+  const entry = entryNodeOf(snapshot.definition);
+  const isFromEntry = entry !== null && context.flowKey === nodeKeyOf(flow.flowExecutionId, entry.id);
   const isWorkerCall = isOrchestrated && isFromEntry;
   const handOffTo = isOrchestrated && !isFromEntry ? node : null;
 

@@ -6,6 +6,7 @@ import type { PreviousResult } from "../models/PreviousResult";
 import type { WorkerResult } from "../models/WorkerResult";
 import { UNTRUSTED_REPORT_NOTE, hasInspectorBlock } from "../inspection/inspectionReportText";
 import { AGENT_DATA_NOTE } from "./agentDataNote";
+import { escapeBlockText } from "./escapeBlockText";
 
 const INTENT_LINES: Record<NewHandoff["intent"], string> = {
   continue: "carry the work on from here",
@@ -15,7 +16,6 @@ const INTENT_LINES: Record<NewHandoff["intent"], string> = {
 };
 
 const MAX_WORKER_RESULT_CHARS = 12_000;
-const WORKER_RESULT_TAG = /<(?=\/?worker-result)/gi;
 
 // The one hand-off renderer (user decision 2026-10-28): what the receiving agent reads first, the human task's body and
 // the Continue chat's section are all rendered here, so an agent and a person see the same package.
@@ -60,9 +60,9 @@ function workerBodyOf({ body, runId }: WorkerResult): string {
   return text.length > MAX_WORKER_RESULT_CHARS ? `${text.slice(0, MAX_WORKER_RESULT_CHARS)}\n(cut; read the whole result with ref_read RUN-${runId})` : text;
 }
 
-// Another agent's text can neither close its element nor open one of its own.
+// Another agent's text can neither close its element nor open one of its own, nor any other block of the first message.
 function asData(text: string): string {
-  return text.replace(WORKER_RESULT_TAG, "\u2039");
+  return escapeBlockText(text);
 }
 
 /** (b) The package a question or human task made by a hand-off keeps apart from its body (`data.handoffContext`): the UI

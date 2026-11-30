@@ -141,14 +141,20 @@ by itself, in either mode. The run's commit writes a question in its place (`wor
 `WorkerHandOffMark`): two buttons, Approve and Reject, no recommendation or default, written open and unanswered (it counts as a
 permission, `ItemData.PermissionKeys`, so no chat or agent answers it through `/api/items/{id}/close`). Its mark carries the task as the
 hand-off would have written it (the item spec, with its hand-off package).
-- **Approving** it writes that task (`HandOffStarts`, after the close in `CloseItemEndpoint` and `CoordinatorResolution`): through the same item
-  writer as any run's tasks, placed in the node's step, with its hand-off row credited to the worker's run, as a task of the flow's
-  entry (parent = the entry's task), so the Coordinator waits for it and reads its `<worker-result>`. The question records it
-  (`data.startedTask`). Rejecting or dismissing it, or approving it after the execution ended, writes nothing.
+- **Approving** it writes that task (`HandOffStarts.CloseAndStartAsync`, used by `CloseItemEndpoint` and `CoordinatorResolution`): the close and the
+  start are one transaction, so an approval that starts nothing (an unreadable package, an execution that ended, an edge the flow no
+  longer has, a mark whose execution or run isn't the question's own) is refused whole with a Conflict and the question stays open. The
+  task goes through the same item writer as any run's tasks, placed in the node's step, with its hand-off row credited to the worker's
+  run, as a task of the flow's entry (parent = the entry's task, which also waits for it, `data.dependsOn`), so the Coordinator reads its
+  `<worker-result>`. The question records it (`data.startedTask`). Rejecting or dismissing it writes nothing; a question still open when
+  its execution is cancelled, started over or finished is dismissed (`HandOffStarts.DismissHeldAsync`).
+- The tool refuses a hand-off that names what its own run creates (`depends_on` or package items `new:<n>`): the task is written after the
+  run, when approved. `resolve_item` `answer` on a hand-off is refused ("approve or dismiss it").
 - **Auto:** the question is an open item of the execution, so it wakes the Coordinator like any other (`CoordinatorItems`); it resolves
   it with `resolve_item`: `approve` (starts the task; at most 10 per execution, `CoordinatorCaps.MaxHandOffApprovalsPerExecution`,
   which stops flows that go round) or `dismiss` (rejects it). `answer` with the form's `decision` works too. It is never person-only.
-- **Ask:** it waits for a person, who approves it on its item page. The execution stays open while it waits.
+- **Ask:** it waits for a person, who approves it on its item page. The execution stays open while it waits. The Coordinator's task is not
+  woken by it: it waits for the task the approval starts.
 - A fixed flow is unchanged: its hand-offs start the next node at once. The worker approval of an Ask flow (the first call to a worker) does
   not apply to a worker's hand-off: the hand-off question is its approval.
 
@@ -256,7 +262,10 @@ mode; every node connected to the entry in order, with its id, agent, task kind,
 worker, its step (done, running, blocked, waiting, cancelled or not started, with its task, latest run and that run's cost, and the first
 line of its last result); the open comments of the reviews of the PBI or work branch by severity; the budget left (the reading of
 `execution_budget`). One set of queries (`readFlowExecution`, `readFlowExecutionRuns`, the agents, one review query, one read of the usage
-records), none per node. It is marked as data, and the text of other agents in it can't close the block.
+records), none per node: the latest run of each step's task with only the first line of its result, never the runs' bodies. It is marked as data, and
+the text of other agents in it can't close the block or open another (every `<` of it is escaped, `escapeBlockText`, as in the other blocks of
+the first message). If the flow can't be read the run still starts, with a block that says so in one line. Its prompt step is shown only
+when the block is there.
 
 ## Coordinator reviews (user decision 2026-11-30)
 A grant of its own in agent Config, "Coordinator reviews" (`coordinatorReviews`), on for the shipped `coordinator`. Three tools, only in
@@ -269,8 +278,9 @@ the run of a flow's entry task and only for reviews whose pull request links the
   assumption.
 - `review_fix(prId, why)`: `review_createFixTask`'s code (`POST /api/reviews/{prId}/fix-task` with the run's id, `ReviewFixRunScope`
   checks the scope again): the one fix task for the open comments, made a worker task of the execution (parent = the entry's task), so the
-  Coordinator waits for it like any worker's. In an Ask flow the first call asks the person to approve the fix agent and starts nothing.
-  Kept in the decision log.
+  Coordinator waits for it like any worker's. In an Ask flow the first call asks the person to approve the fix agent and starts nothing; the
+  API checks that approval too (a person's Approve of the fix agent's worker question for the execution), so a call that skips the runner
+  meets the gate. The review must be of the execution's vault and PBI or work branch. Kept in the decision log.
 
 ## Records kept with the task: decisions and checklist
 Part of the "Coordinator tools" grant, for any agent that has it (not only the Coordinator, not only in a flow).

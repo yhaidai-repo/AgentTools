@@ -24,6 +24,7 @@ const CHEAP = "claude-haiku-5-5";
 const context: TaskCommitContext = {
   pbiId: 12, vault: "docs", docsVault: "docs", parentTaskId: "XT-12-001", agent: "coordinator", runId: 7, depth: 0, approval: "auto", runModel: COORDINATOR_MODEL,
   flow: { flowExecutionId: "FX-1", flowNodeId: "lead" },
+  flowKey: "FX-1:lead",
 };
 
 function inputFor(title: string, overrides: Record<string, unknown> = {}) {

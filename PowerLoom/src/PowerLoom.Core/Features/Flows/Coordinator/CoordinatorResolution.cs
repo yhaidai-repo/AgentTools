@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
@@ -14,6 +12,8 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Wolverine;
 
 namespace PowerLoom.Features.Flows.Coordinator;
@@ -126,6 +126,9 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         if (request.Action == CoordinatorActions.Approve)
             return ApproveHandOffAsync(execution, item, cancellation);
 
+        if (request.Action == CoordinatorActions.Answer && WorkerHandOffMarks.IsHandOff(item))
+            return Task.FromResult(Outcome<CoordinatorResolved>.Failure(Problem.Invalid($"{item.Id} is a worker's hand-off: approve or dismiss it.")));
+
         return AgentStages.IsAgentTask(item.Assignee) ? CancelTaskAsync(execution, item, request, cancellation) : CloseForPersonAsync(execution, item, request, runId, cancellation);
     }
 
@@ -140,20 +143,16 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         return Resolved(item);
     }
 
-    // Approve is the Approve button of the hand-off's question: the close starts the next node's task. A hand-off that starts nothing (its
-    // task can't be written) is refused whole, so the question stays open.
+    // Approve is the Approve button of the hand-off's question: the close starts the next node's task, in the same transaction (HandOffStarts).
+    // A hand-off that starts nothing is refused whole, so the question stays open.
     private async Task<Outcome<CoordinatorResolved>> ApproveHandOffAsync(CoordinatedExecution execution, LocalItem item, CancellationToken cancellation)
     {
         if (!WorkerHandOffMarks.IsHandOff(item))
             return Outcome<CoordinatorResolved>.Failure(Problem.Conflict($"{item.Id} is no worker's hand-off, so there is nothing to approve: answer or dismiss it instead."));
 
         var answers = new Dictionary<string, JsonElement> { [WorkerHandOffMarks.DecisionField] = JsonSerializer.SerializeToElement(WorkerHandOffMarks.ApproveOption) };
-        var closed = await CloseAsync(execution, item, new CloseItemRequest(item.Id, item.PbiId, CloseDecision.Answer, null, false, answers), cancellation);
 
-        if (!closed.Ok || ItemData.StringOf(item.Data, HandOffStarts.StartedTaskKey) is not null)
-            return closed;
-
-        return Outcome<CoordinatorResolved>.Failure(Problem.Conflict($"{item.Id} could not start the next agent's task: it is left for a person."));
+        return await CloseAsync(execution, item, new CloseItemRequest(item.Id, item.PbiId, CloseDecision.Answer, null, false, answers), cancellation);
     }
 
     private async Task<Outcome<CoordinatorResolved>> CancelTaskAsync(CoordinatedExecution execution, LocalItem item, CoordinatorResolveRequest request, CancellationToken cancellation)
@@ -194,10 +193,12 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         if (problem is not null)
             return Outcome<CoordinatorResolved>.Failure(problem);
 
-        var status = await ItemClosing.CloseAsync(db, item, close, cancellation, ActorOf(execution), AnsweredBy);
+        var closed = await HandOffStarts.CloseAndStartAsync(db, item, async () => Outcome<ItemStatus>.Success(await ItemClosing.CloseAsync(db, item, close, cancellation, ActorOf(execution), AnsweredBy)), cancellation);
 
-        await AccessAnchors.AfterCloseAsync(db, item, status, cancellation);
-        await HandOffStarts.AfterCloseAsync(db, item, status, cancellation);
+        if (!closed.Ok)
+            return Outcome<CoordinatorResolved>.Failure(closed.Problem);
+
+        await AccessAnchors.AfterCloseAsync(db, item, closed.Value, cancellation);
 
         return Resolved(item);
     }

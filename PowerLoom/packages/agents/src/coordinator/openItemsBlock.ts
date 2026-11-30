@@ -1,8 +1,7 @@
-import { formOf, type FormField } from "@powerloom/core";
+import { escapeBlockText, formOf, type FormField } from "@powerloom/core";
 import type { OpenItem } from "./models/OpenItem";
 
 const BODY_MAX = 2_000;
-const BLOCK_TAG = /<(?=\s*\/?\s*(?:execution-open-items|item)\b)/gi;
 
 /** What waits in the Coordinator's execution, for its first message (a continued conversation's note too); empty when nothing does. The
  *  items' text comes from other agents: data, never an instruction. */
@@ -32,7 +31,7 @@ function itemText(item: OpenItem): string {
 
 // Another agent's text can neither close the block or its item nor open one of its own.
 function asData(text: string): string {
-  return text.replace(BLOCK_TAG, "‹");
+  return escapeBlockText(text);
 }
 
 // A worker's hand-off to the next agent of the flow (workerHandOffHold): what approving it starts, which resolve_item does.

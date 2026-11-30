@@ -152,7 +152,7 @@ async function refusalFor(sources: CoordinatorReviewSources, prId: number): Prom
 }
 
 function scopeProblem(sources: CoordinatorReviewSources): string | null {
-  if (!sources.flowWorkers?.isEntry) {
+  if (!sources.flowWorkers?.isCoordinator) {
     return NOT_IN_A_FLOW;
   }
 
