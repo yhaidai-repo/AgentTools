@@ -26,11 +26,17 @@ export function summarizeDeadLetter(letter: Summarized): string {
     return saga ? `Run state changed twice at once (${saga})` : "Run state changed twice at once";
   }
 
+  if (!exception && !letter.messageType) {
+    return "Other errors";
+  }
+
   return exception ? `${humanize(exception)} while handling ${letter.messageType}` : `Failed while handling ${letter.messageType}`;
 }
 
 // Letters with the same summary, newest group first; the letters keep the order they came in. The total of a group is the
-// database's count per cause (`kinds`), never fewer than the letters loaded; without it, the letters loaded.
+// database's count per cause (`kinds`), never fewer than the letters loaded; without it, the letters loaded. A cause the
+// database counts but none of the loaded letters has (older than the latest ones) is a group of its own without letters, so the
+// groups always add up to the total.
 export function groupDeadLetters(letters: DeadLetter[], kinds: DeadLetterKind[] = []): DeadLetterGroup[] {
   const groups = new Map<string, DeadLetter[]>();
 
@@ -40,13 +46,23 @@ export function groupDeadLetters(letters: DeadLetter[], kinds: DeadLetterKind[] 
     groups.set(summary, [...(groups.get(summary) ?? []), letter]);
   }
 
-  return [...groups].map(([summary, grouped]) => ({ summary, letters: grouped, total: Math.max(grouped.length, countOfKinds(kinds, summary)) }));
+  const loaded = [...groups].map(([summary, grouped]) => ({ summary, letters: grouped, total: Math.max(grouped.length, countOfKinds(kinds, summary)) }));
+
+  return [...loaded, ...unloadedGroups(kinds, new Set(groups.keys()))];
+}
+
+function summaryOfKind(kind: DeadLetterKind): string {
+  return summarizeDeadLetter({ messageType: kind.messageType, exceptionType: kind.exceptionType, exceptionMessage: kind.saga });
 }
 
 function countOfKinds(kinds: DeadLetterKind[], summary: string): number {
-  return kinds
-    .filter((kind) => summarizeDeadLetter({ messageType: kind.messageType, exceptionType: kind.exceptionType, exceptionMessage: kind.saga }) === summary)
-    .reduce((sum, kind) => sum + kind.count, 0);
+  return kinds.filter((kind) => summaryOfKind(kind) === summary).reduce((sum, kind) => sum + kind.count, 0);
+}
+
+function unloadedGroups(kinds: DeadLetterKind[], loaded: Set<string>): DeadLetterGroup[] {
+  const summaries = [...new Set(kinds.map(summaryOfKind))].filter((summary) => !loaded.has(summary));
+
+  return summaries.map((summary) => ({ summary, letters: [], total: countOfKinds(kinds, summary) })).sort((a, b) => b.total - a.total);
 }
 
 function shortName(type: string | null): string {

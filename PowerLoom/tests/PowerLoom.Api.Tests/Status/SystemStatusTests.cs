@@ -1,4 +1,5 @@
 using Alba;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Features.Status;
@@ -117,6 +118,27 @@ public sealed class SystemStatusTests(PowerLoomHost host)
 
         Assert.Equal(("CountedKindSaga", 3), (kind.Saga, kind.Count));
         Assert.Contains("InvalidOperationException", kind.ExceptionType);
+    }
+
+    [Fact]
+    public async Task A_dead_letter_without_an_exception_type_is_still_counted_in_a_kind()
+    {
+        var store = host.Host.Services.GetRequiredService<IMessageStore>();
+        var envelope = new Envelope(new VaultProbe(PowerLoomHost.Vault, "no-type")) { Id = Guid.NewGuid(), MessageType = "untyped-probe", Data = [], Destination = new Uri("local://vault") };
+
+        await store.Inbox.MoveToDeadLetterStorageAsync(envelope, new InvalidOperationException("no type"));
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await db.Database.ExecuteSqlAsync($"update powerloom.wolverine_dead_letters set exception_type = null, exception_message = null where id = {envelope.Id}");
+        }
+
+        var status = await host.Host.GetAsJson<SystemStatus>("/api/status");
+
+        Assert.Equal(status!.Messaging.DeadLetters, status.Messaging.DeadLetterKinds.Sum(kind => kind.Count));
+        Assert.Contains(status.Messaging.DeadLetterKinds, kind => kind.MessageType == "untyped-probe" && kind.ExceptionType is null && kind.Count == 1);
     }
 
     private async Task<Guid> StoreDeadLetterAsync()

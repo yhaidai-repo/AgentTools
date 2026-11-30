@@ -28,9 +28,9 @@ public sealed class MessagingStatusProbe(PowerLoomDbContext db)
     private Task<List<DeadLetterKind>> DeadLetterKindsAsync(CancellationToken cancellation)
     {
         return db.Database.SqlQuery<DeadLetterKind>($"""
-            select message_type as "MessageType", exception_type as "ExceptionType", substring(exception_message from '(\w+Saga)') as "Saga", count(*)::int as "Count"
+            select coalesce(message_type, '') as "MessageType", exception_type as "ExceptionType", substring(exception_message from '(\w+Saga)') as "Saga", count(*)::int as "Count"
             from powerloom.wolverine_dead_letters
-            group by message_type, exception_type, substring(exception_message from '(\w+Saga)')
+            group by coalesce(message_type, ''), exception_type, substring(exception_message from '(\w+Saga)')
             order by count(*) desc
             limit {MostKinds}
             """).ToListAsync(cancellation);
