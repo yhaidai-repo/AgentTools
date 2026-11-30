@@ -26,7 +26,7 @@ describe("the Tasks page's one grid", () => {
   });
 
   it("keeps a status pill on one line, in a column wide enough for 'waits for you · 1 finding'", () => {
-    const status = /--task-columns:\s*\d+px minmax\(0, 1fr\) minmax\(0, \d+px\) (\d+)px/.exec(css);
+    const status = /--task-columns:\s*\d+px minmax\(\d+px, 1fr\) minmax\(0, 1fr\) (\d+)px/.exec(css);
 
     assert.ok(Number(status?.[1]) >= 160);
     assert.match(css, /\.flow-tasks \.task-block-head > \.badge,\s*\.flow-tasks \.task-step > \.badge \{[^}]*white-space: nowrap/);
@@ -35,7 +35,7 @@ describe("the Tasks page's one grid", () => {
 
 describe("a step row's middle cell", () => {
   it("has its own fixed-width track and a status track that nothing can grow", () => {
-    assert.match(css, /--task-columns:\s*22px minmax\(0, 1fr\) minmax\(0, \d+px\) \d+px \d+px \d+px;/);
+    assert.match(css, /--task-columns:\s*22px minmax\(\d+px, 1fr\) minmax\(0, 1fr\) \d+px \d+px \d+px;/);
   });
 
   it("clips what it holds, so the id and the runs never draw into the status column", () => {

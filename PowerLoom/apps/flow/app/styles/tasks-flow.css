@@ -1,7 +1,8 @@
 /* Flow's Tasks page: one block per execution, its steps as rows. */
 .flow-tasks .task-block {
-  /* One grid for the header and the step rows: mark, name, id and facts, status, steps, time. */
-  --task-columns: 22px minmax(0, 1fr) minmax(0, 220px) 170px 96px 64px;
+  /* One grid for the header and the step rows: mark, name, id and facts, status, steps, time.
+     The name and the facts share the free width, so no empty band opens between them; the status keeps its own track. */
+  --task-columns: 22px minmax(150px, 1fr) minmax(0, 1fr) 170px 96px 64px;
   margin-bottom: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
