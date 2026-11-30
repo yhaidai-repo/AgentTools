@@ -38,18 +38,7 @@ export function keepBarFitted(wrap: HTMLElement): () => void {
 }
 
 function fitBar(wrap: HTMLElement, bar: HTMLElement, nav: HTMLElement): void {
-  const wasWrapped = bar.dataset.fit === "wrapped";
-
   bar.dataset.fit = "single";
-
-  const wrapped = barNeedsWrap(wasWrapped, nav.scrollWidth - nav.clientWidth, roomInWrap(wrap) - bar.offsetWidth);
-
-  bar.dataset.fit = wrapped ? "wrapped" : "single";
+  bar.dataset.fit = barNeedsWrap(nav.scrollWidth - nav.clientWidth) ? "wrapped" : "single";
   document.documentElement.style.setProperty("--bar-bottom", `${Math.ceil(wrap.getBoundingClientRect().bottom) + BELOW_BAR_GAP}px`);
-}
-
-function roomInWrap(wrap: HTMLElement): number {
-  const style = getComputedStyle(wrap);
-
-  return wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 }

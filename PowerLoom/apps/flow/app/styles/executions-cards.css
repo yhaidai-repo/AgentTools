@@ -2,13 +2,17 @@
    execution. The execution page draws its steps (components/ExecutionDiagram) in a panel: left to right, placed by
    lib/executionDiagram. */
 
+/* One column that may be narrower than its content: an unfolded diagram wider than the page scrolls inside its own box
+   (.execution-diagram) instead of widening the row and the page. */
 .execution-rows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
 .execution-item {
   position: relative;
+  min-width: 0;
 }
 
 /* A line is a button, so it is stripped of the app's button look: no glow, no gradient, a flat line in the list's own colours. */
