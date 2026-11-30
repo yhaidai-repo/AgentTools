@@ -80,6 +80,16 @@ describe("a chat session's tools", () => {
     assert.deepEqual(actionTools({} as ActionContext).filter((tool) => tool.name.startsWith("sql_")).map((tool) => tool.name).sort(), ["sql_databases", "sql_describe", "sql_query"]);
   });
 
+  it("has no Azure DevOps and no GitHub tool in a vault without either, though the chat agent is granted both", () => {
+    const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
+    const withAdoGranted = withAdo(base);
+    const granted = { ...withAdoGranted, capabilities: { ...withAdoGranted.capabilities, integrations: { ...withAdoGranted.capabilities.integrations, githubRead: true } } };
+    const deps = { ...fakeDeps(), github: null } as unknown as AgentDeps;
+    const names = chatTools(deps, granted, { vault: "demo", client: "test", sessionId: "s1" }, {} as ActionContext).map((tool) => tool.name);
+
+    assert.deepEqual(names.filter((name) => ["read_work_item", "query_work_items", "list_pull_requests", "read_pull_request", "read_pr_threads", "read_test_cases"].includes(name) || name.startsWith("github_")), []);
+  });
+
   it("binds all granted SQL readers to the session connections even if a caller supplies another vault", async () => {
     const calls: unknown[][] = [];
     const answer = { ok: true, rows: { columns: [], rows: [], truncated: false, moreResultSets: 0 } };

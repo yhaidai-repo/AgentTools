@@ -1,6 +1,7 @@
 import { config, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { AdoSettings } from "./models/AdoSettings";
+import { notConnectedMessage } from "./notConnectedMessage";
 import type { CleanupSettings } from "./models/CleanupSettings";
 import type { ConfluenceStatus } from "./models/ConfluenceStatus";
 import type { ImportRunStatus } from "./models/ImportRunStatus";
@@ -119,7 +120,7 @@ export function isAdoActive(settings: AdoSettings | null): settings is AdoSettin
 
 // What a sync, an import or a pull request check says while the vault's integration can't run one.
 export async function adoIntegrationProblem(db: PowerLoomDb, vault: string): Promise<string | null> {
-  return isAdoActive(await readAdoSettings(db, vault)) ? null : `The Azure DevOps integration of ${vault} is off or incomplete: see Settings.`;
+  return isAdoActive(await readAdoSettings(db, vault)) ? null : notConnectedMessage("Azure DevOps", vault);
 }
 
 export async function saveConfluenceStatus(db: PowerLoomDb, status: ConfluenceStatus): Promise<void> {

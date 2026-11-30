@@ -1,4 +1,4 @@
-import { readAdoSettings, workItemUrl } from "@powerloom/core";
+import { workItemUrl, type AdoSettings } from "@powerloom/core";
 import { InFlowTags, PlannedDates, WorkEffortStats, WorkFact, WorkHeader, WorkStat, pbiWorkStatus } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
@@ -8,7 +8,6 @@ import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
 import { TypeTag } from "@/components/TypeTag";
-import { getDb } from "@/lib/db";
 import { flowExecutionUrl } from "@/lib/flowUrl";
 import { isOpen } from "@/lib/items";
 import type { PbiDetail } from "@/lib/pbiDetail";
@@ -24,10 +23,10 @@ import { PreparePbiButton } from "./PreparePbiButton";
 
 // Everything about the PBI at hand (user request 2026-10-18): what it is, one primary action, its facts, five numbers,
 // the agent running now, and its way through the pipeline.
-export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDetail; stations: MetroStation[]; changedAt: Date }) {
+export function PbiHeader({ detail, stations, changedAt, ado }: { detail: PbiDetail; stations: MetroStation[]; changedAt: Date; ado: AdoSettings | null }) {
   const { pbi } = detail;
   const running = detail.runs.find((run) => run.outcome === "running") ?? null;
-  const adoUrl = workItemUrl(await readAdoSettings(getDb(), pbi.vault), pbi);
+  const adoUrl = workItemUrl(ado, pbi);
 
   return (
     <WorkHeader
@@ -37,10 +36,10 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
       status={pbiWorkStatus(pbi.pipelineStatus)}
       marks={<><AdoTag url={adoUrl} /><InFlowTags executionIds={pbi.flowExecutions} executionHref={flowExecutionUrl} /></>}
       title={pbi.title}
-      actions={<Actions detail={detail} />}
+      actions={<Actions detail={detail} hasAdo={ado !== null} />}
       facts={{
         context: detail.createdBy && <StartedBy starter={detail.createdBy} />,
-        own: <OwnFacts detail={detail} />,
+        own: <OwnFacts detail={detail} hasAdo={ado !== null} />,
         time: <TimeFacts pbi={pbi} changedAt={changedAt} />,
       }}
       stats={<Stats detail={detail} />}
@@ -51,14 +50,14 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
   );
 }
 
-function Actions({ detail }: { detail: PbiDetail }) {
+function Actions({ detail, hasAdo }: { detail: PbiDetail; hasAdo: boolean }) {
   const { pbi } = detail;
 
   return (
     <>
       <Continue detail={detail} />
       <PreparePbiButton adoId={pbi.adoId} />
-      <MoreActions adoId={pbi.adoId} closedByUser={pbi.closedByUser} isClosed={pbi.pipelineStatus === "closed"} />
+      <MoreActions adoId={pbi.adoId} closedByUser={pbi.closedByUser} isClosed={pbi.pipelineStatus === "closed"} hasAdo={hasAdo} />
     </>
   );
 }
@@ -80,12 +79,12 @@ function StartedBy({ starter }: { starter: PbiStarter }) {
 }
 
 // The PBI's facts on one line: links are the dotted ones.
-function OwnFacts({ detail }: { detail: PbiDetail }) {
+function OwnFacts({ detail, hasAdo }: { detail: PbiDetail; hasAdo: boolean }) {
   const { pbi } = detail;
 
   return (
     <>
-      {pbi.source === "ado" && <WorkFact label="ADO">{pbi.adoState}</WorkFact>}
+      {hasAdo && pbi.source === "ado" && <WorkFact label="ADO">{pbi.adoState}</WorkFact>}
       {pbi.iterationPath && <WorkFact label="Sprint"><span className="mono">{sprintName(pbi.iterationPath)}</span></WorkFact>}
       {pbi.priority !== null && <WorkFact label="Priority"><span className="mono">P{pbi.priority}</span></WorkFact>}
       {pbi.assignedTo && <WorkFact label="Assigned"><span title={pbi.assignedTo}>{personName(pbi.assignedTo)}</span></WorkFact>}

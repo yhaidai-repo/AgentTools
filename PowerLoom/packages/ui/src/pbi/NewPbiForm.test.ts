@@ -268,14 +268,24 @@ describe("New item's title, breadcrumb and footer", () => {
     }
   });
 
-  it("name the vault in the footer the same way for a PBI and a bug, with no per-app text", async () => {
-    const form = await newPbiForm();
+  it("name the vault in the footer the same way for a PBI and a bug, with no per-app text, and say no Azure DevOps item only in a vault that has it", async () => {
+    const form = await newPbiForm({ hasAdo: true });
 
     assert.equal(noteOf(form.nodes()), "Creates a PowerLoom PBI in synthetic · no Azure DevOps item");
 
     await form.press("Bug");
 
     assert.equal(noteOf(form.nodes()), "Creates a PowerLoom bug in synthetic · no Azure DevOps item");
+  });
+
+  it("say nothing of Azure DevOps in the footer of a vault without it", async () => {
+    const form = await newPbiForm();
+
+    assert.equal(noteOf(form.nodes()), "Creates a PowerLoom PBI in synthetic");
+
+    await form.press("Bug");
+
+    assert.equal(noteOf(form.nodes()), "Creates a PowerLoom bug in synthetic");
   });
 });
 

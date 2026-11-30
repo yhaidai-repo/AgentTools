@@ -5,12 +5,14 @@ import { GitHubForm } from "@/app/settings/GitHubForm";
 import { GoogleAccountPanel } from "@/app/settings/GoogleAccountPanel";
 import { MailCard } from "@/app/settings/MailCard";
 import { ReadAzurePanel } from "@/app/settings/ReadAzurePanel";
+import { ConnectGate } from "@/components/ConnectGate";
 import { NoVault } from "@/components/NoVault";
 import { INTEGRATION_AZURE_KINDS } from "@/lib/azureKindPages";
 import { azureResourceRows } from "@/lib/azureResourceRows";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { googleCalendarValues, googleDriveValues } from "@/lib/googleAccountValues";
+import { ADO_DESCRIPTION, GITHUB_DESCRIPTION } from "@/lib/integrationDescriptions";
 import { loadMail } from "@/lib/mailSettings";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import type { GitHubValues } from "@/models/GitHubValues";
@@ -42,12 +44,16 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <AdoIntegrationForm key={current} values={integrationValues(ado)} />
+      <ConnectGate key={`ado-${current}`} title="Azure DevOps" description={ADO_DESCRIPTION} isConnected={ado !== null}>
+        <AdoIntegrationForm values={integrationValues(ado)} />
+      </ConnectGate>
       <ReadAzurePanel key={`azure-${current}`} kinds={INTEGRATION_AZURE_KINDS} enabledKinds={azure.enabledKinds} resources={azureResourceRows(azure)} account={await readAzureUserAccount(db, current)} subscription={azure.subscription} />
       <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <MailCard key={`mail-${current}`} values={mail} />
       <GoogleAccountPanel key={`google-${current}`} drive={googleDriveValues(drive)} calendar={googleCalendarValues(drive, calendar)} mail={mail} message={driveMessage ?? null} />
-      <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
+      <ConnectGate key={`github-${current}-${github.owner}-${github.login}`} title="GitHub" description={GITHUB_DESCRIPTION} isConnected={github.token.length > 0}>
+        <GitHubForm values={gitHubValues(github)} />
+      </ConnectGate>
     </>
   );
 }

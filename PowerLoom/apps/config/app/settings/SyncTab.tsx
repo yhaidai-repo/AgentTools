@@ -15,8 +15,8 @@ import { SettingsForm } from "./SettingsForm";
 import { WorkHoursForm } from "./WorkHoursForm";
 
 // Each sync of an integration that is configured (user decisions 2026-10-06, 2026-10-26: Azure DevOps' PBI sync and mail
-// import; one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), then the artefact cleanup,
-// which needs neither. The cleanup card also holds the agents' log keep periods, one value
+// import; one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), and nothing of one the vault
+// has not connected; then the artefact cleanup, which needs neither. The cleanup card also holds the agents' log keep periods, one value
 // for the whole PowerLoom (user decision 2026-11-28; they were a Log retention card of their own). The vault's work hours
 // come first, as the hours its schedule plans in (user decision 2026-11-29; they were on Data).
 export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
@@ -25,8 +25,8 @@ export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLo
   return (
     <>
       <WorkHoursForm key={`work-hours-${current}`} settings={workHours} timeZones={timeZoneChoices(new Date(), workHours.timeZone)} />
-      {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
-      {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
+      {ado && <AdoSyncs db={db} current={current} ado={ado} />}
+      {(ado || github) && <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} />}
       <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} logDays={logRetentionDaysOf(await readOperationsView(db))} lastRun={await loadCleanupLastRun(current)} />
     </>
   );
@@ -39,7 +39,7 @@ async function PullRequestsCard({ db, current, ado, github, repos }: { db: Power
   const gitHubNames = github ? enabled.filter((row) => row.kind === "github").map((row) => `${row.adoProject}/${row.name}`) : [];
   const gitHubCheck = github ? { status: await readGitHubCheckStatus(db, current) } : null;
 
-  return <PullRequestSettingsForm key={`prs-${current}`} enabled={vault.features.pullRequests} settings={await readPullRequestSettings(db, current)} repoNames={[...adoNames, ...gitHubNames]} gitHubCheck={gitHubCheck} />;
+  return <PullRequestSettingsForm key={`prs-${current}`} enabled={vault.features.pullRequests} settings={await readPullRequestSettings(db, current)} repoNames={[...adoNames, ...gitHubNames]} gitHubCheck={gitHubCheck} sources={[...(ado ? ["Azure DevOps"] : []), ...(github ? ["GitHub"] : [])]} />;
 }
 
 async function AdoSyncs({ db, current, ado }: { db: PowerLoomDb; current: string; ado: AdoSettings }) {

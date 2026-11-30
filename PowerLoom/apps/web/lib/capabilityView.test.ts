@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { capabilityTools, connectionsByTool, inOrderOf, selectedGroup, toolOwners, toolSortOf } from "./capabilityView";
+import { capabilityTools, connectionsByTool, groupsOfVault, inOrderOf, selectedGroup, toolOwners, toolSortOf } from "./capabilityView";
 import { toolCatalog, type ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, source: string, calls: number): ToolCatalogRow {
@@ -13,6 +13,31 @@ const ROWS = [
   row("browser_open", "Browser (recorded)", 5),
   row("task_create", "PowerLoom commands", 1),
 ];
+
+describe("groupsOfVault", () => {
+  const rows = toolCatalog([], [], []);
+  const keysOf = (calls: Map<string, number>, integrations: { ado: boolean; github: boolean }) => groupsOfVault(capabilityTools(rows.map((entry) => ({ ...entry, calls: calls.get(entry.name) ?? 0 })), "name", []), integrations).map((group) => group.key);
+
+  it("has no Azure DevOps and no GitHub group in a vault without either", () => {
+    const keys = keysOf(new Map(), { ado: false, github: false });
+
+    assert.equal(keys.includes("azureDevOps"), false);
+    assert.equal(keys.includes("github"), false);
+    assert.equal(keys.includes("code"), true);
+  });
+
+  it("has each group only in a vault with its integration", () => {
+    assert.deepEqual(keysOf(new Map(), { ado: true, github: false }).filter((key) => key === "azureDevOps" || key === "github"), ["azureDevOps"]);
+    assert.deepEqual(keysOf(new Map(), { ado: false, github: true }).filter((key) => key === "azureDevOps" || key === "github"), ["github"]);
+    assert.deepEqual(keysOf(new Map(), { ado: true, github: true }).filter((key) => key === "azureDevOps" || key === "github").sort(), ["azureDevOps", "github"]);
+  });
+
+  it("keeps a group the vault called in the period, though it has no integration now", () => {
+    const keys = keysOf(new Map([["read_work_item", 3]]), { ado: false, github: false });
+
+    assert.equal(keys.includes("azureDevOps"), true);
+  });
+});
 
 describe("capabilityTools", () => {
   it("orders the groups by their calls, most first, keeping their own order on equal calls, and leaves out an empty Other", () => {

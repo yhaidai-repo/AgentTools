@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { adoUnchangedNote } from "@/lib/adoUnchangedNote";
 import { confirmedClick } from "@/lib/confirmSubmit";
 import type { ActionResult } from "@/models/ActionResult";
 import { closeSelected, deleteSelected, planSelected, prepareSelected, reopenSelected } from "./actions";
@@ -9,7 +10,7 @@ import { StartButton } from "./StartButton";
 // Wraps the server-rendered table so its row checkboxes submit with this form. The actions live in a bar that shows
 // only while rows are ticked (user decision 2026-10-18), sliding in; each button explains itself in its tooltip. Start
 // prepares the selected PBIs for refinement, or from its menu for planning.
-export function BacklogForm({ children }: { children: ReactNode }) {
+export function BacklogForm({ children, hasAdo }: { children: ReactNode; hasAdo: boolean }) {
   const form = useRef<HTMLFormElement>(null);
   const [selected, setSelected] = useState(0);
   const [prepared, prepareAction, isPreparing] = useActionState<ActionResult | null, FormData>(prepareSelected, null);
@@ -32,9 +33,9 @@ export function BacklogForm({ children }: { children: ReactNode }) {
       <div className={`selection-bar${selected > 0 ? " show" : ""}`} aria-hidden={selected === 0}>
         <span key={selected} className="selection-count">{selected} selected</span>
         <StartButton isPending={isPreparing || isPlanning} onRefine={() => startWith(prepareAction)} onPlan={() => startWith(planAction)} />
-        <button type="submit" className="secondary" formAction={closeAction} disabled={isClosing} onClick={confirmClose} title="Keeps them for the agents to read but stops all work on them">{isClosing ? "Closing…" : "Close"}</button>
+        <button type="submit" className="secondary" formAction={closeAction} disabled={isClosing} onClick={(event) => confirmClose(event, hasAdo)} title="Keeps them for the agents to read but stops all work on them">{isClosing ? "Closing…" : "Close"}</button>
         <button type="submit" className="secondary" formAction={reopenAction} disabled={isReopening} title="Brings closed PBIs back as new">{isReopening ? "Reopening…" : "Reopen"}</button>
-        <button type="submit" className="danger" formAction={deleteAction} disabled={isDeleting} onClick={confirmDelete} title="Removes them from PowerLoom only; Azure DevOps is not changed">{isDeleting ? "Deleting…" : "Delete"}</button>
+        <button type="submit" className="danger" formAction={deleteAction} disabled={isDeleting} onClick={(event) => confirmDelete(event, hasAdo)} title={`Removes them from PowerLoom only${hasAdo ? "; Azure DevOps is not changed" : ""}`}>{isDeleting ? "Deleting…" : "Delete"}</button>
         <button type="button" className="link-button selection-clear" onClick={onClear}>Clear</button>
       </div>
       <ActionResults results={[prepared, planned, deleted, closed, reopened]} />
@@ -59,7 +60,7 @@ function ActionResults({ results }: { results: (ActionResult | null)[] }) {
 }
 
 // Asks first: the selected PBIs and everything PowerLoom made for them go; sync won't bring them back (ADO stays untouched).
-function confirmDelete(event: MouseEvent<HTMLButtonElement>): void {
+function confirmDelete(event: MouseEvent<HTMLButtonElement>, hasAdo: boolean): void {
   const count = selectedCount(event.currentTarget.form);
 
   if (count === 0) {
@@ -68,11 +69,11 @@ function confirmDelete(event: MouseEvent<HTMLButtonElement>): void {
     return;
   }
 
-  confirmedClick(event, { title: `Delete ${count} PBI(s) from PowerLoom?`, message: "Their child items, tasks, questions, runs, attachments, repos and notes are removed; Azure DevOps is not changed.", confirmLabel: "Delete", isDanger: true });
+  confirmedClick(event, { title: `Delete ${count} PBI(s) from PowerLoom?`, message: `Their child items, tasks, questions, runs, attachments, repos and notes are removed.${adoUnchangedNote(hasAdo)}`, confirmLabel: "Delete", isDanger: true });
 }
 
 // Asks first: the selected PBIs stop (open tasks and questions cancelled, open children closed); ADO stays untouched.
-function confirmClose(event: MouseEvent<HTMLButtonElement>): void {
+function confirmClose(event: MouseEvent<HTMLButtonElement>, hasAdo: boolean): void {
   const count = selectedCount(event.currentTarget.form);
 
   if (count === 0) {
@@ -81,7 +82,7 @@ function confirmClose(event: MouseEvent<HTMLButtonElement>): void {
     return;
   }
 
-  confirmedClick(event, { title: `Close ${count} PBI(s) in PowerLoom?`, message: "Their open tasks and questions are cancelled and their open child items close with them. They stay for the agents to read; Azure DevOps is not changed.", confirmLabel: "Close", isDanger: true });
+  confirmedClick(event, { title: `Close ${count} PBI(s) in PowerLoom?`, message: `Their open tasks and questions are cancelled and their open child items close with them. They stay for the agents to read.${adoUnchangedNote(hasAdo)}`, confirmLabel: "Close", isDanger: true });
 }
 
 function selectedCount(form: HTMLFormElement | null): number {

@@ -1,4 +1,4 @@
-import { estimateCalibration } from "@powerloom/core";
+import { estimateCalibration, readVaultIntegrations } from "@powerloom/core";
 import { Panel } from "@/components/Panel";
 import { getDb } from "@/lib/db";
 import { loadCostliestPbis } from "@/lib/pbiCosts";
@@ -29,6 +29,7 @@ function dayAfter(day: string): Date {
 // daily snapshots, the bugs per sprint, the PBIs the agents spent the most on in the chosen sprint, the PBIs' estimates against the user's reported effort, how accurate the
 // estimates were, and the pipeline's time in status.
 export async function DeliveryTab({ vault, sprint }: { vault: string; sprint?: string }) {
+  const hasAdo = (await readVaultIntegrations(getDb(), vault)).ado;
   const sprints = await loadSprintSummaries(vault);
   const chosen = sprints.find((summary) => summary.iterationPath === sprint) ?? sprints[0] ?? null;
   const [days, agentEstimate, bugs, costliest, estimates, calibration, dwell] = await Promise.all([
@@ -44,9 +45,9 @@ export async function DeliveryTab({ vault, sprint }: { vault: string; sprint?: s
   return (
     <>
       {chosen && <SprintPicker sprints={sprints} chosen={chosen} />}
-      {chosen ? <SprintSection sprint={chosen} days={days} sprints={sprints} agentEstimate={agentEstimate} /> : <Panel><p className="empty">No sprint snapshots yet: the PBI sync takes one per day once the vault has a current sprint.</p></Panel>}
+      {chosen ? <SprintSection sprint={chosen} days={days} sprints={sprints} agentEstimate={agentEstimate} /> : hasAdo && <Panel><p className="empty">No sprint snapshots yet: the PBI sync takes one per day once the vault has a current sprint.</p></Panel>}
       <div className="section-label">Bugs</div>
-      <BugsSection bugs={bugs} chosen={chosen?.iterationPath ?? null} />
+      <BugsSection bugs={bugs} chosen={chosen?.iterationPath ?? null} hasAdo={hasAdo} />
       <div className="section-label">Most expensive PBIs{chosen && ` · ${sprintName(chosen.iterationPath)}`}</div>
       <CostliestPbis pbis={costliest} />
       <div className="section-label">Estimate vs effort</div>

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
+import { ADO_DESCRIPTION } from "@/lib/integrationDescriptions";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import { saveAdoIntegration, testConnection } from "./actions";
 
@@ -14,7 +15,7 @@ export function AdoIntegrationForm({ values }: { values: AdoIntegrationValues })
 
   return (
     <KeptForm action={saveAction} actions={{ test: testAction }} clearOn={saveResult} className="panel settings-card">
-      <SettingsHead title="Azure DevOps" description="PowerLoom reads this vault's PBIs, mails and pull requests from it." enabled={values.enabled} />
+      <SettingsHead title="Azure DevOps" description={ADO_DESCRIPTION} enabled={values.enabled} />
       <div className="settings-body field-grid">
         <label className="field"><span>Organization URL</span><input name="orgUrl" defaultValue={values.orgUrl} placeholder="https://dev.azure.com/org" required /></label>
         <label className="field"><span>Project</span><input name="project" defaultValue={values.project} required /></label>

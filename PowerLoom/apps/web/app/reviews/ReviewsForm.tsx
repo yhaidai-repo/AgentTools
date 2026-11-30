@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ResultLine } from "@/components/ResultLine";
+import { adoUnchangedNote } from "@/lib/adoUnchangedNote";
 import { confirmedClick } from "@/lib/confirmSubmit";
 import type { ActionResult } from "@/models/ActionResult";
 import { closeSelected, deleteSelected, queueSelected } from "./actions";
@@ -9,7 +10,7 @@ import { closeSelected, deleteSelected, queueSelected } from "./actions";
 // Wraps the server-rendered table so its row checkboxes submit with this form (user decision 2026-10-06: bulk actions
 // like the Backlog). The actions live in a bar that shows only while rows are ticked (user decision 2026-10-18); each
 // button explains itself in its tooltip.
-export function ReviewsForm({ children }: { children: ReactNode }) {
+export function ReviewsForm({ children, hasAdo }: { children: ReactNode; hasAdo: boolean }) {
   const form = useRef<HTMLFormElement>(null);
   const [selected, setSelected] = useState(0);
   const [queued, queueAction, isQueuing] = useActionState<ActionResult | null, FormData>(queueSelected, null);
@@ -27,7 +28,7 @@ export function ReviewsForm({ children }: { children: ReactNode }) {
         <span key={selected} className="selection-count">{selected} selected</span>
         <button type="submit" disabled={isQueuing} title="Reviews each PR's current commit; a rerun reopens a closed review">{isQueuing ? "Queuing…" : "Start review"}</button>
         <button type="submit" className="secondary" formAction={closeAction} disabled={isClosing} title="Closes the reviews in PowerLoom only">{isClosing ? "Closing…" : "Close"}</button>
-        <button type="submit" className="danger" formAction={deleteAction} disabled={isDeleting} onClick={confirmDelete} title="Removes the reviews from PowerLoom; Azure DevOps is not changed">{isDeleting ? "Deleting…" : "Delete"}</button>
+        <button type="submit" className="danger" formAction={deleteAction} disabled={isDeleting} onClick={(event) => confirmDelete(event, hasAdo)} title={`Removes the reviews from PowerLoom${hasAdo ? "; Azure DevOps is not changed" : ""}`}>{isDeleting ? "Deleting…" : "Delete"}</button>
         <button type="button" className="link-button selection-clear" onClick={onClear}>Clear</button>
       </div>
       <ActionResults results={[queued, closed, deleted]} />
@@ -47,7 +48,7 @@ function ActionResults({ results }: { results: (ActionResult | null)[] }) {
   return <p className="action-results">{shown.map((result) => <ResultLine key={result.message} result={result} />)}</p>;
 }
 
-function confirmDelete(event: MouseEvent<HTMLButtonElement>): void {
+function confirmDelete(event: MouseEvent<HTMLButtonElement>, hasAdo: boolean): void {
   const count = selectedCount(event.currentTarget.form);
 
   if (count === 0) {
@@ -56,7 +57,7 @@ function confirmDelete(event: MouseEvent<HTMLButtonElement>): void {
     return;
   }
 
-  confirmedClick(event, { title: `Delete ${count} review(s) from PowerLoom?`, message: "Their comments, tasks and runs are removed, and the pull request check won't list the PRs again. Azure DevOps is not changed.", confirmLabel: "Delete", isDanger: true });
+  confirmedClick(event, { title: `Delete ${count} review(s) from PowerLoom?`, message: `Their comments, tasks and runs are removed, and the pull request check won't list the PRs again.${adoUnchangedNote(hasAdo)}`, confirmLabel: "Delete", isDanger: true });
 }
 
 function selectedCount(form: HTMLFormElement | null): number {

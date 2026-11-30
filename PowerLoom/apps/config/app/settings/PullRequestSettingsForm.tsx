@@ -10,13 +10,13 @@ import { checkPullRequestsAction, savePullRequestSettingsAction } from "./action
 // Lists the PRs you review, from Azure DevOps and GitHub alike (user decision 2026-10-26: one feature, one card); the
 // repo list is the enabled repos of both as toggle chips (GitHub ones as owner/name), none chosen = every repo (user
 // decision 2026-10-02).
-export function PullRequestSettingsForm({ enabled, settings, repoNames, gitHubCheck }: { enabled: boolean; settings: PullRequestSettings; repoNames: string[]; gitHubCheck: GitHubCheckValues | null }) {
+export function PullRequestSettingsForm({ enabled, settings, repoNames, gitHubCheck, sources }: { enabled: boolean; settings: PullRequestSettings; repoNames: string[]; gitHubCheck: GitHubCheckValues | null; sources: string[] }) {
   const [saveResult, saveAction, isSaving] = useActionState<ActionResult | null, FormData>(savePullRequestSettingsAction, null);
   const [checkResult, checkAction, isChecking] = useActionState<ActionResult | null, FormData>(checkPullRequestsAction, null);
 
   return (
     <KeptForm action={saveAction} actions={{ check: checkAction }} className="panel settings-card">
-      <SettingsHead title="Pull requests" description="Lists the active PRs where you're a reviewer or the author, in Azure DevOps and GitHub; each gets a review on the Reviews page." enabled={enabled} />
+      <SettingsHead title="Pull requests" description={`Lists the active PRs where you're a reviewer or the author, in ${sources.join(" and ")}; each gets a review on the Reviews page.`} enabled={enabled} />
       <div className="settings-body">
         <div className="field-grid">
           <CronField label="Schedule" value={settings.cron} />
@@ -36,7 +36,7 @@ export function PullRequestSettingsForm({ enabled, settings, repoNames, gitHubCh
       <div className="settings-foot">
         <span className="settings-note">The chips are the repos switched on in Settings → Repositories. The review agent itself is set up on Agents.</span>
         <ResultLine result={saveResult ?? checkResult} />
-        <button type="submit" data-action="check" disabled={isChecking} className="secondary" title="Lists new PRs in Azure DevOps and on GitHub now">{isChecking ? "Checking…" : "Check now"}</button>
+        <button type="submit" data-action="check" disabled={isChecking} className="secondary" title={`Lists new PRs in ${sources.join(" and ")} now`}>{isChecking ? "Checking…" : "Check now"}</button>
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>
     </KeptForm>

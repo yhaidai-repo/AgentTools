@@ -1,4 +1,4 @@
-import { actionOf, CAPABILITY_GROUPS, capabilityOf, WORK_SECTIONS, workSectionOf, type CapabilityGroup, type CapabilityKey, type OwnedAction, type ToolCatalogRow, type ToolConnectionCount } from "@powerloom/core";
+import { actionOf, CAPABILITY_GROUPS, capabilityOf, WORK_SECTIONS, workSectionOf, type CapabilityGroup, type CapabilityKey, type OwnedAction, type ToolCatalogRow, type ToolConnectionCount, type VaultIntegrations } from "@powerloom/core";
 import type { CapabilityTools } from "@/models/CapabilityTools";
 import type { ToolSection } from "@/models/ToolSection";
 import type { ToolSort } from "@/models/ToolSort";
@@ -36,6 +36,18 @@ export function capabilityTools(rows: ToolCatalogRow[], sort: ToolSort, actions:
   const trailing = groups.filter((group) => TRAILING.includes(group.key) && group.tools.length > 0);
 
   return [...sorted, ...trailing];
+}
+
+// The groups that exist only with a vault's integration.
+const GROUP_INTEGRATIONS: Partial<Record<CapabilityKey, keyof VaultIntegrations>> = { azureDevOps: "ado", github: "github" };
+
+/** The groups of a vault: Azure DevOps and GitHub only when the vault has the integration (user request 2026-11-30: nothing of an integration a vault lacks), or when calls in the period show it had. */
+export function groupsOfVault(groups: CapabilityTools[], integrations: VaultIntegrations): CapabilityTools[] {
+  return groups.filter((group) => {
+    const integration = GROUP_INTEGRATIONS[group.key];
+
+    return integration === undefined || integrations[integration] || group.calls > 0;
+  });
 }
 
 /** The owning agent's name of each tool an owned grant gives, by tool name. */
