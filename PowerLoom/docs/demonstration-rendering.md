@@ -46,7 +46,7 @@ model's choices and the person.
   visible element.
 - Optional `signIn` for an app behind a login: `url` (the sign-in page, the start page when left out), 1–3 `fields` (a target and the
   dev-secrets `valueName`, never a value) and `signedInText`, which shows only once signed in. Enter after the last field submits.
-- At most 12 steps. `endState` states the result the GIF must end on: optional `path` (the page's path) and 1–5 texts
+- At most 20 steps. `endState` states the result the GIF must end on: optional `path` (the page's path) and 1–5 texts
   that must be visible in the final frame.
 - Validation (`validateScenario.ts`) parses the shape with zod, then refuses URLs outside the task's allowed origins,
   a `type` without text, an end state without text, and a plan whose worst-case duration or frame count exceeds the limits.
@@ -85,7 +85,7 @@ The render passes only when all hold:
 - no frame needed a mask (no filled password field, no task mask selector on screen). An empty password field doesn't count:
   a render's case is new, with no saved password to autofill. Static screenshots still mask every password field. Sensitive
   values hidden with a solid blur don't count: they are reported as `hiddenRegions`, apart from `maskedRegions`;
-- frames ≤ 400, duration ≤ 45 s, GIF ≤ 8 MB, every screenshot the fixed viewport size;
+- frames ≤ 700, duration ≤ 75 s, GIF ≤ 8 MB (the writer's per-GIF limit), every screenshot the fixed viewport size;
 - the final page's path matches `endState.path` (when given) and every `endState.visibleText` is visible;
 - the final frame is not blank (more than one colour).
 

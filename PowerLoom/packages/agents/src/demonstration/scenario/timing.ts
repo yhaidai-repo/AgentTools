@@ -35,10 +35,14 @@ export const WAIT_TIMEOUT_S = 10;
 /** Where the cursor starts: the middle of the viewport. */
 export const CURSOR_START = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
 
-export const MAX_STEPS = 12;
+/** A scenario's steps. A click step plans 22 frames and 1.74 s, a typing step up to 30 frames, a highlight 17 frames and 2.9 s. */
+export const MAX_STEPS = 20;
 export const MAX_SIGN_IN_FIELDS = 3;
-export const MAX_FRAMES = 400;
-export const MAX_DURATION_MS = 45_000;
+/** 20 steps that all type: 20 x 30 frames plus the closing hold, rounded up. Typical 20 steps plan about 440 frames. */
+export const MAX_FRAMES = 700;
+/** 20 typical steps (clicks, a few typed texts, two highlights, a caption) plan about 46 s; 75 s is 45 s scaled to 20 steps. */
+export const MAX_DURATION_MS = 75_000;
+/** The writer's limit for one saved GIF (DemonstrationWriter MAX_BYTES, docs/demonstrations.md). Frames after the first hold only changed pixels, so 700 frames stay far below it. */
 export const MAX_GIF_BYTES = 8 * 1024 * 1024;
 export const MAX_CAPTION = 80;
 export const MAX_TYPED = 120;
