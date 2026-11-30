@@ -62,6 +62,8 @@ public sealed class ConnectionEndpointsTests(PowerLoomHost host)
     [Fact]
     public async Task An_off_save_accepts_empty_fields_and_an_on_save_without_a_token_is_refused()
     {
+        await ClearAdoAsync();
+
         var off = await host.Host.PutJson(new SaveConnectionRequest(false, "", "", "", "", ""), Connection).Receive<SavedConnection>();
 
         await host.Host.Scenario(scenario =>
@@ -75,6 +77,13 @@ public sealed class ConnectionEndpointsTests(PowerLoomHost host)
         Assert.False(off!.Enabled);
         Assert.False(saved!.Enabled);
         Assert.Equal("", saved.OrgUrl);
+    }
+
+    private async Task ClearAdoAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<AdoSettingsStore>().SaveAdoAsync(PowerLoomHost.Vault, new AdoSettings(), CancellationToken.None);
     }
 
     private async Task<AdoSettings?> ReadAdoAsync()
