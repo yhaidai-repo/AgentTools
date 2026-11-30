@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { KeptForm, ResultLine } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { MailboxValues } from "@/lib/mailSettings";
@@ -10,8 +10,17 @@ import { SmtpFields } from "./SmtpFields";
 // A mailbox of its provider's block (`kind`) to connect (no `mailbox`) or to change (plan AD): its name, the one folder or label to read (empty = the Inbox),
 // and for IMAP the server. The app password is written, never shown again; an empty field keeps the saved one,
 // and PowerLoom asks for it again when the host, port or user changed. Gmail and Microsoft 365 sign in afterwards, from the row.
-export function MailboxForm({ kind, mailbox }: { kind: string; mailbox?: MailboxValues }) {
+export function MailboxForm({ kind, mailbox, onSaved }: { kind: string; mailbox?: MailboxValues; onSaved?: (message: string) => void }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveMailboxAction, null);
+  const latestOnSaved = useRef(onSaved);
+
+  latestOnSaved.current = onSaved;
+
+  useEffect(() => {
+    if (result?.ok) {
+      latestOnSaved.current?.(result.message);
+    }
+  }, [result]);
 
   return (
     <KeptForm action={action} clearOn={mailbox ? null : result}>

@@ -33,11 +33,16 @@ it("has the head switch and no pill or Connect button, whatever the connection s
 it("says not connected in the body, with the fields and Test and Save, while no token is saved", () => {
   const html = render({});
 
-  assert.match(html, /Not connected: paste a token/);
+  assert.match(html, /Not connected: switch on, paste a token/);
   assert.match(html, /name="token"/);
   assert.match(html, /Test GitHub/);
   assert.match(html, />Save</);
   assert.doesNotMatch(html, /Fetch repos now/);
+});
+
+it("says to switch on first while off, and only to paste a token once on", () => {
+  assert.match(render({}), /Not connected: switch on, paste a token and save to list the owner/);
+  assert.match(render({ enabled: true }), /Not connected: paste a token below and save/);
 });
 
 it("says connected as the login once a token is saved, and offers Fetch repos now while on", () => {

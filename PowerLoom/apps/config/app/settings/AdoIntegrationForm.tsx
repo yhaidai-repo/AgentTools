@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import type { ChangeEvent } from "react";
 import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import { adoStatusLine, isAdoConnected } from "@/lib/adoStatusLine";
@@ -14,11 +15,21 @@ export function AdoIntegrationForm({ values }: { values: AdoIntegrationValues })
   const [saveResult, saveAction, isSaving] = useActionState<ActionResult | null, FormData>(saveAdoIntegration, null);
   const [testResult, testAction, isTesting] = useActionState<ActionResult | null, FormData>(testConnection, null);
 
+  const [typedEnabled, setTypedEnabled] = useState(values.enabled);
+  const [hiddenResult, setHiddenResult] = useState<ActionResult | null>(null);
+  const shownResult = saveResult ?? testResult;
+
+  function onToggle(event: ChangeEvent<HTMLInputElement>) {
+    setTypedEnabled(event.target.checked);
+    setHiddenResult(shownResult);
+  }
+
   return (
     <KeptForm action={saveAction} actions={{ test: testAction }} clearOn={saveResult} className="panel settings-card">
-      <SettingsHead title="Azure DevOps" description={ADO_DESCRIPTION} enabled={values.enabled} />
+      <SettingsHead title="Azure DevOps" description={ADO_DESCRIPTION} enabled={values.enabled} onToggle={onToggle} />
       <div className="settings-body">
-        <p className={isAdoConnected(values) ? "hint" : "hint text-warn"}>{adoStatusLine(values)}</p>
+        <input type="hidden" name="hasPat" value={String(values.hasPat)} />
+        <p className={isAdoConnected(values) ? "hint" : "hint text-warn"}>{adoStatusLine(values, typedEnabled)}</p>
         <div className="field-grid">
         <label className="field"><span>Organization URL</span><input name="orgUrl" defaultValue={values.orgUrl} placeholder="https://dev.azure.com/org" /></label>
         <label className="field"><span>Project</span><input name="project" defaultValue={values.project} /></label>
@@ -28,7 +39,7 @@ export function AdoIntegrationForm({ values }: { values: AdoIntegrationValues })
         </div>
       </div>
       <div className="settings-foot">
-        <ResultLine result={saveResult ?? testResult} />
+        <ResultLine result={shownResult === hiddenResult ? null : shownResult} />
         <button type="submit" data-action="test" disabled={isTesting} className="secondary">{isTesting ? "Testing…" : "Test connection"}</button>
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>

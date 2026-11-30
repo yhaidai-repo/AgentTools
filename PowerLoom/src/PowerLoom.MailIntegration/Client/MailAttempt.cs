@@ -40,9 +40,9 @@ public static class MailAttempt
         return error switch
         {
             AuthenticationException => $"{protocol} at {server} refused the sign-in for {user}. Gmail, Yahoo and iCloud take an app password, not the account password.",
-            SslHandshakeException => $"The secure connection to {server} failed: {tlsAdvice}",
-            SocketException socket => $"Can't reach {server}: {socket.Message}",
-            TimeoutException => $"{server} didn't answer within {MailKitClients.TimeoutSeconds} seconds.",
+            SslHandshakeException => $"{protocol}: the secure connection to {server} failed: {tlsAdvice}",
+            SocketException socket => $"{protocol}: Can't reach {server}: {socket.Message}",
+            TimeoutException => $"{protocol}: {server} didn't answer within {MailKitClients.TimeoutSeconds} seconds.",
             NotSupportedException => $"{protocol} at {server} doesn't offer what the settings ask for ({error.Message}): check the security choice and that the server takes a sign-in.",
             _ => $"{protocol} at {server} failed: {error.Message}",
         };

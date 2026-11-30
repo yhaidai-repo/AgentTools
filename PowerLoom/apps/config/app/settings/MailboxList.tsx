@@ -1,6 +1,6 @@
 import { canAddMailbox, type MailKind } from "@/lib/mailKinds";
 import type { MailboxValues } from "@/lib/mailSettings";
-import { MailboxForm } from "./MailboxForm";
+import { AddMailbox } from "./AddMailbox";
 import { MailboxRow } from "./MailboxRow";
 
 const NO_MAILBOXES: Record<MailKind, string> = {
@@ -17,10 +17,7 @@ export function MailboxList({ kind, mailboxes, hasGoogleClient }: { kind: MailKi
       <div className="mailbox-start">
         {mailboxes.length === 0 && <p className="hint">{NO_MAILBOXES[kind]}</p>}
         {canAddMailbox(kind, hasGoogleClient) ? (
-          <details className="add-form">
-            <summary>+ Add mailbox</summary>
-            <MailboxForm kind={kind} />
-          </details>
+          <AddMailbox kind={kind} />
         ) : (
           <button type="button" className="secondary small" disabled>+ Add mailbox</button>
         )}

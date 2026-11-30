@@ -38,9 +38,18 @@ public sealed class MailImapFailureTests
     {
         var message = FailureOf(new SocketException((int)SocketError.ConnectionRefused));
 
-        Assert.Contains("Can't reach imap.example.com:993", message);
+        Assert.StartsWith("IMAP: Can't reach imap.example.com:993", message);
         Assert.DoesNotContain("TLS is required", message);
         Assert.DoesNotContain(Password, message);
+    }
+
+    [Fact]
+    public void A_smtp_failure_names_the_protocol_in_front_of_the_server()
+    {
+        var message = MailAttempt.Describe("SMTP", "smtp.example.com:587", "me", new SocketException((int)SocketError.ConnectionRefused), "check the port");
+
+        Assert.StartsWith("SMTP: Can't reach smtp.example.com:587", message);
+        Assert.StartsWith("SMTP: smtp.example.com:587 didn't answer", MailAttempt.Describe("SMTP", "smtp.example.com:587", "me", new TimeoutException(), "check the port"));
     }
 
     [Fact]
@@ -57,7 +66,7 @@ public sealed class MailImapFailureTests
         var mailbox = new MailboxConnection { ImapHost = "127.0.0.1", ImapPort = port, ImapUser = "me", ImapPassword = Password };
         var error = await Assert.ThrowsAsync<MailRequestException>(() => new MailKitImapSessions().OpenAsync(mailbox, CancellationToken.None));
 
-        Assert.Contains($"Can't reach 127.0.0.1:{port}", error.Message);
+        Assert.StartsWith($"IMAP: Can't reach 127.0.0.1:{port}", error.Message);
         Assert.DoesNotContain(Password, error.Message);
     }
 

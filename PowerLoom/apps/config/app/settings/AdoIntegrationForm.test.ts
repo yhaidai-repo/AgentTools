@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { adoStatusLine } from "@/lib/adoStatusLine";
 import { missingAdoFields } from "@/lib/adoConnectionFields";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import { AdoIntegrationForm } from "./AdoIntegrationForm";
@@ -61,6 +62,19 @@ it("says not connected when switched off, even with every field saved", () => {
 });
 
 it("needs the fields only while on: off with empty fields passes, on names the missing ones", () => {
-  assert.deepEqual(missingAdoFields(formOf({ orgUrl: "x", project: "p", team: "t", user: "u" })), []);
-  assert.deepEqual(missingAdoFields(formOf({ orgUrl: "x", project: " ", user: "" })), ["Project", "Team", "Assigned to"]);
+  assert.deepEqual(missingAdoFields(formOf({ orgUrl: "x", project: "p", team: "t", user: "u", hasPat: "true" })), []);
+  assert.deepEqual(missingAdoFields(formOf({ orgUrl: "x", project: " ", user: "", hasPat: "true" })), ["Project", "Team", "Assigned to"]);
+});
+
+it("names the token too when none is saved and none is typed", () => {
+  const fields = { orgUrl: "x", project: "p", team: "t", user: "u" };
+
+  assert.deepEqual(missingAdoFields(formOf({ ...fields, hasPat: "false" })), ["Personal access token"]);
+  assert.deepEqual(missingAdoFields(formOf({ ...fields, hasPat: "false", pat: "secret" })), []);
+});
+
+it("follows the switch as typed in the status line", () => {
+  assert.equal(adoStatusLine(EMPTY, true), "Fill in the fields and save to connect.");
+  assert.equal(adoStatusLine(FILLED, false), "Save to switch the integration off.");
+  assert.equal(adoStatusLine(EMPTY), "Not connected: switch on, fill in the fields and save.");
 });

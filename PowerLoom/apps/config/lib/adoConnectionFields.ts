@@ -7,7 +7,16 @@ const REQUIRED_FIELDS = [
   ["user", "Assigned to"],
 ] as const;
 
-// The fields are needed only while the integration is switched on: an off card may be saved empty.
+const PAT_LABEL = "Personal access token";
+
+// The fields are needed only while the integration is switched on: an off card may be saved empty. The token is needed
+// too, unless one is already saved (the form says so in `hasPat`; PowerLoom checks it again).
 export function missingAdoFields(form: FormData): string[] {
-  return REQUIRED_FIELDS.filter(([name]) => field(form, name).length === 0).map(([, label]) => label);
+  const missing = REQUIRED_FIELDS.filter(([name]) => field(form, name).length === 0).map(([, label]) => label);
+
+  return isPatMissing(form) ? [...missing, PAT_LABEL] : missing;
+}
+
+function isPatMissing(form: FormData): boolean {
+  return field(form, "pat").length === 0 && field(form, "hasPat") !== "true";
 }

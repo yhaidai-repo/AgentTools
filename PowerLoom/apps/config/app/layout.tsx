@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { chatLauncherState } from "@powerloom/client";
-import { ActivityBar, AppHeader, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { ActivityBar, AppHeader, ConfirmHost, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
 import { dismissReplacedEditsAction, requestUpdateAction } from "@/app/updateActions";
@@ -60,6 +60,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
           <EnvLine />
         </main>
+        <ConfirmHost />
         <UpdatePopup requestUpdate={requestUpdateAction} dismissReplacedEdits={dismissReplacedEditsAction} managementUrl={managementUrl()} />
       </body>
     </html>
