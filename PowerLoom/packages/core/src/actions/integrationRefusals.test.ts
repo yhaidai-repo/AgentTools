@@ -27,7 +27,6 @@ describe("the commands that need a vault's Azure DevOps", () => {
     const { context, reached } = contextOf(undefined);
 
     assert.deepEqual(await addReviewAction.run(context, { vault: "demo", repo: "api", branch: "feature/1-x", targetBranch: null, pbi: null }), REFUSAL);
-    assert.deepEqual(await importNowAction.run(context, { vault: "demo" }), REFUSAL);
     assert.deepEqual(await syncPbisAction.run(context, { vault: "demo", pbi: null }), REFUSAL);
     assert.deepEqual(reached, []);
   });
@@ -35,7 +34,7 @@ describe("the commands that need a vault's Azure DevOps", () => {
   it("refuse the same way while its integration is switched off", async () => {
     const { context, reached } = contextOf({ ...ADO, enabled: false });
 
-    assert.deepEqual(await importNowAction.run(context, { vault: "demo" }), REFUSAL);
+    assert.deepEqual(await syncPbisAction.run(context, { vault: "demo", pbi: null }), REFUSAL);
     assert.deepEqual(reached, []);
   });
 
@@ -43,7 +42,31 @@ describe("the commands that need a vault's Azure DevOps", () => {
     const { context, reached } = contextOf(ADO);
 
     assert.equal((await addReviewAction.run(context, { vault: "work", repo: "api", branch: "feature/1-x", targetBranch: null, pbi: null })).ok, true);
-    assert.equal((await importNowAction.run(context, { vault: "work" })).ok, true);
+    assert.equal((await syncPbisAction.run(context, { vault: "work", pbi: null })).ok, true);
     assert.deepEqual(reached, ["addReview", "syncAdo"]);
+  });
+});
+
+function messageOf(answer: { ok: boolean; value?: { message: string } }): string {
+  return answer.value?.message ?? "";
+}
+
+describe("Import now", () => {
+  it("reads the mail and starts the mail triggers in a vault without Azure DevOps, and says the link job is skipped", async () => {
+    const { context, reached } = contextOf(undefined);
+    const answer = await importNowAction.run(context, { vault: "demo" });
+
+    assert.deepEqual(reached, ["syncAdo"]);
+    assert.equal(answer.ok, true);
+    assert.match(messageOf(answer), /New mail flows start/);
+    assert.match(messageOf(answer), /link job is skipped: Azure DevOps isn't connected in vault demo\./);
+  });
+
+  it("does not mention the link job in a vault that has Azure DevOps", async () => {
+    const { context, reached } = contextOf(ADO);
+    const answer = await importNowAction.run(context, { vault: "work" });
+
+    assert.deepEqual(reached, ["syncAdo"]);
+    assert.doesNotMatch(messageOf(answer), /skipped/);
   });
 });

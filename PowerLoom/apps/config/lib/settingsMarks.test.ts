@@ -44,3 +44,9 @@ test("lights Data for Read SQL, Local SQL or Local Mongo", () => {
   assert.equal(marksOf(inputs({ localSql: { enabled: true, connections: [] } as unknown as LocalSqlSettings }), false).data?.dot, "ok");
   assert.equal(marksOf(inputs({ localMongo: { enabled: true, connections: [] } as unknown as LocalMongoSettings }), false).data?.dot, "ok");
 });
+
+test("pulses Sync amber for a mailbox that can't be read in a vault without Azure DevOps or GitHub, and is off while all is well there", () => {
+  assert.equal(marksOf(inputs({}), true).sync?.dot, "warn");
+  assert.equal(marksOf(inputs({}), false).sync?.dot, "off");
+  assert.equal(marksOf(inputs({ adoActive: true }), false).sync?.dot, "ok");
+});
