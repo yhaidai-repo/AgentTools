@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 const css = readFileSync(new URL("./app-shell.css", import.meta.url), "utf8");
 
 function narrowBlock(): string {
-  const start = css.indexOf("@media (max-width: 1040px)");
+  const start = css.indexOf("@media (max-width: 1000px)");
 
   assert.ok(start >= 0, "the top bar has a narrow-window rule");
 

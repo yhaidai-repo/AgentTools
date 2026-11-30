@@ -117,10 +117,10 @@
   }
 }
 
-/* Too narrow for one line (the longest menu, Configuration, needs about 1040px): the brand and the vault share the first
-   row and the page links wrap onto a row of their own under them, so no link hides behind the vault or scrolls out of
-   sight. */
-@media (max-width: 1040px) {
+/* Too narrow for one line: the longest menu (Configuration, with its status dots and counts) needs 970px for the bar,
+   1000px with the page margins. Then the brand and the vault share the first row and the page links wrap onto a row of
+   their own under them, so no link hides behind the vault or scrolls out of sight. */
+@media (max-width: 1000px) {
   .bar {
     flex-wrap: wrap;
     width: 100%;
