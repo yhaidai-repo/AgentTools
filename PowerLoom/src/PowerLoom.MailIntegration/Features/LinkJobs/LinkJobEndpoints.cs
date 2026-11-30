@@ -8,7 +8,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.MailIntegration.Features.LinkJobs;
 
-// Configuration → Sync → PBIs from meeting mails: the vault's one link job.
+// Configuration → Sync → Mail sync (its PBIs part, with Azure DevOps): the vault's one link job.
 public static class LinkJobEndpoints
 {
     public static Task<ProblemDetails> ValidateAsync(string vault, PowerLoomDbContext db, CancellationToken cancellation) => VaultChecks.NotAVaultAsync(vault, db, cancellation);

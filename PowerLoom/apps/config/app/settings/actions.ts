@@ -8,7 +8,8 @@ import { changedLogRetention } from "@/lib/logRetention";
 import { savedCommandsMessage } from "./savedCommandsMessage";
 import { requireVault } from "@/lib/currentVault";
 import { field, isEnabled } from "@/lib/formFields";
-import { saveTrusted } from "@/lib/mailApi";
+import { saveLinkJob, saveTrusted } from "@/lib/mailApi";
+import { combinedSaveResult, type SavePart } from "@/lib/saveParts";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 import { messageResult } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
@@ -55,19 +56,22 @@ export async function saveImportSettingsAction(_previous: ActionResult | null, f
     body: { enabled, cron: field(form, "cron"), maxItemsPerRun: Number(field(form, "maxItemsPerRun")) },
   });
   const synced = powerloomResult(saved, enabled ? "Saved. The next import uses these settings." : "Saved. Mail sync is off for this vault.");
-  const result = synced.ok && form.has("addresses") ? await withTrustedAddresses(form, synced) : synced;
+  const result = combinedSaveResult(await mailSyncParts(vault, form, synced), synced);
 
   revalidatePath("/", "layout");
 
   return result;
 }
 
-// The whole PowerLoom's trusted addresses save with the Mail sync card that shows them; their failure wins over the sync's
-// "Saved". The field is missing while PowerLoom isn't reachable, so an empty list never overwrites the real one.
-async function withTrustedAddresses(form: FormData, synced: ActionResult): Promise<ActionResult> {
-  const trusted = await saveTrusted(form);
-
-  return trusted.ok ? synced : trusted;
+// The Mail sync card saves its schedule, the whole PowerLoom's trusted addresses and, with Azure DevOps, the PBI link job with its
+// one Save; each failed part is named. A part's fields are missing while PowerLoom isn't reachable (or, for the link job, without
+// Azure DevOps), so an empty form never overwrites what is saved.
+async function mailSyncParts(vault: string, form: FormData, synced: ActionResult): Promise<SavePart[]> {
+  return [
+    { label: "Schedule", result: synced },
+    { label: "Trusted addresses", result: form.has("addresses") ? await saveTrusted(form) : null },
+    { label: "PBIs linked in mails", result: form.has("mailboxId") ? await saveLinkJob(vault, form) : null },
+  ];
 }
 
 export async function saveCleanupSettingsAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

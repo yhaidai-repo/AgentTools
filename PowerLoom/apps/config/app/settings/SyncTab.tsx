@@ -10,7 +10,6 @@ import { loadLinkJob, loadMail, loadTrusted } from "@/lib/mailSettings";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
-import { LinkJobForm } from "./LinkJobForm";
 import { PullRequestSettingsForm } from "./PullRequestSettingsForm";
 import { SettingsForm } from "./SettingsForm";
 import { WorkHoursForm } from "./WorkHoursForm";
@@ -29,7 +28,6 @@ export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLo
       <WorkHoursForm key={`work-hours-${current}`} view={workHours} timeZones={timeZoneChoices(new Date(), workHours.hours.timeZone)} />
       {cards.includes("pbiSync") && ado && <PbiSyncCard db={db} current={current} ado={ado} />}
       {cards.includes("mailSync") && <MailSyncCard db={db} current={current} hasAdo={ado !== null} />}
-      {cards.includes("linkJob") && <LinkJobCard current={current} />}
       {cards.includes("pullRequests") && <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} />}
       <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} logDays={logRetentionDaysOf(await readOperationsView(db))} lastRun={await loadCleanupLastRun(current)} />
     </>
@@ -52,16 +50,12 @@ async function PbiSyncCard({ db, current, ado }: { db: PowerLoomDb; current: str
   return <SettingsForm key={current} enabled={vault.features.adoSync} sync={await readSyncSettings(db, current)} sprintOptions={await loadSprintChoices(ado)} currentSprint={await readCurrentSprint(db, current)} />;
 }
 
-// Mail is read in every vault: New mail flows and the trusted addresses need no integration.
+// Mail is read in every vault: New mail flows and the trusted addresses need no integration. The PBI link job is read only with Azure DevOps.
 async function MailSyncCard({ db, current, hasAdo }: { db: PowerLoomDb; current: string; hasAdo: boolean }) {
   const vault = (await readVault(db, current))!;
   const mailboxes = (await loadMail(current))?.mailboxes ?? null;
 
-  return <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} settings={await readImportSettings(db, current)} status={<ImportStatus mailboxes={mailboxes} />} trusted={await loadTrusted()} hasAdo={hasAdo} />;
-}
+  const linkJob = hasAdo ? await loadLinkJob(current) : null;
 
-async function LinkJobCard({ current }: { current: string }) {
-  const mailboxes = (await loadMail(current))?.mailboxes ?? null;
-
-  return <LinkJobForm key={`link-job-${current}`} linkJob={await loadLinkJob(current)} mailboxes={mailboxes} />;
+  return <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} settings={await readImportSettings(db, current)} status={<ImportStatus mailboxes={mailboxes} />} trusted={await loadTrusted()} hasAdo={hasAdo} linkJob={linkJob} mailboxes={mailboxes} />;
 }

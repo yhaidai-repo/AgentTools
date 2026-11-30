@@ -3,11 +3,11 @@ import { it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { LinkJobValues, MailboxValues } from "@/lib/mailSettings";
-import { LinkJobForm } from "./LinkJobForm";
+import { LinkJobSection } from "./LinkJobSection";
 
-const REMOVED = /The chosen mailbox was removed: the job is off until you choose one\./;
+const REMOVED = /The chosen mailbox was removed: PBI linking is off until you choose one\./;
 
-const IDLE = /The job does nothing until the chosen mailbox is enabled and connected\./;
+const IDLE = /PBI linking does nothing until the chosen mailbox is enabled and connected\./;
 
 const mailboxes = [mailbox("mbx-1", "Work"), mailbox("mbx-2", "Home")];
 
@@ -22,7 +22,7 @@ function render(linkJob: LinkJobValues | null, listed: MailboxValues[] | null = 
   Reflect.set(globalThis, "React", React);
 
   try {
-    return renderToStaticMarkup(createElement(LinkJobForm, { linkJob, mailboxes: listed }));
+    return renderToStaticMarkup(createElement(LinkJobSection, { linkJob, mailboxes: listed }));
   } finally {
     if (previous === undefined) {
       Reflect.deleteProperty(globalThis, "React");
@@ -35,14 +35,14 @@ function render(linkJob: LinkJobValues | null, listed: MailboxValues[] | null = 
 it("offers Off and the vault's mailboxes, the chosen one selected, and the subjects one per line", () => {
   const html = render({ mailboxId: "mbx-2", subjects: ["Backlog Refinement", "Sprint Planning"] });
 
-  assert.match(html, /PBIs from meeting mails/);
+  assert.match(html, /PBIs linked in mails/);
   assert.match(html, /<option value="">Off<\/option><option value="mbx-1">Work<\/option><option value="mbx-2" selected="">Home<\/option>/);
   assert.match(html, />Backlog Refinement\nSprint Planning<\/textarea>/);
   assert.doesNotMatch(html, REMOVED);
   assert.doesNotMatch(html, IDLE);
 });
 
-it("says the job does nothing while the chosen mailbox is turned off or not connected, and keeps it chosen", () => {
+it("says PBI linking does nothing while the chosen mailbox is turned off or not connected, and keeps it chosen", () => {
   for (const changes of [{ enabled: false }, { isConnected: false }]) {
     const html = render({ mailboxId: "mbx-1", subjects: ["Grooming"] }, [mailbox("mbx-1", "Work", changes)]);
 
@@ -60,17 +60,16 @@ it("shows Off with no warning while no mailbox is chosen", () => {
   assert.doesNotMatch(html, IDLE);
 });
 
-it("says the job is off when the chosen mailbox was removed, and shows Off", () => {
+it("says PBI linking is off when the chosen mailbox was removed, and shows Off", () => {
   const html = render({ mailboxId: "mbx-9", subjects: ["Grooming"] });
 
   assert.match(html, REMOVED);
   assert.match(html, /<option value="" selected="">Off<\/option>/);
 });
 
-it("shows no fields and can't be saved while PowerLoom can't be read", () => {
+it("shows no fields, so nothing is sent for it, while PowerLoom can't be read", () => {
   for (const html of [render(null), render({ mailboxId: null, subjects: [] }, null)]) {
     assert.match(html, /isn&#x27;t reachable/);
-    assert.match(html, /<button type="submit" disabled="">/);
-    assert.doesNotMatch(html, /<select/);
+    assert.doesNotMatch(html, /<select|<textarea|name="mailboxId"/);
   }
 });
