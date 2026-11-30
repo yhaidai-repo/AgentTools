@@ -19,7 +19,7 @@ describe("capabilityTools", () => {
     const groups = capabilityTools(ROWS, "most", []);
 
     assert.deepEqual(groups.slice(0, 4).map((group) => [group.key, group.calls]), [["browser", 5], ["data", 2], ["tasks", 1], ["code", 0]]);
-    assert.equal(groups.length, 16);
+    assert.equal(groups.length, 17);
     assert.deepEqual(groups[1].tools.map((tool) => tool.name), ["sql_query", "sql_describe"]);
   });
 
