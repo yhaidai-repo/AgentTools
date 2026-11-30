@@ -26,16 +26,16 @@ describe("loadSkillUsage", () => {
 
     assert.equal(queries.length, 1);
     assert.match(queries[0].text, /count\(\*\).*max\("started_at"\).*from "data_access"/);
-    assert.match(queries[0].text, /where .*"vault" = \$1.*"kind" = \$2.*"started_at" >= \$3.*group by "data_access"\."resource"/);
+    assert.match(queries[0].text, /where .*"vault" = \$1.*"kind" = \$2.*"started_at" >= \$3.*group by "data_access"\."resource", "data_access"\."agent_id"/);
     assert.deepEqual(queries[0].values, ["synthetic", "skills", "2026-01-01T00:00:00.000Z"]);
   });
 
-  it("keys each skill's count and last load by its name", async () => {
-    const { db } = answering([["reviews", "3", "2026-01-02 10:00:00+00"]]);
+  it("keys each skill's count, last load and loading agents by its name", async () => {
+    const { db } = answering([["reviews", "better-review", "3", "2026-01-02 10:00:00+00"], ["reviews", "chat", "1", "2026-01-03 10:00:00+00"]]);
 
     const usage = await loadSkillUsage(db, "synthetic", new Date(0));
 
-    assert.deepEqual(usage.get("reviews"), { loads: 3, lastLoadedAt: new Date("2026-01-02T10:00:00Z") });
+    assert.deepEqual(usage.get("reviews"), { loads: 4, lastLoadedAt: new Date("2026-01-03T10:00:00Z"), loaders: ["better-review", "chat"] });
     assert.equal(usage.get("unused"), undefined);
   });
 });

@@ -3,9 +3,9 @@ import type { SkillListRow } from "./models/SkillListRow";
 import { NO_CATEGORY } from "./skillList";
 
 const GROUPS: readonly Omit<SkillGroup, "rows">[] = [
-  { audience: "agent", label: "Agent playbooks", note: "The job one agent follows on every run", color: "var(--accent)" },
-  { audience: "powerloom", label: "PowerLoom tools", note: "How any agent works inside PowerLoom", color: "var(--accent-2)" },
-  { audience: "external", label: "External", note: "General engineering, your skills and DevHub's", color: "var(--faint)" },
+  { audience: "agent", label: "Agent playbooks", note: "The job one agent follows on every run", color: "var(--accent)", showsCategory: false },
+  { audience: "powerloom", label: "PowerLoom tools", note: "How any agent works inside PowerLoom", color: "var(--accent-2)", showsCategory: true },
+  { audience: "external", label: "External", note: "General engineering, your skills and DevHub's", color: "var(--faint)", showsCategory: true },
 ];
 
 // The categories in use, by name, with the skills that have none last.

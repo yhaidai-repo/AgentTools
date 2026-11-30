@@ -3,6 +3,7 @@ name: powerloom-implementation-checklist
 description: "How the PowerLoom implementation agent builds the approved plan of a PBI or a task with GSD: the review outcome first, execute-phase per phase, builds and tests in the sandbox, checkpoints, answering verify-work, the hand-over (to review or to a person, as the run's approval says; branch, open UAT items) and never pushing. Use when starting an implementation task, before the first GSD command."
 metadata:
   audience: agent
+  category: engineering
 ---
 
 # Implementation checklist

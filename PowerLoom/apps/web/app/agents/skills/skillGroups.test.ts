@@ -5,7 +5,7 @@ import { skillAudienceOf } from "./skillAudience";
 import { skillGroups } from "./skillGroups";
 
 function row(name: string, audience: SkillListRow["audience"], category: string): SkillListRow {
-  return { name, description: "", folder: "/skills", folderLabel: "PowerLoom", folderSource: "powerloom", category, audience, agents: [], loads: 0, lastLoadedAt: null, alwaysTokens: 0, onUseTokens: 0 };
+  return { name, description: "", folder: "/skills", folderLabel: "PowerLoom", folderSource: "powerloom", category, audience, holders: [], loaders: [], loads: 0, lastLoadedAt: null, alwaysTokens: 0, onUseTokens: 0 };
 }
 
 describe("the Skills tab's groups", () => {
@@ -27,5 +27,11 @@ describe("the Skills tab's groups", () => {
     const [group] = skillGroups([row("b-review", "agent", "review"), row("loose", "agent", "Other"), row("a-review", "agent", "review"), row("plan", "agent", "planning")]);
 
     assert.deepEqual(group.rows.map((skill) => skill.name), ["plan", "a-review", "b-review", "loose"]);
+  });
+
+  it("shows the category tag in every band except the agent playbooks", () => {
+    const groups = skillGroups([row("a", "agent", "docs"), row("b", "powerloom", "tools"), row("c", "external", "engineering")]);
+
+    assert.deepEqual(groups.map((group) => group.showsCategory), [false, true, true]);
   });
 });

@@ -9,5 +9,7 @@ export interface SkillGroup {
   note: string;
   /** The band's CSS colour. */
   color: string;
+  /** Whether a row shows its category: not in the playbooks band, whose Agents column already says whose they are. */
+  showsCategory: boolean;
   rows: SkillListRow[];
 }

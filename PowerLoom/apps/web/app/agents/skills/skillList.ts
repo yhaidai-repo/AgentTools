@@ -5,6 +5,7 @@ import { estimateTokens, skillParts } from "@/lib/skillParts";
 import type { SkillFolder } from "@/models/SkillFolder";
 import type { SkillListRow } from "./models/SkillListRow";
 import type { SkillUsage } from "./models/SkillUsage";
+import { skillAgentsOf } from "./skillAgents";
 import { skillAudienceOf } from "./skillAudience";
 
 export const NO_CATEGORY = "Other";
@@ -34,7 +35,7 @@ async function skillRow(skill: SkillSummary, folder: SkillFolder | undefined, ag
     folderSource: folder?.source ?? "other",
     category: parts.category ?? NO_CATEGORY,
     audience: skillAudienceOf(parts.audience),
-    agents: agents.filter((agent) => agent.skills.includes(skill.name)).map((agent) => agent.id),
+    ...skillAgentsOf(skill.name, agents, usage),
     loads: usage?.loads ?? 0,
     lastLoadedAt: usage?.lastLoadedAt ?? null,
     alwaysTokens: estimateTokens(skill.description.length, CHARS_PER_TOKEN),
