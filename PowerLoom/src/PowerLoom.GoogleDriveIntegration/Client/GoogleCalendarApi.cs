@@ -33,7 +33,7 @@ public sealed class GoogleCalendarApi(GoogleHttp google, GoogleTokens tokens) : 
             return calendarId;
 
         using var response = await SendAsync(account, HttpMethod.Post, $"{ApiUrl}/calendars", new NewCalendarDto(CalendarName), cancellation);
-        var created = await GoogleHttp.ReadAsync<CalendarIdDto>(response, CalendarJson, cancellation);
+        var created = await google.ReadAsync<CalendarIdDto>(response, CalendarJson, cancellation);
 
         return created.Id;
     }
@@ -59,14 +59,14 @@ public sealed class GoogleCalendarApi(GoogleHttp google, GoogleTokens tokens) : 
     {
         using var response = await SendAsync(account, HttpMethod.Post, EventsUrl(calendarId), BodyOf(draft), cancellation);
 
-        return EventOf(await GoogleHttp.ReadAsync<EventDto>(response, CalendarJson, cancellation));
+        return EventOf(await google.ReadAsync<EventDto>(response, CalendarJson, cancellation));
     }
 
     public async Task PatchEventAsync(CalendarAccount account, string calendarId, string eventId, CalendarEventDraft draft, CancellationToken cancellation)
     {
         using var response = await SendAsync(account, HttpMethod.Patch, EventUrl(calendarId, eventId), BodyOf(draft), cancellation);
 
-        await GoogleHttp.EnsureSuccessAsync(response, cancellation);
+        await google.EnsureSuccessAsync(response, cancellation);
     }
 
     public async Task DeleteEventAsync(CalendarAccount account, string calendarId, string eventId, CancellationToken cancellation)
@@ -76,14 +76,14 @@ public sealed class GoogleCalendarApi(GoogleHttp google, GoogleTokens tokens) : 
         if (IsGone(response))
             return;
 
-        await GoogleHttp.EnsureSuccessAsync(response, cancellation);
+        await google.EnsureSuccessAsync(response, cancellation);
     }
 
     public async Task<IReadOnlyList<BusyTime>> BusyAsync(CalendarAccount account, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellation)
     {
         var query = new FreeBusyRequestDto(from, to, [new CalendarIdDto(PrimaryCalendar)]);
         using var response = await SendAsync(account, HttpMethod.Post, $"{ApiUrl}/freeBusy", query, cancellation);
-        var answer = await GoogleHttp.ReadAsync<FreeBusyAnswerDto>(response, CalendarJson, cancellation);
+        var answer = await google.ReadAsync<FreeBusyAnswerDto>(response, CalendarJson, cancellation);
 
         return BusyOfPrimary(answer);
     }
@@ -95,7 +95,7 @@ public sealed class GoogleCalendarApi(GoogleHttp google, GoogleTokens tokens) : 
         if (IsGone(response))
             return false;
 
-        await GoogleHttp.EnsureSuccessAsync(response, cancellation);
+        await google.EnsureSuccessAsync(response, cancellation);
 
         return true;
     }
@@ -104,7 +104,7 @@ public sealed class GoogleCalendarApi(GoogleHttp google, GoogleTokens tokens) : 
     {
         using var response = await SendAsync(account, HttpMethod.Get, url, null, cancellation);
 
-        return await GoogleHttp.ReadAsync<EventsPageDto>(response, CalendarJson, cancellation);
+        return await google.ReadAsync<EventsPageDto>(response, CalendarJson, cancellation);
     }
 
     private async Task<HttpResponseMessage> SendAsync(CalendarAccount account, HttpMethod method, string url, object? body, CancellationToken cancellation)

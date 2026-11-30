@@ -11,13 +11,27 @@ public static class OutcomeResults
     public static Results<Ok<T>, ProblemHttpResult> ToResult<T>(this Outcome<T> outcome)
         where T : notnull
     {
-        return outcome.Ok ? TypedResults.Ok(outcome.Value) : TypedResults.Problem(outcome.Problem.Detail, statusCode: outcome.Problem.Status);
+        return outcome.Ok ? TypedResults.Ok(outcome.Value) : outcome.Problem.ToProblemResult();
     }
 
-    public static ProblemHttpResult ToProblemResult(this Problem problem) => TypedResults.Problem(problem.Detail, statusCode: problem.Status);
+    public static ProblemHttpResult ToProblemResult(this Problem problem)
+    {
+        return TypedResults.Problem(problem.Detail, statusCode: problem.Status, extensions: ExtensionsOf(problem));
+    }
 
     public static ProblemDetails ToProblemDetails(this Problem problem)
     {
-        return new ProblemDetails { Status = problem.Status, Detail = problem.Detail };
+        var details = new ProblemDetails { Status = problem.Status, Detail = problem.Detail };
+
+        foreach (var extension in ExtensionsOf(problem) ?? [])
+            details.Extensions[extension.Key] = extension.Value;
+
+        return details;
+    }
+
+    // A problem's link travels as the "link" extension of the ProblemDetails.
+    private static Dictionary<string, object?>? ExtensionsOf(Problem problem)
+    {
+        return problem.Link is null ? null : new Dictionary<string, object?> { ["link"] = problem.Link };
     }
 }

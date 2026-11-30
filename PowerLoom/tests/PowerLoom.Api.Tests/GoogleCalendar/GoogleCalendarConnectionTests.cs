@@ -109,6 +109,41 @@ public sealed class GoogleCalendarConnectionTests(PowerLoomHost host)
         Assert.Equal(before, (await StoredCalendarAsync()).CalendarId);
     }
 
+    [Fact]
+    public async Task An_api_that_is_off_comes_back_as_a_plain_sentence_with_the_activation_link()
+    {
+        await SignInAsync(GoogleScopes.Calendar);
+        await SwitchAsync(true);
+
+        Calendar.Refusal = "Google Calendar API is off in your Google Cloud project. Enable it, then try again.";
+        Calendar.RefusalActivationUrl = "https://console.developers.google.com/apis/api/calendar-json.googleapis.com/overview?project=1";
+
+        string body;
+
+        try
+        {
+            var response = await host.Host.Scenario(scenario =>
+            {
+                scenario.Post.Url($"{Url}/calendar");
+                scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+            });
+
+            body = await response.ReadAsTextAsync();
+        }
+        finally
+        {
+            Calendar.Refusal = null;
+            Calendar.RefusalActivationUrl = null;
+        }
+
+        using var problem = System.Text.Json.JsonDocument.Parse(body);
+        var link = problem.RootElement.GetProperty("link");
+
+        Assert.Equal("Google Calendar API is off in your Google Cloud project. Enable it, then try again.", problem.RootElement.GetProperty("detail").GetString());
+        Assert.Equal("Enable it", link.GetProperty("label").GetString());
+        Assert.StartsWith("https://console.developers.google.com/", link.GetProperty("url").GetString());
+    }
+
     private async Task SignInAsync(IReadOnlyList<string> grantedScopes)
     {
         Google.GrantedScopes = grantedScopes;

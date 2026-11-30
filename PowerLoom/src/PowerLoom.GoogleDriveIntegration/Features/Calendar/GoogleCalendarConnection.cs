@@ -1,5 +1,6 @@
 using PowerLoom.Contracts;
 using PowerLoom.Features.GoogleCalendar;
+using PowerLoom.GoogleDriveIntegration.Client;
 using PowerLoom.GoogleDriveIntegration.Features.Calendar.Models;
 using PowerLoom.Infrastructure.Google;
 
@@ -33,7 +34,7 @@ public sealed class GoogleCalendarConnection(GoogleCalendarSettingsStore store, 
         }
         catch (GoogleRequestException error)
         {
-            return Outcome<GoogleCalendarSummary>.Failure(Problem.Invalid($"The calendar wasn't created. {error.Message}"));
+            return Outcome<GoogleCalendarSummary>.Failure(GoogleProblems.Invalid(error));
         }
 
         return Outcome<GoogleCalendarSummary>.Success(await SummaryAsync(vault, cancellation));

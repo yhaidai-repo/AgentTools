@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { LocalTime, ResultLine } from "@powerloom/ui";
+import { LocalTime } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { CalendarPush } from "@powerloom/core";
 import type { GoogleCalendarValues } from "@/models/GoogleCalendarValues";
+import { CreateCalendarRow } from "./CreateCalendarRow";
 import { createGoogleCalendarAction } from "./googleCalendarActions";
 
 const SIGN_IN_LINES: Record<GoogleCalendarValues["signIn"], string> = {
@@ -24,9 +25,8 @@ export function GoogleCalendarStatus({ values }: { values: GoogleCalendarValues 
       <p className="hint">{values.hasCalendar ? "PowerLoom calendar: created." : "PowerLoom calendar: not created yet."}</p>
       <LastPushLine push={values.lastPush} />
       {isUsable && (
-        <form action={action} className="actions">
-          <button type="submit" className="secondary" disabled={isCreating}>{isCreating ? "Creating…" : "Create calendar now"}</button>
-          <ResultLine result={result} />
+        <form action={action}>
+          <CreateCalendarRow result={result} isCreating={isCreating} />
         </form>
       )}
     </div>

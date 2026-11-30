@@ -1,7 +1,7 @@
 namespace PowerLoom.Contracts;
 
 // An expected failure (not found, invalid input, a refused change): a value the caller shows, never an exception.
-public sealed record Problem(int Status, string Detail)
+public sealed record Problem(int Status, string Detail, ProblemLink? Link = null)
 {
     public static Problem NotFound(string detail) => new(404, detail);
 

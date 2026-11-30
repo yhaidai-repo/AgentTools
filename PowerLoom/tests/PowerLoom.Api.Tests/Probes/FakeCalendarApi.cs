@@ -20,6 +20,8 @@ public sealed class FakeCalendarApi : ICalendarApi
 
     public string? RefusedCall { get; set; }
 
+    public string? RefusalActivationUrl { get; set; }
+
     public Task<string> EnsureCalendarAsync(CalendarAccount account, string calendarId, CancellationToken cancellation)
     {
         Record("ensure");
@@ -88,6 +90,6 @@ public sealed class FakeCalendarApi : ICalendarApi
         Calls.Add(call);
 
         if (Refusal is not null && (RefusedCall ?? call) == call)
-            throw new GoogleRequestException(403, Refusal);
+            throw new GoogleRequestException(403, Refusal, RefusalActivationUrl);
     }
 }
