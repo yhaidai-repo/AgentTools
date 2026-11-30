@@ -65,6 +65,16 @@ public static class CronDue
         return occurrences.Zip(occurrences.Skip(1), (first, second) => second - first).Any(between => between < gap);
     }
 
+    // The gap between the latest occurrence at or before `at` (looked for in the 30 days before) and the next one after it; null when
+    // either is missing, or for an invalid expression or zone.
+    public static TimeSpan? IntervalAround(string cron, DateTimeOffset at, string? timeZone = null)
+    {
+        var previous = LatestBetween(cron, at.AddDays(-30), at, timeZone);
+        var next = NextAfter(cron, at, timeZone);
+
+        return previous is null || next is null ? null : next - previous;
+    }
+
     // The next minute the expression is due after `from`; null for an invalid expression.
     public static DateTimeOffset? NextAfter(string cron, DateTimeOffset from, string? timeZone = null)
     {

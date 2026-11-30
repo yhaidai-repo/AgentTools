@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { CleanupSettings } from "@powerloom/core";
-import { DailyUtcClock, ResultLine, SettingsHead, KeptForm, presetOf, withPeriod } from "@powerloom/ui";
+import { ResultLine, SettingsHead, KeptForm, presetOf, withPeriod } from "@powerloom/ui";
 import type { ActionResult, CleanupPeriodField, CleanupPeriods, LogRetentionDays, LogRetentionField } from "@powerloom/ui";
 import type { CleanupReport } from "@/lib/cleanupLastRun";
 import type { StorageUsage } from "@/lib/cleanupUsage";
@@ -24,7 +24,7 @@ interface CleanupSettingsFormProps {
   lastRun: CleanupReport | null;
 }
 
-// Artefact cleanup, daily at 03:00 UTC and when storage passes the limit: each store's items past their keep period go;
+// Artefact cleanup, daily at 21:00 in the vault's Work hours time zone and when storage passes the limit: each store's items past their keep period go;
 // in Report only the job only reports (Status page) what would go. A store set to Never delete is switched off. Preview
 // lists what a cleanup would take now, whatever the mode says. Containers and volumes of local SQL servers are never
 // removed. The agents' logs are kept as long as the rows' "all vaults" periods say (user decision 2026-11-28: log
@@ -46,7 +46,7 @@ export function CleanupSettingsForm({ settings, usage, logDays: savedLogDays, la
 
   return (
     <KeptForm action={action} actions={{ run, preview: previewRun }} className="panel settings-card">
-      <SettingsHead title="Artefact cleanup" description={<>Daily at <DailyUtcClock utcHour={3} />, and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database.</>} />
+      <SettingsHead title="Artefact cleanup" description={<>Daily at 21:00 in the time zone of Work hours (UTC when none is saved), and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database.</>} />
       <div className="settings-body">
         <CleanupPresetField active={presetOf(periods)} onPick={setPeriods} />
         <CleanupAreaRows usage={usage} periods={periods} savedPeriods={settings} onChange={changePeriod} logDays={logDays} savedLogDays={savedLogDays} onLogChange={changeLogPeriod} />

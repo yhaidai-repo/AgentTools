@@ -7,7 +7,7 @@ interface StorageLimitFieldProps {
   savedMb: number;
 }
 
-// The storage past which a cleanup starts without waiting for 03:00, beside what the stores hold now.
+// The storage past which a cleanup starts without waiting for the daily cleanup, beside what the stores hold now.
 export function StorageLimitField({ usage, savedMb }: StorageLimitFieldProps) {
   const [limitMb, setLimitMb] = useState(savedMb);
 

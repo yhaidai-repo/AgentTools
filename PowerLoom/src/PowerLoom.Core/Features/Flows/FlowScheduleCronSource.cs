@@ -5,12 +5,13 @@ using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.Scheduling;
+using PowerLoom.Infrastructure.Scheduling.Models;
 using PowerLoom.Persistence;
 
 namespace PowerLoom.Features.Flows;
 
 // The flows of active vaults whose trigger is Schedule, read fresh on every tick. For each one the latest occurrence of its cron (read in
-// the time zone saved with it) at or before the ticker's tick minute raises a `schedule` trigger event, when it is newer than the flow's
+// the time zone saved with it) at or before the ticker's tick minute raises a `schedule` trigger event, by the one rule task schedules share (ScheduledWork), when it is newer than the flow's
 // last recorded schedule event and not from before the schedule was saved: a normal tick and a catch-up after the API was down are the
 // same path, so the latest missed time runs once, never a burst, and an occurrence already recorded never runs twice (the event's key is
 // the flow and the occurrence's minute, claimed once). FlowTriggerRuns starts the run, or skips it while the flow's previous scheduled
@@ -18,10 +19,6 @@ namespace PowerLoom.Features.Flows;
 // not the whole source.
 public sealed class FlowScheduleCronSource(IServiceScopeFactory scopes, TimeProvider clock, ILogger<FlowScheduleCronSource> logger) : IMinuteCronSource
 {
-    // Far enough for an API that was down over a long weekend, not for one that was off for months.
-    private static readonly TimeSpan MaxCatchUp = TimeSpan.FromDays(30);
-
-    private const string EveryMinute = "* * * * *";
     private const int TitleMax = 120;
     private const string DateFormat = "yyyy-MM-dd";
     private const string TimeFormat = "HH:mm";
@@ -88,19 +85,15 @@ public sealed class FlowScheduleCronSource(IServiceScopeFactory scopes, TimeProv
     private CronEntry? FiringEntryOf(ScheduledFlow flow, DateTimeOffset? recorded, DateTimeOffset minute)
     {
         var schedule = ReadableScheduleOf(flow);
-        var occurrence = schedule is null ? null : LatestUnrecordedOccurrence(flow, schedule, recorded, minute);
 
-        return occurrence is null ? null : new CronEntry(KeyOf(flow), EveryMinute, EventOf(flow, schedule!, occurrence.Value));
+        return schedule is null ? null : ScheduledWork.DueEntry(LineOf(flow, schedule, recorded), minute, occurrence => EventOf(flow, schedule, occurrence));
     }
 
-    // The latest occurrence up to the tick that is after the last recorded one, not from before the schedule was saved and not older
-    // than the catch-up limit.
-    private static DateTimeOffset? LatestUnrecordedOccurrence(ScheduledFlow flow, FlowSchedule schedule, DateTimeOffset? recorded, DateTimeOffset minute)
+    private static ScheduleLine LineOf(ScheduledFlow flow, FlowSchedule schedule, DateTimeOffset? recorded)
     {
         var savedAt = FlowScheduleJson.SavedAtOf(flow.Schedule) ?? flow.UpdatedAt;
-        var limits = new DateTimeOffset?[] { DateTime.SpecifyKind(savedAt, DateTimeKind.Utc), recorded?.AddMinutes(1), minute - MaxCatchUp };
 
-        return CronDue.LatestBetween(schedule.Cron, limits.OfType<DateTimeOffset>().Max(), minute, schedule.TimeZone);
+        return new ScheduleLine(KeyOf(flow), schedule.Cron, schedule.TimeZone, DateTime.SpecifyKind(savedAt, DateTimeKind.Utc), recorded);
     }
 
     private static SyncTriggerRaised EventOf(ScheduledFlow flow, FlowSchedule schedule, DateTimeOffset occurrence)
