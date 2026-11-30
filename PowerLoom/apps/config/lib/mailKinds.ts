@@ -20,12 +20,3 @@ export function canAddMailbox(kind: string, hasGoogleClient: boolean): boolean {
 export function mailboxesOfKind<T extends { kind: string }>(mailboxes: T[], kind: MailKind): T[] {
   return mailboxes.filter((mailbox) => mailbox.kind === kind);
 }
-
-// Mail's one line for Gmail, which links to the Google block.
-export function gmailSummary(count: number): string {
-  if (count === 0) {
-    return "Gmail: set up under Google.";
-  }
-
-  return `Gmail: ${count} ${count === 1 ? "mailbox" : "mailboxes"}, managed under Google.`;
-}

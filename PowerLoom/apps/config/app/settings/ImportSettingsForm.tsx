@@ -36,7 +36,7 @@ export function ImportSettingsForm({ enabled, settings, status, trusted, hasAdo 
       </div>
       <TrustedAddressesSection trusted={trusted} />
       <div className="settings-foot">
-        {hasAdo && <span className="settings-note">Results show on the Backlog under Sync and imports.</span>}
+        <span className="settings-note">{hasAdo ? "Results show in Flow (New mail executions), on Tasks, and for linked PBIs on the Backlog." : "Results show in Flow (New mail executions) and on Tasks."}</span>
         <ResultLine result={result} />
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>

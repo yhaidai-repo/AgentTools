@@ -20,6 +20,7 @@ describe("the Mail sync card", () => {
     assert.match(html, /Mail sync/);
     assert.match(html, /New mail flows start/);
     assert.match(html, /name="maxItemsPerRun"/);
+    assert.match(html, /Results show in Flow \(New mail executions\) and on Tasks/);
     assert.doesNotMatch(html, /PBI|Backlog/);
   });
 
@@ -27,6 +28,6 @@ describe("the Mail sync card", () => {
     const html = render(true);
 
     assert.match(html, /PBIs linked in a mail are synced/);
-    assert.match(html, /Results show on the Backlog/);
+    assert.match(html, /Results show in Flow .*on Tasks.*linked PBIs on the Backlog/);
   });
 });

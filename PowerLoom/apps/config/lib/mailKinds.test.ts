@@ -1,14 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canAddMailbox, gmailSummary, mailboxesOfKind } from "./mailKinds";
-
-describe("the Gmail line of Mail", () => {
-  it("counts the mailboxes and says where they are managed", () => {
-    assert.equal(gmailSummary(0), "Gmail: set up under Google.");
-    assert.equal(gmailSummary(1), "Gmail: 1 mailbox, managed under Google.");
-    assert.equal(gmailSummary(3), "Gmail: 3 mailboxes, managed under Google.");
-  });
-});
+import { canAddMailbox, mailboxesOfKind } from "./mailKinds";
 
 describe("the mailboxes of one kind", () => {
   it("keeps only that kind, so the Google block lists Gmail and Mail the rest", () => {
