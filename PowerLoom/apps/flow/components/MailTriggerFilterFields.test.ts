@@ -28,6 +28,14 @@ describe("the New mail filter in the trigger's menu", () => {
     assert.match(html, /type="checkbox" checked=""/);
   });
 
+  it("gives every field an accessible name", () => {
+    const html = fields(null);
+
+    for (const name of ["Mailbox", "Sender", "Subject contains"]) {
+      assert.match(html, new RegExp(`aria-label="${name}"`));
+    }
+  });
+
   it("starts empty for a new filter", () => {
     const html = fields(null);
 
@@ -48,6 +56,6 @@ describe("the New mail filter in the trigger's menu", () => {
 
   it("disables its fields while the flow saves, and renders without mailboxes when they could not be read", () => {
     assert.equal(fields({ sender: "vendor.test" }, mailboxes, true).match(/disabled=""/g)?.length, 4);
-    assert.match(fields({ sender: "vendor.test" }, null), /<select><option value="" selected="">Any mailbox<\/option><\/select>/);
+    assert.match(fields({ sender: "vendor.test" }, null), /<select aria-label="Mailbox"><option value="" selected="">Any mailbox<\/option><\/select>/);
   });
 });

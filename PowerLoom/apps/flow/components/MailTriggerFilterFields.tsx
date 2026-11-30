@@ -22,18 +22,18 @@ export function MailTriggerFilterFields({ filter, disabled, onChange }: MailTrig
     <div className="mail-filter" role="group" aria-label="New mail filter">
       <label>
         <span>Mailbox</span>
-        <select value={current.mailbox ?? ""} disabled={disabled} onChange={(event) => change({ mailbox: event.target.value || null })}>
+        <select aria-label="Mailbox" value={current.mailbox ?? ""} disabled={disabled} onChange={(event) => change({ mailbox: event.target.value || null })}>
           <option value="">Any mailbox</option>
           {mailboxOptions(mailboxes, current.mailbox ?? "").map((mailbox) => <option key={mailbox.id} value={mailbox.id}>{mailbox.name}</option>)}
         </select>
       </label>
       <label>
         <span>Sender</span>
-        <input value={current.sender ?? ""} disabled={disabled} placeholder="name@example.com or example.com" onChange={(event) => change({ sender: event.target.value })} />
+        <input aria-label="Sender" value={current.sender ?? ""} disabled={disabled} placeholder="name@example.com or example.com" onChange={(event) => change({ sender: event.target.value })} />
       </label>
       <label>
         <span>Subject contains</span>
-        <input value={current.subject ?? ""} disabled={disabled} onChange={(event) => change({ subject: event.target.value })} />
+        <input aria-label="Subject contains" value={current.subject ?? ""} disabled={disabled} onChange={(event) => change({ subject: event.target.value })} />
       </label>
       <label className="check">
         <input type="checkbox" checked={current.requireDmarcPass === true} disabled={disabled} onChange={(event) => change({ requireDmarcPass: event.target.checked })} />

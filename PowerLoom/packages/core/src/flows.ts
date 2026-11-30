@@ -85,7 +85,7 @@ export async function readExecutionTargetModel(db: PowerLoomDb, id: string): Pro
 }
 
 export function flowOf(row: typeof flow.$inferSelect): Flow {
-  return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, schedule: row.schedule ?? null, approval: row.approval, createdAt: row.createdAt, updatedAt: row.updatedAt };
+  return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, triggerFilter: row.triggerFilter ?? null, schedule: row.schedule ?? null, approval: row.approval, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
 export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [], event: FlowStartEvent | null = null): FlowExecution {

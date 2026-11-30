@@ -355,11 +355,29 @@
   pointer-events: auto;
 }
 
-/* Save: a round icon button in the accent colour, the header's primary action. */
+/* Unsaved changes: every header control stays shown without hovering, and the label says nothing is saved yet. */
+.pipeline-header.unsaved {
+  --revealed: 1;
+  --reveal-events: auto;
+}
+
+.pipeline-header .unsaved-label {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+/* Save: a labelled pill in the accent colour, the header's primary action. */
 .pipeline-header .save {
+  gap: 4px;
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: 50%;
+  border-radius: 12px;
 }
 
 .pipeline-header .save:hover:not(:disabled),

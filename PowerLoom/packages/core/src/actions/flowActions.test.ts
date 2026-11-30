@@ -177,6 +177,17 @@ describe("the flow actions", () => {
     assert.equal(startOverFlowExecutionAction.input.safeParse({ id: "FX-001", vault: "work", cancelRunning: "yes" }).success, false);
   });
 
+  it("return the mail trigger's filter from flow_get, so a chat can verify it", async () => {
+    const { context, rows } = storingPowerLoom();
+
+    await runAction(saveFlowAction, context, { vault: "work", name: "Mail", definition: orchestrated });
+    rows.set("FL-010", { ...rows.get("FL-010")!, trigger: "mail.new", triggerFilter: { mailbox: "mb-1", sender: "vendor.test", subject: "invoice" } });
+
+    const read = await runAction(getFlowAction, context, { id: "FL-010", vault: "work" });
+
+    assert.deepEqual(read.ok ? read.value.triggerFilter : null, { mailbox: "mb-1", sender: "vendor.test", subject: "invoice" });
+  });
+
   it("save and read an orchestrated flow with call settings twice: each edge keeps them, none is merged or filled in, and each save is the next version", async () => {
     const { context, sent } = storingPowerLoom();
     const first = await runAction(saveFlowAction, context, { vault: "work", name: "Coordinate", definition: orchestrated });
