@@ -17,7 +17,7 @@ public sealed class TestMails(MailSettingsStore settings, TrustedSends sends)
 
         var mail = new OutgoingMail(mailbox!.Account, "PowerLoom test mail", $"This mail was sent from the mailbox \"{mailbox.Name}\" to try its SMTP settings.");
 
-        return await sends.SendAsync(mailbox, mail, cancellation);
+        return await sends.SendToOwnAddressAsync(mailbox, mail, cancellation);
     }
 
     private static Problem? ProblemOf(MailboxConnection? mailbox, string vault, string id)
