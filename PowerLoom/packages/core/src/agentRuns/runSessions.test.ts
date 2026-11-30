@@ -125,7 +125,8 @@ describe("runSessionsOf", () => {
 
     const sub = runSessionsOf(trace, false).sessions[1];
 
-    assert.equal(sub.ask?.length, 301);
+    assert.ok((sub.ask?.length ?? 0) <= 301);
+    assert.match(sub.ask ?? "", / (Plan|the|export.)…$/);
     assert.ok(sub.ask?.startsWith("Plan the export. Plan the export."));
     assert.ok(sub.ask?.endsWith("\u2026"));
     assert.equal(sub.model, "claude-sonnet-5-5");

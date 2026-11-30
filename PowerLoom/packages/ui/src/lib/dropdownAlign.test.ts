@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fittingAlign, fittingMaxHeight } from "./dropdownAlign";
+import { dropdownMenuClass, fittingAlign, fittingVertical } from "./dropdownAlign";
 
 describe("fittingAlign", () => {
   it("keeps the wanted side while the menu fits there", () => {
@@ -21,12 +21,31 @@ describe("fittingAlign", () => {
   });
 });
 
-describe("fittingMaxHeight", () => {
-  it("leaves the room under the menu's top, less a gap", () => {
-    assert.equal(fittingMaxHeight(200, 600), 388);
+describe("fittingVertical", () => {
+  it("opens under the button, as tall as the room, when the whole menu fits there", () => {
+    assert.deepEqual(fittingVertical({ top: 100, bottom: 124 }, 300, 600), { up: false, maxHeight: 454 });
   });
 
-  it("never goes under a few rows, however low the menu starts", () => {
-    assert.equal(fittingMaxHeight(580, 600), 160);
+  it("opens above the button when the menu does not fit under it and there is more room above", () => {
+    assert.deepEqual(fittingVertical({ top: 400, bottom: 424 }, 371, 600), { up: true, maxHeight: 378 });
+  });
+
+  it("stays under the button, scrolling inside itself, when under has the most room", () => {
+    assert.deepEqual(fittingVertical({ top: 40, bottom: 64 }, 900, 600), { up: false, maxHeight: 514 });
+  });
+
+  it("never gets shorter than a few rows", () => {
+    assert.equal(fittingVertical({ top: 560, bottom: 584 }, 900, 600).maxHeight, 538);
+    assert.equal(fittingVertical({ top: 40, bottom: 590 }, 900, 600).maxHeight, 120);
+  });
+});
+
+describe("dropdownMenuClass", () => {
+  it("keeps the canvas's wheel, pan and drag off a menu that scrolls inside itself", () => {
+    assert.equal(dropdownMenuClass("left", true, false), "dropdown-menu align-left nowheel nopan nodrag");
+  });
+
+  it("leaves a plain menu alone and marks one that opens upward", () => {
+    assert.equal(dropdownMenuClass("right", false, true), "dropdown-menu align-right opens-up");
   });
 });

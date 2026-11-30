@@ -12,30 +12,30 @@ import { AgentTurnTrace } from "./AgentTurnTrace";
 // The live sessions the agent started with other agents (start_agent, send_to_agent), one conversation per worker session, oldest first, each message
 // in order: what it told them and the whole answer, a few lines each until opened, with the model, start, duration, status, cost and a link to the worker's own run,
 // and, where the app can load a run's events, the worker's own messages and tool calls. Their cost is counted in this run's budget.
-export function RunAgentSessions({ agentSessions, hrefs, loadRunEvents, isLive = false }: RunAgentSessionsProps) {
+export function RunAgentSessions({ agentSessions, hrefs, loadRunEvents, isLive = false, sharedError = null }: RunAgentSessionsProps) {
   if (agentSessions.length === 0) {
     return null;
   }
 
   return (
     <Panel title={<span>Agent sessions{isLive && <> <small>live</small></>}</span>}>
-      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} loadRunEvents={loadRunEvents} />)}
+      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} loadRunEvents={loadRunEvents} sharedError={sharedError} />)}
     </Panel>
   );
 }
 
-function AgentConversation({ turns, hrefs, loadRunEvents }: { turns: RunAgentSessionView[] } & Omit<RunAgentSessionsProps, "agentSessions" | "isLive">) {
+function AgentConversation({ turns, hrefs, loadRunEvents, sharedError }: { turns: RunAgentSessionView[] } & Pick<RunAgentSessionsProps, "hrefs" | "loadRunEvents" | "sharedError">) {
   return (
     <section className="agent-conversation">
       <h4 className="agent-conversation-head">{turns[0].worker} <small>{turns.length === 1 ? "1 message" : `${turns.length} messages`}</small></h4>
       <ol className="agent-turns">
-        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} loadRunEvents={loadRunEvents} />)}
+        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} loadRunEvents={loadRunEvents} sharedError={sharedError} />)}
       </ol>
     </section>
   );
 }
 
-function AgentTurn({ turn, hrefs, loadRunEvents }: { turn: RunAgentSessionView } & Omit<RunAgentSessionsProps, "agentSessions" | "isLive">) {
+function AgentTurn({ turn, hrefs, loadRunEvents, sharedError }: { turn: RunAgentSessionView } & Pick<RunAgentSessionsProps, "hrefs" | "loadRunEvents" | "sharedError">) {
   return (
     <li className="agent-turn">
       <div className="agent-turn-meta">
@@ -44,7 +44,7 @@ function AgentTurn({ turn, hrefs, loadRunEvents }: { turn: RunAgentSessionView }
         {turn.isFollowUp && <span className="file-meta">next message</span>}
         <span className="agent-turn-status">{statusOf(turn)}</span>
         <AgentTurnFacts turn={turn} />
-        {turn.error && <span className="agent-turn-error">{turn.error}</span>}
+        {turn.error && turn.error !== sharedError && <span className="agent-turn-error">{turn.error}</span>}
         {isEmptyAnswer(turn) && <span className="file-meta">empty answer</span>}
         <span className="item-state">{costOf(turn.costUsd)}</span>
       </div>

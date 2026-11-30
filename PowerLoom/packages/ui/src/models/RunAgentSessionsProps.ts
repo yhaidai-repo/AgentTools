@@ -9,4 +9,6 @@ export interface RunAgentSessionsProps {
   isLive?: boolean;
   /** The app's server action that loads a run's events; without it a session shows no trace. */
   loadRunEvents?: RunEventsLoader;
+  /** What the page already says about how its run ended: a session that failed with the same words does not repeat it. */
+  sharedError?: string | null;
 }

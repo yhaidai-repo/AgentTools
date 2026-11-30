@@ -4,6 +4,7 @@ import { useState } from "react";
 import { subSessionsByCall } from "@powerloom/core/src/agentRuns/runSessions";
 import type { RunSession } from "@powerloom/core/src/models/RunSession";
 import { sessionLines } from "../lib/sessionLines";
+import { summaryLine } from "../lib/oneLineSummary";
 import { sessionDot, sessionFacts, sessionLabel } from "../lib/sessionLooks";
 import type { SessionTraceLine } from "../models/SessionTraceLine";
 import type { SessionTraceSource } from "../models/SessionTraceSource";
@@ -53,7 +54,7 @@ function SubSessionFold({ session, source }: { session: RunSession; source: Sess
         <span className="fold-mark" aria-hidden="true">›</span>
         <span className={`dot ${sessionDot(session.status)}`} />
         <span className="trace-kind">{sessionLabel(session)}</span>
-        <span className="trace-text">{session.description}{session.summary ? ` → ${session.summary}` : ""}</span>
+        <span className="trace-text">{session.description}{session.summary ? ` → ${summaryLine(session.summary)}` : ""}</span>
         <span className="session-facts">{sessionFacts(session)}</span>
       </summary>
       {isOpen && <SubSessionBody session={session} source={source} />}

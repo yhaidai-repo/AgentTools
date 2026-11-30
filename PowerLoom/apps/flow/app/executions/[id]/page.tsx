@@ -29,7 +29,7 @@ export default async function ExecutionPage({ params, searchParams }: { params: 
 
   const owner = execution ? null : otherVaultOf(await executionVaultOf(getDb(), id), vault);
 
-  if (owner) return <OtherVaultPage title={id} vault={owner} canSwitch={vaults.includes(owner)} />;
+  if (owner) return <OtherVaultPage title={id} vault={owner} canSwitch={vaults.includes(owner)} current={vault} crumbs={[{ label: "Executions", href: "/executions" }, { label: id }]} />;
 
   if (!execution) notFound();
 

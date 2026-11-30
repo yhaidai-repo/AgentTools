@@ -40,10 +40,10 @@ function sessionRow(id: number, parentRunId: number, overrides: Record<string, u
   return { id, stage: "reviewer", model: null, startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: null, parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
 }
 
-async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage, loadRunEvents?: () => Promise<[]>, isLive = false): Promise<string> {
+async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage, loadRunEvents?: () => Promise<[]>, isLive = false, sharedError: string | null = null): Promise<string> {
   const agentSessions = await loadRunAgentSessions(dbReturning(rows), costs, callerRunIds);
 
-  return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS, loadRunEvents, isLive }));
+  return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS, loadRunEvents, isLive, sharedError }));
 }
 
 function metasOf(html: string): string[] {
@@ -193,5 +193,17 @@ describe("RunAgentSessions, the panel the run and execution pages share", () => 
     assert.match(answer.body, /order 200: kept 30 days[\s\S]*LONG-ANSWER-TAIL/);
     assert.match(opened.body, /Message line 120: check the archive rule\.\nMessage ends here: LONG-MESSAGE-TAIL/);
     assert.doesNotMatch(html, /<details[^>]*\sopen/);
+  });
+});
+
+describe("a worker's error on the run page", () => {
+  const STOPPED = [sessionRow(11, 10, { outcome: "aborted", error: "Stopped in PowerLoom", status: null, body: null })];
+
+  it("is shown on the worker's row when the page says nothing of it", async () => {
+    assert.match(await runPagePanel(STOPPED), /agent-turn-error">Stopped in PowerLoom</);
+  });
+
+  it("is not repeated when the page already says the same about how its run ended", async () => {
+    assert.doesNotMatch(await runPagePanel(STOPPED, 10, usage, undefined, false, "Stopped in PowerLoom"), /agent-turn-error/);
   });
 });

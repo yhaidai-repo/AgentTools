@@ -2,10 +2,9 @@ import type { PbiChoice } from "@powerloom/core/src/models/PbiChoice";
 import { parsePbiReference } from "@powerloom/core/src/pbiAdmin";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Field } from "../components/Field";
+import { searchDelayFor } from "../lib/pbiSearchTiming";
 import { stepActiveChoice } from "../lib/stepActiveChoice";
 import type { PbiPickerProps } from "../models/PbiPickerProps";
-
-const SEARCH_DELAY_MS = 200;
 
 // A PBI of the vault, picked rather than typed: type a title fragment or an id, pick one from the list (arrows and Enter pick,
 // Esc closes); the chosen one shows as id and title, with × to clear it. The form posts its id under `name`; an id typed (123 or #123)
@@ -55,7 +54,27 @@ export function PbiPicker({ search, name, label, hint, initial = "", initialTitl
     cancelSearch();
     setText(next);
     onChange?.(typedIdOf(next));
-    timer.current = setTimeout(() => void find(next), SEARCH_DELAY_MS);
+    scheduleSearch(next);
+  }
+
+  // A link still being typed lists nothing: only the final text is searched.
+  function scheduleSearch(next: string) {
+    const delay = searchDelayFor(next);
+
+    if (delay === null) {
+      setChoices([]);
+      setIsOpen(false);
+
+      return;
+    }
+
+    timer.current = setTimeout(() => void find(next), delay);
+  }
+
+  function onFocus() {
+    if (searchDelayFor(text) !== null) {
+      void find(text);
+    }
   }
 
   function pick(choice: PbiChoice) {
@@ -117,7 +136,7 @@ export function PbiPicker({ search, name, label, hint, initial = "", initialTitl
       {chosen ? <ChosenPbi label={label} choice={chosen} onClear={clear} /> : (
         <Field label={label} hint={hint} problem={mustPick ? "Pick a PBI from the list." : undefined}>
           <span className="parent-search">
-            <input role="combobox" aria-expanded={isOpen} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={choices[active] ? optionId(name, choices[active]) : undefined} autoComplete="off" value={text} placeholder="Search by title or id" onChange={(event) => onText(event.target.value)} onFocus={() => void find(text)} onBlur={() => setIsOpen(false)} onKeyDown={onKeyDown} />
+            <input role="combobox" aria-expanded={isOpen} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={choices[active] ? optionId(name, choices[active]) : undefined} autoComplete="off" value={text} placeholder="Search by title or id" onChange={(event) => onText(event.target.value)} onFocus={onFocus} onBlur={() => setIsOpen(false)} onKeyDown={onKeyDown} />
             {isOpen && <Choices listId={listId} name={name} choices={choices} active={active} hasFailed={hasFailed} onPick={pick} />}
           </span>
         </Field>

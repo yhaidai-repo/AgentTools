@@ -10,7 +10,7 @@ import { WorkEffortStats } from "../components/work/WorkEffortStats";
 import { WorkFact } from "../components/work/WorkFact";
 import { WorkHeader } from "../components/work/WorkHeader";
 import { WorkStat } from "../components/work/WorkStat";
-import { formatDuration, formatTokens } from "../lib/format";
+import { formatDuration, formatTokens, upperFirst } from "../lib/format";
 import { runCostNote } from "../lib/runCostNote";
 import { runWorkStatus } from "../lib/workStatus";
 import type { AgentColorSource } from "../models/AgentColorSource";
@@ -133,7 +133,7 @@ function outcomeStation(status: WorkStatus): Station {
     return { ...station, name: "Outcome", state: "ahead" };
   }
 
-  const name = status.label.charAt(0).toUpperCase() + status.label.slice(1);
+  const name = upperFirst(status.label);
 
   return { ...station, name, state: status.tone === "bad" ? "failed" : "current" };
 }

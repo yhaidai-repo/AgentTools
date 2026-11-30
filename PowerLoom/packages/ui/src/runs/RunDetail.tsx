@@ -7,6 +7,8 @@ import { AutoRefresh } from "../components/AutoRefresh";
 import { LocalNote } from "../components/LocalNote";
 import { Panel } from "../components/Panel";
 import { CoordinationRecordLists } from "./CoordinationRecordLists";
+import { upperFirst } from "../lib/format";
+import { runWorkStatus } from "../lib/workStatus";
 import { runEndPanel } from "../lib/runOutcomes";
 import { outputProducers } from "../lib/sessionLooks";
 import type { AgentColorSource } from "../models/AgentColorSource";
@@ -56,7 +58,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       <AutoRefresh active={run.outcome === "running"} />
       <RunHeader run={run} task={task} usage={usage} turns={runTurnLimitsOf(trace)} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="run-body">
-        {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
+        {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{upperFirst(runWorkStatus(run.outcome).label)}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
         <Panel title="Outputs">
           <RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} />
           <details className="run-input-fold">
@@ -65,7 +67,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
           </details>
         </Panel>
         <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
-        <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} loadRunEvents={loadRunEvents} isLive={run.outcome === "running"} />
+        <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} loadRunEvents={loadRunEvents} isLive={run.outcome === "running"} sharedError={run.error} />
         {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
         <RunCaptures captures={data.captures} />
         <RunFailureReports reports={data.reports} />

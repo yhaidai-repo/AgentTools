@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatBytes, formatDuration, formatEstimatedRuns, formatUsd, formatUsdCell } from "./format";
+import { formatBytes, formatDuration, formatEstimatedRuns, formatUsd, formatUsdCell, upperFirst } from "./format";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -63,5 +63,13 @@ describe("formatUsdCell", () => {
   it("reads like formatUsd when nothing is estimated or unknown", () => {
     assert.equal(formatUsdCell(16.77), "$16.77");
     assert.equal(formatUsdCell(null, false), "Unknown");
+  });
+});
+
+describe("upperFirst", () => {
+  it("capitalises the first letter only", () => {
+    assert.equal(upperFirst("aborted"), "Aborted");
+    assert.equal(upperFirst("budget exceeded"), "Budget exceeded");
+    assert.equal(upperFirst(""), "");
   });
 });

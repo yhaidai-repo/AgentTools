@@ -30,7 +30,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const owner = data ? null : otherVaultOf(await runVaultOf(getDb(), runId), vault);
 
   if (owner) {
-    return <OtherVaultPage title={`RUN-${runId}`} vault={owner} canSwitch={vaults.includes(owner)} />;
+    return <OtherVaultPage title={`RUN-${runId}`} vault={owner} canSwitch={vaults.includes(owner)} current={vault} crumbs={[{ label: "Agents", href: agentsUrl({ tab: "overview" }) }, { label: "Runs", href: agentsUrl({ tab: "runs" }) }, { label: `RUN-${runId}` }]} />;
   }
 
   if (!data) {
