@@ -8,7 +8,7 @@ main:has(.workspace) {
 
 /* Fixed to the window, so the page never scrolls; the header (z-index 20) stays above it. */
 .workspace {
-  --workspace-top: 72px;
+  --workspace-top: var(--bar-bottom, 72px);
   position: fixed;
   inset: 0;
 }
@@ -151,6 +151,14 @@ main:has(.workspace) {
 .workspace .react-flow__minimap {
   overflow: hidden;
   border-radius: var(--radius-sm);
+}
+
+/* The minimap would sit over a group header's trigger and approval controls in a window this narrow; the canvas pans
+   and zooms without it. */
+@media (max-width: 1100px) {
+  .workspace .react-flow__minimap {
+    display: none;
+  }
 }
 
 /* The minimap scales its nodes with the canvas; the outlines stay one pixel thin. */

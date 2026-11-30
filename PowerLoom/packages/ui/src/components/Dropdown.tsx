@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type DropdownAlign, dropdownMenuClass, fittingAlign, fittingVertical, type MenuHeightFit } from "../lib/dropdownAlign";
+import { type DropdownAlign, dropdownMenuClass, fittingAlign, fittingVertical, MENU_EDGE_GAP, type MenuHeightFit } from "../lib/dropdownAlign";
 
 interface DropdownProps {
   /** What the button shows (the current choice). */
@@ -58,7 +58,7 @@ function useFittingAlign(open: boolean, wanted: DropdownAlign, root: RefObject<H
 
   useLayoutEffect(() => {
     if (open && root.current && menu.current) {
-      setFitted(fittingAlign(wanted, root.current.getBoundingClientRect(), menu.current.offsetWidth, document.documentElement.clientWidth));
+      setFitted(fittingAlign(wanted, root.current.getBoundingClientRect(), menu.current.offsetWidth * screenScale(root.current), document.documentElement.clientWidth, MENU_EDGE_GAP));
     }
   }, [open, wanted, root, menu]);
 
@@ -74,7 +74,7 @@ function useFittingHeight(isOn: boolean, root: RefObject<HTMLDivElement | null>,
       return;
     }
 
-    const refit = () => setFit(fittingVertical(root.current!.getBoundingClientRect(), menu.current!.scrollHeight, window.innerHeight));
+    const refit = () => setFit(fittingVertical(root.current!.getBoundingClientRect(), menu.current!.scrollHeight, window.innerHeight, barBottom(), screenScale(root.current!)));
 
     refit();
     window.addEventListener("resize", refit);
@@ -83,6 +83,16 @@ function useFittingHeight(isOn: boolean, root: RefObject<HTMLDivElement | null>,
   }, [isOn, root, menu]);
 
   return isOn ? fit : null;
+}
+
+// How much the page scales this dropdown on screen (a pipeline's header inside the zoomed canvas); 1 when it isn't.
+function screenScale(root: HTMLElement): number {
+  return root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1;
+}
+
+// Where the top bar ends (AppHeader sets it); a menu never opens up under it.
+function barBottom(): number {
+  return parseFloat(document.documentElement.style.getPropertyValue("--bar-bottom")) || 0;
 }
 
 function useCloseOnOutside(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void): void {
