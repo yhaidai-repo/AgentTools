@@ -23,6 +23,7 @@ ALTER TABLE agent_usage.usage_record ADD COLUMN IF NOT EXISTS subscription jsonb
 ALTER TABLE agent_usage.usage_record ADD COLUMN IF NOT EXISTS accounting_complete boolean NOT NULL DEFAULT true;
 ALTER TABLE agent_usage.usage_record ADD COLUMN IF NOT EXISTS budget_reservation_usd numeric(14, 6) CHECK (budget_reservation_usd > 0 AND budget_reservation_usd < 'Infinity'::numeric);
 ALTER TABLE agent_usage.usage_record ADD COLUMN IF NOT EXISTS booked_cost_usd numeric(14, 6);
+UPDATE agent_usage.usage_record SET cost_usd = provider_cost_usd WHERE provider_cost_usd > 0 AND accounting_complete AND booked_cost_usd IS NULL AND cost_usd <> provider_cost_usd;
 CREATE INDEX IF NOT EXISTS usage_record_started_idx ON agent_usage.usage_record (started_at);
 CREATE INDEX IF NOT EXISTS usage_record_labels_idx ON agent_usage.usage_record USING gin (labels);
 
