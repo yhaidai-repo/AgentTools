@@ -70,6 +70,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "Deployment.Apps.ps1")
+. (Join-Path $PSScriptRoot "Deployment.TimeZone.ps1")
 . (Join-Path $PSScriptRoot "Deployment.AppContainers.ps1")
 . (Join-Path $PSScriptRoot "Deployment.Host.ps1")
 . (Join-Path $PSScriptRoot "Deployment.DevHub.ps1")
@@ -485,6 +486,7 @@ if (Switch-ToReleaseBranch) {
 
 New-EnvFile
 Initialize-ServiceToken $EnvFile
+Initialize-HostTimeZone $EnvFile | Out-Null
 Add-UpdaterToken
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')
 Assert-VaultsRoot

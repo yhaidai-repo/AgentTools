@@ -39,6 +39,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/Deployment.Apps.ps1"
+. "$PSScriptRoot/Deployment.TimeZone.ps1"
 . "$PSScriptRoot/Deployment.AppContainers.ps1"
 . "$PSScriptRoot/Deployment.Checkout.ps1"
 . "$PSScriptRoot/Deployment.Release.ps1"
@@ -101,6 +102,8 @@ Set-Location (Join-Path $PSScriptRoot "..")
 Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
     # First: compose refuses to read the file while POWERLOOM_SERVICE_TOKEN is empty, and Assert-ComposeProject below reads it.
     Initialize-ServiceToken (Get-DeploymentEnvFile)
+    # This PC's zone, for whatever has none of its own; compose reads it with the rest of the file.
+    Initialize-HostTimeZone (Get-DeploymentEnvFile) | Out-Null
     Assert-ComposeProject
     # The checkout check and every compose call below read the profiles from .env.
     Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")

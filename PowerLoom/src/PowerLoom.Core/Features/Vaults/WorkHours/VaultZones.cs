@@ -1,15 +1,28 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Features.Cleanup.Models;
+using PowerLoom.Features.Vaults.WorkHours.Models;
+using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Features.Vaults.WorkHours;
 
-// The time zone each vault saved in its Work hours (null: none saved), the one place the cleanup and the vault review read it from.
+// The time zone each vault's schedules run in, the one place the cleanup and the vault review read it from: the zone the user chose in the
+// vault's Work hours, this PC's zone while they chose none (WorkHoursDefaults).
 public static class VaultZones
 {
-    public static Task<List<VaultZone>> ReadAsync(PowerLoomDbContext db, CancellationToken cancellation) =>
-        db.Database.SqlQuery<VaultZone>($"""
-            select v.name as "Vault", c.value->>'timeZone' as "TimeZone"
+    public static async Task<List<VaultZone>> ReadAsync(PowerLoomDbContext db, HostTimeZone host, CancellationToken cancellation)
+    {
+        var vaults = await VaultWorkHoursAsync(db, cancellation);
+
+        return vaults.Select(vault => new VaultZone(vault.Vault, WorkHoursDefaults.ZoneOf(Saved(vault), host))).ToList();
+    }
+
+    private static WorkHoursSettings? Saved(VaultWorkHours vault) => vault.Settings is null ? null : GlobalSettings.Parse<WorkHoursSettings>(vault.Settings);
+
+    private static Task<List<VaultWorkHours>> VaultWorkHoursAsync(PowerLoomDbContext db, CancellationToken cancellation) =>
+        db.Database.SqlQuery<VaultWorkHours>($"""
+            select v.name as "Vault", c.value::text as "Settings"
             from vault v
             left join config c on c.key = 'vault:' || v.name || ':' || {WorkHoursSettingsStore.SettingsKey}
             where v.removed_at is null

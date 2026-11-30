@@ -1,16 +1,18 @@
 using PowerLoom.Contracts;
 using PowerLoom.Features.Vaults.WorkHours.Models;
+using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Features.Vaults.WorkHours;
 
-public sealed class WorkHoursSettingsStore(PowerLoomDbContext db)
+public sealed class WorkHoursSettingsStore(PowerLoomDbContext db, HostTimeZone host)
 {
     // The TypeScript side reads the same key (WORK_HOURS_KEY).
     public const string SettingsKey = "workHours";
 
-    public async Task<WorkHoursSettings> ReadAsync(string vault, CancellationToken cancellation) => await VaultSettings.ReadAsync<WorkHoursSettings>(db, vault, SettingsKey, cancellation) ?? new WorkHoursSettings();
+    // What the user chose, or the shipped hours in this PC's zone (WorkHoursDefaults).
+    public async Task<WorkHoursSettings> ReadAsync(string vault, CancellationToken cancellation) => WorkHoursDefaults.EffectiveOf(await VaultSettings.ReadAsync<WorkHoursSettings>(db, vault, SettingsKey, cancellation), host);
 
     public async Task<Outcome<WorkHoursSettings>> SaveAsync(string vault, WorkHoursSettings settings, CancellationToken cancellation)
     {

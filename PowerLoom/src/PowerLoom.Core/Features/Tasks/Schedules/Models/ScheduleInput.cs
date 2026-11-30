@@ -2,5 +2,5 @@ namespace PowerLoom.Features.Tasks.Schedules.Models;
 
 // A schedule as the Tasks page saves it; `Id` null = a new one. It creates a task of `TaskType` for any agent that takes
 // it (user decision 2026-10-14): `Name` is the task's title, and the rest is the task as the task form sends it. `TimeZone` (an IANA
-// id) is where the cron is read: a new schedule left without one is read in UTC, a saved one left without one keeps its own.
+// id) is where the cron is read: a new schedule left without one is read in the zone of this PC (POWERLOOM_TIME_ZONE), a saved one left without one keeps its own.
 public sealed record ScheduleInput(int? Id, string Name, string Vault, string Cron, bool Enabled, string TaskType, string? Description, string? Pbi, List<string>? Repos, string? TimeZone = null);

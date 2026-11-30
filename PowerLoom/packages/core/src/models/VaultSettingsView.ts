@@ -27,7 +27,7 @@ export interface VaultSettingsView {
   browser: BrowserSettings;
   /** The default days until a fact is re-checked (fact_saveSettings); null while none is saved. */
   facts: FactSettings;
-  /** The vault's working time (workHours_saveSettings); the default while none is saved. */
+  /** The vault's working time (workHours_saveSettings); the default hours in this PC's zone while none is saved. */
   workHours: WorkHours;
   sensitive: { globalTypes: SensitiveType[]; additionalTypes: SensitiveType[] };
   readSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean }[] };

@@ -1,11 +1,13 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.Schedules;
 using PowerLoom.Features.Tasks.Schedules.Models;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
+using Wolverine;
 
 namespace PowerLoom.Api.Tests.Tasks;
 
@@ -45,7 +47,7 @@ public sealed class TaskScheduleZoneTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_schedule_keeps_the_time_zone_it_was_saved_with_a_save_without_one_leaves_it_and_a_new_one_without_is_read_in_UTC()
+    public async Task A_schedule_keeps_the_time_zone_it_was_saved_with_a_save_without_one_leaves_it_and_a_new_one_without_is_read_in_the_PC_s_zone()
     {
         var created = await SaveAsync(Input("keeps", NineInTheMorning, $" {Tokyo} "));
         var kept = await SaveAsync(Input("keeps", NineInTheMorning, null, created.Id));
@@ -54,8 +56,20 @@ public sealed class TaskScheduleZoneTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal((Tokyo, Tokyo, Kyiv), (created.TimeZone, kept.TimeZone, changed.TimeZone));
         Assert.Equal(Kyiv, (await LoadAsync(created.Id)).TimeZone);
-        Assert.Null(unzoned.TimeZone);
-        Assert.Null((await LoadAsync(unzoned.Id)).TimeZone);
+        Assert.Equal("UTC", unzoned.TimeZone);
+        Assert.Equal("UTC", (await LoadAsync(unzoned.Id)).TimeZone);
+    }
+
+    [Fact]
+    public async Task On_a_PC_in_Bangkok_a_new_schedule_without_a_zone_is_read_there_and_an_old_one_without_keeps_being_read_in_UTC()
+    {
+        var old = await SeedSavedBeforeZonesAsync("pc-old", NineInTheMorning);
+
+        var created = await SaveOnBangkokPcAsync(Input("pc-new", NineInTheMorning, null));
+        var oldSaved = await SaveOnBangkokPcAsync(Input("pc-old", NineInTheMorning, null, old));
+        var chosen = await SaveOnBangkokPcAsync(Input("pc-chosen", NineInTheMorning, Kyiv));
+
+        Assert.Equal(("Asia/Bangkok", null, Kyiv), (created.TimeZone, oldSaved.TimeZone, chosen.TimeZone));
     }
 
     [Fact]
@@ -146,6 +160,16 @@ public sealed class TaskScheduleZoneTests(PowerLoomHost host) : IAsyncLifetime
         var saved = await host.Host.PutJson(input, "/api/task-schedules").Receive<SavedSchedule>();
 
         return saved!;
+    }
+
+    private async Task<TaskSchedule> SaveOnBangkokPcAsync(ScheduleInput input)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var scheduling = new TaskScheduling(services.GetRequiredService<PowerLoomDbContext>(), services.GetRequiredService<TaskCreation>(), services.GetRequiredService<IMessageBus>(), new HostTimeZone("Asia/Bangkok"));
+        var saved = await scheduling.SaveAsync(input, CancellationToken.None);
+
+        return saved.Value!;
     }
 
     private async Task<string> RefusedAsync(ScheduleInput input)

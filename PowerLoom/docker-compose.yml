@@ -90,6 +90,7 @@ services:
       MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
       POWERLOOM_URL: http://powerloom:8080  # … and takes the one callback per run
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       # The agents' sandboxes (the `sandbox` profile). Every shell command of an agent (Claude and Codex Bash, GSD's) runs in its run's
       # sandbox, never in this container: both set, or a run with the shell grant has no shell (it fails closed) and no sandbox tools.
       # URL: http://sandbox:3300
@@ -163,6 +164,7 @@ services:
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
       POWERLOOM_URL: http://powerloom:8080  # the trash actions; more features follow the delivery plan
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}
       # Legacy Grafana URL/port values keep existing installations on the same local address.
       TELEMETRY_URL: ${TELEMETRY_URL:-${GRAFANA_URL:-http://127.0.0.1:${TELEMETRY_PORT:-${GRAFANA_PORT:-3200}}}}
@@ -194,6 +196,7 @@ services:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # the flow commands write through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
@@ -224,6 +227,7 @@ services:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # every settings change goes through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       VAULT_PATH: ${VAULT_PATH}  # shown on the Settings page
       VAULTS_DIR: /vaults  # Settings adds vaults from here
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
@@ -269,6 +273,7 @@ services:
       MCP_PORT: "3110"
       POWERLOOM_URL: http://powerloom:8080  # the commands write through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       # The chat's Confluence tools use the vault's own account (Configuration → Integrations); these three are only the
       # fallback of a vault that has saved none yet.
       CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
@@ -490,6 +495,7 @@ services:
       # rollout switch (POWERLOOM_SERVICE_TOKEN_ENFORCE=false in .env) that lets every write through again.
       ServiceToken__Value: ${POWERLOOM_SERVICE_TOKEN:?set in .env}
       ServiceToken__Enforce: ${POWERLOOM_SERVICE_TOKEN_ENFORCE:-true}
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       Vaults__Root: /vaults
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # logs, metrics and traces to Aspire Dashboard; empty = off
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}

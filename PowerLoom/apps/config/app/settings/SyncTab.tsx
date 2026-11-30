@@ -1,5 +1,5 @@
 import { loadSprintChoices } from "@powerloom/ado";
-import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readOperationsView, readPullRequestSettings, readSyncSettings, readVault, readWorkHours, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
+import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readOperationsView, readPullRequestSettings, readSyncSettings, readVault, readWorkHoursView, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { timeZoneChoices } from "@powerloom/ui";
 import { loadCleanupLastRun } from "@/lib/cleanupLastRun";
@@ -21,12 +21,12 @@ import { WorkHoursForm } from "./WorkHoursForm";
 // for the whole PowerLoom (user decision 2026-11-28; they were a Log retention card of their own). The vault's work hours
 // come first, as the hours its schedule plans in (user decision 2026-11-29; they were on Data).
 export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
-  const workHours = await readWorkHours(db, current);
+  const workHours = await readWorkHoursView(db, current);
   const cards = syncCardsOf({ ado: ado !== null, github: github !== null });
 
   return (
     <>
-      <WorkHoursForm key={`work-hours-${current}`} settings={workHours} timeZones={timeZoneChoices(new Date(), workHours.timeZone)} />
+      <WorkHoursForm key={`work-hours-${current}`} view={workHours} timeZones={timeZoneChoices(new Date(), workHours.hours.timeZone)} />
       {cards.includes("pbiSync") && ado && <PbiSyncCard db={db} current={current} ado={ado} />}
       {cards.includes("mailSync") && <MailSyncCard db={db} current={current} hasAdo={ado !== null} />}
       {cards.includes("linkJob") && <LinkJobCard current={current} />}

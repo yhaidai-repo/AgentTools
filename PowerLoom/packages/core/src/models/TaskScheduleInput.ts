@@ -5,7 +5,7 @@ export interface TaskScheduleInput {
   name: string;
   vault: string;
   cron: string;
-  /** The IANA zone the cron is read in; null: a new schedule is read in UTC, a saved one keeps its own. */
+  /** The IANA zone the cron is read in; null: a new schedule is read in the PC's zone, a saved one keeps its own. */
   timeZone: string | null;
   enabled: boolean;
   taskType: string;
