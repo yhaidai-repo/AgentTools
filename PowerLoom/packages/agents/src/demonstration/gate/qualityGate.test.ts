@@ -4,7 +4,7 @@ import type { Raster } from "../media/models/Raster";
 import type { RenderedShot } from "../scenario/models/RenderedShot";
 import type { RenderResult } from "../scenario/models/RenderResult";
 import { scenarioSchema } from "../scenario/scenarioSchema";
-import { MAX_GIF_BYTES, VIEWPORT } from "../scenario/timing";
+import { MAX_DURATION_MS, MAX_FRAMES, MAX_GIF_BYTES, VIEWPORT } from "../scenario/timing";
 import { gateReport } from "./qualityGate";
 
 const scenario = scenarioSchema.parse({
@@ -89,7 +89,7 @@ describe("quality gate", () => {
   });
 
   it("fails past the frame, duration and size limits", () => {
-    const report = gateReport(scenario, render(), { ...GIF, frames: 401, durationMs: 46_000, bytes: MAX_GIF_BYTES + 1 }, "now");
+    const report = gateReport(scenario, render(), { ...GIF, frames: MAX_FRAMES + 1, durationMs: MAX_DURATION_MS + 1000, bytes: MAX_GIF_BYTES + 1 }, "now");
 
     assert.equal(report.problems.length, 3);
   });

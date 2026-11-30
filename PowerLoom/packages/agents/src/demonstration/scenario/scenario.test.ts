@@ -41,6 +41,17 @@ describe("scenario validation", () => {
     assert.equal(result.scenario.steps[1].action === "type" && result.scenario.steps[1].submit, false);
   });
 
+  it("accepts 20 typical steps: clicks, typed texts, two highlights and a caption", () => {
+    const click = { action: "click", target: { role: "button", name: "Save" } };
+    const type = { action: "type", target: { label: "Notes" }, text: "y".repeat(30) };
+    const highlight = { action: "highlight", target: { text: "Saved." } };
+    const steps = [...Array(14).fill(click), ...Array(3).fill(type), highlight, highlight, { action: "caption", text: "Done" }];
+    const result = validateScenario(scenario({ steps }), ORIGINS);
+
+    assert.equal(steps.length, 20);
+    assert.ok("scenario" in result, JSON.stringify(result));
+  });
+
   it("accepts a sign-in by secret names", () => {
     const result = validateScenario(scenario({ signIn: signIn() }), ORIGINS);
 
@@ -83,8 +94,8 @@ describe("scenario validation", () => {
     assert.ok("problems" in navigate && navigate.problems.some((problem) => problem.includes("outside")));
   });
 
-  it("refuses more than 12 steps, an end state without text and an over-long caption", () => {
-    const steps = Array.from({ length: 13 }, () => ({ action: "press", key: "Tab" }));
+  it("refuses more than 20 steps, an end state without text and an over-long caption", () => {
+    const steps = Array.from({ length: 21 }, () => ({ action: "press", key: "Tab" }));
 
     assert.ok("problems" in validateScenario(scenario({ steps }), ORIGINS));
     assert.ok("problems" in validateScenario(scenario({ endState: { visibleText: [] } }), ORIGINS));
@@ -92,11 +103,11 @@ describe("scenario validation", () => {
   });
 
   it("refuses a plan whose worst case runs past the GIF's duration limit", () => {
-    const steps = Array.from({ length: 12 }, () => ({ action: "type", target: { label: "Notes" }, text: "y".repeat(120) }));
+    const steps = Array.from({ length: 20 }, () => ({ action: "type", target: { label: "Notes" }, text: "y".repeat(120) }));
     const result = validateScenario(scenario({ steps }), ORIGINS);
 
     assert.ok("problems" in result);
-    assert.match(result.problems.join(" "), /limit is 45 s/);
+    assert.match(result.problems.join(" "), /limit is 75 s/);
   });
 });
 
