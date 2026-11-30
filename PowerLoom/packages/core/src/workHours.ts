@@ -1,6 +1,7 @@
 import type { PowerLoomDb } from "@powerloom/db";
 import { hostTimeZone } from "./hostTimeZone";
 import type { WorkHours } from "./models/WorkHours";
+import type { StoredWorkHours } from "./models/StoredWorkHours";
 import type { WorkHoursView } from "./models/WorkHoursView";
 import { readValue, vaultSettingKey } from "./settings";
 
@@ -14,16 +15,17 @@ export async function readWorkHours(db: PowerLoomDb, vault: string, host: string
 }
 
 export async function readWorkHoursView(db: PowerLoomDb, vault: string, host: string = hostTimeZone()): Promise<WorkHoursView> {
-  return workHoursViewOf(await readValue<Partial<WorkHours>>(db, vaultSettingKey(vault, WORK_HOURS_KEY)), host);
+  return workHoursViewOf(await readValue<StoredWorkHours>(db, vaultSettingKey(vault, WORK_HOURS_KEY)), host);
 }
 
-/** The stored hours the user chose win. Nothing stored, or the default hours stored as they are (UTC, Monday to Friday, 09:00-17:00, which an
- *  install saved before the PC's zone counted), is no choice: the default hours in the zone of this PC. PowerLoom's WorkHoursDefaults has
- *  the same rule. */
-export function workHoursViewOf(stored: Partial<WorkHours> | null, host: string): WorkHoursView {
-  const hours = { ...DEFAULT_WORK_HOURS, ...stored };
+/** The stored hours the user chose win: saved with `chosen` (PowerLoom sets it on every save), they are kept as they are, UTC and the default
+ *  values included. Hours stored without it (saved before the flag) are no choice while they are the default hours (UTC, Monday to Friday,
+ *  09:00-17:00), as nothing stored is: the default hours in the zone of this PC. PowerLoom's WorkHoursDefaults has the same rule. */
+export function workHoursViewOf(stored: StoredWorkHours | null, host: string): WorkHoursView {
+  const { chosen, ...saved } = stored ?? {};
+  const hours = { ...DEFAULT_WORK_HOURS, ...saved };
 
-  return isShippedWorkHours(hours) ? { hours: { ...hours, timeZone: host }, zoneFromThisPc: true } : { hours, zoneFromThisPc: false };
+  return chosen !== true && isShippedWorkHours(hours) ? { hours: { ...hours, timeZone: host }, zoneFromThisPc: true } : { hours, zoneFromThisPc: false };
 }
 
 export function isShippedWorkHours(hours: WorkHours): boolean {

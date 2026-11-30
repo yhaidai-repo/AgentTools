@@ -46,6 +46,20 @@ describe("the work hours of a vault", () => {
     assert.deepEqual(await readWorkHoursView(contextWith({ timeZone: "Europe/Kyiv" }).db, "work", "Asia/Bangkok"), { hours: { timeZone: "Europe/Kyiv", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }, zoneFromThisPc: false });
   });
 
+  it("keep UTC a user chose, even with the default values, and say the zone is not the PC's", async () => {
+    const chosenUtc = { timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00", chosen: true };
+    const view = await readWorkHoursView(contextWith(chosenUtc).db, "work", "Asia/Bangkok");
+
+    assert.deepEqual(view, { hours: { timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }, zoneFromThisPc: false });
+  });
+
+  it("still follow the PC's zone for default hours stored without the flag", async () => {
+    const unflagged = { timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" };
+    const view = await readWorkHoursView(contextWith(unflagged).db, "work", "Asia/Bangkok");
+
+    assert.deepEqual(view, { hours: { timeZone: "Asia/Bangkok", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }, zoneFromThisPc: true });
+  });
+
   it("are read as PowerLoom saved them", async () => {
     const hours = await readWorkHours(contextWith(HOURS).db, "work");
 

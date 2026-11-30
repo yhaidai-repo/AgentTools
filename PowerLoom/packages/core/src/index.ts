@@ -222,6 +222,7 @@ export type { WorkHoursView } from "./models/WorkHoursView";
 export { readVaultReviewZone, scheduleZoneOf, vaultReviewZoneOf } from "./vaultReviewZone";
 export type { VaultReviewZone } from "./models/VaultReviewZone";
 export type { WorkHours } from "./models/WorkHours";
+export type { StoredWorkHours } from "./models/StoredWorkHours";
 // PowerLoom Flow (phase 1): flows and their executions, saved through PowerLoom and read here.
 export { saveFlowAction } from "./actions/saveFlowAction";
 export { deleteFlowAction } from "./actions/deleteFlowAction";

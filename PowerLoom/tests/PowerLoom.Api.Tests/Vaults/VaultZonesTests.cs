@@ -19,6 +19,7 @@ public sealed class VaultZonesTests(PowerLoomHost host) : IAsyncLifetime
     private const string ShippedHours = "zones-shipped";
     private const string KyivHours = "zones-kyiv";
     private const string UtcWithOwnHours = "zones-utc-own";
+    private const string SavedUtc = "zones-saved-utc";
     private const string Vault = "test-vault";
 
     private static readonly HostTimeZone BangkokPc = new(Bangkok);
@@ -59,6 +60,21 @@ public sealed class VaultZonesTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UTC_with_the_shipped_values_saved_through_the_store_is_kept_after_a_reload_while_the_unflagged_ones_follow_the_PC()
+    {
+        await SeedVaultAsync(ShippedHours, new WorkHoursSettings());
+        await SeedVaultAsync(SavedUtc, null);
+        await SaveThroughStoreAsync(SavedUtc, new WorkHoursSettings { TimeZone = "UTC" });
+
+        var zones = await ZonesAsync();
+        var reloaded = await ReadHoursAsync(SavedUtc);
+
+        Assert.Equal("UTC", zones[SavedUtc]);
+        Assert.Equal(Bangkok, zones[ShippedHours]);
+        Assert.Equal(("UTC", true), (reloaded.TimeZone, reloaded.Chosen));
+    }
+
+    [Fact]
     public async Task The_test_host_s_PC_is_UTC_so_a_vault_that_chose_nothing_is_read_in_UTC()
     {
         using var scope = host.Host.Services.CreateScope();
@@ -73,6 +89,14 @@ public sealed class VaultZonesTests(PowerLoomHost host) : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
         return (await VaultZones.ReadAsync(db, BangkokPc, CancellationToken.None)).ToDictionary(zone => zone.Vault, zone => zone.TimeZone);
+    }
+
+    private async Task SaveThroughStoreAsync(string vault, WorkHoursSettings settings)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var store = new WorkHoursSettingsStore(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), BangkokPc);
+
+        Assert.True((await store.SaveAsync(vault, settings, CancellationToken.None)).Ok);
     }
 
     private async Task<WorkHoursSettings> ReadHoursAsync(string vault)
@@ -98,7 +122,7 @@ public sealed class VaultZonesTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        foreach (var vault in new[] { Untouched, ShippedHours, KyivHours, UtcWithOwnHours })
+        foreach (var vault in new[] { Untouched, ShippedHours, KyivHours, UtcWithOwnHours, SavedUtc })
         {
             await VaultSettings.DeleteAsync(db, vault, WorkHoursSettingsStore.SettingsKey, CancellationToken.None);
             await db.Database.ExecuteSqlAsync($"DELETE FROM vault WHERE name = {vault}");

@@ -53,6 +53,16 @@ public sealed class WorkHoursDefaultsTests
     }
 
     [Fact]
+    public void The_shipped_hours_saved_with_the_chosen_flag_stay_UTC()
+    {
+        var saved = new WorkHoursSettings { Chosen = true };
+
+        Assert.True(WorkHoursDefaults.IsChosen(saved));
+        Assert.Same(saved, WorkHoursDefaults.EffectiveOf(saved, BangkokPc));
+        Assert.Equal("UTC", WorkHoursDefaults.ZoneOf(saved, BangkokPc));
+    }
+
+    [Fact]
     public void A_chosen_zone_PowerLoom_cannot_read_is_the_PC_s_zone()
     {
         var saved = new WorkHoursSettings { TimeZone = "Nowhere/Land" };
