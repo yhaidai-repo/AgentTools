@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { localItem } from "@powerloom/db";
-import { isEditableTask, isRerunnableTask } from "./rerunTask";
+import { isEditableTask, isReopenedByExecution, isRerunnableTask } from "./rerunTask";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -36,6 +36,25 @@ describe("isRerunnableTask", () => {
     assert.equal(isRerunnableTask(task({ status: "in-progress", attempts: 1 })), false);
     assert.equal(isRerunnableTask(task({ assignee: "human", status: "done" })), false);
     assert.equal(isRerunnableTask(task({ kind: "research-result", status: "done" })), false);
+  });
+});
+
+describe("isReopenedByExecution", () => {
+  it("is a stopped or finished step of a finished execution: the page sends the person to the execution's Continue, which its own is refused for", () => {
+    for (const status of ["blocked", "cancelled", "done"] as const) {
+      const step = { ...task({ status, flowExecutionId: "FX-209" }), inFinishedExecution: true };
+
+      assert.equal(isRerunnableTask(step), false, status);
+      assert.equal(isReopenedByExecution(step), true, status);
+    }
+  });
+
+  it("is not a task that continues on its own, a step of a running execution, or a task nothing reopens", () => {
+    assert.equal(isReopenedByExecution({ ...task({ status: "blocked", flowExecutionId: "FX-209" }), inFinishedExecution: false }), false);
+    assert.equal(isReopenedByExecution(task({ status: "blocked" })), false);
+    assert.equal(isReopenedByExecution({ ...task({ status: "blocked", flowExecutionId: "FX-209" }), inFinishedExecution: true, assignee: "human" }), false);
+    assert.equal(isReopenedByExecution({ ...task({ status: "open", flowExecutionId: "FX-209" }), inFinishedExecution: true }), false);
+    assert.equal(isReopenedByExecution({ ...task({ status: "blocked", flowExecutionId: null }), inFinishedExecution: true }), false);
   });
 });
 

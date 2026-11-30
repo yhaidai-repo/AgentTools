@@ -104,7 +104,7 @@ docker compose up -d --build
   DevHub (a URL and token written by hand are a default too, and stay). A rerun with `devhub` leaves an unchanged, running
   DevHub alone; when its task, store, token or sources changed it rebuilds and restarts it, asking first while stacks run
   (`-AllowDevHubRestart`: no question). A run without it stops DevHub, removes the task and the `.env` default, and keeps
-  the store.
+  the store. An update or a `deploy-web.ps1` installs it for an install that uses DevHub (see Updates).
 - `scripts/deploy-web.ps1` rebuilds the shared app image and recreates only the installed apps' containers (`-WithApi` and
   `-WithRunner` as before), and removes the containers of apps that are no longer installed. `-WithRunner` also rebuilds and
   recreates the sandbox, its egress proxy, the browser and its egress proxy (they run the app image, or the browser's own),
@@ -380,6 +380,22 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   and offers Reload; when PowerLoom stays away for 10 minutes it says so.
   An update someone asked for (the Update button) opens a window on this PC that follows the update's log (`scripts/Show-UpdateLog.ps1`) and says how it ended;
   closing it leaves the update running, and the checks every few minutes stay windowless.
+- DevHub (`scripts/Deployment.DevHubUpdate.ps1`, run by `deploy-web.ps1` on the live stack before it recreates the containers,
+  not by `-BuildOnly`): an install that uses DevHub gets it installed and started by the update, with the same step as
+  `install.ps1 -Apps ...,devhub` (build, the logon task, `DEVHUB_URL` and `DEVHUB_TOKEN` in `.env`), so a release that moved
+  DevHub out of its old folder doesn't leave the PC without it. An install uses DevHub when the installer installed it
+  (`DEVHUB_INSTALLED=true` or its logon task) or a vault switched DevHub on in Configuration with this PC's address
+  (`localStack` in the `config` table, port 47811): the way DevHub ran before it became an install option, started by
+  hand. A bare `DEVHUB_URL` and `DEVHUB_TOKEN`, an agent's DevHub switch and a dev-secrets folder alone don't count, and
+  an install that never used DevHub gets nothing. A DevHub that runs, or answers on its port, is left alone (an update
+  doesn't rebuild or restart it; rerun the install for that); one that is installed but stopped is started. The store is
+  the one that exists (`DEV_SECRETS_VALUES_DIR`, `DEVHUB_STORE`, beside the repository), else a new one in the default
+  folder, never overwritten, and its token is kept (made only when missing). An update can't ask, so a new install whose
+  store is inside the repos folder is refused instead of asked: the warning says to rerun the install with
+  `-AllowStoreInReposRoot` (an installed DevHub already passed that question). When anything fails (no .NET SDK, the
+  port taken, the build) the update goes on with one warning, `DevHub couldn't be installed: <reason>; run pwsh
+  scripts/install.ps1 -Apps <your apps>,devhub`, that also names an old `DevSecrets` folder that is still in the
+  checkout (nothing is deleted).
 - The Skills page's edits (`skills/`, a writable mount of the checkout) are never moved. The images ship the commit's
   own skills from git (`deploy-web.ps1` and `install.ps1` export them with `git archive` as the build's
   `shipped-skills` context), so an edit or a skill made on the page never counts as shipped. The fast-forward keeps

@@ -6,6 +6,7 @@ import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecution
 import type { FlowLoopRounds } from "@powerloom/core/src/models/FlowLoopRounds";
 import type { WorkTotals } from "@powerloom/ui";
 import type { SavedDefinition } from "@/models/FlowDefinition";
+import type { ExecutionProgress } from "@/models/ExecutionProgress";
 import { startedByLabel } from "./flowSettings";
 import { executionProgress } from "./stepLooks";
 import { agentUrl, pbiUrl, runUrl, taskUrl } from "./webUrl";
@@ -59,7 +60,7 @@ export interface ExecutionView {
   loops: FlowLoopRounds[];
   /** Every run of the execution's tasks, oldest first. */
   runs: RunView[];
-  progress: { done: number; total: number };
+  progress: ExecutionProgress;
   /** What the runs of its tasks spent in all; a run in progress is not counted yet. */
   usage: WorkTotals;
   /** "New bug 12345" (the sync event that started it) or "Re-run of FX-1"; null for a run by hand. */

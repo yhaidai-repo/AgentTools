@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { executionProgress, isStepUnstarted, progressPercent, runTone, stepTone } from "./stepLooks";
+import { executionProgress, isStepUnstarted, notCountedNote, progressPercent, runTone, stepTone } from "./stepLooks";
 
 describe("runTone", () => {
   it("colours a run a usage limit stopped as open (it starts again after the reset), not failed", () => {
@@ -41,12 +41,24 @@ describe("executionProgress", () => {
   it("counts done steps over the non-skipped ones", () => {
     const steps = [{ status: "done" }, { status: "in-progress" }, { status: "pending" }, { status: "skipped" }, { status: "answered" }] as const;
 
-    assert.deepEqual(executionProgress(steps), { done: 2, total: 4 });
+    assert.deepEqual(executionProgress(steps), { done: 2, total: 4, notCounted: 1 });
     assert.equal(progressPercent({ done: 2, total: 4 }), 50);
   });
 
+  it("counts every step of an execution that skipped none, with nothing set apart", () => {
+    assert.deepEqual(executionProgress([{ status: "done" }, { status: "pending" }]), { done: 1, total: 2 });
+    assert.equal(notCountedNote({ done: 1, total: 2 }), null);
+  });
+
+  it("says how many drawn steps the count leaves out: four nodes drawn, two skipped, is 0 of 2 and '2 skipped'", () => {
+    const progress = executionProgress([{ status: "pending" }, { status: "pending" }, { status: "skipped" }, { status: "optional-not-called" }]);
+
+    assert.deepEqual(progress, { done: 0, total: 2, notCounted: 2 });
+    assert.equal(notCountedNote(progress), "2 skipped");
+  });
+
   it("leaves out an optional step no caller called, as a skipped one", () => {
-    assert.deepEqual(executionProgress([{ status: "done" }, { status: "optional-not-called" }, { status: "pending" }]), { done: 1, total: 2 });
+    assert.deepEqual(executionProgress([{ status: "done" }, { status: "optional-not-called" }, { status: "pending" }]), { done: 1, total: 2, notCounted: 1 });
     assert.equal(progressPercent({ done: 0, total: 0 }), 0);
   });
 });

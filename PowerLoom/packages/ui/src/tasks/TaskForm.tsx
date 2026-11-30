@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ONLY_REPO_NOTE } from "@powerloom/core/src/forms/defaultRepoChoice";
 import { actionLabel } from "@powerloom/core/src/tasks/taskActions";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { useActionState, useState, type FormEvent } from "react";
@@ -73,6 +74,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
           problems={problems}
           text={text}
           repos={readsRepos ? repos : undefined}
+          repoNote={isOnlyRepoChosen(repos, shown.repos, isEditing) ? ONLY_REPO_NOTE : undefined}
           settingsHref={settingsHref}
           accept={isScheduled ? undefined : accept}
           guide={type === "demonstration" && <GuideFields description={shown.description} raw={shown.guideInputs} />}
@@ -80,7 +82,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
             <>
               {topPanel}
               <div className="panel new-pbi-side">
-                <span className="field-label">Type</span>
+                <span className="field-label">Agent work <small>what the agent does</small></span>
                 <input type="hidden" name="type" value={type} />
                 <div className="pill-switch">
                   {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{actionLabel(name)}</button>)}
@@ -93,7 +95,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
           sideBottom={(
             <>
               {flow ? <TaskFlowPanel flow={flow} /> : <TaskSchedulePanel cron={cron} onCron={setCron} timeZone={values.timeZone ?? ""} isEditing={isEditing} enabled={shown.enabled} />}
-              {!isScheduled && !flow && <ApprovalPanel value={approval} onChange={setApproval} />}
+              {!isScheduled && !flow && <ApprovalPanel value={approval} type={type} onChange={setApproval} />}
               {!isScheduled && models && <ModelPanel picker={models} type={type} value={shown.model ?? ""} />}
             </>
           )}
@@ -106,6 +108,10 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
       </div>
     </form>
   );
+}
+
+function isOnlyRepoChosen(repos: string[], chosen: string[], isEditing: boolean): boolean {
+  return !isEditing && repos.length === 1 && chosen.length === 1;
 }
 
 function footerNote(isScheduled: boolean, flow?: TaskFlowChoice): string {

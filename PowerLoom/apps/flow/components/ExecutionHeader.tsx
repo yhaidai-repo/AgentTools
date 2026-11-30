@@ -6,6 +6,7 @@ import { runCountsOf, runningRunsOf } from "@/lib/executionRuns";
 import { executionStatusBadge } from "@/lib/executionStatus";
 import { loopAgentOf, loopFactsOf } from "@/lib/loopFacts";
 import { stationsOf, stepName } from "@/lib/stations";
+import { NOT_COUNTED_HINT, notCountedNote } from "@/lib/stepLooks";
 import { taskUrl } from "@/lib/webUrl";
 import type { ActionsOffered } from "@/models/ActionsOffered";
 import type { ExecutionActions } from "@/models/ExecutionActions";
@@ -142,12 +143,13 @@ function waitingTaskOf(execution: View): string | null {
 
 function ExecutionStats({ execution }: { execution: View }) {
   const { done, total } = execution.progress;
+  const notCounted = notCountedNote(execution.progress);
   const { failed, cancelled } = runCountsOf(execution.runs);
 
   return (
     <>
       {waitingTaskOf(execution) !== null && <WaitingStat title={execution.waitingTitle ?? undefined} />}
-      <WorkStat label="Steps" value={`${done} of ${total}`} />
+      <WorkStat label="Steps" value={`${done} of ${total}`} note={notCounted ?? undefined} hint={notCounted === null ? undefined : NOT_COUNTED_HINT} />
       {/* A run in progress has no usage record yet, so the usage totals would leave it out of Runs. */}
       <WorkEffortStats totals={{ ...execution.usage, runs: execution.runs.length }} failed={failed} cancelled={cancelled} />
     </>

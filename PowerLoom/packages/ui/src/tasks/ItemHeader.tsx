@@ -1,7 +1,7 @@
 import { isCancellableTask } from "@powerloom/core/src/cancelTask";
 import { isDeletableItem } from "@powerloom/core/src/deleteItem";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
-import { isRerunnableTask, isStoppableTask } from "@powerloom/core/src/rerunTask";
+import { isReopenedByExecution, isRerunnableTask, isStoppableTask } from "@powerloom/core/src/rerunTask";
 import { taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -61,7 +61,7 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
       status={taskWorkStatus(item)}
       marks={<FlowTag item={item} executionHref={hrefs.execution} />}
       title={item.title}
-      actions={<Actions item={item} parts={parts} />}
+      actions={<TaskActions item={item} hrefs={hrefs} parts={parts} />}
       facts={{
         context: <ContextFacts item={item} pbi={page.pbi} hrefs={hrefs} />,
         own: <WorkFact label="Assigned">{assigneeLabel(item.assignee)}</WorkFact>,
@@ -75,23 +75,37 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
   );
 }
 
-function Actions({ item, parts }: { item: Item; parts: ItemParts }) {
+// Continue and Re-run are buttons of their own beside "Chat with <agent>", not entries of the ⋯ menu (user request 2026-11-30: a task that
+// can continue shows Continue); the menu holds what is rarer and destructive.
+export function TaskActions({ item, hrefs, parts }: { item: Item; hrefs: TaskHrefs; parts: ItemParts }) {
   const waitsForYou = taskBucket(item) === "you";
 
   return (
     <>
       {waitsForYou && <a className="button" href="#answer">{item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : "Close the task"}</a>}
+      <ContinueActions item={item} hrefs={hrefs} parts={parts} />
       {parts.continueAction}
       {isStoppableTask(item) && <parts.StopButton adoId={item.pbiId} itemId={item.id} />}
-      {(isRerunnableTask(item) || isCancellableTask(item) || isDeletableItem(item)) && (
+      {(isCancellableTask(item) || isDeletableItem(item)) && (
         <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
-          {isRerunnableTask(item) && <parts.RerunButton adoId={item.pbiId} itemId={item.id} inMenu />}
           {isCancellableTask(item) && <parts.CancelButton adoId={item.pbiId} itemId={item.id} />}
           {isDeletableItem(item) && <parts.DeleteButton adoId={item.pbiId} itemId={item.id} />}
         </Dropdown>
       )}
     </>
   );
+}
+
+// Continue (keeps what is done) and Re-run (starts fresh) where the task can be reopened; Continue is the filled button on a blocked or stopped
+// task. A step of a finished execution is reopened by its execution, so there the button leads to it.
+function ContinueActions({ item, hrefs, parts }: { item: Item; hrefs: TaskHrefs; parts: ItemParts }) {
+  if (isRerunnableTask(item)) {
+    return <parts.RerunButton adoId={item.pbiId} itemId={item.id} inHeader isPrimary={item.status === "blocked"} />;
+  }
+
+  const executionHref = isReopenedByExecution(item) && item.flowExecutionId ? hrefs.execution(item.flowExecutionId) : "";
+
+  return executionHref ? <HrefLink className="button secondary" href={executionHref} title="This step belongs to a finished flow run: Continue and Re-run are on that run's page">Continue in the flow</HrefLink> : null;
 }
 
 function ContextFacts({ item, pbi, hrefs }: { item: Item; pbi: ItemPageData["pbi"]; hrefs: TaskHrefs }) {

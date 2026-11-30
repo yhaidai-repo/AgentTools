@@ -175,7 +175,17 @@
 
 .schedule-name {
   font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* One column per part, so the rows of the list line up: name, what it runs and when, the last tick, the buttons. */
+.item-row.schedule-row {
+  display: grid;
+  grid-template-columns: 10px minmax(120px, 200px) minmax(0, 1fr) 190px auto;
+  align-items: center;
+  gap: 4px 12px;
 }
 
 .schedule-row .item-title {

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { type PowerLoomDb } from "@powerloom/db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { pbiSearchPattern, searchPbis } from "./searchPbis";
+import { pbiIdStartPattern, pbiSearchPattern, searchPbis } from "./searchPbis";
 
 const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
 
@@ -23,6 +23,21 @@ describe("pbiSearchPattern", () => {
     assert.equal(pbiSearchPattern("https://dev.azure.com/o/p/_workitems/edit/41776"), "%41776%");
     assert.equal(pbiSearchPattern("https://dev.azure.com/o/p/_boards/board/t/T/Stories/?workitem=41776"), "%41776%");
     assert.equal(pbiSearchPattern("PBI-9"), "%9%");
+  });
+});
+
+describe("pbiIdStartPattern", () => {
+  it("is the start of the id for a number, #number, PBI-number or a pasted link", () => {
+    assert.equal(pbiIdStartPattern("102"), "102%");
+    assert.equal(pbiIdStartPattern(" #102 "), "102%");
+    assert.equal(pbiIdStartPattern("PBI-9"), "9%");
+    assert.equal(pbiIdStartPattern("https://dev.azure.com/o/p/_workitems/edit/41776"), "41776%");
+  });
+
+  it("is null for words, so only the title is searched and no id can match them", () => {
+    assert.equal(pbiIdStartPattern("E2E smoke"), null);
+    assert.equal(pbiIdStartPattern("100%_a"), null);
+    assert.equal(pbiIdStartPattern("  "), null);
   });
 });
 

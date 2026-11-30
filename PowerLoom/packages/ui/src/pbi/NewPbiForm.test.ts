@@ -14,10 +14,10 @@ import { BUG_FIELDS, PBI_FIELDS } from "../testing/newPbiScreen";
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
 afterEach(() => mock.timers.reset());
 
-const TASK_FIELDS = ["title", "description", "type", "pbi", "pcCheckout", "repos", "file", "cron", "approval", "model"];
+const TASK_FIELDS = ["title", "description", "type", "pbi", "pcCheckout", "repos", "repos", "file", "cron", "approval", "model"];
 
-const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, types: ["research", "planning"], repos: ["repo-one"], accept: ".txt", cancelHref: "/tasks", models: modelPickerOf({ research: "claude-opus-5-5" }) };
-const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), searchParent: async () => [], accept: ".txt", cancelHref: "/pbis", listCrumb: { label: "Backlog", href: "/pbis" }, vault: "synthetic", repos: ["repo-one"], task };
+const task: NewPbiFormProps["task"] = { action: async () => ({ ok: true, message: "", values: NEW_TASK_VALUES }), values: NEW_TASK_VALUES, types: ["research", "planning"], repos: ["repo-one", "repo-two"], accept: ".txt", cancelHref: "/tasks", models: modelPickerOf({ research: "claude-opus-5-5" }) };
+const props: NewPbiFormProps = { action: async () => ({ ok: true, message: "" }), searchParent: async () => [], accept: ".txt", cancelHref: "/pbis", listCrumb: { label: "Backlog", href: "/pbis" }, vault: "synthetic", repos: ["repo-one", "repo-two"], task };
 
 async function newPbiForm(over: Partial<NewPbiFormProps> = {}) {
   const screen = componentScreen();
@@ -467,5 +467,72 @@ describe("the task form's Approval and flow", () => {
 
     assert.deepEqual(panelsOf().slice(0, 2).map((node) => node.props.className), ["panel new-pbi-side", "flow-picker panel new-pbi-side"]);
     assert.ok(textOf(panelsOf()[0]).startsWith("Item"));
+  });
+});
+
+describe("the Repositories chosen when the form opens", () => {
+  const chosenRepos = (nodes: ScreenNode[]) => shown(nodes).filter((node) => node.props.name === "repo").map((node) => node.props.value);
+  const noteIn = (nodes: ScreenNode[]) => shown(nodes).filter((node) => node.props.className === "hint").map(textOf).filter((text) => text.includes("chosen for you"));
+
+  it("chooses the vault's only enabled repository and says why", async () => {
+    const form = await newPbiForm({ repos: ["repo-one"] });
+
+    assert.deepEqual(chosenRepos(form.nodes()), ["repo-one"]);
+    assert.deepEqual(noteIn(form.nodes()), ["Your only enabled repository is chosen for you; switch it off to work without it."]);
+  });
+
+  it("chooses none and says nothing when there are several to pick from", async () => {
+    const form = await newPbiForm();
+
+    assert.deepEqual(chosenRepos(form.nodes()), []);
+    assert.deepEqual(noteIn(form.nodes()), []);
+  });
+
+  it("lets the person switch the only repository off", async () => {
+    const form = await newPbiForm({ repos: ["repo-one"] });
+
+    await form.press("repo-one");
+
+    assert.deepEqual(chosenRepos(form.nodes()), []);
+  });
+
+  it("chooses the only repository on the task form too, where its checkbox is ticked", async () => {
+    const form = await newPbiForm({ task: { ...task, repos: ["repo-one"], values: { ...NEW_TASK_VALUES, repos: ["repo-one"] } } });
+
+    await form.press("Task");
+
+    const box = shown(form.nodes()).find((node) => node.props.name === "repos");
+
+    assert.equal(box!.props.defaultChecked, true);
+    assert.equal(noteIn(form.nodes()).length, 1);
+  });
+});
+
+describe("the task form's wording", () => {
+  const labelOf = (nodes: ScreenNode[], start: string) => shown(nodes).filter((node) => node.props.className === "field-label").map(textOf).find((text) => text.startsWith(start));
+
+  it("calls the list of what the agent does Agent work, so Task means only the Item", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+
+    assert.equal(labelOf(form.nodes(), "Agent work"), "Agent work what the agent does");
+    assert.equal(labelOf(form.nodes(), "Type"), undefined);
+  });
+
+  it("explains Ask by the plan only for a planning task", async () => {
+    const form = await newPbiForm();
+
+    await form.press("Task");
+
+    assert.match(labelOf(form.nodes(), "Approval")!, /reviews the result/);
+
+    await form.press(actionLabel("planning"));
+
+    assert.match(labelOf(form.nodes(), "Approval")!, /approves the plan before implementation/);
+
+    await form.press(actionLabel("research"));
+
+    assert.doesNotMatch(labelOf(form.nodes(), "Approval")!, /plan/);
   });
 });

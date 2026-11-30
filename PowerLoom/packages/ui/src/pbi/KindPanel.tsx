@@ -9,7 +9,7 @@ const KINDS: { value: PbiKind; label: string; tag: string }[] = [
 ];
 
 // The first panel of both New PBI forms, so the pills stay in place when they switch the form. Called "Item", apart from
-// the task form's own "Type".
+// the task form's "Agent work".
 export function KindPanel({ kind, onKind, children }: { kind: PbiKind; onKind: (kind: PbiKind) => void; children?: ReactNode }) {
   return (
     <div className="panel new-pbi-side">

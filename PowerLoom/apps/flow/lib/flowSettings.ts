@@ -3,7 +3,8 @@ import { FLOW_TRIGGERS, MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowTrigger, type M
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { VaultIntegrations } from "@powerloom/core/src/models/VaultIntegrations";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { customCronNote, scheduleProblem, scheduleSummary, zoneSuffix } from "@powerloom/core/src/schedulePreset";
+import { customCronNote, scheduleProblem, zonedScheduleSummary } from "@powerloom/core/src/schedulePreset";
+import { scheduleNextText } from "@powerloom/core/src/scheduleNextText";
 
 export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, schedule: null };
 
@@ -20,15 +21,17 @@ export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
 };
 
 const SUMMARY_MAX_LENGTH = 28;
+/** How many runs the menu and the tooltip list: an every-4-hours schedule then shows 09, 13, 17 and not just the next one. */
+export const NEXT_RUNS_SHOWN = 3;
 
 const APPROVAL_TOGGLE_TITLES: Record<ApprovalMode, string> = {
-  ask: "Auto is off: a person approves plans and calls to agents, and answers questions",
-  auto: "Auto is on: suggested defaults are taken; only a question without one waits",
+  ask: "Ask: a person approves plans and calls to agents, and answers questions. Click to switch to Auto",
+  auto: "Auto: suggested defaults are taken; only a question without one waits. Click to switch to Ask",
 };
 
 export { FLOW_TRIGGERS };
 
-/** What hovering the header's Auto toggle says: whether it is on and what that means for every execution. */
+/** What hovering the header's approval chip says: the mode the flow is in, what that means for every execution and what a click does. */
 export function approvalToggleTitle(approval: ApprovalMode): string {
   return APPROVAL_TOGGLE_TITLES[approval];
 }
@@ -48,6 +51,38 @@ export function triggerChoicesOf(integrations: VaultIntegrations, current: FlowT
   return [null, ...FLOW_TRIGGERS].filter((choice) => choice === current || !needsPullRequestSource(choice, integrations));
 }
 
+const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto: "Auto" };
+
+/** The approval chip's text: the mode the flow is in, not the mode a click would switch to. */
+export function approvalLabel(approval: ApprovalMode): string {
+  return APPROVAL_LABELS[approval];
+}
+
+/** When a Schedule flow runs next, on the viewer's clock ("Next: Tue 09:00, 13:00, 17:00 (your time)"); empty for any other trigger, a schedule the server would refuse, or while the browser's zone is not known yet. */
+export function nextRunNote(settings: FlowSettings, browserZone: string | null, now: Date): string {
+  if (browserZone === null || settings.trigger !== SCHEDULE_TRIGGER || settings.schedule === null || scheduleProblemOf(settings) !== null) {
+    return "";
+  }
+
+  return scheduleNextText(settings.schedule.cron, settings.schedule.timeZone, NEXT_RUNS_SHOWN, browserZone, now);
+}
+
+/** The chip's tooltip: the trigger as named, the flows that share it, that it is not saved yet, and when it runs next. */
+export function triggerTitle(named: string, sharedNote: string | null, isUnsaved: boolean, nextNote: string): string {
+  const parts = [`Trigger: ${named}`, sharedNote, isUnsaved ? "Not saved yet: it applies when you save" : null, nextNote === "" ? null : nextNote];
+
+  return parts.filter((part) => part !== null).join(". ");
+}
+
+/** The trigger (its mail filter or schedule included) differs from the saved one; a flow never saved has a changed trigger once it has one. */
+export function isTriggerUnsaved(settings: FlowSettings, saved: FlowSettings | null): boolean {
+  if (saved === null) {
+    return settings.trigger !== null;
+  }
+
+  return settings.trigger !== saved.trigger || triggerFilterKey(settings) !== triggerFilterKey(saved) || scheduleKey(settings) !== scheduleKey(saved);
+}
+
 /** A trigger's name in the header's menu and tooltip: "Manual" while the flow runs by hand only (the stored value stays null). */
 export function triggerName(trigger: FlowTrigger | null): string {
   return trigger === null ? "Manual" : TRIGGER_LABELS[trigger];
@@ -56,7 +91,7 @@ export function triggerName(trigger: FlowTrigger | null): string {
 /** The trigger's pill: its name, and for New mail the sender (else the subject text) it waits for, for Schedule how often, so the pill says what starts the flow; "mailbox removed" when the filter names a mailbox that is gone. */
 export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false, browserZone: string | null = null): string {
   if (settings.trigger === SCHEDULE_TRIGGER && settings.schedule !== null) {
-    return `${triggerName(settings.trigger)} · ${scheduleSummary(settings.schedule.cron)}${zoneSuffix(settings.schedule.timeZone, browserZone)}`;
+    return `${triggerName(settings.trigger)} · ${zonedScheduleSummary(settings.schedule.cron, settings.schedule.timeZone, browserZone)}`;
   }
 
   if (settings.trigger !== MAIL_TRIGGER) {

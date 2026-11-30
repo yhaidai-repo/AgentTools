@@ -71,6 +71,7 @@ param(
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "Deployment.Apps.ps1")
 . (Join-Path $PSScriptRoot "Deployment.AppContainers.ps1")
+. (Join-Path $PSScriptRoot "Deployment.Host.ps1")
 . (Join-Path $PSScriptRoot "Deployment.DevHub.ps1")
 
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
@@ -79,7 +80,6 @@ $EnvFile = Join-Path $PowerLoomRoot ".env"
 $DatabaseVolume = "adoa_pgdata"
 $ExternalVolumes = @($DatabaseVolume, "adoa_repo-cache")
 $BacklogVault = "powerloom-backlog"
-$HealthAttempts = 60
 $ClaudeSkills = Join-Path $HOME ".claude/skills"
 $ReleaseBranch = "release"
 
@@ -88,10 +88,6 @@ $ReleaseBranch = "release"
 . "$PSScriptRoot/Install.Existing.ps1"
 . "$PSScriptRoot/Install.NextSteps.ps1"
 . "$PSScriptRoot/Deployment.ShippedSkills.ps1"
-
-function ConvertTo-HostPath([string]$path) {
-    return [System.IO.Path]::GetFullPath($path).Replace('\', '/').TrimEnd('/')
-}
 
 # A folder compose mounts into the containers. A whole drive is refused: PowerLoom would get read-write access to all of
 # it, and "E:" (the drive root without its slash) is read by compose as a relative folder (`E::/vaults`, "too many colons").
@@ -103,10 +99,6 @@ function ConvertTo-MountPath([string]$path, [string]$refusal) {
     }
 
     return $hostPath
-}
-
-function Test-DriveRoot([string]$hostPath) {
-    return $hostPath -match '^[A-Za-z]:$'
 }
 
 function Get-VaultsRoot([string[]]$paths) {
@@ -417,34 +409,6 @@ function Start-Stack {
     }
     finally {
         Pop-Location
-    }
-}
-
-# The API migrates the database at start; vaults can be added once it answers.
-function Wait-Api([string]$api, [string]$failure = "PowerLoom's API didn't answer at $api/health; see docker compose logs powerloom.") {
-    $attempt = 0
-
-    do {
-        $attempt++
-
-        if (Test-Api $api) {
-            return
-        }
-
-        Start-Sleep -Seconds 5
-    } while ($attempt -lt $HealthAttempts)
-
-    throw $failure
-}
-
-function Test-Api([string]$api) {
-    try {
-        Invoke-RestMethod "$api/health" | Out-Null
-
-        return $true
-    }
-    catch {
-        return $false
     }
 }
 

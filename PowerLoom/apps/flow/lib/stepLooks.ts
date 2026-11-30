@@ -1,4 +1,5 @@
 import type { FlowExecutionStep, FlowStepStatus } from "@powerloom/core/src/models/FlowExecutionStep";
+import type { ExecutionProgress } from "@/models/ExecutionProgress";
 import { isOptionalNotCalled } from "./optionalSteps";
 
 // How a step is coloured on the canvas and in the tables: the task statuses fold into seven tones; a step no caller called is as muted as a skipped one.
@@ -54,13 +55,21 @@ export function isStepUnstarted(status: string): boolean {
   return tone === "pending" || tone === "open";
 }
 
-/** Done steps over the steps the execution reaches (every one but the skipped and the optional ones nobody called). */
-export function executionProgress(steps: readonly Pick<FlowExecutionStep, "status">[]): { done: number; total: number } {
+/** Done steps over the steps the execution reaches (every one but the skipped and the optional ones nobody called); those are drawn but counted apart, as `notCounted`, so a page can say "2 skipped" beside "0 of 2". */
+export function executionProgress(steps: readonly Pick<FlowExecutionStep, "status">[]): ExecutionProgress {
   const reached = steps.filter((step) => step.status !== "skipped" && !isOptionalNotCalled(step.status));
+  const progress = { done: reached.filter((step) => isStepDone(step.status)).length, total: reached.length };
 
-  return { done: reached.filter((step) => isStepDone(step.status)).length, total: reached.length };
+  return steps.length === reached.length ? progress : { ...progress, notCounted: steps.length - reached.length };
 }
 
-export function progressPercent(progress: { done: number; total: number }): number {
+export const NOT_COUNTED_HINT = "Steps the flow did not reach (skipped) and optional steps no agent called are drawn, but not counted.";
+
+/** "2 skipped": the steps that are drawn but not in the count of steps; null where every drawn step counts. */
+export function notCountedNote(progress: ExecutionProgress): string | null {
+  return progress.notCounted ? `${progress.notCounted} skipped` : null;
+}
+
+export function progressPercent(progress: Pick<ExecutionProgress, "done" | "total">): number {
   return progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
 }

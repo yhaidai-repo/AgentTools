@@ -1,5 +1,6 @@
 import type { FlowExecutionStatus } from "@powerloom/db";
 import type { ExecutionBadge } from "./ExecutionBadge";
+import type { ExecutionProgress } from "./ExecutionProgress";
 import type { TargetView } from "@/lib/views";
 import type { BlockStep } from "./BlockStep";
 
@@ -19,5 +20,5 @@ export interface ExecutionBlock {
   lastChangeAt: string;
   steps: BlockStep[];
   /** Done agent steps over the steps the execution reaches. */
-  progress: { done: number; total: number };
+  progress: ExecutionProgress;
 }

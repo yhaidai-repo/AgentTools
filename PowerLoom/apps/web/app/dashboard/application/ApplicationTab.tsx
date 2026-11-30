@@ -2,6 +2,7 @@ import { Panel } from "@/components/Panel";
 import { loadDeadLetters } from "@/lib/deadLetters";
 import { loadApplicationPerformance } from "@/lib/applicationPerformance";
 import { loadObservabilityState, telemetryDashboardUrl } from "@/lib/observability";
+import { loadVaultDevHubState } from "@/lib/vaultDevHubState";
 import type { SystemStatus } from "@/lib/systemStatus";
 import { DeadLetters } from "./DeadLetters";
 import { HealthBand } from "./HealthBand";
@@ -18,14 +19,14 @@ interface ApplicationTabProps {
 // PowerLoom's own health (user decision 2026-10-13: service health, not delivery; 2026-10-18: only what belongs to the
 // application, and the selected vault's integrations): health, state, dead letters and the telemetry viewer.
 export async function ApplicationTab({ status, vault }: ApplicationTabProps) {
-  const [observability, performance] = await Promise.all([loadObservabilityState(), loadApplicationPerformance()]);
+  const [observability, performance, devHub] = await Promise.all([loadObservabilityState(), loadApplicationPerformance(), loadVaultDevHubState(vault)]);
   const letters = status ? await loadDeadLetters() : null;
 
   return (
     <>
       {status ? <HealthBand status={status} /> : <Panel tone="error"><p className="text-error">PowerLoom doesn&apos;t answer: its status is unknown.</p></Panel>}
       {status && <div className="section-label">Status</div>}
-      {status && <StatePanels status={status} vault={vault} observability={observability} />}
+      {status && <StatePanels status={status} vault={vault} observability={observability} devHub={devHub} />}
       <DeadLetters letters={letters} total={status?.messaging.deadLetters ?? null} />
       <PerformanceCharts history={performance} />
       <div className="gap-top"><TelemetryPanel state={observability} url={telemetryDashboardUrl()} /></div>

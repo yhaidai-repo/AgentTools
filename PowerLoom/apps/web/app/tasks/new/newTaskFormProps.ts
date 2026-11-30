@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
-import { NEW_TASK_VALUES, enabledRepos, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
+import { NEW_TASK_VALUES, defaultRepoChoice, enabledRepos, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
 import type { TaskFormProps } from "@powerloom/ui";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { getDb } from "@/lib/db";
@@ -11,13 +11,14 @@ import { saveTaskAction } from "./actions";
 // What Management passes to the task form: on its New task page, and on New item when Task is chosen.
 export async function newTaskFormProps(vault: string): Promise<TaskFormProps> {
   const rows = await enabledRepos(getDb(), vault);
+  const repos = rows.map((row) => row.name);
 
   return {
     action: saveTaskAction,
-    values: NEW_TASK_VALUES,
+    values: { ...NEW_TASK_VALUES, repos: defaultRepoChoice(repos) },
     types: await userTaskTypes(),
     customTypes: await loadCustomTaskTypes(),
-    repos: rows.map((row) => row.name),
+    repos,
     pcCheckouts: await pcCheckoutChoicesWithWorktrees(rows, process.env.REPOS_ROOT, process.env.REPOS_MOUNT),
     accept: ACCEPT_ANY_FILE,
     cancelHref: "/tasks",

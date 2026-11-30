@@ -384,6 +384,43 @@ describe("createDevHubTools", () => {
       assert.equal(entries[0].request, "switch orders of api to dev");
     });
 
+    describe("switching a dependency to local", () => {
+      const catalogOf = (...names: string[]) => async () => ({ ok: true as const, value: names.map((name) => ({ name, note: null, localUrl: null, consumesBus: false, configurable: [] })) });
+      const switchCalls: unknown[] = [];
+      const switchDependency = (async (service: string, change: unknown) => (switchCalls.push({ service, change }), { ok: true as const, value: null })) as never;
+
+      it("refuses a service that DevHub can run but this stack doesn't, and switches nothing", async () => {
+        switchCalls.length = 0;
+        const { deps, entries } = depsWith({ switchDependency, status: statusOf("ready", 0), services: catalogOf("api", "worker", "orders") });
+
+        const result = await toolNamed(deps, "switch_dependency").handler({ service: "api", dependency: "orders", target: "local" });
+
+        assert.equal(result.isError, true);
+        assert.equal(result.text, "orders isn't in your stack, so there is no local orders to point at: nothing was switched. Start it first with start_service orders, then switch.");
+        assert.equal(switchCalls.length, 0);
+        assert.equal(entries[0].outcome, "refused");
+      });
+
+      it("goes on when the dependency's service runs in the stack", async () => {
+        switchCalls.length = 0;
+        const { deps } = depsWith({ switchDependency, status: statusOf("ready", 0), services: catalogOf("api", "worker") });
+
+        const result = await toolNamed(deps, "switch_dependency").handler({ service: "api", dependency: "worker", target: "local" });
+
+        assert.match(result.text, /^api: worker now points at local\./);
+        assert.equal(switchCalls.length, 1);
+      });
+
+      it("leaves a dependency DevHub doesn't list as a service to DevHub", async () => {
+        switchCalls.length = 0;
+        const { deps } = depsWith({ switchDependency, status: statusOf("ready", 0), services: catalogOf("api") });
+
+        await toolNamed(deps, "switch_dependency").handler({ service: "api", dependency: "payments-gateway", target: "local" });
+
+        assert.equal(switchCalls.length, 1);
+      });
+    });
+
     it("answers DevHub's refusal at once, without waiting", async () => {
       let asked = 0;
       const startService = async () => ({ ok: false as const, message: "No stack runs for shop: start one first (POST /stack).", denied: false });

@@ -150,6 +150,8 @@ services:
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
       USER_SKILLS_ROOT: /skills  # same as agent-runner
       DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # … DevHub too, which is no profile
+      DEVHUB_URL: ${DEVHUB_URL:-}  # the dashboard asks the vault's DevHub whether it answers: the installed one's address, and
+      DEVHUB_TOKEN_SET: ${DEVHUB_TOKEN:+true}  # whether it has a token, never the token
       SKILLS_PATH: ${SKILLS_PATH}
       VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log (the Configuration app adds vaults from its own mount)
       # "Chat with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.

@@ -72,14 +72,16 @@ function Assert-DotNet {
     }
 }
 
-function Select-DevSecretsStore([string]$EnvFile, [string]$RequestedStore, [string]$RepoRoot, [bool]$InReposRootAllowed) {
+# $MayAsk false (an update, which has nobody to ask): a new store goes to the default folder and one inside the repos
+# folder is refused instead of asked about.
+function Select-DevSecretsStore([string]$EnvFile, [string]$RequestedStore, [string]$RepoRoot, [bool]$InReposRootAllowed, [bool]$MayAsk = $true) {
     $text = Get-Content -Raw $EnvFile
     $reposRoot = Get-ReposRootFolder $EnvFile
     $default = Get-DefaultDevSecretsStore $RepoRoot $reposRoot $HOME
     $known = @($env:DEV_SECRETS_VALUES_DIR, (Get-UserStoreVariable), (Get-EnvLineValue $text 'DEVHUB_STORE'), (Get-StoreBesideRepo $RepoRoot), $default)
-    $store = Resolve-DevSecretsStore $RequestedStore $known $default
+    $store = Resolve-DevSecretsStore $RequestedStore $known $default $MayAsk
 
-    Assert-StoreOutsideReposRoot $store $reposRoot $InReposRootAllowed
+    Assert-StoreOutsideReposRoot $store $reposRoot $InReposRootAllowed $MayAsk
 
     return $store
 }
@@ -150,7 +152,7 @@ function Set-UserStoreVariable([string]$Store) {
 
 # -DevSecretsStore, else the first of the known folders that holds a store (the configured one, the last run's, beside the
 # repository, the new default), else a new one at the folder the user names.
-function Resolve-DevSecretsStore([string]$Requested, [string[]]$Known, [string]$Default) {
+function Resolve-DevSecretsStore([string]$Requested, [string[]]$Known, [string]$Default, [bool]$MayAsk = $true) {
     if ($Requested) {
         return ConvertTo-HostPath $Requested
     }
@@ -161,7 +163,7 @@ function Resolve-DevSecretsStore([string]$Requested, [string[]]$Known, [string]$
         return ConvertTo-HostPath $existing
     }
 
-    return Read-DevSecretsStore $Default
+    return $MayAsk ? (Read-DevSecretsStore $Default) : $Default
 }
 
 function Read-DevSecretsStore([string]$Default) {
@@ -175,14 +177,14 @@ function Read-DevSecretsStore([string]$Default) {
 }
 
 # The containers mount REPOS_ROOT, so agents can read a store inside it, the token every vault now uses by default too.
-function Assert-StoreOutsideReposRoot([string]$Store, [string]$ReposRoot, [bool]$Allowed) {
+function Assert-StoreOutsideReposRoot([string]$Store, [string]$ReposRoot, [bool]$Allowed, [bool]$MayAsk = $true) {
     if (-not (Test-PathInside $Store $ReposRoot)) {
         return
     }
 
     Write-Warning "The dev-secrets store $Store is inside REPOS_ROOT ($ReposRoot), which PowerLoom's containers mount read-only: agents can read its secrets and DevHub's token. Moving the store outside the repos folder is recommended."
 
-    if ($Allowed -or (Read-Confirmation "Use this store anyway?")) {
+    if ($Allowed -or ($MayAsk -and (Read-Confirmation "Use this store anyway?"))) {
         return
     }
 

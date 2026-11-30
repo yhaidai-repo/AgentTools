@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flowKindOf, type FlowKind } from "@powerloom/core/src/models/FlowKind";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowServerAction, moveFlowServerAction, saveFlowServerAction } from "@/app/actions";
-import { NO_SETTINGS, scheduleProblemOf, sharedTriggerCount } from "@/lib/flowSettings";
+import { isTriggerUnsaved, NO_SETTINGS, scheduleProblemOf, sharedTriggerCount } from "@/lib/flowSettings";
 import { withEdgeKindToggled } from "@/lib/edgeKind";
 import { freeSpot } from "@/lib/nodePlacement";
 import { withDerivedKinds } from "@/lib/orchestration";
@@ -327,7 +327,7 @@ function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipeline
 }
 
 function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: boolean, collapsed: boolean, agentCount: number, running: RunningExecution | null, selected: boolean, kind: FlowKind): PipelineView {
-  return { id, name: state.name, settings: state.settings, kind, sharedTrigger, saved: state.saved !== null, dirty, scheduleProblem: scheduleProblemOf(state.settings), busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId: running?.id ?? null, running, selected };
+  return { id, name: state.name, settings: state.settings, kind, sharedTrigger, saved: state.saved !== null, dirty, scheduleProblem: scheduleProblemOf(state.settings), triggerUnsaved: isTriggerUnsaved(state.settings, state.saved?.settings ?? null), busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId: running?.id ?? null, running, selected };
 }
 
 // The other pipelines' saved settings: a flow that was never saved starts nothing yet.

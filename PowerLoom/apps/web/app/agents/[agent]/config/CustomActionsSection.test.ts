@@ -30,9 +30,11 @@ describe("the Config form's Custom actions section", () => {
   it("shows each action's description, version, effect, reads, writes, hosts, secrets and need of a person's yes before its switch, off", () => {
     const html = render([vault([row()])]);
 
-    for (const text of ["work", "loaded 5m ago", "sync-orders", "2.1.0", "Syncs the orders.", "write, needs a person&#x27;s yes", "pbi.list", "vault.capture", "api.example.com", "orders-key", "chats only"]) {
+    for (const text of ["work", "loaded 5m ago", "sync-orders", "2.1.0", "Syncs the orders.", "write, needs a person&#x27;s yes", "pbi.list", "vault.capture", "api.example.com", "orders-key", "Chats and agent runs. Each call waits for your yes"]) {
       assert.ok(html.includes(text), text);
     }
+
+    assert.doesNotMatch(html, /chats only/i);
 
     assert.match(html, /<input type="hidden" name="actionKey" value="action:work\/sync-orders"\/><input type="hidden" name="actionDeclaration:action:work\/sync-orders" value="shown"\/>/);
     assert.match(html, /<input type="checkbox" name="actionGrant" value="action:work\/sync-orders"\/>/);
