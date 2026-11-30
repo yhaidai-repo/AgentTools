@@ -84,6 +84,24 @@ describe("the parent picker", () => {
     assert.deepEqual(panel.options(), ["Report builder#210", "Export the report#102"]);
   });
 
+  it("does not list the PBIs of the earlier text under new text while the next search is on its way", async () => {
+    const panel = await parentPanel(async (text) => (text === "" ? PBIS : []));
+
+    await panel.focus();
+
+    assert.deepEqual(panel.options(), ["Report builder#210", "Export the report#102"]);
+
+    panel.typeQuickly("E2E smoke");
+    await panel.rerender();
+
+    assert.equal(panel.listbox(), undefined);
+
+    await panel.elapse(200);
+
+    assert.deepEqual(panel.options(), []);
+    assert.equal(textOf(panel.listbox()!), "No PBI matches");
+  });
+
   it("searches 200 ms after the last keystroke, once, with the last text", async () => {
     const panel = await parentPanel();
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultRepoChoice } from "@powerloom/core/src/forms/defaultRepoChoice";
 import { BUG_TYPE } from "@powerloom/core/src/pbiTypes";
 import Link from "next/link";
 import { useActionState, useRef, useState, type FormEvent } from "react";
@@ -24,7 +25,7 @@ export function PbiForm({ action: createPbi, accept, cancelHref, vault, repos, s
   const result = outcome?.result ?? null;
   const [criteria, setCriteria] = useState("");
   const [priority, setPriority] = useState(2);
-  const [chosenRepos, setChosenRepos] = useState<string[]>([]);
+  const [chosenRepos, setChosenRepos] = useState<string[]>(defaultRepoChoice(repos));
   const [wasSentUntitled, setWasSentUntitled] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const noun = kind === BUG_TYPE ? "bug" : "PBI";
@@ -76,7 +77,7 @@ export function PbiForm({ action: createPbi, accept, cancelHref, vault, repos, s
             <PriorityPills priority={priority} onPriority={setPriority} />
           </KindPanel>
           <ParentPanel search={searchParent} />
-          <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} settingsHref={settingsHref} />
+          <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} settingsHref={settingsHref} isPreselected={defaultRepoChoice(repos).length > 0} />
           <div className="panel new-pbi-side">
             <span className="field-label">Attachments <small>documents useful for the {noun}</small></span>
             <FileInput name="files" accept={accept} restore={outcome?.restore} />

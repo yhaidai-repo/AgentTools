@@ -12,7 +12,7 @@ const NO_VALUES = { title: "", description: "", repos: [] };
 // the right, with the caller's own panels over and under them. The fields are named inputs, so a form posts them as
 // FormData; `missingTaskFields` tells which are empty. The Run dialog of the Flow app and Management's New task form show
 // the same fields.
-export function TaskContentFields({ values = NO_VALUES, problems = {}, repos, settingsHref, accept, guide, sideTop, sideBottom, text }: TaskContentFieldsProps) {
+export function TaskContentFields({ values = NO_VALUES, problems = {}, repos, repoNote, settingsHref, accept, guide, sideTop, sideBottom, text }: TaskContentFieldsProps) {
   const titleProblem = problems.title ?? longTitleProblem(text?.value.title ?? values.title);
 
   return (
@@ -24,7 +24,7 @@ export function TaskContentFields({ values = NO_VALUES, problems = {}, repos, se
       </div>
       <div className="new-pbi-aside">
         {sideTop}
-        {repos && <RepoChoices repos={repos} checked={values.repos} settingsHref={settingsHref} problem={problems.repos} />}
+        {repos && <RepoChoices repos={repos} checked={values.repos} settingsHref={settingsHref} problem={problems.repos} note={repoNote} />}
         {accept && (
           <div className="panel new-pbi-side">
             <span className="field-label">Files <small>optional; the agent reads them</small></span>

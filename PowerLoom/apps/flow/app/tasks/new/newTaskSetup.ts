@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, enabledRepos, modelPickerOf, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
+import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, defaultRepoChoice, enabledRepos, modelPickerOf, pcCheckoutChoicesWithWorktrees } from "@powerloom/core";
 import { appHref } from "@powerloom/ui";
 import { loadAgentPalette } from "@/lib/agents";
 import { configUrl } from "@/lib/configUrl";
@@ -18,6 +18,7 @@ export async function newTaskSetup(vault: string, flowId: string): Promise<NewTa
   const choice = newTaskChoiceOf(flows, flowId);
   const [repos, palette] = await Promise.all([enabledRepos(getDb(), vault), loadAgentPalette()]);
   const custom = customTaskTypes(palette.agents);
+  const repoNames = repos.map((row) => row.name);
   const flowType = choice.kind === "flow" ? choice.type : undefined;
   const flowAgent = flowAgentOf(flows, choice);
   const flow = flows.find((candidate) => candidate.id === flowId);
@@ -27,11 +28,11 @@ export async function newTaskSetup(vault: string, flowId: string): Promise<NewTa
     flows: flows.map(({ id, name }) => ({ id, name })),
     form: {
       action: choice.kind === "flow" ? createTaskAndRunAction.bind(null, choice.flowId) : createTaskServerAction,
-      values: { ...NEW_TASK_VALUES, type: flowType ?? NEW_TASK_VALUES.type },
+      values: { ...NEW_TASK_VALUES, type: flowType ?? NEW_TASK_VALUES.type, repos: defaultRepoChoice(repoNames) },
       types: flowType ? [flowType] : [...USER_TASK_TYPES, ...custom],
       fixedType: flowType,
       customTypes: custom,
-      repos: repos.map((row) => row.name),
+      repos: repoNames,
       pcCheckouts: await pcCheckoutChoicesWithWorktrees(repos, process.env.REPOS_ROOT, process.env.REPOS_MOUNT),
       settingsHref: appHref("config", configUrl(), "/repos"),
       accept: ACCEPT_ANY_FILE,

@@ -10,7 +10,8 @@ import { createPbiServerAction, searchParentPbisAction } from "./pbiActions";
 export const dynamic = "force-dynamic";
 
 // Flow's New item is Management's New item form (user decision 2026-11-29): its Item pills choose a PBI, a bug or a task,
-// and Task opens the task form of Management's New task, with the Flow select added under the pills. For a flow (`?flow=<id>`)
+// and Task opens the task form of Management's New task, with the Flow select added under the pills. It opens on Task, as
+// Management's from the Tasks page does: both sit under Tasks. For a flow (`?flow=<id>`)
 // the task's type is fixed to the flow's first agent's and Create makes the task and runs the flow for it; without one every
 // type Management offers is open and Create only makes the task. A flow in the address opens on Task.
 export default async function NewItemPage({ searchParams }: { searchParams: Promise<{ flow?: string }> }) {
@@ -36,7 +37,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
         settingsHref={form.settingsHref}
         task={form}
         taskKey={flowId}
-        startsAsTask={flowId !== ""}
+        startsAsTask
         taskIntro={<NewTaskFlowSelect flowId={flowId} flows={flows} />}
       />
     </div>

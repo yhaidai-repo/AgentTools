@@ -13,7 +13,7 @@ import type { PbiPickerProps } from "../models/PbiPickerProps";
 export function PbiPicker({ search, name, label, hint, initial = "", initialTitle = "", onChange }: PbiPickerProps) {
   const [chosen, setChosen] = useState<PbiChoice | null>(initialChoice(initial, initialTitle));
   const [text, setText] = useState(typedIdOf(initial) === "" ? initial : "");
-  const [choices, setChoices] = useState<PbiChoice[]>([]);
+  const [answer, setAnswer] = useState<{ text: string; choices: PbiChoice[] }>({ text: "", choices: [] });
   const [active, setActive] = useState(-1);
   const [isOpen, setIsOpen] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
@@ -22,6 +22,9 @@ export function PbiPicker({ search, name, label, hint, initial = "", initialTitl
   const listId = `${name}-choices`;
   const typedId = typedIdOf(text);
   const mustPick = text.trim() !== "" && typedId === "";
+  // The list answers the text it was searched for: while the next search is on its way, the old list isn't shown under new text.
+  const isAnswered = answer.text === text;
+  const choices = isAnswered ? answer.choices : [];
 
   useEffect(() => cancelSearch, []);
 
@@ -37,7 +40,7 @@ export function PbiPicker({ search, name, label, hint, initial = "", initialTitl
     }
 
     setHasFailed(found === null);
-    setChoices(found ?? []);
+    setAnswer({ text: next, choices: found ?? [] });
     setActive(-1);
     setIsOpen(true);
   }
@@ -62,7 +65,6 @@ export function PbiPicker({ search, name, label, hint, initial = "", initialTitl
     const delay = searchDelayFor(next);
 
     if (delay === null) {
-      setChoices([]);
       setIsOpen(false);
 
       return;
@@ -137,7 +139,7 @@ export function PbiPicker({ search, name, label, hint, initial = "", initialTitl
         <Field label={label} hint={hint} problem={mustPick ? "Pick a PBI from the list." : undefined}>
           <span className="parent-search">
             <input role="combobox" aria-expanded={isOpen} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={choices[active] ? optionId(name, choices[active]) : undefined} autoComplete="off" value={text} placeholder="Search by title or id" onChange={(event) => onText(event.target.value)} onFocus={onFocus} onBlur={() => setIsOpen(false)} onKeyDown={onKeyDown} />
-            {isOpen && <Choices listId={listId} name={name} choices={choices} active={active} hasFailed={hasFailed} onPick={pick} />}
+            {isOpen && isAnswered && <Choices listId={listId} name={name} choices={choices} active={active} hasFailed={hasFailed} onPick={pick} />}
           </span>
         </Field>
       )}
