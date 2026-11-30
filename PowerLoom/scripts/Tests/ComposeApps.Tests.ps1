@@ -4,6 +4,7 @@ BeforeDiscovery {
 
 BeforeAll {
     $script:PowerLoomRoot = Resolve-Path (Join-Path $PSScriptRoot '..' '..')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
 
     # `docker compose config` only reads the files and the env file: no container, network or volume is touched.
     function Get-ComposeConfig([string[]]$EnvLines, [string[]]$Files = @('docker-compose.yml'), [string]$Project = 'powerloom-compose-test') {
@@ -105,6 +106,34 @@ Describe 'The apps in the compose file' -Skip:(-not $DockerCompose) {
         Get-AppServiceNames $config | Should -Be @('web', 'flow', 'config', 'mcp')
         $config.services.Keys | Should -Contain 'sandbox'
         $config.services['flow'].image | Should -Be 'powerloom-flowdev-app:dev'
+    }
+}
+
+Describe 'SearXNG as an install option' -Skip:(-not $DockerCompose) {
+    It 'runs only with its own profile' {
+        (Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,mcp')).services.Keys | Should -Not -Contain 'searxng'
+        (Get-ComposeConfig @('COMPOSE_PROFILES=management,searxng')).services.Keys | Should -Contain 'searxng'
+    }
+
+    It 'is told to the agent-runner and the MCP server by its address, which an .env from before the choice leaves unset: it runs' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,mcp')
+
+        $config.services['agent-runner'].environment['SEARXNG_URL'] | Should -Be 'http://searxng:8080'
+        $config.services['mcp'].environment['SEARXNG_URL'] | Should -Be 'http://searxng:8080'
+    }
+
+    It 'is told as not installed by an empty address, which the install writes when it is off' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,mcp', 'SEARXNG_URL=')
+
+        $config.services['agent-runner'].environment['SEARXNG_URL'] | Should -BeNullOrEmpty
+        $config.services['mcp'].environment['SEARXNG_URL'] | Should -BeNullOrEmpty
+    }
+
+    It 'is listed by the profile of the installer''s own choice, so install and compose agree' {
+        $searxng = Get-InstallChoices | Where-Object Name -eq 'searxng'
+
+        $searxng.Kind | Should -Be 'option'
+        (Get-ComposeConfig @('COMPOSE_PROFILES=searxng')).services.Keys | Should -Contain $searxng.Service
     }
 }
 

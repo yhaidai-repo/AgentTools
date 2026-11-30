@@ -14,9 +14,9 @@ public static class UpdateEndpoints
     public static Task<UpdateStatus> Status(UpdateCoordinator updates, CancellationToken cancellation) => updates.StatusAsync(cancellation);
 
     [WolverinePost("/api/update/request")]
-    public static async Task<Results<Ok<UpdateStatus>, ProblemHttpResult>> Request([FromServices] UpdateCoordinator updates, CancellationToken cancellation)
+    public static async Task<Results<Ok<UpdateStatus>, ProblemHttpResult>> Request([FromBody] UpdateRequest? request, [FromServices] UpdateCoordinator updates, CancellationToken cancellation)
     {
-        var requested = await updates.RequestAsync(cancellation);
+        var requested = await updates.RequestAsync(request, cancellation);
 
         return requested.Ok ? TypedResults.Ok(requested.Value) : requested.Problem.ToProblemResult();
     }

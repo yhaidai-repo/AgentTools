@@ -225,7 +225,7 @@ Describe 'DevHub on an update' {
 
     Context 'a DevHub that can''t be installed' {
         It 'gives one warning with the reason and the command, and the deployment goes on' {
-            Use-TestEnv "COMPOSE_PROFILES=flow,management`nDEVHUB_STORE=$(New-TestStore)`n"
+            Use-TestEnv "COMPOSE_PROFILES=flow,management`nINSTALL_CHOICES_OFFERED=management`nDEVHUB_STORE=$(New-TestStore)`n"
             $script:vaultRows = @('url=')
             Mock Build-DevHub { throw 'DevHub build failed' }
 
@@ -253,7 +253,7 @@ Describe 'DevHub on an update' {
 
         It 'refuses, without asking, a new store inside the repos folder and says how to allow it' {
             $repos = New-TestFolder
-            Use-TestEnv "COMPOSE_PROFILES=management`nREPOS_ROOT=$repos`nDEVHUB_STORE=$repos/dev-secrets`n"
+            Use-TestEnv "COMPOSE_PROFILES=management`nINSTALL_CHOICES_OFFERED=management`nREPOS_ROOT=$repos`nDEVHUB_STORE=$repos/dev-secrets`n"
             Initialize-DevSecretsStore "$repos/dev-secrets"
             $script:vaultRows = @('url=')
 
@@ -308,5 +308,107 @@ Describe 'DevHub in deploy-web.ps1' {
         $text = (Get-Content -Raw (Join-Path $PSScriptRoot '..' 'deploy-web.ps1')).Replace("`r`n", "`n")
 
         $text.IndexOf("    Invoke-DevHubUpdate`n    Invoke-PowerLoomDeployment") | Should -BeGreaterThan 0
+    }
+}
+
+Describe 'DevHub ticked in the update popup' {
+    BeforeEach {
+        $script:RepoRoot = "$(New-TestFolder)/AgentTools"
+        $script:steps = [Collections.Generic.List[string]]::new()
+        $script:task = $null
+        $script:processes = @()
+        $script:answering = $false
+        $script:running = @()
+        $script:userVariable = $null
+        $env:DEV_SECRETS_VALUES_DIR = $null
+        Mock Write-Host {}
+        Mock Write-Warning {}
+        # Nothing here may touch this PC's Task Scheduler, processes, ports, folder access or user variables.
+        Mock Set-StoreAccess {}
+        Mock Get-UserStoreVariable { $script:userVariable }
+        Mock Set-UserStoreVariable { $script:userVariable = $Store }
+        Mock Get-ScheduledTask { $script:task }
+        Mock Register-ScheduledTask { $script:steps.Add('register'); $script:task = [pscustomobject]@{ Actions = @($Action) } }
+        Mock Start-ScheduledTask { $script:steps.Add('start'); $script:processes = @('DevHub'); $script:answering = $true }
+        Mock Stop-ScheduledTask { $script:steps.Add('stop task') }
+        Mock Unregister-ScheduledTask { $script:steps.Add('unregister') }
+        Mock Get-DevHubProcesses { $script:processes }
+        Mock Get-DevHubRunningProjects { $script:running }
+        Mock Stop-DevHubProcesses { $script:steps.Add('stop processes') }
+        Mock Stop-DevHubStacks { $script:steps.Add('stop stacks') }
+        Mock Assert-DevHubPortFree {}
+        Mock Assert-DotNet {}
+        Mock Build-DevHub { $script:steps.Add('build') }
+        Mock Wait-Api { $script:steps.Add("wait $api") }
+        Mock Test-Api { $script:answering }
+        # An update has nobody to answer: any question hangs or throws, so any question fails the test.
+        Mock Read-Host { throw 'asked' }
+    }
+
+    It 'installs DevHub into the store that is already known, without asking anything' {
+        Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$(New-TestStore)`n"
+
+        $notice = Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot
+
+        $notice | Should -BeNullOrEmpty
+        $steps | Should -Be @('stop processes', 'build', 'register', 'start', 'wait http://127.0.0.1:47811')
+        Read-TestValue 'DEVHUB_INSTALLED' | Should -Be 'true'
+        Should -Invoke Read-Host -Times 0 -Exactly
+    }
+
+    It 'does not create a store on its own: it says that install.ps1 has to ask once' {
+        Use-TestEnv "COMPOSE_PROFILES=management`n"
+
+        $notice = Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot
+
+        $notice | Should -BeLike "*needs a dev-secrets store*pwsh scripts/install.ps1 -ChooseApps*devhub*"
+        $steps.Count | Should -Be 0
+        Read-TestValue 'DEVHUB_INSTALLED' | Should -BeNullOrEmpty
+        Should -Invoke Read-Host -Times 0 -Exactly
+    }
+
+    It 'refuses, without asking, a store inside the repos folder' {
+        $repos = New-TestFolder
+        Use-TestEnv "COMPOSE_PROFILES=management`nREPOS_ROOT=$repos`nDEVHUB_STORE=$repos/dev-secrets`n"
+        Initialize-DevSecretsStore "$repos/dev-secrets"
+
+        $notice = Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot
+
+        $notice | Should -BeLike "DevHub couldn't be installed:*-AllowStoreInReposRoot*"
+        $steps.Count | Should -Be 0
+        Should -Invoke Read-Host -Times 0 -Exactly
+    }
+
+    It 'reports a failed install as a sentence and does not throw' {
+        Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$(New-TestStore)`n"
+        Mock Build-DevHub { throw 'DevHub build failed' }
+
+        { Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot } | Should -Not -Throw
+        (Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot) | Should -BeLike "DevHub couldn't be installed: DevHub build failed*"
+    }
+
+    It 'leaves a running DevHub with stacks alone instead of asking to restart it, and says so' {
+        Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$(New-TestStore)`nDEVHUB_TOKEN=stale`n"
+        $script:processes = @('DevHub')
+        $script:answering = $true
+        $script:running = @('stack-a')
+
+        $notice = Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot
+
+        $notice | Should -BeLike "DevHub wasn't installed: it has running stacks that a restart would stop*"
+        $steps | Should -Not -Contain 'stop processes'
+        Read-TestValue 'DEVHUB_INSTALLED' | Should -BeNullOrEmpty
+        Should -Invoke Read-Host -Times 0 -Exactly
+    }
+
+    It 'restarts a running DevHub that has no stacks, as the installer does' {
+        Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$(New-TestStore)`n"
+        $script:processes = @('DevHub')
+        $script:answering = $true
+
+        (Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot) | Should -BeNullOrEmpty
+
+        $steps | Should -Contain 'build'
+        Read-TestValue 'DEVHUB_INSTALLED' | Should -Be 'true'
     }
 }

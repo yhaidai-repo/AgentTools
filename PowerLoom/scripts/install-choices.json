@@ -1,0 +1,11 @@
+[
+  { "Name": "management", "Kind": "app", "Path": "", "Service": "web", "UrlVariable": "WEB_URL", "PortVariable": "WEB_PORT", "DefaultPort": 3100, "Title": "Management: dashboard, backlog, tasks, reviews, agents" },
+  { "Name": "flow", "Kind": "app", "Path": "", "Service": "flow", "UrlVariable": "FLOW_URL", "PortVariable": "FLOW_PORT", "DefaultPort": 3120, "Title": "Flow: agent workflows on a canvas" },
+  { "Name": "config", "Kind": "app", "Path": "/settings", "Service": "config", "UrlVariable": "CONFIG_URL", "PortVariable": "CONFIG_PORT", "DefaultPort": 3130, "Title": "Configuration: integrations, data access, agent settings, vaults, AI providers" },
+  { "Name": "mcp", "Kind": "app", "Path": "/mcp", "Service": "mcp", "UrlVariable": "MCP_URL", "PortVariable": "MCP_PORT", "DefaultPort": 3110, "Title": "MCP server: the way in for Claude chats" },
+  { "Name": "sandbox", "Kind": "option", "Services": ["sandbox-egress", "sandbox"], "AddressVariable": "SANDBOX_URL", "Address": "http://sandbox:3300", "Secrets": ["SANDBOX_TOKEN", "SANDBOX_PROXY_SECRET"], "Title": "Sandbox: coding runs build and test in isolated containers" },
+  { "Name": "browser", "Kind": "option", "Services": ["browser-egress", "browser"], "Build": "browser", "AddressVariable": "BROWSER_URL", "Address": "http://browser:3400", "Secrets": ["BROWSER_TOKEN", "BROWSER_PROXY_SECRET"], "Title": "Browser: a recorded headless browser for agents" },
+  { "Name": "observability", "Kind": "option", "AddressVariable": "OTEL_EXPORTER_OTLP_ENDPOINT", "Address": "http://telemetry:4317", "Secrets": [], "Title": "Observability: logs, metrics and traces in the Aspire Dashboard" },
+  { "Name": "searxng", "Kind": "option", "Service": "searxng", "AddressVariable": "SEARXNG_URL", "Address": "http://searxng:8080", "Secrets": [], "IntroducedWithRecord": true, "RanBeforeChoice": true, "Title": "SearXNG: web search for agents (search_web)" },
+  { "Name": "devhub", "Kind": "host", "MarkerVariable": "DEVHUB_INSTALLED", "IntroducedWithRecord": true, "Title": "DevHub: agents run local app stacks, on this PC (starts at logon)" }
+]

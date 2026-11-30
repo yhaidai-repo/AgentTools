@@ -4375,6 +4375,11 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         IFormFileCollection: components["schemas"]["IFormFile"][];
+        InstallChoice: {
+            name: string;
+            title: string;
+            kind: string;
+        };
         ItemChange: {
             /** Format: int32 */
             pbiId: null | number;
@@ -5491,6 +5496,7 @@ export interface components {
             changes?: null | components["schemas"]["ReleaseChange"][];
             problem?: null | string;
             releaseNotes?: null | components["schemas"]["ReleaseNoteSection"][];
+            newChoices?: null | components["schemas"]["InstallChoice"][];
         };
         UpdateCodeRuleRequest: {
             repo: null | string;
@@ -5503,12 +5509,16 @@ export interface components {
         };
         UpdateInstruction: {
             update: boolean;
+            install?: null | string[];
         };
         /** @enum {unknown} */
         UpdatePhase: "idle" | "requested" | "updating" | "failed";
         UpdateProgressReport: {
             phase: components["schemas"]["UpdatePhase"];
             message: null | string;
+        };
+        UpdateRequest: {
+            install?: null | string[];
         };
         UpdateStatus: {
             available: boolean;
@@ -5530,6 +5540,7 @@ export interface components {
             /** Format: int32 */
             runsInProgress: number;
             replacedEdits: components["schemas"]["ReplacedEdit"][];
+            newChoices: components["schemas"]["InstallChoice"][];
         };
         UpdatedPbi: {
             /** Format: int32 */
@@ -5997,7 +6008,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

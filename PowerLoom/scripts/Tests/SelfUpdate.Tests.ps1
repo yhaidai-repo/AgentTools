@@ -18,6 +18,7 @@ BeforeAll {
     . (Join-Path $scripts 'Deployment.Maintenance.ps1')
     . (Join-Path $scripts 'Deployment.OptionServices.ps1')
     . (Join-Path $scripts 'Deployment.ReleaseNotes.ps1')
+    . (Join-Path $scripts 'Deployment.UpdateChoices.ps1')
 
     foreach ($script in @('deploy-web.ps1', 'Update-PowerLoom.ps1', 'install.ps1', 'Register-UpdateTask.ps1')) {
         foreach ($function in Get-ScriptFunctions (Join-Path $scripts $script)) {
@@ -1332,5 +1333,267 @@ Describe 'The updater token in .env' {
         @(Get-Content $EnvFile)[1] | Should -BeLike 'UPDATER_TOKEN=*'
         @(Get-Content $EnvFile | Where-Object { $_ -like 'UPDATER_TOKEN=*' }).Count | Should -Be 1
         Test-Path "$EnvFile.$PID.tmp" | Should -BeFalse
+    }
+}
+
+Describe 'The choices an update offers' {
+    BeforeEach {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $repos = New-ReleaseRepos $folder
+        $script:Seed = Join-Path $folder 'seed'
+        $script:PowerLoomRoot = $repos.Root
+        $script:Branch = 'release'; $script:VerifySignatures = $false
+        $script:LogFolder = Join-Path $repos.Root 'logs'
+        $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
+        $script:MaxPendingAge = New-TimeSpan -Hours 7
+        $script:WaitMinutes = 240
+        $PreviousImagesFile = Join-Path $LogFolder 'previous-images.json'
+        $script:ReportAttempts = 3; $script:ReportRetrySeconds = 0; $script:UpdaterToken = 'token'
+        # An install that was offered everything but DevHub: the one choice that is new to it.
+        $script:Offered = (Get-ChoiceNames | Where-Object { $_ -ne 'devhub' }) -join ','
+        $script:EnvFile = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).env"
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=management,flow`nINSTALL_CHOICES_OFFERED=$Offered`n" -NoNewline
+        $script:events = [Collections.Generic.List[string]]::new()
+        $script:reports = [Collections.Generic.List[string]]::new()
+        $script:bodies = [Collections.Generic.List[hashtable]]::new()
+        $script:applied = $null
+        Mock Send-Report { param($path, $body) $script:bodies.Add($body); $script:reports.Add("$path $($body.phase) $($body.message)") }
+        Mock Invoke-Build { $script:events.Add('build') }
+        Mock Invoke-Recreate { $script:events.Add('recreate') }
+        Mock Restore-PreviousDeploymentSafely { $script:events.Add('images restored') }
+        Mock Invoke-ApplyChoicesScript {
+            param($chosen)
+            $script:events.Add('apply')
+            $script:applied = @{ Names = $chosen; Head = (git -C $PowerLoomRoot rev-parse HEAD) }
+            return @('Chosen in the update.')
+        }
+        Mock Write-Host {}
+    }
+
+    BeforeAll {
+        # The release gets a list of choices: the two the install knows, DevHub (new to it) and a tool of its own.
+        function Publish-ReleaseChoices([string]$Json = $null) {
+            $text = $Json ? $Json : '[
+                { "Name": "management", "Kind": "app", "Title": "Management" },
+                { "Name": "devhub", "Kind": "host", "Title": "DevHub: agents run local app stacks" },
+                { "Name": "newtool", "Kind": "option", "Title": "A tool the release adds" }
+            ]'
+
+            Set-TestFile $script:Seed 'PowerLoom/scripts/install-choices.json' $text
+            Save-TestCommit $script:Seed 'choices'
+            Invoke-TestGit $script:Seed @('push', '-q', 'origin', 'HEAD:release')
+        }
+    }
+
+    It 'reports what the release lists and the install was never asked about, with name, title and kind' {
+        Publish-ReleaseChoices
+
+        $check = Get-ReleaseCheck
+
+        @($check.newChoices | ForEach-Object { $_.name }) | Should -Be @('devhub', 'newtool')
+        $check.newChoices[0].title | Should -Be 'DevHub: agents run local app stacks'
+        $check.newChoices[1].kind | Should -Be 'option'
+    }
+
+    It 'reads them from the fetched release commit, not from this checkout' {
+        Publish-ReleaseChoices
+
+        $check = Get-ReleaseCheck
+
+        Test-Path (Join-Path $PowerLoomRoot 'scripts/install-choices.json') | Should -BeFalse
+        $check.newChoices.Count | Should -Be 2
+    }
+
+    It 'sends them with the check, as the API reads them' {
+        Publish-ReleaseChoices
+        Mock Test-UpdaterReady { $true }
+        Mock Resume-CutOffUpdate { $true }
+        Mock Clear-StaleLease {}
+        Mock Send-Report { param($path, $body) $script:json = ConvertTo-Json $body -Depth 4 -Compress; @{ update = $false } }
+
+        Invoke-UpdateCheck
+
+        $sent = $json | ConvertFrom-Json
+
+        $sent.newChoices.Count | Should -Be 2
+        $sent.newChoices[0].name | Should -Be 'devhub'
+        $sent.newChoices[0].title | Should -Be 'DevHub: agents run local app stacks'
+        $sent.newChoices[0].kind | Should -Be 'host'
+        $sent.newChoices[1].name | Should -Be 'newtool'
+    }
+
+    It 'sends an empty list when the release lists nothing the install lacks' {
+        Publish-ReleaseChoices '[{ "Name": "management", "Kind": "app", "Title": "Management" }]'
+
+        (Get-ReleaseCheck).newChoices.Count | Should -Be 0
+    }
+
+    It 'offers nothing from a release that has no list, an older one, and the update itself goes on' {
+        $check = Get-ReleaseCheck
+
+        $check.newChoices.Count | Should -Be 0
+        $check.commitsBehind | Should -BeGreaterThan 0
+    }
+
+    It 'offers nothing from a list that is not valid, and still reports the update' {
+        Publish-ReleaseChoices 'not json'
+
+        $check = Get-ReleaseCheck
+
+        $check.newChoices.Count | Should -Be 0
+        $check.latestCommit | Should -Be (git -C $Seed rev-parse HEAD)
+    }
+
+    It 'does not look for choices while there is no newer release' {
+        Publish-ReleaseChoices
+        Merge-Release (Get-ReleaseCheck).latestCommit
+
+        $check = Get-ReleaseCheck
+
+        $check.commitsBehind | Should -Be 0
+        $check.newChoices.Count | Should -Be 0
+    }
+
+    It 'records the offered choices, so a later release does not offer them again' {
+        Publish-ReleaseChoices
+        Save-OfferedNewChoices (Get-ReleaseCheck)
+
+        Set-TestFile $Seed 'PowerLoom/app.txt' 'v3'
+        Save-TestCommit $Seed 'third'
+        Invoke-TestGit $Seed @('push', '-q', 'origin', 'HEAD:release')
+
+        $check = Get-ReleaseCheck
+
+        $check.commitsBehind | Should -BeGreaterThan 0
+        $check.newChoices.Count | Should -Be 0
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'INSTALL_CHOICES_OFFERED' | Should -Be "$Offered,devhub,newtool"
+    }
+
+    It 'applies the names ticked after the checkout moved to the release and before the build, then records every offered choice, ticked or not' {
+        Publish-ReleaseChoices
+        $check = Get-ReleaseCheck
+        $check.install = @('newtool')
+
+        Invoke-Update $check
+
+        $events | Should -Be @('apply', 'build', 'recreate')
+        $applied.Names | Should -Be @('newtool')
+        $applied.Head | Should -Be $check.latestCommit
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'INSTALL_CHOICES_OFFERED' | Should -Be "$Offered,devhub,newtool"
+        $reports | Should -Contain "/api/update/progress idle Updated to $($check.latestCommit.Substring(0, 7))."
+    }
+
+    It 'applies nothing when nothing was ticked, and still records what was offered' {
+        Publish-ReleaseChoices
+        $check = Get-ReleaseCheck
+        $check.install = @()
+
+        Invoke-Update $check
+
+        $events | Should -Be @('build', 'recreate')
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'INSTALL_CHOICES_OFFERED' | Should -Be "$Offered,devhub,newtool"
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'COMPOSE_PROFILES' | Should -Be 'management,flow'
+    }
+
+    It 'leaves the .env of an update with nothing new as it was' {
+        $before = Get-Content -Raw $EnvFile
+        $check = Get-ReleaseCheck
+
+        Invoke-Update $check
+
+        Get-Content -Raw $EnvFile | Should -BeExactly $before
+        Should -Invoke Invoke-ApplyChoicesScript -Times 0 -Exactly
+    }
+
+    It 'records nothing when the update fails, so the next one asks again' {
+        Publish-ReleaseChoices
+        Mock Invoke-Recreate { throw 'up powerloom failed' }
+        $check = Get-ReleaseCheck
+        $check.install = @('newtool')
+
+        Invoke-Update $check
+
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'INSTALL_CHOICES_OFFERED' | Should -Be $Offered
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        $reports[-1] | Should -BeLike '*failed up powerloom failed*'
+    }
+
+    It 'fails the update, and goes back, when the chosen apps can''t be applied' {
+        Publish-ReleaseChoices
+        Mock Invoke-ApplyChoicesScript { throw 'Installing the chosen apps (newtool) failed: boom' }
+        $check = Get-ReleaseCheck
+        $check.install = @('newtool')
+
+        Invoke-Update $check
+
+        $events | Should -Not -Contain 'build'
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        $reports[-1] | Should -BeLike '*failed*Installing the chosen apps (newtool) failed: boom*'
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'INSTALL_CHOICES_OFFERED' | Should -Be $Offered
+    }
+
+    It 'ends the update''s message with what the script said is left for the user' {
+        Publish-ReleaseChoices
+        Mock Invoke-ApplyChoicesScript { @('Chosen in the update: devhub.', 'NOTICE: DevHub was not installed: it needs a dev-secrets store.') }
+        $check = Get-ReleaseCheck
+        $check.install = @('devhub')
+
+        Invoke-Update $check
+
+        $reports | Should -Contain "/api/update/progress idle Updated to $($check.latestCommit.Substring(0, 7)). DevHub was not installed: it needs a dev-secrets store."
+    }
+
+    It 'applies only what the check offered, whatever the API sends back' {
+        Publish-ReleaseChoices
+        Mock Test-UpdaterReady { $true }
+        Mock Resume-CutOffUpdate { $true }
+        Mock Clear-StaleLease {}
+        Mock Send-Report { @{ update = $true; install = @('newtool', 'evil', 'management') } }
+        Mock Invoke-LoggedUpdate { param($check) $script:ticked = $check.install }
+
+        Invoke-UpdateCheck
+
+        $ticked | Should -Be @('newtool')
+    }
+
+    It 'applies nothing when the API sends no install list, as an older API does' {
+        Publish-ReleaseChoices
+        Mock Test-UpdaterReady { $true }
+        Mock Resume-CutOffUpdate { $true }
+        Mock Clear-StaleLease {}
+        Mock Send-Report { @{ update = $true } }
+        Mock Invoke-LoggedUpdate { param($check) $script:ticked = @($check.install) }
+
+        Invoke-UpdateCheck
+
+        $ticked.Count | Should -Be 0
+    }
+}
+
+Describe 'The script that applies the chosen apps' {
+    BeforeEach {
+        $script:EnvFile = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).env"
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=management,flow`nINSTALL_CHOICES_OFFERED=management`n" -NoNewline
+        $script:ApplyChoicesScript = Join-Path $PSScriptRoot '..' 'Apply-InstallChoices.ps1'
+    }
+
+    It 'runs on its own, headless, against the .env it is given, and reports nothing as left over' {
+        $lines = Invoke-ApplyChoicesScript @('searxng')
+
+        $text = Get-Content -Raw $EnvFile
+        Get-EnvLineValue $text 'COMPOSE_PROFILES' | Should -Be 'management,flow,searxng'
+        Get-EnvLineValue $text 'SEARXNG_URL' | Should -Be 'http://searxng:8080'
+        @($lines | Where-Object { $_ -like 'NOTICE*' }).Count | Should -Be 0
+    }
+
+    It 'fails the update, with its own words, for a name that is not a choice' {
+        { Invoke-ApplyChoicesScript @('nonsense') } | Should -Throw '*Installing the chosen apps (nonsense) failed*Unknown: nonsense*'
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'COMPOSE_PROFILES' | Should -Be 'management,flow'
+    }
+
+    It 'fails the update when the release has no such script' {
+        $script:ApplyChoicesScript = Join-Path $TestDrive 'missing.ps1'
+
+        { Invoke-ApplyChoicesScript @('searxng') } | Should -Throw '*has no Apply-InstallChoices.ps1*'
     }
 }

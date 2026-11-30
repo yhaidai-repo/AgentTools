@@ -9,6 +9,12 @@ describe("the command that installs a missing app", () => {
     assert.equal(command, "pwsh scripts/install.ps1 -Vaults 'D:/Vaults/work' -Apps management,mcp,devhub");
   });
 
+  it("keeps an installed SearXNG, which -Apps would remove if it were left out, before DevHub", () => {
+    const command = installCommand({ missing: "mcp", installedProfiles: "management,searxng", devHubInstalled: "true", vaultFolder: "D:/Vaults/work" });
+
+    assert.equal(command, "pwsh scripts/install.ps1 -Vaults 'D:/Vaults/work' -Apps management,mcp,searxng,devhub");
+  });
+
   it("does not add DevHub while the installer's marker is not set, whatever the profiles name", () => {
     const command = installCommand({ missing: "mcp", installedProfiles: "management,devhub", devHubInstalled: "", vaultFolder: "D:/Vaults/work" });
 

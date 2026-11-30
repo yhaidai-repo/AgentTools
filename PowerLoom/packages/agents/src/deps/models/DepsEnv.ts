@@ -27,6 +27,8 @@ export interface DepsEnv {
   sandbox: { url: string; token: string } | null;
   /** BROWSER_URL and BROWSER_TOKEN; null = no browser tools. */
   browser: { url: string; token: string } | null;
+  /** SEARXNG_URL: set but empty = SearXNG isn't installed, so search_web says so (unless Web search points at another SearXNG). */
+  searxngInstalled: boolean;
   /** REPOS_HOST_ROOT (the PC's repos folder), REPOS_MOUNT (default /repos) and GIT_IDENTITY_CONFIG; null while REPOS_HOST_ROOT is not set = no checkout on the PC is read. */
   pcCheckouts: PcCheckoutsHost | null;
   /** POWERLOOM_ACTION_BUILDS (where user actions are built, a volume) and the image's POWERLOOM_DENO_CACHE, which holds the bundler; null while no builds folder is set = no user actions are loaded. */

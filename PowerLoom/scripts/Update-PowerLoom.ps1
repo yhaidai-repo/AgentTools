@@ -8,6 +8,10 @@
 # its ancestor; main stays where it was, for going back.
 # Trust: whoever can push the release branch runs code on every PowerLoom that follows it. -VerifySignatures accepts
 # only commits signed with a key this PC's git trusts.
+# New choices (user decision 2026-12-01): a check also reports the apps and options the release lists in
+# scripts/install-choices.json that this install was never asked about (INSTALL_CHOICES_OFFERED in .env) and doesn't have; the
+# popup asks, the API answers the check with the names ticked, Apply-InstallChoices.ps1 of the release applies them before the
+# build, and once the update worked every choice it offered is recorded as offered, ticked or not.
 #
 #   pwsh scripts/Update-PowerLoom.ps1 [-Branch release] [-MainBranch main] [-WaitMinutes 240] [-VerifySignatures]
 param(
@@ -27,6 +31,8 @@ $PendingFile = Join-Path $LogFolder "update-pending.json"
 # Longer than the scheduled task's 6-hour limit: an updater still alive after this is hung, not updating.
 $MaxPendingAge = New-TimeSpan -Hours 7
 $MigrationsFolder = "src/PowerLoom.Persistence/Migrations"
+# The release's own script (the checkout is the release's once it has moved) that applies the choices ticked in the popup.
+$ApplyChoicesScript = Join-Path $PSScriptRoot "Apply-InstallChoices.ps1"
 $DefaultApiPort = "5180"
 # After a failed update the API may still be starting (or going back to its previous image): a report is tried for two
 # minutes before the updater gives up, and the API then settles the update at the next check.
@@ -40,6 +46,7 @@ $ReportRetrySeconds = 10
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
 . "$PSScriptRoot/Deployment.ReleaseNotes.ps1"
+. "$PSScriptRoot/Deployment.UpdateChoices.ps1"
 
 function Get-ApiUrl {
     $port = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_PORT"
@@ -95,13 +102,17 @@ function Send-Progress([string]$phase, [string]$message) {
 function Get-ReleaseCheck {
     Invoke-GitIn $PowerLoomRoot @("fetch", "--quiet", "origin", $Branch) | Out-Null
 
-    return @{
+    $check = @{
         branch = $Branch
         currentCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
         latestCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "origin/$Branch") | Select-Object -First 1
         commitsBehind = [int](Invoke-GitIn $PowerLoomRoot @("rev-list", "--count", "HEAD..origin/$Branch") | Select-Object -First 1)
         releaseNotes = @(Get-NewReleaseNotes $PowerLoomRoot $Branch)
     }
+
+    $check.newChoices = @(Get-NewChoiceOffers $check)
+
+    return $check
 }
 
 # A check that fails (no network, a revoked sign-in) is reported too, so the popup can say that checks fail.
@@ -421,6 +432,7 @@ function Start-Update([hashtable]$check) {
     Assert-LocalReleaseFollowsOrigin
     Save-PendingUpdate $check
     Move-ToRelease $check.latestCommit
+    Install-ChosenChoices $check
     Invoke-Build
     Invoke-Recreate
 }
@@ -465,7 +477,8 @@ function Invoke-Update([hashtable]$check) {
 
     Remove-PendingUpdate
     Remove-SavedImages
-    Send-Progress "idle" "Updated to $target."
+    Save-OfferedNewChoices $check
+    Send-Progress "idle" (Format-UpdatedMessage $target $check)
     Send-FinalCheck
     Write-ReplacedEdits
 }
@@ -646,6 +659,7 @@ function Invoke-UpdateCheck {
     $instruction = Send-Report "/api/update/check" $check
 
     if ($instruction.update -and -not $check.problem) {
+        $check.install = @(Get-ChosenOffers $check $instruction)
         Invoke-LoggedUpdate $check
     }
 }

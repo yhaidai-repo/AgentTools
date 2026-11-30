@@ -32,7 +32,7 @@ builds the TypeScript image from there (with git, PowerShell 7, and Deno with th
 First installation on a Windows PC with Docker Desktop, in the folder this repository was cloned into:
 `pwsh scripts/install.ps1 -Vaults <vault path>,<vault path>` (full paths in one parent folder, paths with spaces in one
 quoted value: `-Vaults "E:/My Vaults/a,E:/My Vaults/b"`; without `-Vaults` it asks;
-optional `-ReposRoot`, `-SkillsPath`, `-Apps`, `-DevSecretsStore`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders, database volume, stack, vaults with their vault review schedule, the
+optional `-ReposRoot`, `-SkillsPath`, `-Apps`, `-ChooseApps`, `-DevSecretsStore`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders, database volume, stack, vaults with their vault review schedule, the
 "PowerLoom Updater" task; safe to run again).
 
 Updating an existing install (an `.env`, the stack's containers or the database volume are there), no parameters:
@@ -41,7 +41,7 @@ git pull
 pwsh scripts/install.ps1
 ```
 It reuses the vaults (those of the running PowerLoom, else of its database, else the folders in `VAULTS_ROOT` that
-look like vaults, minus `VAULTS_EXCLUDE`; the first that answers decides, and it says which), keeps the branch and its apps choice (an `.env` from before the choice gets every app; `-Apps` changes it), registers the "PowerLoom Updater" task when it is missing
+look like vaults, minus `VAULTS_EXCLUDE`; the first that answers decides, and it says which), keeps the branch and its apps choice (an `.env` from before the choice gets every app; `-Apps` changes it; it asks only about an app or option that is new since the install last chose, never again about one it was asked about), registers the "PowerLoom Updater" task when it is missing
 and runs the AI providers step only while PowerLoom says no provider is connected (a provider parameter always runs it;
 when PowerLoom can't tell, the next steps say so). After that, updates come from the **Update** button.
 An install found only by its containers or its database volume, with no `.env`, can't name its vaults: pass `-Vaults`.
@@ -73,14 +73,18 @@ docker compose up -d --build
   | `config` | the Configuration app |
   | `mcp` | the MCP server |
   | `sandbox`, `browser`, `observability` | the optional services below (README: Sandbox for coding runs, Browser for agents) |
+  | `searxng` | SearXNG, the web search behind `search_web` (below) |
   | `devhub` (no profile) | DevHub on this PC (below: DevHub) |
 
-  A first install of `scripts/install.ps1` asks with a numbered checklist, the current choice marked (Enter keeps it, `1,3`
-  installs the first and third); an existing install keeps the choice saved in `.env` without asking (one from before the
-  choice gets every app). It also takes `-Apps management,flow,config,mcp,sandbox,browser,observability,devhub` and does not ask. At least one of the
+  Configuration (`config`), SearXNG, DevHub and observability (telemetry) are all optional (user decision 2026-12-01: at least one
+  of the four apps is required, nothing else is). A first install of `scripts/install.ps1` asks with a numbered checklist, the current choice marked (Enter keeps it, `1,3`
+  installs the first and third); an existing install keeps the choice saved in `.env` and asks only about the choices that are
+  new to it (one from before the choice gets every app). To add or remove an app later: `pwsh scripts/install.ps1 -ChooseApps`
+  shows the checklist on an existing install too (Enter keeps what is marked); Configuration's footer says so on every page.
+  It also takes `-Apps management,flow,config,mcp,sandbox,browser,observability,searxng,devhub` and does not ask. At least one of the
   four apps is required (a headless install is `-Apps mcp`). It saves the choice before the stack starts, fills in the `.env`
   values an option needs when it is chosen (address, generated tokens), and removes the containers of apps you dropped; run
-  it again with `-Apps` to change the choice (the data stays: one database). The installed apps' addresses are shown at the end, and
+  it again with `-Apps` or `-ChooseApps` to change the choice (the data stays: one database). The installed apps' addresses are shown at the end, and
   the next steps name only those: without Configuration they point to `scripts/Set-AiProviders.ps1`, the MCP tools, or a
   rerun with `config`.
   An `.env` from before the choice names no app, which means every app: `install.ps1` and `scripts/deploy-web.ps1` add
@@ -90,6 +94,19 @@ docker compose up -d --build
   link to each other with; the installer sets one empty for an app that isn't installed, which hides that app's header link
   (and Management's old `/settings` address then shows a short note instead of redirecting). The flow dev stack
   (`docker-compose.flowdev.yml`, `.env.flowdev.example`) keeps every app.
+- **What the install was asked** (`INSTALL_CHOICES_OFFERED` in `.env`, user decision 2026-12-01): the install records every choice it
+  has put to the user, written by `install.ps1` (when it asked or took `-Apps`) and by the updater once an update that offered
+  choices worked; so an update asks only about a choice that is not listed and not installed, and a choice answered, ticked or
+  not, is never asked again. The choices are data, `scripts/install-choices.json` (name, kind, title, address, secrets), read
+  by `Deployment.Apps.ps1`; the updater reads the release's copy with `git show`, so nothing parses a script. An `.env` from
+  before the record gets it once, from the next `deploy-web.ps1` or `install.ps1` (`Update-LegacyChoices`): every choice but
+  `searxng` and `devhub` counts as offered, `searxng` (which ran in every install before it was a choice) is switched on and
+  counts as offered, and `devhub` is offered at the next update unless the install already has it.
+- SearXNG (`searxng`, user decision 2026-12-01) is the compose profile `searxng`; its address is `SEARXNG_URL` (the
+  agent-runner and the MCP server read it): set but empty means it is not installed, unset (an `.env` from before the choice)
+  means it runs. With it off, Configuration → Agents → Web search can still be switched on, but `search_web` then answers "SearXNG
+  isn't installed on this PowerLoom" with the command to add it (`install.ps1 -ChooseApps`), and the agent uses its own search; if
+  Web search points at another SearXNG address, that address is used as before. The container is removed when it is dropped.
 - DevHub (`devhub`, user decision 2026-11-27; the tool is `../DevHub`, README there): needs the .NET SDK. `install.ps1`
   builds it, registers the scheduled task `PowerLoom DevHub` (current user, at logon, no window) and starts it through
   that task. Its dev-secrets store is `-DevSecretsStore`, else the one that exists (`DEV_SECRETS_VALUES_DIR`, the last
@@ -105,7 +122,8 @@ docker compose up -d --build
   DevHub (a URL and token written by hand are a default too, and stay). A rerun with `devhub` leaves an unchanged, running
   DevHub alone; when its task, store, token or sources changed it rebuilds and restarts it, asking first while stacks run
   (`-AllowDevHubRestart`: no question). A run without it stops DevHub, removes the task and the `.env` default, and keeps
-  the store. An update or a `deploy-web.ps1` installs it for an install that uses DevHub (see Updates).
+  the store. An update or a `deploy-web.ps1` installs it for an install that uses DevHub, and an update installs it when the
+  user ticked it in the popup (see Updates).
 - `scripts/deploy-web.ps1` rebuilds the shared app image and recreates only the installed apps' containers (`-WithApi` and
   `-WithRunner` as before), and removes the containers of apps that are no longer installed. `-WithRunner` also rebuilds and
   recreates the sandbox, its egress proxy, the browser and its egress proxy (they run the app image, or the browser's own),
@@ -370,6 +388,20 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   (`Updates__Token`), next to the service token every PowerLoom caller sends (the API refuses writes without it,
   `docs/service-token.md`). `install.ps1` and `Register-UpdateTask.ps1` generate it; the API reads it when it is recreated.
   `Register-UpdateTask.ps1 -RotateToken` replaces a leaked one (then recreate the API: `deploy-web.ps1 -WithApi -WithRunner`).
+- **New apps and options** (user decision 2026-12-01: an update asks only about what is new): when a newer release is found, the
+  check also reports the choices the release's `scripts/install-choices.json` lists that this install was never asked about
+  (`INSTALL_CHOICES_OFFERED`) and does not have (`newChoices`: name, title, kind). The popup shows them only when there are some,
+  as a list of unticked checkboxes under the notes ("New in this release: choose what to install"; the same in Management, Flow
+  and Configuration, since `UpdatePopup` is shared); **Update** sends the ticked names (`POST /api/update/request`
+  with `install`; the API refuses a name that was not offered) and the next check hands them back to the updater. With none new
+  the popup is as it always was. After the checkout has moved to the release, the updater runs the release's own
+  `scripts/Apply-InstallChoices.ps1` for the ticked names: the profiles and the `.env` values an option needs (address,
+  generated tokens) go in before the build, and DevHub, which is not in Docker, is installed with the installer's own step.
+  An update has nobody to ask, so DevHub is installed only when its dev-secrets store is already known (the one that exists:
+  `DEV_SECRETS_VALUES_DIR`, `DEVHUB_STORE`, beside the repository), never in the repos folder, and never by restarting a DevHub
+  with running stacks; otherwise the update goes on and its final message says to run `pwsh scripts/install.ps1 -ChooseApps`
+  once. When the update worked, every choice it offered, ticked or not, is recorded as offered; when it failed nothing is, and
+  the popup lists them again with Try again. A release whose list cannot be read offers nothing and the update goes on.
 - Management, Flow and Configuration each show a popup in the bottom-right corner titled by the newest notes' date,
   with its points and the older sections folded under Earlier (`UpdatePopup` from `@powerloom/ui`; each app serves `/api/update` and its own server action). **Update** asks for the update (a server
   action, so another site's page can't); **Later** hides it until a newer release commit. Checks that have failed for

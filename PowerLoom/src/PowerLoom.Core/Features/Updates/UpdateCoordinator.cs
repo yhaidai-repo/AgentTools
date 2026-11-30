@@ -22,6 +22,11 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
     private const int MaxNoteSections = 3;
     private const int MaxNoteItems = 20;
     private const int MaxMessageLength = 2000;
+    private const int MaxNewChoices = 20;
+    private const int MaxChoiceTitleLength = 200;
+
+    // install.ps1's own kinds: a profile of an app, a profile of an option, or something installed on the PC.
+    private static readonly string[] ChoiceKinds = ["app", "option", "host"];
 
     public async Task<UpdateStatus> StatusAsync(CancellationToken cancellation)
     {
@@ -59,17 +64,18 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         SettleStalePhase(record, installsOffer);
         await SaveAsync(record, cancellation);
 
-        return Outcome<UpdateInstruction>.Success(new UpdateInstruction(record.Phase == UpdatePhase.Requested));
+        return Outcome<UpdateInstruction>.Success(InstructionOf(record));
     }
 
-    public async Task<Outcome<UpdateStatus>> RequestAsync(CancellationToken cancellation)
+    public async Task<Outcome<UpdateStatus>> RequestAsync(UpdateRequest? request, CancellationToken cancellation)
     {
         var record = await ReadAsync(cancellation);
-        var refusal = RequestRefusal(record);
+        var refusal = RequestRefusal(record) ?? ChoiceRefusal(record, request?.Install);
 
         if (refusal is not null)
             return Outcome<UpdateStatus>.Failure(refusal);
 
+        record.Install = ChosenNames(request?.Install);
         MoveTo(record, UpdatePhase.Requested, null);
         await SaveAsync(record, cancellation);
 
@@ -115,7 +121,8 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             record.Message,
             record.PhaseChangedAt,
             runs,
-            replaced);
+            replaced,
+            record.NewChoices);
     }
 
     private Task<int> CountRunsInProgressAsync(CancellationToken cancellation)
@@ -146,6 +153,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         record.LatestCommit = report.LatestCommit;
         record.CommitsBehind = report.CommitsBehind;
         record.ReleaseNotes = LimitNotes(report.ReleaseNotes ?? []);
+        record.NewChoices = report.CommitsBehind > 0 ? LimitChoices(report.NewChoices ?? []) : [];
         record.CheckedAt = clock.GetUtcNow().UtcDateTime;
         record.CheckProblem = null;
         record.CheckProblemSince = null;
@@ -166,6 +174,47 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         }
 
         return limited.Where(section => section.Items.Count > 0).ToList();
+    }
+
+    // Only what install.ps1 could apply: a name it knows how to write, a kind it has, a title that fits the popup.
+    private static List<InstallChoice> LimitChoices(IReadOnlyList<InstallChoice> choices)
+    {
+        return choices
+            .Where(IsChoice)
+            .DistinctBy(choice => choice.Name)
+            .Take(MaxNewChoices)
+            .Select(choice => choice with { Title = choice.Title.Trim() })
+            .ToList();
+    }
+
+    private static bool IsChoice(InstallChoice? choice)
+    {
+        return choice is not null
+            && ChoiceName().IsMatch(choice.Name ?? "")
+            && !string.IsNullOrWhiteSpace(choice.Title)
+            && choice.Title.Length <= MaxChoiceTitleLength
+            && ChoiceKinds.Contains(choice.Kind);
+    }
+
+    private static UpdateInstruction InstructionOf(UpdateRecord record)
+    {
+        var isRequested = record.Phase == UpdatePhase.Requested;
+
+        return new UpdateInstruction(isRequested, isRequested ? record.Install : []);
+    }
+
+    // A name that isn't one of the new choices the last check offered is refused, so nothing but an offered choice is installed.
+    private static Problem? ChoiceRefusal(UpdateRecord record, IReadOnlyList<string>? install)
+    {
+        var offered = record.NewChoices.Select(choice => choice.Name).ToHashSet();
+        var unknown = ChosenNames(install).Where(name => !offered.Contains(name)).ToList();
+
+        return unknown.Count == 0 ? null : Problem.Invalid($"{string.Join(", ", unknown)} isn't a new choice of this release.");
+    }
+
+    private static List<string> ChosenNames(IReadOnlyList<string>? install)
+    {
+        return (install ?? []).Select(name => name?.Trim().ToLowerInvariant() ?? "").Where(name => name.Length > 0).Distinct().ToList();
     }
 
     // The last good check's commits stay: a fetch that fails offline doesn't make an offered update disappear.
@@ -195,6 +244,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         {
             MoveTo(record, UpdatePhase.Idle, $"Updated to {ShortCommit(record.CurrentCommit!)}.");
             record.ReleaseNotes = [];
+            ClearChoices(record);
         }
         else if (record.Phase == UpdatePhase.Updating)
         {
@@ -203,6 +253,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         else if ((record.Phase is UpdatePhase.Requested or UpdatePhase.Failed) && record.CommitsBehind == 0)
         {
             MoveTo(record, UpdatePhase.Idle, null);
+            ClearChoices(record);
         }
     }
 
@@ -213,6 +264,14 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         record.CurrentCommit = record.LatestCommit ?? record.CurrentCommit;
         record.CommitsBehind = 0;
         record.ReleaseNotes = [];
+        ClearChoices(record);
+    }
+
+    // What was offered and what was ticked belong to one release: once it is installed neither is left.
+    private static void ClearChoices(UpdateRecord record)
+    {
+        record.NewChoices = [];
+        record.Install = [];
     }
 
     private static Problem? RequestRefusal(UpdateRecord record)
@@ -250,4 +309,8 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
     // Abbreviated or full ids of SHA-1 (40) and SHA-256 (64) repositories.
     [GeneratedRegex("^[0-9a-f]{7,64}$")]
     private static partial Regex CommitId();
+
+    // A choice name as install.ps1 writes it into COMPOSE_PROFILES.
+    [GeneratedRegex("^[a-z][a-z0-9-]{0,39}$")]
+    private static partial Regex ChoiceName();
 }

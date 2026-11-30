@@ -1,6 +1,6 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, skillFoldersOf, trustedSite, usableLocalConnections, usableLocalMongoConnections, vaultBacklogRoot } from "@powerloom/core";
+import { DEFAULT_SEARXNG_URL, RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, skillFoldersOf, trustedSite, usableLocalConnections, usableLocalMongoConnections, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -35,6 +35,8 @@ import { readBuildCommands, readRepoSetups } from "../sandbox/buildCommandSettin
 import { feedCredentialOf, feedHostsOf, readPackageFeeds } from "../sandbox/packageFeeds";
 import { repoGitAuth } from "./env";
 import { SearchThrottle } from "../webSearch/SearchThrottle";
+import { NotInstalledSearchClient } from "../webSearch/NotInstalledSearchClient";
+import type { WebSearchClient } from "../webSearch/models/WebSearchClient";
 import { SearxngClient } from "../webSearch/SearxngClient";
 import { openVaultActionRegistry } from "../userActions/openVaultActionRegistry";
 import type { DepsEnv } from "./models/DepsEnv";
@@ -283,7 +285,14 @@ export class AgentDepsFactory {
   private async webSearchAccess(): Promise<AgentDeps["webSearch"]> {
     const settings = await readWebSearchSettings(this.db);
 
-    return isWebSearchReady(settings) ? { client: new SearxngClient(settings.url), throttle: this.searchThrottle, settings } : null;
+    return isWebSearchReady(settings) ? { client: this.searchClientFor(settings.url), throttle: this.searchThrottle, settings } : null;
+  }
+
+  // Without SearXNG in the install, the address that only its container serves has nobody behind it: search_web says it isn't installed.
+  private searchClientFor(url: string): WebSearchClient {
+    const isMissing = !this.env.searxngInstalled && url === DEFAULT_SEARXNG_URL;
+
+    return isMissing ? new NotInstalledSearchClient() : new SearxngClient(url);
   }
 
   // The vault's GitHub token for the GitHub tools, read fresh per run like the clones' sign-in.

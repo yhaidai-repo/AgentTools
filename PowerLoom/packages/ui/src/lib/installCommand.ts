@@ -5,7 +5,7 @@ import { isPowerLoomApp } from "./appHref";
 // install.ps1's -Apps names in its checklist order (scripts/Deployment.Apps.ps1, Get-InstallChoices). -Apps replaces the whole
 // choice and removes the containers of what it leaves out, so the command names everything installed now; COMPOSE_PROFILES
 // may hold other profiles, which -Apps refuses and the installer keeps on its own.
-const PROFILE_CHOICES: readonly string[] = [...POWERLOOM_APPS, "sandbox", "browser", "observability"];
+const PROFILE_CHOICES: readonly string[] = [...POWERLOOM_APPS, "sandbox", "browser", "observability", "searxng"];
 // DevHub runs on the PC, so it is no profile: it is installed while .env marks it so. Left out of -Apps it would be removed.
 const DEVHUB_CHOICE = "devhub";
 const INSTALL_CHOICES: readonly string[] = [...PROFILE_CHOICES, DEVHUB_CHOICE];

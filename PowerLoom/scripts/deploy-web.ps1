@@ -1,6 +1,7 @@
 # Deploys a web change: rebuilds the shared app image and recreates the installed apps' containers (web, flow, config and mcp,
 # as COMPOSE_PROFILES in .env lists them; install.ps1 -Apps changes that). An .env that names no app is one from before the
-# choice: it gets every app first. Containers of apps that are no longer installed are removed. The agent-runner is
+# choice: it gets every app first, and one from before the record of offered choices (INSTALL_CHOICES_OFFERED) keeps SearXNG, which ran
+# before it was a choice. Containers of apps and SearXNG that are no longer installed are removed. The agent-runner is
 # recreated only with -WithRunner, and only while no agent run is in progress: recreating it kills a running run
 # (WWW-010, 2026-10-19: a vault review was lost that way). -Force recreates it anyway.
 # -WithApi also rebuilds and recreates PowerLoom's API (it migrates the database at start), under the same guard, since
@@ -107,6 +108,8 @@ Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
     Assert-ComposeProject
     # The checkout check and every compose call below read the profiles from .env.
     Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
+    # An .env from before the record of offered choices keeps SearXNG, which ran before it was a choice (a profile now).
+    Update-LegacyChoices (Join-Path (Get-Location) ".env")
     Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
     Invoke-DevHubUpdate
     Invoke-PowerLoomDeployment

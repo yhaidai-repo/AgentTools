@@ -8,8 +8,10 @@ BeforeAll {
         return $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | ForEach-Object { [scriptblock]::Create($_.Extent.Text) }
     }
 
+    . (Join-Path $scripts 'Deployment.Apps.ps1')
     . (Join-Path $scripts 'Deployment.Release.ps1')
     . (Join-Path $scripts 'Deployment.ReleaseNotes.ps1')
+    . (Join-Path $scripts 'Deployment.UpdateChoices.ps1')
 
     foreach ($function in Get-ScriptFunctions (Join-Path $scripts 'Update-PowerLoom.ps1')) {
         . $function

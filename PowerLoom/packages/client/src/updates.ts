@@ -16,10 +16,11 @@ export async function loadUpdateStatus(powerloom: PowerLoomClient): Promise<Upda
   }
 }
 
-// Update in the popup: the updater's next check pulls the release branch and redeploys.
-export async function requestUpdate(powerloom: PowerLoomClient): Promise<UpdateRequestAnswer> {
+// Update in the popup: the updater's next check pulls the release branch and redeploys. `install`: the names of the new choices the
+// user ticked, which the updater applies first (the API refuses a name that was not offered).
+export async function requestUpdate(powerloom: PowerLoomClient, install: string[] = []): Promise<UpdateRequestAnswer> {
   try {
-    const { data, error, response } = await powerloom.POST("/api/update/request");
+    const { data, error, response } = await powerloom.POST("/api/update/request", { body: { install } });
 
     return response.ok ? { ok: true, message: "Update requested.", status: data ?? null } : { ok: false, message: problemDetail(error, response), status: null };
   } catch {

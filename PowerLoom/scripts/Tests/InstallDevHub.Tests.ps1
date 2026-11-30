@@ -51,8 +51,8 @@ Describe 'DevHub as a choice' {
         (Resolve-AppNames @('devhub')).Problem | Should -BeLike 'Choose at least one app*'
     }
 
-    It 'is number 8 of the checklist' {
-        (Resolve-ChecklistAnswer '2,8' @()).Names | Should -Be @('flow', 'devhub')
+    It 'is number 9 of the checklist' {
+        (Resolve-ChecklistAnswer '2,9' @()).Names | Should -Be @('flow', 'devhub')
     }
 
     It 'is not a compose profile' {
@@ -68,7 +68,7 @@ Describe 'DevHub as a choice' {
     }
 
     It 'stays marked on a rerun while .env says the installer installed it' {
-        $text = "COMPOSE_PROFILES=flow`nDEVHUB_INSTALLED=true`n"
+        $text = "COMPOSE_PROFILES=flow`nINSTALL_CHOICES_OFFERED=flow`nDEVHUB_INSTALLED=true`n"
 
         $installed = Get-InstalledChoices $text
 
@@ -77,9 +77,9 @@ Describe 'DevHub as a choice' {
     }
 
     It 'is not installed by an address written by hand, a kept store or a profile of that name' -ForEach @(
-        @{ Text = "COMPOSE_PROFILES=flow`nDEVHUB_URL=http://host.docker.internal:47811`nDEVHUB_TOKEN=mine`n" }
-        @{ Text = "COMPOSE_PROFILES=flow`nDEVHUB_STORE=E:/store`nDEVHUB_INSTALLED=`n" }
-        @{ Text = "COMPOSE_PROFILES=flow,devhub`n" }
+        @{ Text = "COMPOSE_PROFILES=flow`nINSTALL_CHOICES_OFFERED=flow`nDEVHUB_URL=http://host.docker.internal:47811`nDEVHUB_TOKEN=mine`n" }
+        @{ Text = "COMPOSE_PROFILES=flow`nINSTALL_CHOICES_OFFERED=flow`nDEVHUB_STORE=E:/store`nDEVHUB_INSTALLED=`n" }
+        @{ Text = "COMPOSE_PROFILES=flow,devhub`nINSTALL_CHOICES_OFFERED=flow`n" }
     ) {
         Get-InstalledChoices $Text | Should -Be @('flow')
     }

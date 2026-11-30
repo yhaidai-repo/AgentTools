@@ -54,6 +54,7 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     captureHome: process.env.VAULT_CAPTURE_HOME,
     sandbox: sandboxEnv(),
     browser: serviceEnv("BROWSER_URL", "BROWSER_TOKEN"),
+    searxngInstalled: searxngInstalled(),
     pcCheckouts: pcCheckoutsEnv(),
     actionBuilds: actionBuildsEnv(),
   };
@@ -102,6 +103,13 @@ function attemptsWithinTotalWait(attempts: number, firstDelaySeconds: number): n
   }
 
   return allowed;
+}
+
+// SEARXNG_URL set but empty is how the install says SearXNG isn't installed; unset (a host that never passed it) means it is.
+export function searxngInstalled(): boolean {
+  const url = process.env.SEARXNG_URL;
+
+  return url === undefined || url.trim().length > 0;
 }
 
 // The sandbox service is the host's, not a vault's: both variables set, or no sandbox tools.
