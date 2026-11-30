@@ -20,6 +20,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Small stat tiles take their own content height: a tall neighbour (the System tile with its issue list) must not stretch them. */
+.grid.start {
+  align-items: start;
+}
+
 .grid.wide-left {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }

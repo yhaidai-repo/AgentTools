@@ -10,7 +10,7 @@ export function HealthBand({ status }: { status: SystemStatus }) {
   const stuck = status.runs.filter((run) => run.stuck).length;
 
   return (
-    <div className="grid three">
+    <div className="grid three start">
       <SystemTile status={status} />
       <StatTile label="agent-runner" value={runnerValue(status)} note={`${status.runs.length} running · ${stuck} stuck`} tone={problemTone(status.runner.state)} />
       <StatTile label={<a href="#dead-letters">Dead letters</a>} value={String(status.messaging.deadLetters)} note={`${status.messaging.incoming} waiting · ${status.messaging.deadLettersLast24h} in 24 h`} tone={status.messaging.deadLetters > 0 ? "warn" : "plain"} />
