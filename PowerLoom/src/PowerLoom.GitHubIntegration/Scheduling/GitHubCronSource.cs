@@ -34,11 +34,11 @@ public sealed class GitHubCronSource(IServiceScopeFactory scopes) : ICronSource
         if (!github.IsActive)
             return [];
 
-        var repositories = new CronEntry($"github-repositories:{vault}", RepositoriesCron, new SyncGitHubRepositories(vault));
+        var repositories = new CronEntry($"github-repositories:{vault}", RepositoriesCron, new SyncGitHubRepositories(vault), Vault: vault);
 
         if (!await VaultFeatures.IsOnAsync(db, vault, VaultFeatures.PullRequests, cancellation))
             return [repositories];
 
-        return [repositories, new CronEntry($"github-pull-requests:{vault}", (await PullRequestSettings.ReadAsync(db, vault, cancellation)).Cron, new SyncGitHubPullRequests(vault))];
+        return [repositories, new CronEntry($"github-pull-requests:{vault}", (await PullRequestSettings.ReadAsync(db, vault, cancellation)).Cron, new SyncGitHubPullRequests(vault), Vault: vault)];
     }
 }

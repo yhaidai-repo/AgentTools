@@ -16,6 +16,14 @@ public sealed class CronEntryReader(IEnumerable<ICronSource> sources)
         return entries;
     }
 
+    // The lines of PowerLoom itself and of the one vault; every line when no vault is named.
+    public async Task<List<CronEntry>> ReadForVaultAsync(string? vault, CancellationToken cancellation)
+    {
+        var entries = await ReadAllAsync(cancellation);
+
+        return entries.Where(entry => vault is null || entry.Vault is null || entry.Vault == vault).ToList();
+    }
+
     private static async Task<IReadOnlyList<CronEntry>> EntriesOfAsync(ICronSource source, CancellationToken cancellation)
     {
         try

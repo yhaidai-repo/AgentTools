@@ -8,5 +8,5 @@ namespace PowerLoom.Features.Status;
 public static class StatusEndpoint
 {
     [WolverineGet("/api/status")]
-    public static Task<SystemStatus> Get([FromServices] SystemStatusReader reader, CancellationToken cancellation) => reader.ReadAsync(cancellation);
+    public static Task<SystemStatus> Get([FromServices] SystemStatusReader reader, CancellationToken cancellation, string? vault = null) => reader.ReadAsync(vault, cancellation);
 }

@@ -37,7 +37,7 @@ export async function AgentsTab({ vault, range, metric }: AgentsTabProps) {
     loadAgentActivity(from, vault),
     loadFailureGroups(from, RECENT_FAILURES, vault),
     loadHeldTasks(vault),
-    loadSystemStatus(),
+    loadSystemStatus(vault),
   ]);
   const running = await vaultRunsInProgress(status?.runs ?? [], vault);
   const today = days.at(-1) ?? null;

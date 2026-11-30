@@ -79,7 +79,7 @@ public sealed class FlowScheduleCronSource(IServiceScopeFactory scopes, TimeProv
     {
         var schedule = ReadableScheduleOf(flow);
 
-        return schedule is null ? null : new CronEntry(KeyOf(flow), schedule.Cron, EventOf(flow, schedule, minute), schedule.TimeZone);
+        return schedule is null ? null : new CronEntry(KeyOf(flow), schedule.Cron, EventOf(flow, schedule, minute), schedule.TimeZone, Vault: flow.Vault);
     }
 
     private CronEntry? FiringEntryOf(ScheduledFlow flow, DateTimeOffset? recorded, DateTimeOffset minute)
