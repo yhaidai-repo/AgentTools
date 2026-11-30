@@ -4,7 +4,7 @@ import type { TaskButtonProps } from "./TaskButtonProps";
 // What a task's page takes from the app that shows it: the buttons that hold the app's own actions and dialogs, the file
 // types its upload fields accept, and the pieces only that app has.
 export interface ItemParts {
-  /** Entries of the header's ⋯ menu (Continue and Re-run): drawn with `inMenu`. */
+  /** Continue and Re-run, as buttons of the header next to "Chat with <agent>": drawn with `inHeader`. */
   RerunButton: ComponentType<TaskButtonProps>;
   /** An entry of the header's ⋯ menu. */
   CancelButton: ComponentType<TaskButtonProps>;
