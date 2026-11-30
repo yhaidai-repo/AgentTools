@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { ResultLine, confirmDialog } from "@powerloom/ui";
-import type { ActionResult } from "@powerloom/ui";
+import type { ActionResult, ConfirmOptions } from "@powerloom/ui";
+import { runAfterConfirm } from "@/lib/runAfterConfirm";
 import { isOAuthKind } from "@/lib/mailKinds";
 import type { MailboxValues } from "@/lib/mailSettings";
 import { disconnectMailboxAction, sendTestMailAction, testMailboxAction } from "./mailActions";
@@ -17,11 +18,7 @@ export function MailboxRow({ mailbox }: { mailbox: MailboxValues }) {
 
   const test = () => startTransition(async () => setAnswer(await testMailboxAction(mailbox.id)));
   const testMail = () => startTransition(async () => setAnswer(await sendTestMailAction(mailbox.id)));
-  const disconnect = () => startTransition(async () => {
-    if (await confirmDialog({ message: `Disconnect ${mailbox.name}? PowerLoom forgets its sign-in and sync position; the mailbox itself is not touched. Flows whose New mail filter names it will stop matching.`, confirmLabel: "Disconnect", isDanger: true })) {
-      setAnswer(await disconnectMailboxAction(mailbox.id));
-    }
-  });
+  const disconnect = () => runAfterConfirm(confirmDialog, disconnectQuestion(mailbox.name), () => startTransition(async () => setAnswer(await disconnectMailboxAction(mailbox.id))));
 
   return (
     <div className="resource-row mailbox-row">
@@ -37,7 +34,7 @@ export function MailboxRow({ mailbox }: { mailbox: MailboxValues }) {
       {answer && <span className="resource-result"><ResultLine result={answer} /></span>}
       <details className="resource-commands">
         <summary>Edit</summary>
-        <MailboxForm kind={mailbox.kind} mailbox={mailbox} />
+        <MailboxForm kind={mailbox.kind} mailbox={mailbox} onSaved={(message) => setAnswer({ ok: true, message })} />
       </details>
     </div>
   );
@@ -51,4 +48,8 @@ function SignInForm({ mailbox }: { mailbox: MailboxValues }) {
       <button type="submit" className="secondary small">{mailbox.isConnected ? "Sign in again" : "Sign in"}</button>
     </form>
   );
+}
+
+function disconnectQuestion(name: string): ConfirmOptions {
+  return { message: `Disconnect ${name}? PowerLoom forgets its sign-in and sync position; the mailbox itself is not touched. Flows whose New mail filter names it will stop matching.`, confirmLabel: "Disconnect", isDanger: true };
 }

@@ -32,7 +32,7 @@ describe("the Mail sync card", () => {
   it("says that linked PBIs are synced, and where the results show, in a vault with it", () => {
     const html = render(true);
 
-    assert.match(html, /New mail flows start, and PBIs linked in mails/);
+    assert.match(html, /New mail flows start, and the mails matching the subjects below are synced as PBIs/);
     assert.match(html, /Results show in Flow .*on Tasks.*linked PBIs on the Backlog/);
   });
 
@@ -41,7 +41,7 @@ describe("the Mail sync card", () => {
 
     assert.equal(html.match(/<form/g)?.length, 1);
     assert.equal(html.match(/<button type="submit"/g)?.length, 1);
-    assert.match(html, /New mail flows start, and PBIs linked in mails from the chosen mailbox whose subject matches are synced/);
+    assert.match(html, /New mail flows start, and the mails matching the subjects below are synced as PBIs/);
     assert.match(html, /name="cron"|Schedule/);
     assert.match(html, /<select[^>]*name="mailboxId"/);
     assert.match(html, /<option value="mbx-1" selected="">Work<\/option>/);
