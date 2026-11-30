@@ -26,7 +26,7 @@ describe("the Tasks page's one grid", () => {
   });
 
   it("keeps a status pill on one line, in a column wide enough for 'waits for you · 1 finding'", () => {
-    const status = /--task-columns:\s*\d+px minmax\(\d+px, 1fr\) minmax\(0, 1fr\) (\d+)px/.exec(css);
+    const status = /--task-columns:\s*\d+px minmax\(\d+px, \d+px\) minmax\(0, 1fr\) (\d+)px/.exec(css);
 
     assert.ok(Number(status?.[1]) >= 160);
     assert.match(css, /\.flow-tasks \.task-block-head > \.badge,\s*\.flow-tasks \.task-step > \.badge \{[^}]*white-space: nowrap/);
@@ -34,8 +34,16 @@ describe("the Tasks page's one grid", () => {
 });
 
 describe("a step row's middle cell", () => {
-  it("has its own fixed-width track and a status track that nothing can grow", () => {
-    assert.match(css, /--task-columns:\s*22px minmax\(\d+px, 1fr\) minmax\(0, 1fr\) \d+px \d+px \d+px;/);
+  it("gives the agent name a narrow track, the facts the free width and the status its own fixed track", () => {
+    assert.match(css, /--task-columns:\s*22px minmax\(\d+px, (\d+)px\) minmax\(0, 1fr\) \d+px \d+px \d+px;/);
+    assert.ok(Number(/--task-columns:\s*22px minmax\(\d+px, (\d+)px\)/.exec(css)?.[1]) <= 130);
+  });
+
+  it("lets the header's title and flow label span the name and facts tracks, so no band opens between them", () => {
+    const lead = ruleOf(".flow-tasks .task-block-lead");
+
+    assert.match(lead, /grid-column: 2 \/ 4;/);
+    assert.match(lead, /min-width: 0;/);
   });
 
   it("clips what it holds, so the id and the runs never draw into the status column", () => {
@@ -45,15 +53,12 @@ describe("a step row's middle cell", () => {
     assert.match(facts, /overflow: hidden;/);
   });
 
-  it("lets the runs shrink and cut with an ellipsis, and the title shrink before them", () => {
+  it("never shrinks the latest run and its +N, and lets the title shrink before anything", () => {
     const runs = ruleOf(".flow-tasks .step-runs");
     const ask = ruleOf(".flow-tasks .step-ask");
 
-    assert.match(runs, /flex: 0 1 auto;/);
-    assert.match(runs, /min-width: 0;/);
-    assert.match(runs, /overflow: hidden;/);
-    assert.match(runs, /text-overflow: ellipsis;/);
+    assert.match(runs, /flex: none;/);
     assert.match(runs, /white-space: nowrap;/);
-    assert.ok(Number(/flex: 0 (\d+) auto/.exec(ask)?.[1]) > 1);
+    assert.ok(Number(/flex: 0 (\d+) auto/.exec(ask)?.[1]) >= 1);
   });
 });
