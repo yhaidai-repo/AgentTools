@@ -4,7 +4,6 @@ import { getAgentConfig } from "@/lib/agentConfig";
 import { agentMetricOf } from "@/lib/agentMetrics";
 import { loadFailureGroups } from "@/lib/failedRuns";
 import { loadHeldTasks } from "@/lib/heldTasks";
-import { loadCostliestPbis } from "@/lib/pbiCosts";
 import { periodStart } from "@/lib/periodStart";
 import { periodOf, periodPhrase } from "@/lib/ranges";
 import { loadSystemStatus } from "@/lib/systemStatus";
@@ -12,14 +11,12 @@ import { vaultRunsInProgress } from "@/lib/vaultRunsInProgress";
 import { ActivityCharts } from "./ActivityCharts";
 import { AgentsBand } from "./AgentsBand";
 import { AgentTable } from "./AgentTable";
-import { CostliestPbis } from "./CostliestPbis";
 import { CostPerMinute } from "./CostPerMinute";
 import { HeldTasks } from "./HeldTasks";
 import { RecentFailures } from "./RecentFailures";
 import { RunsInProgress } from "./RunsInProgress";
 
 const RECENT_FAILURES = 8;
-const COSTLIEST_PBIS = 10;
 
 interface AgentsTabProps {
   vault: string;
@@ -29,16 +26,15 @@ interface AgentsTabProps {
 
 // The vault's agents (user decision 2026-10-18: the dashboard shows the selected vault): the period's totals, cost,
 // tokens or run time and runs per day, each agent's period and today against its daily limit, what runs and what waits,
-// the costliest PBIs and the latest distinct failures.
+// the latest distinct failures.
 export async function AgentsTab({ vault, range, metric }: AgentsTabProps) {
   const period = periodOf(range);
   const from = await periodStart(period, vault);
   const chartMetric = agentMetricOf(metric);
-  const [agents, days, byAgent, costliest, failures, held, status] = await Promise.all([
+  const [agents, days, byAgent, failures, held, status] = await Promise.all([
     getAgentConfig().list(),
     loadDailyActivity(from, new Date(), vault),
     loadAgentActivity(from, vault),
-    loadCostliestPbis(from, COSTLIEST_PBIS, vault),
     loadFailureGroups(from, RECENT_FAILURES, vault),
     loadHeldTasks(vault),
     loadSystemStatus(),
@@ -64,8 +60,6 @@ export async function AgentsTab({ vault, range, metric }: AgentsTabProps) {
         <RunsInProgress runs={running} />
         <HeldTasks tasks={held} />
       </div>
-      <div className="section-label">Most expensive PBIs</div>
-      <CostliestPbis pbis={costliest} />
       <div className="section-label">Last failures</div>
       <RecentFailures groups={failures} />
     </>
