@@ -20,6 +20,7 @@ import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
+import { barBottomPx, fitPadding } from "@/lib/fitPadding";
 import { focusPipelineName } from "./focusPipelineName";
 import { LoopChips } from "./LoopChips";
 import { minimapLooks } from "./minimapLooks";
@@ -130,7 +131,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, v
 
   useEffect(() => {
     if (reveal !== null) {
-      void fitView({ nodes: [{ id: reveal }], padding: 0.3, maxZoom: 1, duration: 300 });
+      void fitView({ nodes: [{ id: reveal }], padding: fitPadding(0.3, barBottomPx()), maxZoom: 1, duration: 300 });
       setReveal(null);
     }
   }, [reveal]);
@@ -140,7 +141,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, v
       return undefined;
     }
 
-    const timer = setTimeout(() => void fitView({ nodes: [...matching].map((id) => ({ id })), padding: 0.2, maxZoom: 1, duration: 300 }), SEARCH_FIT_DELAY_MS);
+    const timer = setTimeout(() => void fitView({ nodes: [...matching].map((id) => ({ id })), padding: fitPadding(0.2, barBottomPx()), maxZoom: 1, duration: 300 }), SEARCH_FIT_DELAY_MS);
 
     return () => clearTimeout(timer);
   }, [query]);
@@ -237,7 +238,8 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, v
 
   const startsFitted = prefs.viewport === null || focusFlowId !== null;
   // A new object on every render would replace the options of a fitView call still queued in React Flow's store.
-  const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
+  // The first fit leaves the top bar's height free (the bar is measured before the workspace is ready).
+  const initialFit = useMemo(() => ({ padding: fitPadding(focusFlowId ? 0.2 : 0.15, barBottomPx()), maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId, prefs.ready]);
 
   return (
     <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentColors: palette.colors, pausedAgents, mailboxes, integrations }}>
