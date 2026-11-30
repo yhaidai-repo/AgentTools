@@ -7,6 +7,10 @@ const SHOWN_RUNS = 2;
 
 const RUN_MARKS: Record<string, string> = { running: " …", failed: " ✗", done: " ✓", open: " ⏸" };
 
+export function runLabel(run: StepRun): string {
+  return `RUN-${run.id}${RUN_MARKS[runTone(run.outcome)]}`;
+}
+
 // A step's latest runs, newest first: "RUN-19 ✓ RUN-18 ✓"; a failed one in rose.
 export function StepRuns({ runs }: { runs: readonly StepRun[] }) {
   if (runs.length === 0) {
@@ -14,8 +18,8 @@ export function StepRuns({ runs }: { runs: readonly StepRun[] }) {
   }
 
   return (
-    <span className="step-runs">
-      {runs.slice(0, SHOWN_RUNS).map((run) => <Link key={run.id} href={runUrl(run.id)} className={`run-link ${runTone(run.outcome)}`}>RUN-{run.id}{RUN_MARKS[runTone(run.outcome)]}</Link>)}
+    <span className="step-runs" title={runs.map(runLabel).join(" ")}>
+      {runs.slice(0, SHOWN_RUNS).map((run) => <Link key={run.id} href={runUrl(run.id)} className={`run-link ${runTone(run.outcome)}`}>{runLabel(run)}</Link>)}
       {runs.length > SHOWN_RUNS && <span className="faint">+{runs.length - SHOWN_RUNS}</span>}
     </span>
   );

@@ -213,6 +213,7 @@ button.execution-row:hover .execution-row-chevron {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  overflow: hidden;
   color: var(--muted);
 }
 
@@ -226,21 +227,30 @@ button.execution-row:hover .execution-row-chevron {
 }
 
 .flow-tasks .step-ask {
+  flex: 0 4 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.flow-tasks .step-runs,
 .flow-tasks .for-who {
   flex: none;
 }
 
+/* The runs give way after the title: they never pass the facts column into the status column, and are cut with an ellipsis
+   (every run is in the title on hover). */
 .flow-tasks .step-runs {
-  display: inline-flex;
-  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   font: 12px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-tasks .step-runs > * + * {
+  margin-left: 8px;
 }
 
 /* The run links sit above the row's own link. */
