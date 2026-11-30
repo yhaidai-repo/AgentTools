@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { VaultSelect } from "./VaultSelect";
+import { VaultChoice, VaultSelect } from "./VaultSelect";
 
 const router = { push: () => undefined, replace: () => undefined, refresh: () => undefined, back: () => undefined, forward: () => undefined, prefetch: () => undefined };
 
@@ -25,5 +25,22 @@ describe("VaultSelect", () => {
     const html = switcherOf({ vaults: [], current: null, dialog: null });
 
     assert.match(html, /<span>Add vault<\/span>/);
+  });
+});
+
+describe("a vault in the vault menu", () => {
+  function choiceOf(vault: string, current: boolean): string {
+    return renderToStaticMarkup(createElement(VaultChoice, { vault, current, onChoose: () => undefined }));
+  }
+
+  it("is named by its vault", () => {
+    assert.match(choiceOf("adoa", false), /role="menuitem" aria-label="adoa"/);
+  });
+
+  it("keeps its name when it is the current vault and says so as the current item", () => {
+    const html = choiceOf("adoa", true);
+
+    assert.match(html, /aria-label="adoa"/);
+    assert.match(html, /aria-current="true"/);
   });
 });

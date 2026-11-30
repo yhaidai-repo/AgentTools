@@ -106,9 +106,46 @@
   color: var(--text);
 }
 
+.bar-vault {
+  display: flex;
+}
+
 /* A narrow window keeps the menu on one line (the vault shows as its tile only: vault-switch.css). */
 @media (max-width: 1160px) {
   .bar-nav a {
     padding: 6px 10px;
+  }
+}
+
+/* Too narrow for one line: the longest menu (Configuration, with its status dots and counts) needs 970px for the bar,
+   1000px with the page margins. Then the brand and the vault share the first row and the page links wrap onto a row of
+   their own under them, so no link hides behind the vault or scrolls out of sight. */
+@media (max-width: 1000px) {
+  .bar {
+    flex-wrap: wrap;
+    width: 100%;
+    border-radius: 24px;
+  }
+
+  .bar-sep {
+    display: none;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
+  .bar-vault {
+    order: 2;
+  }
+
+  .bar-nav {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 4px 4px;
+    margin: 0;
+    overflow: visible;
   }
 }

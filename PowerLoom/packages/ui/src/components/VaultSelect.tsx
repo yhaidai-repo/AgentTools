@@ -53,12 +53,12 @@ function VaultTrigger({ current }: { current: string | null }) {
   );
 }
 
-function VaultChoice({ vault, current, onChoose }: { vault: string; current: boolean; onChoose: (vault: string) => void }) {
+export function VaultChoice({ vault, current, onChoose }: { vault: string; current: boolean; onChoose: (vault: string) => void }) {
   return (
-    <button type="button" className={`menu-item${current ? " current" : ""}`} role="menuitem" onClick={() => onChoose(vault)}>
+    <button type="button" className={`menu-item${current ? " current" : ""}`} role="menuitem" aria-label={vault} aria-current={current ? "true" : undefined} onClick={() => onChoose(vault)}>
       <VaultTile vault={vault} />
       <span className="menu-text">{vault}</span>
-      {current && <span className="menu-check" aria-label="current">✓</span>}
+      {current && <span className="menu-check" aria-hidden="true">✓</span>}
     </button>
   );
 }

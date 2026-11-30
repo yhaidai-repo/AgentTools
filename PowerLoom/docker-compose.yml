@@ -202,6 +202,7 @@ services:
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
       DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # … DevHub too, which is no profile
       VAULTS_DIR: /vaults  # the Vaults dialog offers the folders of the vaults root
+      VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}  # … except PowerLoom's own backlog vault
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}  # the repos folder as the PC sees it: New item's PC checkout list builds its paths from it
       REPOS_MOUNT: /repos  # … and lists each local repo's worktrees from its git dir here
@@ -230,6 +231,7 @@ services:
       POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       VAULT_PATH: ${VAULT_PATH}  # shown on the Settings page
       VAULTS_DIR: /vaults  # Settings adds vaults from here
+      VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}  # … except PowerLoom's own backlog vault
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
