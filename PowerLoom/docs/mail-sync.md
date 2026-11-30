@@ -7,7 +7,7 @@ Each mail is handled once and does two separate things:
 
 1. **Link job.** ADO work item links in the mail sync those PBIs, and each new PBI publishes **New PBI**, as the folder import did.
    Needs the vault's Azure DevOps settings; without them the mail is still handled (the link job is skipped). A vault has **one**
-   link job, set in Configuration → Sync → **PBIs from meeting mails** (`GET` / `PUT /api/vaults/{vault}/mail/link-job`). It reads
+   link job, set in Configuration → Sync → **Mail sync**, in its PBIs part, shown only when the vault has Azure DevOps and saved with the card's one Save (`GET` / `PUT /api/vaults/{vault}/mail/link-job`). It reads
    **one chosen mailbox**, and only the mails whose **subject contains one of the job's subjects** (case-insensitive; default
    `Backlog Refinement` and `Sprint Planning`, what the exporter took). It runs for no mail while it is **Off** (a new vault's
    setting), after its chosen mailbox was removed, or with an empty subject list. Without that limit, every Azure DevOps

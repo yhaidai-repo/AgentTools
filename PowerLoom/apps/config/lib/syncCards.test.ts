@@ -7,8 +7,8 @@ describe("the Sync tab's cards", () => {
     assert.deepEqual(syncCardsOf({ ado: false, github: false }), ["mailSync"]);
   });
 
-  it("adds the PBI sync, the link job and pull requests with Azure DevOps, in the old order", () => {
-    assert.deepEqual(syncCardsOf({ ado: true, github: false }), ["pbiSync", "mailSync", "linkJob", "pullRequests"]);
+  it("adds the PBI sync and pull requests with Azure DevOps, and no card of its own for the link job", () => {
+    assert.deepEqual(syncCardsOf({ ado: true, github: false }), ["pbiSync", "mailSync", "pullRequests"]);
   });
 
   it("adds only pull requests with GitHub alone", () => {

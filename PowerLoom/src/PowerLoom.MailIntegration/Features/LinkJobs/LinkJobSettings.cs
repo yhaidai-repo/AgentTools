@@ -4,7 +4,7 @@ using PowerLoom.MailIntegration.Settings;
 
 namespace PowerLoom.MailIntegration.Features.LinkJobs;
 
-// Configuration → Sync → PBIs from meeting mails: the mailbox the vault's link job reads and the subjects it looks for.
+// Configuration → Sync → Mail sync (its PBIs part, with Azure DevOps): the mailbox the vault's link job reads and the subjects it looks for.
 public sealed class LinkJobSettings(MailSettingsStore settings)
 {
     public async Task<LinkJobSummary> SummaryAsync(string vault, CancellationToken cancellation)
