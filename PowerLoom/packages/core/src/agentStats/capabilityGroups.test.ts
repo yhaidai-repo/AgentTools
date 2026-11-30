@@ -149,4 +149,25 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "mystery_tool", source: ACTIONS_SOURCE }), "other");
     assert.equal(capabilityOf({ name: "repository_lookup", source: "Skills" }), "other");
   });
+
+  it("puts Codex's sub-agent call in built-in", () => {
+    assert.equal(capabilityOf({ name: "codex_collab_tool_call", source: "Built-in (Codex)" }), "builtin");
+    assert.equal(capabilityOf({ name: "codex_collab_tool_call", source: SEEN_IN_CALLS_ONLY, kind: "other" }), "builtin");
+  });
+
+  it("puts a name seen only in the access log in the group of its kind", () => {
+    const seen = (name: string, kind: string) => capabilityOf({ name, source: SEEN_IN_CALLS_ONLY, kind });
+
+    assert.equal(seen("use_skill", "skills"), "actions");
+    assert.equal(seen("cleanup", "cleanup"), "admin");
+    assert.equal(seen("some_query", "sql"), "data");
+    assert.equal(seen("some_read", "ado"), "azureDevOps");
+    assert.equal(seen("mystery", "other"), "other");
+    assert.equal(seen("mystery", "internal"), "other");
+  });
+
+  it("lets the source and the name win over the kind", () => {
+    assert.equal(capabilityOf({ name: "read_pr_threads", source: "Azure DevOps (read)", kind: "docs" }), "azureDevOps");
+    assert.equal(capabilityOf({ name: "task_create", source: SEEN_IN_CALLS_ONLY, kind: "docs" }), "work");
+  });
 });

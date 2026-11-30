@@ -4,7 +4,7 @@ import { accessAgentChoices } from "@powerloom/core";
 import { agentSelection, ALL_AGENTS, toolsOfAgent, type ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, holders: string[], calls: number): ToolCatalogRow {
-  return { name, summary: "", source: "Every agent", holders, parameters: null, annotations: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
+  return { name, summary: "", source: "Every agent", holders, kind: null, parameters: null, annotations: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
 }
 
 describe("toolsOfAgent", () => {

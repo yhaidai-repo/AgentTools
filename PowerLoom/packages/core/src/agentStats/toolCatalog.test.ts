@@ -7,10 +7,11 @@ import { declarationOf } from "../userActions/declarationOf";
 import { BUILT_IN_CATALOG_TOOLS } from "./builtInTools";
 import { BUILT_IN_TOOLS } from "./capabilityGroups";
 import { CATALOG_TOOLS } from "./toolCatalog.generated";
+import { LOGGED_ACCESS_SOURCE, SYSTEM_HOLDER } from "./loggedAccess";
 import { agentsOf, EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
 
 function count(tool: string, ok: number, failed: number, callers: string[]): ToolCallCount {
-  return { tool, calls: ok + failed, ok, refused: 0, denied: 0, failed, callers };
+  return { tool, kind: "other", calls: ok + failed, ok, refused: 0, denied: 0, failed, callers };
 }
 
 function agent(id: string, integrations: Record<string, boolean> = {}, settings: Partial<AgentDefinition> = {}): AgentDefinition {
@@ -165,6 +166,20 @@ describe("toolCatalog", () => {
     assert.deepEqual(agentsOf(row), ["chat", "planning", "research"]);
   });
 
+  describe("a name only the access log has", () => {
+    it("keeps the kind of its rows, and shows PowerLoom's cleanup job as logged access held by PowerLoom", () => {
+      const rows = toolCatalog([], [{ ...count("cleanup", 3, 0, ["cleanup"]), kind: "cleanup" }, { ...count("use_skill", 2, 0, ["coder"]), kind: "skills" }], [], [], []);
+      const cleanup = rows.find((row) => row.name === "cleanup");
+      const skill = rows.find((row) => row.name === "use_skill");
+
+      assert.equal(cleanup?.summary, "PowerLoom's own cleanup job (not an agent tool): what it removed is logged here.");
+      assert.equal(cleanup?.source, LOGGED_ACCESS_SOURCE);
+      assert.deepEqual(agentsOf(cleanup!), [SYSTEM_HOLDER]);
+      assert.equal(skill?.kind, "skills");
+      assert.equal(skill?.source, SEEN_IN_CALLS_ONLY);
+    });
+  });
+
   describe("the built-in tools", () => {
     const coder = agent("coder", {}, { capabilities: { webAccess: true, readCode: true, editCode: true, shell: true, subAgents: false, integrations: {} } } as Partial<AgentDefinition>);
     const reader = agent("reader", {}, { capabilities: { webAccess: false, readCode: true, integrations: {} } } as Partial<AgentDefinition>);
@@ -190,6 +205,15 @@ describe("toolCatalog", () => {
       const builder = agent("implementation", { writeImplementation: true });
 
       assert.deepEqual(toolCatalog([], [], [], [coder, planner, builder]).find((row) => row.name === "Skill")?.holders, ["implementation", "planning"]);
+    });
+
+    it("hold Codex's sub-agent call for the agents with the sub-agents grant", () => {
+      const delegator = agent("planning", {}, { capabilities: { subAgents: true, integrations: {} } } as Partial<AgentDefinition>);
+      const row = toolCatalog([], [], [], [coder, delegator]).find((entry) => entry.name === "codex_collab_tool_call");
+
+      assert.equal(row?.source, "Built-in (Codex)");
+      assert.equal(row?.summary, "Starts or talks to the run's own Codex sub-agents.");
+      assert.deepEqual(row?.holders, ["planning"]);
     });
 
     it("take their calls onto the same row, and leave out the tools the SDK retired", () => {

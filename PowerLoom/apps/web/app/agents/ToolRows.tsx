@@ -1,6 +1,6 @@
 import type { AgentColorSource } from "@powerloom/ui";
 import { Fragment } from "react";
-import type { ToolConnectionCount } from "@powerloom/core";
+import { isLoggedAccess, type ToolConnectionCount } from "@powerloom/core";
 import { AgentDots } from "@/components/AgentDots";
 import { StackedBar } from "@/components/StackedBar";
 import { outcomeParts } from "@/lib/callOutcomes";
@@ -50,7 +50,7 @@ function ToolRow({ tool, owner, connections, palette, agent }: { tool: ToolCatal
   return (
     <details className="tool-row">
       <summary>
-        <span className="tool-name" title={owner ? `${tool.name} · ${owner}` : tool.name}><NameWithBreaks name={tool.name} /><EffectTag tool={tool} />{owner && <span className="tool-owner"> · {owner}</span>}</span>
+        <span className="tool-name" title={owner ? `${tool.name} · ${owner}` : tool.name}><NameWithBreaks name={tool.name} /><EffectTag tool={tool} />{isLoggedAccess(tool) && <span className="effect-tag" title="Logged by PowerLoom itself; no agent calls it as a tool">logged access</span>}{owner && <span className="tool-owner"> · {owner}</span>}</span>
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>

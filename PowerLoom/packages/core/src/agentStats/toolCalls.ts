@@ -13,6 +13,7 @@ export async function loadToolCallCounts(db: PowerLoomDb, vault: string, since: 
   return db
     .select({
       tool: dataAccess.tool,
+      kind: sql<string>`min(${dataAccess.kind})`,
       calls: sql<number>`count(*)::int`,
       ok: outcomeCount("ok"),
       refused: outcomeCount("refused"),
