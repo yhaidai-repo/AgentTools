@@ -105,7 +105,7 @@ describe("DevHubClient", () => {
     const answer = await new DevHubClient("http://devhub:1", "secret", failing).services();
 
     assert.equal(answer.ok, false);
-    assert.match(!answer.ok ? answer.message : "", /scheduled task "PowerLoom DevHub".*stack\/service\/devhub\.log.*DevHub\/Start-DevHub\.ps1/);
+    assert.match(!answer.ok ? answer.message : "", /DevHub\/Start-DevHub\.ps1.*only where the installer was run with devhub in -Apps.*scheduled task "PowerLoom DevHub".*stack\/service\/devhub\.log/);
     assert.doesNotMatch(!answer.ok ? answer.message : "", /\bD:\/Projects/);
   });
 

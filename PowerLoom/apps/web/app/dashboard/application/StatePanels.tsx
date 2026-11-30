@@ -1,7 +1,9 @@
+import type { DevHubState } from "@powerloom/core";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/Panel";
 import { StatusRow } from "@/components/StatusRow";
 import { TimeAgo } from "@/components/TimeAgo";
+import { outsideWithDevHub } from "@/lib/outsideWithDevHub";
 import type { StateLevel, SystemStatus } from "@/lib/systemStatus";
 import { toneOfState } from "@/lib/tone";
 import type { ObservabilityState } from "@/models/ObservabilityState";
@@ -22,19 +24,21 @@ interface StatePanelsProps {
   vault: string;
   /** Whether the local telemetry viewer answers. */
   observability: ObservabilityState;
+  /** Whether the vault's DevHub answers; null while the vault doesn't use it. */
+  devHub: DevHubState | null;
 }
 
 // The state of each part, one panel per kind: PowerLoom's services, its messaging, and the selected vault's
 // integrations (user decision 2026-10-18: no other vault's rows). The vault's last cleanup is on its settings card in
 // Configuration (user, 2026-11-28).
-export function StatePanels({ status, vault, observability }: StatePanelsProps) {
+export function StatePanels({ status, vault, observability, devHub }: StatePanelsProps) {
   const vaultStatus = status.vaults.find((entry) => entry.name === vault) ?? null;
 
   return (
     <div className="grid three">
       <ServicesPanel status={status} observability={observability} />
       <MessagingPanel messaging={status.messaging} />
-      <IntegrationsPanel status={status} vault={vaultStatus} />
+      <IntegrationsPanel status={status} vault={vaultStatus} devHub={devHub} />
     </div>
   );
 }
@@ -67,18 +71,20 @@ function MessagingPanel({ messaging }: { messaging: SystemStatus["messaging"] })
 }
 
 // The vault's Azure DevOps sync, mail sync, Confluence, then the outside systems the agents read, each once.
-function IntegrationsPanel({ status, vault }: { status: SystemStatus; vault: VaultStatus | null }) {
-  const outsideTones = status.outside.map((entry) => toneOfState(entry.state));
+function IntegrationsPanel({ status, vault, devHub }: { status: SystemStatus; vault: VaultStatus | null; devHub: DevHubState | null }) {
+  const outside = outsideWithDevHub(status.outside, devHub);
+  const outsideTones = outside.map((entry) => toneOfState(entry.state));
 
   return (
     <Panel title="Integrations" aside={<small>this vault</small>} tone={worstProblemTone(outsideTones)}>
       <AdoRows vault={vault} />
       <MailRow vault={vault} />
       <StatusRow name="Confluence" value={status.confluenceConfigured ? "configured" : "off"} tone={status.confluenceConfigured ? "good" : "plain"} />
-      {status.outside.length > 0 && <p className="panel-subhead">Agents read</p>}
-      {status.outside.map((entry) => (
+      {outside.length > 0 && <p className="panel-subhead">Agents read</p>}
+      {outside.map((entry) => (
         <StatusRow key={`${entry.component}-${entry.tool}`} name={outsideLabel(entry.component)} value={readValue(entry.detail)} tone={toneOfState(entry.state)} />
       ))}
+      {devHub?.howToStart && <p className="hint">{devHub.howToStart}</p>}
     </Panel>
   );
 }
