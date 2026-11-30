@@ -131,6 +131,16 @@ describe("runSessionsOf", () => {
     assert.equal(sub.model, "claude-sonnet-5-5");
   });
 
+  it("reads a tagged prompt as plain text with its whitespace collapsed, and keeps the prompt as sent", () => {
+    const prompt = "<objective>\n  Execute   plan 02.\n</objective>\n\n<files_to_read>a.ts</files_to_read>";
+    const trace = [event("tool_call", { name: "Agent", callId: "call-3", input: { prompt, description: "Plan" } }, 1), started("call-3")];
+
+    const sub = runSessionsOf(trace, false).sessions[1];
+
+    assert.equal(sub.ask, "Execute plan 02. a.ts");
+    assert.equal(sub.fullAsk, prompt);
+  });
+
   it("leaves the ask empty for a background task, a call without a prompt and the main session", () => {
     const trace = [
       event("tool_call", { name: "Bash", callId: "call-4", input: { prompt: "not an agent's ask" } }, 1),

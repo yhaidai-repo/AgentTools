@@ -49,7 +49,7 @@ function CallerCard({ group, agentColors, loadRunEvents }: { group: ExecutionCoo
         <Link href={caller.runUrl}>{`RUN-${caller.runId}`}</Link>
         <span className="muted">{caller.taskTitle}</span>
       </header>
-      <RunAgentSessions agentSessions={agentSessions} hrefs={runHrefs} loadRunEvents={loadRunEvents} />
+      <RunAgentSessions agentSessions={agentSessions} hrefs={runHrefs} loadRunEvents={loadRunEvents} isLive={caller.outcome === "running"} />
     </article>
   );
 }

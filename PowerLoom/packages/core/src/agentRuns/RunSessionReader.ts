@@ -3,6 +3,7 @@ import type { RunSession } from "../models/RunSession";
 import type { RunSessionKind } from "../models/RunSessionKind";
 import type { RunSessionStatus } from "../models/RunSessionStatus";
 import type { RunSessionTrace } from "../models/RunSessionTrace";
+import type { SessionAsk } from "../models/SessionAsk";
 import { sessionAskOf } from "./sessionAsk";
 import { MAIN_SESSION_ID, sessionIdOf } from "./sessionIds";
 
@@ -22,7 +23,7 @@ export class RunSessionReader {
   private readonly ended = new Set<string>();
   private readonly toolCalls = new Map<string, number>();
   private readonly calls = new Map<string, { sessionId: string; name: string }>();
-  private readonly asks = new Map<string, string>();
+  private readonly asks = new Map<string, SessionAsk>();
 
   constructor() {
     this.add(newSession(MAIN_SESSION_ID, null, "main"));
@@ -114,7 +115,10 @@ export class RunSessionReader {
   }
 
   private attachAsk(session: RunSession): void {
-    session.ask = session.callId ? this.asks.get(session.callId) ?? null : null;
+    const ask = session.callId ? this.asks.get(session.callId) : undefined;
+
+    session.ask = ask?.readable ?? null;
+    session.fullAsk = ask?.full ?? null;
   }
 
   // Running totals; the end's totals are final.
@@ -187,6 +191,7 @@ function newSession(id: string, parentId: string | null, kind: RunSessionKind): 
     name: null,
     description: "",
     ask: null,
+    fullAsk: null,
     model: null,
     modelLabel: null,
     costShare: null,

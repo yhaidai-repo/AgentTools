@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { createElement, isValidElement, type ReactElement } from "react";
+import React, { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { actionsOffered } from "@/lib/executionRerun";
 import type { ExecutionView } from "@/lib/views";
@@ -21,18 +21,12 @@ function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: b
 }
 
 // The ⋯ menu renders its entries only while it is open, so they are tested apart from the header.
-function menuProps(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean; onStartOver?: () => void; onCancel?: () => void } = {}) {
-  return { offered: actionsOffered(view), busy: options.busy ?? false, isCancelling: options.isCancelling ?? false, onStartOver: options.onStartOver ?? (() => undefined), onCancel: options.onCancel ?? (() => undefined) };
+function menuProps(options: { busy?: boolean; onStartOver?: () => void } = {}) {
+  return { busy: options.busy ?? false, onStartOver: options.onStartOver ?? (() => undefined) };
 }
 
-function menu(view: ExecutionView, options: Parameters<typeof menuProps>[1] = {}): string {
-  return renderToStaticMarkup(createElement(ExecutionMenuItems, menuProps(view, options)));
-}
-
-function menuEntries(view: ExecutionView, options: Parameters<typeof menuProps>[1] = {}): ReactElement<{ onClick: () => void }>[] {
-  const fragment = ExecutionMenuItems(menuProps(view, options)) as ReactElement<{ children: unknown[] }>;
-
-  return fragment.props.children.filter(isValidElement) as ReactElement<{ onClick: () => void }>[];
+function menu(options: Parameters<typeof menuProps>[0] = {}): string {
+  return renderToStaticMarkup(createElement(ExecutionMenuItems, menuProps(options)));
 }
 
 // The actions' state rule is the page's own (actionsOffered): the header is given the execution, not what to show.
@@ -42,32 +36,30 @@ describe("the execution page's actions", () => {
       const html = header(execution(status));
 
       assert.match(html, /<button type="button" class="secondary">Re-run<\/button>/, status);
-      assert.doesNotMatch(html, />Start over</, status);
+      assert.doesNotMatch(html, />Start over<|Cancel execution/, status);
       assert.match(html, /aria-label="More actions"/, status);
-      assert.match(menu(execution(status)), /class="menu-item" role="menuitem">Start over</, status);
-      assert.doesNotMatch(menu(execution(status)), /Cancel/, status);
     }
+
+    assert.match(menu(), /class="menu-item" role="menuitem">Start over</);
   });
 
-  it("offers Start over as the button and Cancel execution in the menu while it runs, and no Re-run", () => {
+  it("makes Cancel execution the one button while it runs, with Start over only in the menu and no Re-run", () => {
     const html = header(execution("running"));
 
     assert.doesNotMatch(html, />Re-run</);
-    assert.match(html, /<button type="button" class="secondary">Start over<\/button>/);
-    assert.doesNotMatch(html, />Cancel execution</);
+    assert.match(html, /<button type="button" class="danger">Cancel execution<\/button>/);
+    assert.doesNotMatch(html, />Start over<\/button>/);
     assert.match(html, /aria-label="More actions"/);
-    assert.match(menu(execution("running")), /class="menu-item" role="menuitem">Cancel execution</);
-    assert.doesNotMatch(menu(execution("running")), />Start over</);
+    assert.doesNotMatch(menu(), /Cancel/);
   });
 
-  it("calls the page's cancel, which asks first, and the start over of the actions", () => {
+  it("calls the start over of the actions from the menu", () => {
     const calls: string[] = [];
-    const options = { onStartOver: () => calls.push("start over"), onCancel: () => calls.push("cancel") };
+    const item = ExecutionMenuItems(menuProps({ onStartOver: () => calls.push("start over") })) as ReactElement<{ onClick: () => void }>;
 
-    menuEntries(execution("running"), options)[0].props.onClick();
-    menuEntries(execution("done"), options)[0].props.onClick();
+    item.props.onClick();
 
-    assert.deepEqual(calls, ["cancel", "start over"]);
+    assert.deepEqual(calls, ["start over"]);
   });
 
   it("offers neither Re-run nor Start over once it was started over, in any state, and says where it went", () => {
@@ -77,16 +69,16 @@ describe("the execution page's actions", () => {
 
       assert.doesNotMatch(html, />Re-run</, status);
       assert.doesNotMatch(html, />Start over</, status);
-      assert.doesNotMatch(menu(replaced), />Start over</, status);
+      assert.doesNotMatch(html, /More actions/, status);
       assert.match(html, /Started over as <a [^>]*>FX-4<\/a>/, status);
     }
   });
 
-  it("keeps only the menu with Cancel on a running execution that was started over, and no actions once it is over", () => {
+  it("keeps only Cancel on a running execution that was started over, and no actions once it is over", () => {
     const replaced = execution("running", { startedOverAs: "FX-4" });
 
-    assert.match(header(replaced), /aria-label="More actions"/);
-    assert.match(menu(replaced), />Cancel execution</);
+    assert.match(header(replaced), /<button type="button" class="danger">Cancel execution<\/button>/);
+    assert.doesNotMatch(header(replaced), /More actions/);
     assert.doesNotMatch(header(execution("done", { startedOverAs: "FX-4" })), /hero-actions/);
   });
 
@@ -94,12 +86,10 @@ describe("the execution page's actions", () => {
     const acting = header(execution("running"), { busy: true });
     const cancelling = header(execution("running"), { busy: true, isCancelling: true });
 
-    assert.match(acting, /<button[^>]*disabled=""[^>]*>Start over</);
+    assert.match(acting, /<button[^>]*disabled=""[^>]*>Cancel execution</);
     assert.doesNotMatch(acting, /Cancelling/);
-    assert.match(menu(execution("running"), { busy: true }), /<button[^>]*disabled=""[^>]*>Cancel execution</);
-    assert.match(menu(execution("done"), { busy: true }), /<button[^>]*disabled=""[^>]*>Start over</);
-    assert.match(cancelling, /aria-label="Cancelling…">Cancelling…/);
-    assert.match(menu(execution("running"), { busy: true, isCancelling: true }), /<button[^>]*disabled=""[^>]*>Cancelling…</);
+    assert.match(menu({ busy: true }), /<button[^>]*disabled=""[^>]*>Start over</);
+    assert.match(cancelling, /<button[^>]*disabled=""[^>]*>Cancelling…</);
   });
 
   it("puts the task waiting on a person first, as the filled button", () => {

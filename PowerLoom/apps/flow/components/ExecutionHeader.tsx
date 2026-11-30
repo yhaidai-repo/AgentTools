@@ -30,15 +30,12 @@ interface ExecutionHeaderProps {
 }
 
 interface ExecutionMenuItemsProps {
-  offered: ActionsOffered;
   busy: boolean;
-  isCancelling: boolean;
   onStartOver: () => void;
-  onCancel: () => void;
 }
 
 // The header of an execution on the shared work header. Re-run, Start over and Cancel show where actionsOffered allows
-// them, and each asks first (useExecutionActions and the page's cancel).
+// them, and each asks first (useExecutionActions and the page's cancel). While it runs the button is Cancel; Start over waits in the menu.
 export function ExecutionHeader({ execution, labels, agents, busy, isCancelling, onCancel, actions }: ExecutionHeaderProps) {
   const offered = actionsOffered(execution);
   const waitingTaskId = waitingTaskOf(execution);
@@ -64,40 +61,34 @@ type HeaderActionsProps = Pick<ExecutionHeaderProps, "busy" | "isCancelling" | "
 
 // The person's task comes first, as the filled button; what the ⋯ menu holds can't be pressed by mistake.
 function HeaderActions({ waitingForItemId, offered, busy, isCancelling, onCancel, actions }: HeaderActionsProps) {
-  const menuLabel = isCancelling ? "Cancelling…" : "More actions";
-  // Re-run implies Start over, which then moves into the menu; so a menu is there for either of these.
-  const hasMenu = offered.rerun || offered.cancel;
+  // Start over is always in the menu: the button is Re-run, or Cancel while the execution runs.
+  const hasMenu = offered.startOver && (offered.rerun || offered.cancel);
 
   return (
     <>
       {waitingForItemId !== null && <Link className="button" href={taskUrl(waitingForItemId)}>Open the task waiting on you</Link>}
-      <RunAgainButton offered={offered} busy={busy} actions={actions} />
+      <MainActionButton offered={offered} busy={busy} isCancelling={isCancelling} onCancel={onCancel} actions={actions} />
       {hasMenu && (
-        <Dropdown label={menuLabel} align="right" pill trigger={isCancelling ? menuLabel : <span aria-hidden="true">⋯</span>}>
-          <ExecutionMenuItems offered={offered} busy={busy} isCancelling={isCancelling} onStartOver={actions.startOver} onCancel={onCancel} />
+        <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
+          <ExecutionMenuItems busy={busy} onStartOver={actions.startOver} />
         </Dropdown>
       )}
     </>
   );
 }
 
-// Re-run where it is offered, else Start over.
-function RunAgainButton({ offered, busy, actions }: Pick<HeaderActionsProps, "offered" | "busy" | "actions">) {
-  if (offered.rerun) {
-    return <button type="button" className="secondary" onClick={actions.rerun} disabled={busy}>Re-run</button>;
+// While the execution runs its one button is Cancel (it asks first); once it has ended, Re-run.
+function MainActionButton({ offered, busy, isCancelling, onCancel, actions }: Pick<HeaderActionsProps, "offered" | "busy" | "isCancelling" | "onCancel" | "actions">) {
+  if (offered.cancel) {
+    return <button type="button" className="danger" onClick={onCancel} disabled={busy}>{isCancelling ? "Cancelling…" : "Cancel execution"}</button>;
   }
 
-  return offered.startOver ? <button type="button" className="secondary" onClick={actions.startOver} disabled={busy}>Start over</button> : null;
+  return offered.rerun ? <button type="button" className="secondary" onClick={actions.rerun} disabled={busy}>Re-run</button> : null;
 }
 
-/** What the ⋯ menu holds: Start over when Re-run has the button, and Cancel execution. */
-export function ExecutionMenuItems({ offered, busy, isCancelling, onStartOver, onCancel }: ExecutionMenuItemsProps) {
-  return (
-    <>
-      {offered.rerun && offered.startOver && <button type="button" className="menu-item" role="menuitem" onClick={onStartOver} disabled={busy}>Start over</button>}
-      {offered.cancel && <button type="button" className="menu-item" role="menuitem" onClick={onCancel} disabled={busy}>{isCancelling ? "Cancelling…" : "Cancel execution"}</button>}
-    </>
-  );
+/** What the ⋯ menu holds: Start over, never the filled button. */
+export function ExecutionMenuItems({ busy, onStartOver }: ExecutionMenuItemsProps) {
+  return <button type="button" className="menu-item" role="menuitem" onClick={onStartOver} disabled={busy}>Start over</button>;
 }
 
 function ContextFacts({ execution }: { execution: View }) {

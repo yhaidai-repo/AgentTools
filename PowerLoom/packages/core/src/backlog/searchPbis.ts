@@ -1,6 +1,7 @@
 import { workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import type { PbiChoice } from "../models/PbiChoice";
+import { parsePbiReference } from "../pbiAdmin";
 
 /** How many matches a picker lists. */
 export const PBI_CHOICE_LIMIT = 10;
@@ -16,9 +17,9 @@ export async function searchPbis(db: PowerLoomDb, vault: string, text: string, l
     .limit(limit);
 }
 
-/** The text as a LIKE pattern that holds it literally, without a leading #; null for blank text. */
+/** The text as a LIKE pattern that holds it literally, without a leading #; a pasted PBI link or PBI-123 searches its id; null for blank text. */
 export function pbiSearchPattern(text: string): string | null {
-  const needle = text.trim().replace(/^#/, "");
+  const needle = String(parsePbiReference(text) ?? text.trim().replace(/^#/, ""));
 
   return needle === "" ? null : `%${needle.replace(/[\\%_]/g, "\\$&")}%`;
 }

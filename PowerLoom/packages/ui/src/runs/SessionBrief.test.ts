@@ -14,6 +14,7 @@ function subAgent(overrides: Partial<RunSession> = {}): RunSession {
     name: "gsd-executor",
     description: "Execute plan 02",
     ask: "Execute plan 02 of phase 01 and commit each task.",
+    fullAsk: "Execute plan 02 of phase 01 and commit each task.",
     model: "claude-sonnet-5-5",
     modelLabel: "Claude Sonnet 5.5",
     costShare: { usd: 11.724, ofRunUsd: 42.74 },
@@ -52,6 +53,19 @@ describe("SessionBrief", () => {
 
   it("falls back to the recorded model id when the page did not label it", () => {
     assert.match(briefOf(subAgent({ modelLabel: null })), /<span class="mono">claude-sonnet-5-5<\/span>/);
+  });
+
+  it("shows the readable text of a tagged prompt and keeps the whole prompt behind a Show full prompt fold", () => {
+    const fullAsk = "<objective>\nExecute plan 02.\n</objective>\n<context>Phase 01</context>";
+    const html = briefOf(subAgent({ ask: "Execute plan 02. Phase 01", fullAsk }));
+
+    assert.match(html, /<span class="session-ask">Execute plan 02\. Phase 01<\/span>/);
+    assert.match(html, /<details class="session-ask-full"><summary>Show full prompt<\/summary><pre class="run-input">&lt;objective&gt;\nExecute plan 02\./);
+    assert.doesNotMatch(html, /<details[^>]*\sopen/);
+  });
+
+  it("offers no fold when the prompt is already all of what shows", () => {
+    assert.doesNotMatch(briefOf(subAgent()), /Show full prompt/);
   });
 
   it("shows a prompt with markup as text", () => {

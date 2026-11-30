@@ -50,11 +50,13 @@ describe("a Schedule trigger's one line", () => {
 
   it("puts a custom cron in words where it can, else says Custom schedule and keeps the cron for a smaller line", () => {
     assert.equal(scheduleSummary("*/30 * * * *"), "Every 30 minutes");
+    assert.equal(scheduleSummary("*/5 * * * *"), "Not valid: runs must be at least 15 minutes apart");
+    assert.equal(scheduleSummary("0,5 * * * *"), "Not valid: runs must be at least 15 minutes apart");
     assert.equal(scheduleSummary("20 * * * *"), "Every hour at :20");
     assert.equal(scheduleSummary("0 9 1 * *"), "Day 1 of each month at 09:00");
     assert.equal(scheduleSummary("30 7 * * 1,4"), "Mon, Thu at 07:30");
     assert.equal(scheduleSummary("30 7 * * 0,7"), "Sun at 07:30");
-    assert.equal(scheduleSummary("* * * * *"), "Custom schedule");
+    assert.equal(scheduleSummary("* * * * *"), "Not valid: runs must be at least 15 minutes apart");
     assert.equal(scheduleSummary("0 9 * 6 1-3"), "Custom schedule");
     assert.equal(scheduleSummary("0 25 1 * *"), "Custom schedule");
     assert.equal(customCronNote("* * * * *"), "* * * * *");

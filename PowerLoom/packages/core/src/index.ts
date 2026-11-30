@@ -230,6 +230,7 @@ export type { FlowStartedBy } from "./models/FlowStartedBy";
 export type { FlowExecutionBug } from "./models/FlowExecutionBug";
 export type { ExecutionSnapshot } from "./flows";
 export { readFlowExecutionRuns } from "./flowRuns";
+export { executionVaultOf } from "./executionVault";
 export { FLOW_EDGE_KINDS, flowDefinitionSchema, flowNodeSchema, flowEdgeSchema, agentNodeSchema, flowDefinitionProblems, startNodesOf, agentNodesOf, callsOf, callNodeFor, approvalOf, flowApprovalOf } from "./models/FlowDefinition";
 export { APPROVAL_MODES } from "./models/ApprovalMode";
 export type { ApprovalMode } from "./models/ApprovalMode";

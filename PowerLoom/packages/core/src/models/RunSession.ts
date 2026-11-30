@@ -16,6 +16,8 @@ export interface RunSession {
   description: string;
   /** What the session was asked: the prompt of the Agent call that started it, cut; null for a background task and for a call that carried none. */
   ask: string | null;
+  /** The whole prompt of that call as sent (tags and line breaks kept, cut at a large limit), for the "Show full prompt" fold; null when `ask` is. */
+  fullAsk: string | null;
   /** The model its replies named; null before its first reply and in traces from before it was recorded. */
   model: string | null;
   /** The model as people read it, from the catalog: filled by the server (labelSessionModels), since importing the catalog (@agenttools/config) into the browser bundle pulls in Node modules; null until then. */

@@ -29,7 +29,8 @@ describe("a flow's trigger and approval", () => {
     assert.equal(triggerSummary(schedule("30 7 * * 3")), "Schedule · Every Wednesday at 07:30");
     assert.equal(triggerSummary(schedule("0 */6 * * *")), "Schedule · Every 6 hours");
     assert.equal(triggerSummary(schedule("0 9 1 * *")), "Schedule · Day 1 of each month at 09:00");
-    assert.equal(triggerSummary(schedule("* * * * *")), "Schedule · Custom schedule");
+    assert.equal(triggerSummary(schedule("* * * * *")), "Schedule · Not valid: runs must be at least 15 minutes apart");
+    assert.equal(triggerSummary(schedule("0 9 * 6 1-3")), "Schedule · Custom schedule");
     assert.equal(triggerCronNote(schedule("* * * * *")), "* * * * *");
     assert.equal(triggerCronNote(schedule("0 9 * * *")), null);
     assert.equal(triggerCronNote(NO_SETTINGS), null);

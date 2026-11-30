@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { capabilityTools, connectionsByTool, selectedGroup, toolOwners, toolSortOf } from "./capabilityView";
+import { capabilityTools, connectionsByTool, inOrderOf, selectedGroup, toolOwners, toolSortOf } from "./capabilityView";
 import { toolCatalog, type ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, source: string, calls: number): ToolCatalogRow {
@@ -89,6 +89,26 @@ describe("selectedGroup", () => {
     assert.equal(selectedGroup(groups, "tasks").key, "tasks");
     assert.equal(selectedGroup(groups, "nope").key, "browser");
     assert.equal(selectedGroup(groups, undefined).key, "browser");
+  });
+});
+
+describe("a view filtered to one agent", () => {
+  const FILTERED = [row("task_create", "PowerLoom commands", 1), row("sql_describe", "Read SQL (SQL Server)", 0)];
+
+  it("keeps the order of the unfiltered groups, whatever the filtered calls would rank", () => {
+    const unfiltered = capabilityTools(ROWS, "most", []);
+    const filtered = inOrderOf(capabilityTools(FILTERED, "most", []), unfiltered.map((group) => group.key));
+
+    assert.deepEqual(filtered.map((group) => group.key), unfiltered.map((group) => group.key).filter((key) => filtered.some((group) => group.key === key)));
+    assert.ok(capabilityTools(FILTERED, "most", []).map((group) => group.key).join() !== filtered.map((group) => group.key).join());
+  });
+
+  it("opens on the first group that holds a tool, not on an empty first group", () => {
+    const groups = inOrderOf(capabilityTools(FILTERED, "most", []), capabilityTools(ROWS, "most", []).map((group) => group.key));
+
+    assert.equal(groups[0].tools.length, 0);
+    assert.equal(selectedGroup(groups, undefined).tools.length > 0, true);
+    assert.equal(selectedGroup(groups, groups[0].key).key, groups[0].key);
   });
 });
 
