@@ -15,6 +15,8 @@ public static class InterruptedRecovery
 {
     public const string Reason = "Interrupted: the agent-runner stopped during the run";
 
+    private const string DeleteSagaRowsSql = $"DELETE FROM {WolverineTables.Schema}.{WolverineTables.AgentRunSagaTable} WHERE id = ANY({{0}})";
+
     public static async Task<RecoveredRuns> RecoverAsync(PowerLoomDbContext db, IReadOnlyList<string> liveTaskIds, CancellationToken cancellation)
     {
         var live = liveTaskIds.ToArray();
@@ -27,7 +29,16 @@ public static class InterruptedRecovery
             await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, TaskEnding.Actor, null, cancellation);
         }
 
+        await DeleteSagaRowsAsync(db, running.Select(task => task.Id).ToArray(), cancellation);
+
         return new RecoveredRuns(stale, running);
+    }
+
+    // The dispatch skips a task while its run's saga row exists, and the stopped runner never sends the callback that ends it: without
+    // this the task stays hidden until the row is stale (the run's time limit plus margin), so a once-a-day pick-up would miss it.
+    private static Task DeleteSagaRowsAsync(PowerLoomDbContext db, string[] taskIds, CancellationToken cancellation)
+    {
+        return db.Database.ExecuteSqlRawAsync(DeleteSagaRowsSql, [taskIds], cancellation);
     }
 
     private static async Task<List<long>> FailStaleRunsAsync(PowerLoomDbContext db, string[] live, CancellationToken cancellation)

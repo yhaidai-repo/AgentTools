@@ -468,19 +468,19 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     waitFor: [],
   },
   // Picks up vault-review tasks: a schedule's (one per vault, daily) or one the user creates (task type since 2026-10-18). It looks
-  // every hour like better-refinement and autotest, so with batchSize 1 a second vault's task waits an hour, not a day.
+  // once a day (user decision 2026-11-30), so batchSize covers the task of every vault: with 1 the second vault's task waited a day.
   {
     id: "vault-review",
     label: "Vault review",
     description: "Reviews the vaults chosen in Settings: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, closes WWW/KI/OQ records the vault already settles or repeats, and re-checks the facts whose re-check date has passed.",
     enabled: true,
-    schedule: "15 * * * *",
+    schedule: "15 6 * * *", // 15 minutes after the vault's review schedule creates its task (every day at 06:00 UTC)
     model: { provider: "anthropic", model: "claude-sonnet-5" },
     limits: { maxTurns: 40, timeoutMinutes: 15 },
     budgets: { perRunUsd: 1, dailyUsd: 3 },
     capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [VAULT_REVIEW_INTEGRATION]: true } },
     skills: ["powerloom-vault-review", "powerloom-documentation"],
-    options: { batchSize: 1, maxFailures: 3, staleDays: 15, maxNotesPerRun: 10, maxLinkFixesPerRun: 30, maxRecordsPerRun: 15, maxFactsPerRun: 10, repoRefreshMinutes: 30 },
+    options: { batchSize: 5, maxFailures: 3, staleDays: 15, maxNotesPerRun: 10, maxLinkFixesPerRun: 30, maxRecordsPerRun: 15, maxFactsPerRun: 10, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(VAULT_REVIEW_OPTIONS),
     integrationSpecs: INTEGRATIONS,
     canAssign: [],

@@ -9,13 +9,16 @@ import { INTEGRATIONS } from "./agentIntegrationSpecs";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 
 describe("the shipped agents", () => {
-  // It looked once a day (15 6 * * *), so with two vaults one task waited a day; it picks up like the other hourly agents.
-  it("let the vault review look for its tasks every hour, like better-refinement and autotest", () => {
-    const scheduleOf = (id: string) => AGENT_DEFAULTS.find((agent) => agent.id === id)?.schedule;
+  const vaultReview = () => AGENT_DEFAULTS.find((agent) => agent.id === "vault-review")!;
 
-    assert.equal(scheduleOf("vault-review"), "15 * * * *");
-    assert.equal(scheduleOf("vault-review"), scheduleOf("better-refinement"));
-    assert.equal(scheduleOf("vault-review"), scheduleOf("autotest"));
+  // User decision 2026-11-30: the vault review looks once a day, 15 minutes after each vault's schedule creates its task.
+  it("let the vault review look for its tasks once a day", () => {
+    assert.equal(vaultReview().schedule, "15 6 * * *");
+  });
+
+  // Every vault's schedule creates one task a day; with batchSize 1 the second vault's task waited a day, then behind the next day's.
+  it("let the daily vault review take the tasks of several vaults in one pick-up", () => {
+    assert.ok(numberOption(vaultReview(), "batchSize", 1) >= 5);
   });
 
   // The Config page sends every field on Save: a shipped description agent.update refuses would fail every save.
