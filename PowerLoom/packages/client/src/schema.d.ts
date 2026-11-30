@@ -5561,6 +5561,7 @@ export interface components {
             days?: number[];
             start?: string;
             end?: string;
+            chosen?: boolean;
         };
     };
     responses: never;

@@ -34,5 +34,6 @@ public sealed class WorkHoursSettingsStore(PowerLoomDbContext db, HostTimeZone h
         Days = settings.Days.Distinct().Order().ToList(),
         Start = settings.Start,
         End = settings.End,
+        Chosen = true,
     };
 }

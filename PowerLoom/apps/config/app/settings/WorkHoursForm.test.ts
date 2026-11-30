@@ -45,6 +45,13 @@ it("shows the zone the vault chose without the note", () => {
   assert.match(html, /<option value="Europe\/Kyiv" selected="">/);
 });
 
+it("shows a saved UTC without the note, whatever the default values", () => {
+  const html = render({ timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00", chosen: true });
+
+  assert.doesNotMatch(html, FROM_THIS_PC);
+  assert.match(html, /<option value="UTC" selected="">/);
+});
+
 it("drops the note once another zone is picked", () => {
   assert.equal(timeZoneLabel("Asia/Bangkok", "Asia/Bangkok", true), "Time zone (from this PC)");
   assert.equal(timeZoneLabel("Europe/Kyiv", "Asia/Bangkok", true), "Time zone");
