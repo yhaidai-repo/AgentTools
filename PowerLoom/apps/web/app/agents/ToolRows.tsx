@@ -5,7 +5,7 @@ import { AgentDots } from "@/components/AgentDots";
 import { StackedBar } from "@/components/StackedBar";
 import { outcomeParts } from "@/lib/callOutcomes";
 import { toolBadgeOf } from "@/lib/toolBadge";
-import { agentsOf, ALL_AGENTS, isOfferedToChats, type ToolCatalogRow } from "@/lib/toolUsage";
+import { ALL_AGENTS, isOfferedToChats, type ToolCatalogRow } from "@/lib/toolUsage";
 import type { ToolSection } from "@/models/ToolSection";
 import { ToolDetail } from "./ToolDetail";
 
@@ -34,7 +34,7 @@ export function ToolRows({ sections, owners, connections, palette, agent }: Tool
         <span>What it does</span>
         <span />
         <span className="num">Calls</span>
-        <span>Agents</span>
+        <span>Available to</span>
       </div>
       {sections.map((section) => (
         <Fragment key={section.title ?? ""}>
@@ -54,7 +54,7 @@ function ToolRow({ tool, owner, connections, palette, agent }: { tool: ToolCatal
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
-        <span className="tool-agents">{agent === ALL_AGENTS ? <AgentDots agents={agentsOf(tool)} palette={palette} /> : <HoldingMark holds={tool.holders.includes(agent)} called={tool.callers.includes(agent)} agent={agent} />}</span>
+        <span className="tool-agents">{agent === ALL_AGENTS ? <AgentDots agents={tool.holders} palette={palette} /> : <HoldingMark holds={tool.holders.includes(agent)} called={tool.callers.includes(agent)} agent={agent} />}</span>
       </summary>
       <ToolDetail source={tool.source} parameters={tool.parameters} connections={connections} />
     </details>
