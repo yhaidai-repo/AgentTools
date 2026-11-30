@@ -1,8 +1,9 @@
 /* Flow's Tasks page: one block per execution, its steps as rows. */
 .flow-tasks .task-block {
-  /* One grid for the header and the step rows: mark, name, id and facts, status, steps, time.
-     The name and the facts share the free width, so no empty band opens between them; the status keeps its own track. */
-  --task-columns: 22px minmax(150px, 1fr) minmax(0, 1fr) 170px 96px 64px;
+  /* One grid for the header and the step rows: mark, agent name, facts, status, steps, time.
+     The agent name is short, so its track is narrow and the facts (id, title, latest run) take the free width; the header's
+     title and flow label share those two tracks, and the status keeps its own track. */
+  --task-columns: 22px minmax(100px, 120px) minmax(0, 1fr) 170px 96px 64px;
   margin-bottom: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -56,7 +57,16 @@ button.execution-row:hover .execution-row-chevron {
   color: var(--accent);
 }
 
+.flow-tasks .task-block-lead {
+  display: flex;
+  grid-column: 2 / 4;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
 .flow-tasks .task-block-title {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   font-weight: 600;
@@ -69,6 +79,7 @@ button.execution-row:hover .execution-row-chevron {
 }
 
 .flow-tasks .task-block-label {
+  flex: 0 3 auto;
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
@@ -239,14 +250,10 @@ button.execution-row:hover .execution-row-chevron {
   flex: none;
 }
 
-/* The runs give way after the title: they never pass the facts column into the status column, and are cut with an ellipsis
-   (every run is in the title on hover). */
+/* The latest run and its +N never shrink: the title gives way first (every run is in the title on hover). */
 .flow-tasks .step-runs {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  flex: none;
   font: 12px var(--font-mono);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -285,6 +292,10 @@ button.execution-row:hover .execution-row-chevron {
   .flow-tasks .task-block-label,
   .flow-tasks .task-block-count {
     display: none;
+  }
+
+  .flow-tasks .task-block-lead {
+    grid-column: 2;
   }
 
   .flow-tasks .task-step {

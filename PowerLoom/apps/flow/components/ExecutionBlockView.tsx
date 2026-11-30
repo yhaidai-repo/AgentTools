@@ -23,8 +23,10 @@ function BlockHeader({ block }: { block: ExecutionBlock }) {
 
   return (
     <>
-      <BlockTitle block={block} />
-      <span className="task-block-label"><Link href={executionUrl(block.id)} className="task-block-id">{block.id}</Link> {block.flowName}</span>
+      <span className="task-block-lead">
+        <BlockTitle block={block} />
+        <span className="task-block-label"><Link href={executionUrl(block.id)} className="task-block-id">{block.id}</Link> {block.flowName}</span>
+      </span>
       <StatusBadge tone={badge.tone} label={badge.label} title={badge.title} />
     </>
   );
