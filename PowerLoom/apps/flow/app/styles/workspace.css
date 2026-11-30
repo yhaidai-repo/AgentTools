@@ -112,10 +112,52 @@
   padding: 0 10px;
 }
 
+/* A long schedule ("Schedule · Every 4 hours from 09:00 (Asia/Bangkok)") ends in an ellipsis instead of pushing the header's
+   controls off the screen; the tooltip and the menu say it in full. */
 .pipeline-header .trigger-menu .dropdown-trigger {
+  max-width: 300px;
   gap: 6px;
   padding: 0 10px;
   font-size: 12px;
+}
+
+.pipeline-header .trigger-menu .trigger-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A trigger changed since the last save: a dashed amber frame and the word, since the flow still runs by the saved one. */
+.pipeline-header .trigger-menu.unsaved .dropdown-trigger {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--warn) 65%, transparent);
+}
+
+.pipeline-header .trigger-menu .trigger-unsaved {
+  flex: none;
+  font-size: 11px;
+  color: var(--warn);
+}
+
+/* The next runs under the Schedule's fields, and whether the change applies yet. */
+.pipeline-header .trigger-menu .schedule-next {
+  display: grid;
+  gap: 2px;
+  max-width: 300px;
+  padding: 0 6px 4px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: normal;
+}
+
+.pipeline-header .trigger-menu .schedule-next:empty {
+  display: none;
+}
+
+.pipeline-header .trigger-menu .schedule-unsaved {
+  color: var(--warn);
 }
 
 /* The trigger's menu in the pages' compact size (the Tasks filters' menus run at the page's 13px; the canvas's own font is

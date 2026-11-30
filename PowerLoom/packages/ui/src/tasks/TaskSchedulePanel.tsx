@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { scheduleSummary, zoneSuffix } from "@powerloom/core/src/schedulePreset";
+import { zonedScheduleSummary } from "@powerloom/core/src/schedulePreset";
 import type { TaskSchedulePanelProps } from "../models/TaskSchedulePanelProps";
 import { CronPresetFields } from "../schedule/CronPresetFields";
+import { NextRuns } from "../schedule/NextRuns";
 import { useBrowserTimeZone } from "../schedule/useBrowserTimeZone";
 
 const ONCE_NOW = "Once, now";
@@ -25,7 +26,8 @@ export function TaskSchedulePanel({ cron, onCron, timeZone, isEditing, enabled }
       <input type="hidden" name="cron" value={cron} />
       {hasCron && <input type="hidden" name="timeZone" value={zone ?? ""} />}
       <CronPresetFields className="schedule-fields" cron={cron} onChange={onCron} offLabel={isEditing ? undefined : ONCE_NOW} zone={zone ?? undefined} onZone={setChosenZone} />
-      {hasCron && <span className="cron-words">{scheduleSummary(cron)}{zone && zoneSuffix(zone, browserZone)}</span>}
+      {hasCron && <span className="cron-words">{zonedScheduleSummary(cron, zone ?? "", browserZone)}</span>}
+      {hasCron && <NextRuns cron={cron} timeZone={zone ?? null} count={3} className="cron-words next-runs" />}
       {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={enabled} />Enabled (off = only &quot;Run now&quot;)</label>}
     </div>
   );

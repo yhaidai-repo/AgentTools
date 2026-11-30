@@ -172,6 +172,13 @@ describe("the execution page's numbers", () => {
     assert.doesNotMatch(header(execution("running")), /hero-stat-label">Waiting on you/);
   });
 
+  it("says beside the steps how many drawn steps are not counted, and nothing when every step is", () => {
+    const html = header(execution("running", { progress: { done: 0, total: 2, notCounted: 2 } }));
+
+    assert.match(html, /title="Steps the flow did not reach \(skipped\)[^"]*"><div class="hero-stat-label">Steps<\/div><div class="hero-stat-value">0 of 2<small>2 skipped<\/small>/);
+    assert.doesNotMatch(header(execution("running", { progress: { done: 0, total: 2 } })), /skipped/);
+  });
+
   it("shows the steps done, and every run with how many failed", () => {
     const runs = [{ ...run, outcome: "failed" }, { ...run, runId: 8, outcome: "success" }, { ...run, runId: 9 }] as ExecutionView["runs"];
     const usage = { runs: 2, tokens: 1500, costUsd: 3.8, durationMs: 60_000 };

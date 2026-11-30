@@ -1,7 +1,7 @@
 /* Flow's Tasks page: one block per execution, its steps as rows. */
 .flow-tasks .task-block {
   /* One grid for the header and the step rows: mark, name, id and facts, status, steps, time. */
-  --task-columns: 22px minmax(0, 1fr) minmax(0, 260px) 120px 96px 64px;
+  --task-columns: 22px minmax(0, 1fr) minmax(0, 220px) 170px 96px 64px;
   margin-bottom: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -15,7 +15,7 @@
   display: grid;
   grid-template-columns: var(--task-columns);
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
   padding: 11px 14px 11px 8px;
   font-size: 13px;
@@ -80,8 +80,11 @@ button.execution-row:hover .execution-row-chevron {
   margin-right: 8px;
 }
 
-.flow-tasks .task-block-head > .badge {
+/* One line, as wide as the status column: "waits for you · 1 finding" is the longest pill. */
+.flow-tasks .task-block-head > .badge,
+.flow-tasks .task-step > .badge {
   justify-self: start;
+  white-space: nowrap;
 }
 
 .flow-tasks .task-block-count {

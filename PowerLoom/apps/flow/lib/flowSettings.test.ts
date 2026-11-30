@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, approvalLabel, approvalToggleTitle, isTriggerUnsaved, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
@@ -42,12 +42,13 @@ describe("a flow's trigger and approval", () => {
     assert.equal(sharedTriggerCount("schedule", [schedule("0 9 * * *"), schedule("0 7 * * *")]), 0);
   });
 
-  it("names the schedule's time zone on the pill only when this browser is in another one", () => {
+  it("labels the pill's times with the browser's own clock or the schedule's zone, and a step with no time of day with neither", () => {
     const kyiv: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/Kyiv" } };
 
-    assert.equal(triggerSummary(kyiv, false, "Europe/Kyiv"), "Schedule · Weekdays at 09:00");
+    assert.equal(triggerSummary(kyiv, false, "Europe/Kyiv"), "Schedule · Weekdays at 09:00 (your time)");
     assert.equal(triggerSummary(kyiv, false, "Asia/Tokyo"), "Schedule · Weekdays at 09:00 (Europe/Kyiv)");
     assert.equal(triggerSummary(kyiv, false, null), "Schedule · Weekdays at 09:00");
+    assert.equal(triggerSummary({ ...kyiv, schedule: { cron: "*/20 * * * *", timeZone: "Europe/Kyiv" } }, false, "Asia/Tokyo"), "Schedule · Every 20 minutes");
   });
 
   it("keys the schedule by what a save sends, so a change of time, day or zone is a change, and only a Schedule flow has one", () => {
@@ -90,5 +91,28 @@ describe("a flow's trigger and approval", () => {
     assert.notEqual(triggerFilterKey(mail({ sender: "vendor.test" })), triggerFilterKey(mail({ sender: "vendor.test", requireDmarcPass: true })));
     assert.notEqual(triggerFilterKey(mail({ sender: "vendor.test" })), triggerFilterKey(mail({ sender: "vendor.test", mailbox: "mbx-1" })));
     assert.equal(triggerFilterKey({ ...NO_SETTINGS, trigger: "ado.newPbi", triggerFilter: { sender: "vendor.test" } }), triggerFilterKey(NO_SETTINGS));
+  });
+
+  it("names the mode the flow is in on the approval chip, not the one a click would switch to", () => {
+    assert.equal(approvalLabel("ask"), "Ask");
+    assert.equal(approvalLabel("auto"), "Auto");
+    assert.match(approvalToggleTitle("ask"), /^Ask: .*switch to Auto$/);
+    assert.match(approvalToggleTitle("auto"), /^Auto: .*switch to Ask$/);
+  });
+
+  it("finds a trigger changed since the last save: another trigger, filter, schedule or zone, but not the approval", () => {
+    const daily: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * *", timeZone: "Asia/Bangkok" } };
+
+    assert.equal(isTriggerUnsaved(daily, daily), false);
+    assert.equal(isTriggerUnsaved({ ...daily, schedule: { cron: "0 9/4 * * *", timeZone: "Asia/Bangkok" } }, daily), true);
+    assert.equal(isTriggerUnsaved({ ...daily, schedule: { cron: "0 9 * * *", timeZone: "UTC" } }, daily), true);
+    assert.equal(isTriggerUnsaved({ ...daily, trigger: "ado.newBug", schedule: null }, daily), true);
+    assert.equal(isTriggerUnsaved({ ...daily, approval: "auto" }, daily), false);
+    assert.equal(isTriggerUnsaved({ ...NO_SETTINGS, trigger: "mail.new", triggerFilter: { sender: "a.test" } }, { ...NO_SETTINGS, trigger: "mail.new", triggerFilter: { sender: "b.test" } }), true);
+  });
+
+  it("counts a flow never saved as changed only once it has a trigger", () => {
+    assert.equal(isTriggerUnsaved(NO_SETTINGS, null), false);
+    assert.equal(isTriggerUnsaved({ ...NO_SETTINGS, trigger: "pr.assigned" }, null), true);
   });
 });

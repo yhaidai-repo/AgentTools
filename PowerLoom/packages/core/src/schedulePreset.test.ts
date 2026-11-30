@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cronOf, customCronNote, defaultSchedule, formOf, isFiveFields, scheduleProblem, scheduleSummary, zoneSuffix, type ScheduleForm } from "./schedulePreset";
+import { cronOf, customCronNote, defaultSchedule, formOf, isFiveFields, scheduleProblem, scheduleSummary, zonedScheduleSummary, zoneSuffix, type ScheduleForm } from "./schedulePreset";
 
 const form = (changes: Partial<ScheduleForm>): ScheduleForm => ({ repeat: "daily", time: "09:00", day: 1, hours: 6, cron: "", ...changes });
 
@@ -102,9 +102,24 @@ function pick(value: ScheduleForm): unknown[] {
 }
 
 describe("zoneSuffix", () => {
-  it("names a schedule's zone only when this browser is elsewhere", () => {
+  it("labels a schedule's times with the viewer's own clock or the zone they are read in", () => {
     assert.equal(zoneSuffix("Europe/Kyiv", "Asia/Tokyo"), " (Europe/Kyiv)");
-    assert.equal(zoneSuffix("Europe/Kyiv", "Europe/Kyiv"), "");
+    assert.equal(zoneSuffix("Europe/Kyiv", "Europe/Kyiv"), " (your time)");
     assert.equal(zoneSuffix("Europe/Kyiv", null), "");
+  });
+});
+
+describe("zonedScheduleSummary", () => {
+  it("labels a time of day, and a step that starts from one, in the zone's words", () => {
+    assert.equal(zonedScheduleSummary("0 9 * * *", "Asia/Bangkok", "Asia/Bangkok"), "Every day at 09:00 (your time)");
+    assert.equal(zonedScheduleSummary("0 6 * * *", "UTC", "Asia/Bangkok"), "Every day at 06:00 (UTC)");
+    assert.equal(zonedScheduleSummary("0 9/4 * * *", "UTC", "Asia/Bangkok"), "Every 4 hours from 09:00 (UTC)");
+    assert.equal(zonedScheduleSummary("0 */4 * * *", "UTC", "Asia/Bangkok"), "Every 4 hours (UTC)");
+  });
+
+  it("leaves a schedule that reads the same in every zone as it is", () => {
+    assert.equal(zonedScheduleSummary("*/20 * * * *", "UTC", "Asia/Bangkok"), "Every 20 minutes");
+    assert.equal(zonedScheduleSummary("0 6 1 * *", "UTC", "Asia/Bangkok"), "Day 1 of each month at 06:00 (UTC)");
+    assert.equal(zonedScheduleSummary("0 9 * * *", "UTC", null), "Every day at 09:00");
   });
 });

@@ -135,6 +135,11 @@
   gap: 6px;
 }
 
+.next-runs {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .cron-words {
   font-size: 12px;
   color: var(--accent);
