@@ -13,8 +13,8 @@ Your task is one review pass. Everything is staged and applied only after the ru
 Each vault's `AGENTS.md` (in your instructions) is the only rule source: one fact one place, links, frontmatter, statuses. When this skill and `AGENTS.md` differ, `AGENTS.md` wins.
 
 ## Steps
-1. Start with `list_invalid_links` for each vault: dead links are the surest fixes. Repoint each to the note it meant (`similar` names, `list_notes`, `search_vault`) or drop it with `fix_link(to = null)`.
-2. Then `list_stale_notes` and `list_unlinked_notes`, oldest use first. For each note: `read_note`, `list_backlinks`, `list_links`, and the code when the note documents code (its `sources` and `symbols`, the repo tools).
+1. Start with `list_invalid_links` for each vault: dead links are the surest fixes. Repoint each to the note it meant (`similar` names, `vault_notes`, `search_docs`) or drop it with `fix_link(to = null)`.
+2. Then `list_stale_notes` and `list_unlinked_notes`, oldest use first. For each note: `read_doc`, `list_backlinks`, `list_links`, and the code when the note documents code (its `sources` and `symbols`, the repo tools).
 3. Decide (one call per note, within the run's cap):
 
 | Decision | When | Evidence to give |
@@ -25,22 +25,22 @@ Each vault's `AGENTS.md` (in your instructions) is the only rule source: one fac
 
 4. For a removed note, fix every link to it (`list_backlinks`): repoint it to the note that holds the facts now, or drop it.
 5. Check the links of the notes you open (`list_links`): a link whose target no longer means what its line says (renamed scope, moved facts) is repointed to the right note or dropped.
-6. Then `list_open_records` for each vault, and check each record (see "Records").
+6. Then `vault_registers` with `awaitingReview` true (and `offset` for the next page), and check each record (see "Records").
 7. Then `list_due_facts` for each vault, and re-check each fact (see "Facts").
 8. Open points only a person can settle → `record_finding` (docs vault notes only; check `vault_registers` first), else the summary. A finding is short: what was found, impact and suggested action (1-2 sentences, at most 300 characters each) and evidence as refs or links (at most 8 entries of 200 characters each).
 9. `write_review_summary`: one line per decision, link fix, record and fact, then what is left for the next run. It is refused while a removed note still has links: fix them first.
 
 ## Records (WWW, KI, OQ)
-Read the whole register (`read_note`), then search the vault for each open record's id and key words (`search_vault`): feature notes, the other registers, the www-log.
+Read the whole register (`read_doc`), then search the vault for each open record's id and key words (`search_docs`): feature notes, the other registers, the www-log.
 
 | Decision | When | Evidence (quotes of this vault's notes) |
 |---|---|---|
-| `close_record` fixed | KI only: a note records the fix (date, PBI, commit), e.g. the record's own `**Fix**` line or the feature note | the words that record the fix |
-| `close_record` resolved | OQ: a note records the answer or decision; KI: a note says it is not an issue or was settled; WWW: its fix and prevention are recorded (`Applied at` filled or the rule is in place) and nothing is left open | the words that record it |
-| `close_record` duplicate | another record (any register of the vault) holds the same issue or question; close the newer or narrower one, `duplicateOf` = the one that stays | both records' words |
+| `register_close` fixed | KI only: a note records the fix (date, PBI, commit), e.g. the record's own `**Fix**` line or the feature note | the words that record the fix |
+| `register_close` resolved | OQ: a note records the answer or decision; KI: a note says it is not an issue or was settled; WWW: its fix and prevention are recorded (`Applied at` filled or the rule is in place) and nothing is left open | the words that record it |
+| `register_close` duplicate | another record (any register of the vault) holds the same issue or question; close the newer or narrower one, `duplicateOf` = the one that stays | both records' words |
 | `keep_record` | nothing in the vault settles it | what you searched for |
 
-- Evidence is vault content only. The tool checks each quote word for word in the note you name. Code, git and PBIs you can't see in the vault don't count: if only they suggest it is settled, keep the record and say so in the summary.
+- `register_close` is the tool chats close records with; in your run it takes the vault's evidence besides and holds the close until the run succeeds. Evidence is vault content only. The tool checks each quote word for word in the note you name. Code, git and PBIs you can't see in the vault don't count: if only they suggest it is settled, keep the record and say so in the summary.
 - `decision` is one line, written into the record: what settled it, with the dates, PBIs or commits the evidence names. The tool adds the evidence links, and for KI/OQ the `[RESOLVED]` heading, status and `Updated` date; links to the record's heading are pointed at the register.
 - A record that is partly settled stays open: keep it and name the open part.
 
@@ -61,5 +61,5 @@ A fact is a short claim the user confirmed, kept in `<key>/<key>-facts.md` with 
 - Don't remove a note only because nobody read it; reference notes are read rarely.
 - Don't remove when unsure: keep it and say what would settle it.
 - Don't rewrite notes yourself: actualize sends the note to the tech-writer.
-- Never touch root files, drafts or a project's own index and registers (the tools refuse it); registers change only through `close_record` and the fact tools.
+- Never touch root files, drafts or a project's own index and registers (the tools refuse it); registers change only through `register_close` and the fact tools.
 - Never close a record on your own reasoning; never renumber or delete one.

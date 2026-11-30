@@ -60,8 +60,8 @@ describe("vault_registers in a run's tools", () => {
 
     const { text } = await tool.handler({ project: "shop", kind: "issues", openOnly: false });
 
-    assert.deepEqual(Object.keys(tool.input), ["project", "kind", "openOnly"]);
-    assert.match(text, /^- KI-001 \(Open\): Export drops the header\n- KI-002 \(Fixed\): Login loops\n\[turns: /);
+    assert.deepEqual(Object.keys(tool.input), ["project", "kind", "openOnly", "awaitingReview", "offset", "limit"]);
+    assert.match(text, /^- KI-001 \(Open\): Export drops the header · shop\/shop-known-issues\.md · 2026-10-01\n- KI-002 \(Fixed\): Login loops · shop\/shop-known-issues\.md · 2026-09-02\n\[turns: /);
   });
 
   it("says a register without records has none, and names the projects when the one asked for isn't one", async (t) => {

@@ -30,7 +30,7 @@ describe("the tool catalog in core", () => {
   it("knows the effect of a reader, a writer and a destructive tool", async () => {
     const effects = new Map((await catalog).map((tool) => [tool.name, tool.annotations]));
 
-    assert.deepEqual([effects.get("read_note"), effects.get("write_note"), effects.get("github_delete_file")], [{ readOnly: true }, { readOnly: false }, { destructive: true }]);
+    assert.deepEqual([effects.get("read_doc"), effects.get("write_note"), effects.get("github_delete_file")], [{ readOnly: true }, { readOnly: false }, { destructive: true }]);
   });
 
   it("says what gives each kind of tool: every agent, one grant, either of two, both of two, and chats only", async () => {

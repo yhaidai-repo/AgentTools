@@ -82,7 +82,7 @@ async function settledNotes(db: PowerLoomDb, vault: string, options: VaultReview
 
 // A record kept within staleDays stays settled until its own `Updated` date moves past the decision's day (the
 // register's mtime changes with every other record, so it can't tell).
-async function settledRecords(db: PowerLoomDb, vault: string, options: VaultReviewOptions): Promise<(record: SettleableRecord) => boolean> {
+export async function settledRecords(db: PowerLoomDb, vault: string, options: VaultReviewOptions): Promise<(record: SettleableRecord) => boolean> {
   const recheckFrom = daysBefore(options.now, options.staleDays);
   const rows = await db
     .select({ path: vaultReviewDecision.path, recordId: vaultReviewDecision.recordId, decidedAt: vaultReviewDecision.decidedAt })

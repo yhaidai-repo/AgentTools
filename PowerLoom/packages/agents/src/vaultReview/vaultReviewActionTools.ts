@@ -165,7 +165,7 @@ function newTargetProblem(index: VaultIndex, draft: VaultReviewDraft, fix: LinkF
   const resolved = index.resolve(fix.to!);
 
   if (!resolved) {
-    return `[[${fix.to}]] is no file of ${fix.vault}; list_notes shows the names.`;
+    return `[[${fix.to}]] is no file of ${fix.vault}; vault_notes shows the names.`;
   }
 
   const isRemoved = draft.decisions.some((decision) => decision.vault === fix.vault && decision.path === resolved && decision.action === "remove");
@@ -191,7 +191,7 @@ async function inNote(scope: ReviewScope, vault: string, path: string, work: (in
 
   const index = await scope.index(vault);
 
-  return index.note(path) ? work(index) : { text: `No note "${path}" in ${vault}; list_notes shows the paths.`, isError: true };
+  return index.note(path) ? work(index) : { text: `No note "${path}" in ${vault}; vault_notes shows the paths.`, isError: true };
 }
 
 function isSameNote(a: ReviewDecision, b: ReviewDecision): boolean {

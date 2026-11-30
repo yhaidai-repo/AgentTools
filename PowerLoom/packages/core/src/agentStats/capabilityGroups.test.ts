@@ -23,7 +23,7 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "read_confluence_page", source: "Confluence (read)" }), "confluence");
     assert.equal(capabilityOf({ name: "drive_search", source: "Google Drive (read)" }), "drive");
     assert.equal(capabilityOf({ name: "write_note", source: "Write vault notes" }), "vault");
-    assert.equal(capabilityOf({ name: "read_note", source: "Review a vault" }), "vault");
+    assert.equal(capabilityOf({ name: "list_links", source: "Review a vault" }), "vault");
     assert.equal(capabilityOf({ name: "read_code_rules", source: "Read code rules" }), "vault");
     assert.equal(capabilityOf({ name: "browser_open", source: "Browser (recorded)" }), "browser");
     assert.equal(capabilityOf({ name: "search_web", source: "PowerLoom web (search and read pages)" }), "web");

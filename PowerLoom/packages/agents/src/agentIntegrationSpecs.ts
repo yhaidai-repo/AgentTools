@@ -173,7 +173,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: VAULT_REVIEW_INTEGRATION,
     owner: "vault-review",
     label: "Review a vault",
-    description: "The agent may review its task's vault: list its stale and unlinked notes, dead links and open records, decide each (keep, remove, actualize; fix; close), and write the review summary. The decisions are applied when the run succeeds.",
+    description: "The agent may review its task's vault: list its stale and unlinked notes, dead links and open records, decide each (keep, remove, actualize; fix; close), and write the review summary. It lists records with vault_registers and notes with vault_notes, and closes a record with register_close on the vault's own evidence, the same tools chats use. The decisions are applied when the run succeeds.",
   },
   {
     key: WRITE_PLAN_INTEGRATION,
