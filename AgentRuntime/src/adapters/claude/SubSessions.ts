@@ -54,7 +54,7 @@ export class SubSessions {
     this.sessionOfTask.delete(message.task_id);
     this.end(sessionId);
 
-    return [sessionEnd(sessionId, message.status, message.summary, message.usage)];
+    return [sessionEnd(sessionId, message.status, message.summary, message.usage, this.modelOfSession.get(sessionId) ?? null)];
   }
 
   // The stream can end while a background sub-agent still works (the run was stopped); its session ends unfinished.
@@ -65,7 +65,7 @@ export class SubSessions {
     // A notification that still comes for one of them must not end it a second time.
     this.sessionOfTask.clear();
 
-    return open.map((sessionId) => sessionEnd(sessionId, "unfinished", null, undefined));
+    return open.map((sessionId) => sessionEnd(sessionId, "unfinished", null, undefined, this.modelOfSession.get(sessionId) ?? null));
   }
 
   // Events of a frame with a `parent_tool_use_id` belong to that sub-session; their calls may start nested sessions.
@@ -133,7 +133,7 @@ export class SubSessions {
   }
 }
 
-function sessionEnd(sessionId: string, status: SessionEndStatus, summary: string | null, usage: SdkTaskUsage | undefined): EventBody {
+function sessionEnd(sessionId: string, status: SessionEndStatus, summary: string | null, usage: SdkTaskUsage | undefined, model: string | null): EventBody {
   return {
     type: "session_end",
     sessionId,
@@ -142,6 +142,7 @@ function sessionEnd(sessionId: string, status: SessionEndStatus, summary: string
     totalTokens: usage?.total_tokens ?? null,
     toolUses: usage?.tool_uses ?? null,
     durationMs: usage?.duration_ms ?? null,
+    model,
   };
 }
 

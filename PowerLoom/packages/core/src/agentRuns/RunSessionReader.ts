@@ -136,6 +136,7 @@ export class RunSessionReader {
     session.endedAt = at;
     session.status = payload.status ?? "completed";
     session.summary = payload.summary ?? null;
+    session.model = payload.model ?? session.model;
     session.usage = {
       totalTokens: payload.totalTokens ?? session.usage.totalTokens,
       toolUses: payload.toolUses ?? session.usage.toolUses,

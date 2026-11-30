@@ -9,7 +9,7 @@ export function SessionBrief({ session }: { session: RunSession }) {
   return (
     <dl className="session-brief">
       {session.ask && <BriefFact label="Asked"><span className="session-ask">{session.ask}</span><FullPrompt session={session} /></BriefFact>}
-      {session.model && <BriefFact label="Model"><span className="mono">{session.modelLabel ?? session.model}</span></BriefFact>}
+      <BriefFact label="Model">{session.model ? <span className="mono">{session.modelLabel ?? session.model}</span> : "not recorded"}</BriefFact>
       {session.startedAt && <BriefFact label="Started"><LocalTime date={session.startedAt} /></BriefFact>}
       <BriefFact label="Cost">{sessionCostText(session)}</BriefFact>
     </dl>
