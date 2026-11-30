@@ -83,29 +83,27 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(Bangkok, Bangkok, Bangkok, false)]
-    [InlineData(Bangkok, Kyiv, Bangkok, true)]
-    [InlineData(Kyiv, Bangkok, Kyiv, true)]
-    public void The_agent_takes_the_zone_the_vaults_share_or_the_first_vault_s_when_they_differ(string first, string second, string expected, bool differ)
+    [InlineData(Bangkok, Bangkok, Bangkok)]
+    [InlineData(Bangkok, Kyiv, Bangkok)]
+    [InlineData(Kyiv, Bangkok, Kyiv)]
+    public void The_agents_take_the_zone_the_vaults_share_or_the_first_vault_s_when_they_differ(string first, string second, string expected)
     {
-        var zone = VaultReviewTime.AgentZoneOf([new VaultZone("a", first), new VaultZone("b", second)], new HostTimeZone("Asia/Tokyo"));
+        var zone = VaultZones.AgentZoneOf([new VaultZone("a", first), new VaultZone("b", second)], new HostTimeZone("Asia/Tokyo"));
 
-        Assert.Equal((expected, differ), (zone.TimeZone, zone.VaultsDiffer));
+        Assert.Equal(expected, zone);
     }
 
     [Fact]
-    public void The_agent_takes_the_PC_s_zone_while_there_is_no_vault()
+    public void The_agents_take_the_PC_s_zone_while_there_is_no_vault()
     {
-        var zone = VaultReviewTime.AgentZoneOf([], new HostTimeZone(Bangkok));
-
-        Assert.Equal((Bangkok, false), (zone.TimeZone, zone.VaultsDiffer));
+        Assert.Equal(Bangkok, VaultZones.AgentZoneOf([], new HostTimeZone(Bangkok)));
     }
 
     [Fact]
-    public async Task The_agent_s_pick_up_is_21_15_in_the_vaults_zone_when_its_Config_names_none()
+    public async Task The_agent_s_pick_up_is_21_15_in_the_vaults_zone()
     {
         await SeedVaultAsync(ZonedVault, Bangkok);
-        await StoreAgentAsync("15 21 * * *", null);
+        await StoreAgentAsync("15 21 * * *");
 
         var entry = await EntryAsync();
 
@@ -118,7 +116,7 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
     public async Task The_agent_s_pick_up_is_in_the_PC_s_zone_while_the_first_vault_chose_none()
     {
         await SeedVaultAsync(PlainVault, null);
-        await StoreAgentAsync("15 21 * * *", null);
+        await StoreAgentAsync("15 21 * * *");
 
         var source = new AgentCronSource(host.Host.Services.GetRequiredService<IServiceScopeFactory>(), host.Host.Services.GetRequiredService<TimeProvider>(), new HostTimeZone(Bangkok));
         var entry = (await source.EntriesAsync(CancellationToken.None)).Single(row => row.Key == $"agent:{Agent}");
@@ -128,19 +126,24 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_zone_saved_on_the_agent_wins_over_the_vaults()
+    public async Task A_zone_an_older_agent_definition_still_holds_is_ignored_and_every_agent_is_read_in_the_vaults_zone()
     {
         await SeedVaultAsync(ZonedVault, Bangkok);
-        await StoreAgentAsync("15 21 * * *", Kyiv);
+        await StoreAgentAsync("15 21 * * *");
+        await StoreStaleAgentZoneAsync(Kyiv);
 
-        Assert.Equal(Kyiv, (await EntryAsync()).TimeZone);
+        var source = host.Host.Services.GetServices<ICronSource>().OfType<AgentCronSource>().Single();
+        var entries = await source.EntriesAsync(CancellationToken.None);
+
+        Assert.Equal(Bangkok, (await EntryAsync()).TimeZone);
+        Assert.All(entries, entry => Assert.Equal(Bangkok, entry.TimeZone));
     }
 
     [Fact]
     public async Task A_pick_up_missed_while_PowerLoom_was_off_in_the_evening_runs_once_when_it_is_back_and_not_again()
     {
         await SeedVaultAsync(ZonedVault, Bangkok);
-        await StoreAgentAsync("15 21 * * *", null);
+        await StoreAgentAsync("15 21 * * *");
 
         var entry = await EntryAsync();
         var yesterday = new Dictionary<string, DateTimeOffset> { [entry.Key] = QuarterPastNine.AddDays(-1) };
@@ -186,12 +189,20 @@ public sealed class VaultReviewTimeTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     // The test host's other vault saved no zone, so the agent's zone is the one of the seeded vault.
-    private async Task StoreAgentAsync(string cron, string? zone)
+    private async Task StoreAgentAsync(string cron)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await db.Database.ExecuteSqlAsync($"UPDATE agent_config.agent SET definition = jsonb_set(jsonb_set(jsonb_set(definition, '{{enabled}}', 'true'::jsonb), '{{schedule}}', to_jsonb({cron}::text)), '{{scheduleTimeZone}}', coalesce(to_jsonb({zone}::text), 'null'::jsonb)) WHERE id = {Agent}");
+        await db.Database.ExecuteSqlAsync($"UPDATE agent_config.agent SET definition = jsonb_set(jsonb_set(definition, '{{enabled}}', 'true'::jsonb), '{{schedule}}', to_jsonb({cron}::text)) WHERE id = {Agent}");
+    }
+
+    private async Task StoreStaleAgentZoneAsync(string zone)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"UPDATE agent_config.agent SET definition = jsonb_set(definition, '{{scheduleTimeZone}}', to_jsonb({zone}::text)) WHERE id = {Agent}");
     }
 
     private static string WorkHoursKey(string vault) => $"vault:{vault}:workHours";

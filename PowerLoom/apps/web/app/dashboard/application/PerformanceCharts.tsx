@@ -10,7 +10,7 @@ export function PerformanceCharts({ history }: { history: PerformanceHistory | n
 
   return <>
     <div className="section-label">Application performance</div>
-    <p className="performance-hint">Backend API · last 24 hours · five-minute intervals · your local time. Gaps mean no observations. Memory shows the highest sampled process use in each interval.</p>
+    <p className="performance-hint">Backend API · last 24 hours · five-minute intervals. The figure under each title is the last observed interval. Gaps mean no observations. Memory shows the highest sampled process use in each interval.</p>
     {history === null ? <Panel tone="error"><p className="text-error">Performance history is unavailable.</p></Panel>
       : !measured ? <Panel><p>Collecting performance data. Charts appear after the first minute.</p></Panel>
       : <div className="grid three">

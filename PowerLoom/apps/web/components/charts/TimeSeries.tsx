@@ -32,8 +32,8 @@ export function TimeSeries({ title, points, format, color }: TimeSeriesProps) {
   return (
     <figure className="panel chart performance-chart">
       <figcaption>{title}</figcaption>
-      <p className="performance-value">{last?.value != null ? format(last.value) : "—"}<span>Last observed interval</span></p>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`${title}, last 24 hours; times in your local time`}>
+      <p className="performance-value">{last?.value != null ? format(last.value) : "—"}</p>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`${title}, last 24 hours`}>
         {ticks.values.map(tick => <g key={tick} className="chart-grid">
           <line x1={plot.x} x2={plot.x + plot.width} y1={y(tick)} y2={y(tick)} />
           <text x={plot.x - 8} y={y(tick) + 4}>{format(tick)}</text>

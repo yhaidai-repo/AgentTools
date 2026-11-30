@@ -82,6 +82,23 @@ public sealed class SchedulesFollowTheVaultZoneMigrationTests(PowerLoomHost host
         await transaction.RollbackAsync();
     }
 
+    [Theory]
+    [InlineData("Asia/Bangkok")]
+    [InlineData("UTC")]
+    public async Task Up_drops_the_zone_stored_on_an_agent_and_keeps_its_schedule(string zone)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        await db.Database.ExecuteSqlAsync($"UPDATE agent_config.agent SET definition = jsonb_set(jsonb_set(definition, '{{schedule}}', '\"15 21 * * *\"'), '{{scheduleTimeZone}}', to_jsonb({zone}::text)) WHERE id = 'vault-review'");
+        await RunSqlAsync(db, new SchedulesFollowTheVaultZone().UpOperations);
+        await RunSqlAsync(db, new SchedulesFollowTheVaultZone().UpOperations);
+
+        Assert.Equal("15 21 * * *|false", await db.Database.SqlQuery<string>($"SELECT (definition->>'schedule') || '|' || jsonb_exists(definition, 'scheduleTimeZone')::text AS \"Value\" FROM agent_config.agent WHERE id = 'vault-review'").SingleAsync());
+        await transaction.RollbackAsync();
+    }
+
     private static Task StoreFlowAsync(PowerLoomDbContext db, string id, string? schedule)
     {
         return db.Database.ExecuteSqlAsync($"INSERT INTO flow (id, vault, name, definition, schedule) VALUES ({id}, {PowerLoomHost.Vault}, {id}, {Definition}::jsonb, {schedule}::jsonb)");

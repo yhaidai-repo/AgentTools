@@ -1,8 +1,9 @@
-import { BLOCKER_KINDS, newAgentTemplate } from "@powerloom/core";
+import { BLOCKER_KINDS, newAgentTemplate, readAgentScheduleZone } from "@powerloom/core";
 import { taskTypeChoices } from "@/lib/taskTypes";
 import { modelCatalog } from "@agenttools/config";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getAgentConfig } from "@/lib/agentConfig";
+import { getDb } from "@/lib/db";
 import { connectedModels, loadAiProviders } from "@/lib/aiProviders";
 import { loadSkillCatalog, skillFolders } from "@/lib/skills";
 import { AgentForm } from "../[agent]/config/AgentForm";
@@ -29,6 +30,7 @@ export default async function NewAgentPage() {
         taskTypes={await taskTypeChoices()}
         spentTodayUsd={0}
         estimatedRuns={0}
+        scheduleZone={await readAgentScheduleZone(getDb())}
       />
     </>
   );

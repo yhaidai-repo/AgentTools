@@ -17,8 +17,6 @@ export interface AgentDefinition {
   color?: string;
   /** Cron expression, or null for manual runs only. */
   schedule: string | null;
-  /** The IANA time zone the cron is read in (`Asia/Bangkok`); null or missing = UTC (the vault review: the zone of the vaults, see PowerLoom's VaultReviewTime). */
-  scheduleTimeZone?: string | null;
   model: ModelChoice;
   limits: AgentLimits;
   budgets: AgentBudgets;

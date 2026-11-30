@@ -45,7 +45,6 @@ function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinitio
     enabled: stored.enabled ?? defaults.enabled,
     ...(stored.color === undefined ? {} : { color: stored.color }),
     schedule: stored.schedule === undefined ? defaults.schedule : stored.schedule,
-    ...(stored.scheduleTimeZone === undefined ? {} : { scheduleTimeZone: stored.scheduleTimeZone }),
     model: { ...defaults.model, ...stored.model },
     limits: { ...defaults.limits, ...stored.limits },
     budgets: { ...defaults.budgets, ...stored.budgets },

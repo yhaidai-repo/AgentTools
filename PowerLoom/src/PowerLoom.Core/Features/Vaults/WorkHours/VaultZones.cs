@@ -21,6 +21,11 @@ public static class VaultZones
     // A vault the list doesn't hold (removed, or added since it was read) is read in this PC's zone, as one that chose none.
     public static string ZoneOf(IReadOnlyList<VaultZone> zones, string vault, HostTimeZone host) => zones.FirstOrDefault(zone => zone.Vault == vault)?.TimeZone ?? host.Id;
 
+    /// <summary>The zone the agents' schedules are read in: agents are shared by every vault, so it is the first vault's (by name) zone, this PC's while there is no vault.</summary>
+    public static async Task<string> AgentZoneAsync(PowerLoomDbContext db, HostTimeZone host, CancellationToken cancellation) => AgentZoneOf(await ReadAsync(db, host, cancellation), host);
+
+    public static string AgentZoneOf(IReadOnlyList<VaultZone> zones, HostTimeZone host) => zones.FirstOrDefault()?.TimeZone ?? host.Id;
+
     private static WorkHoursSettings? Saved(VaultWorkHours vault) => vault.Settings is null ? null : GlobalSettings.Parse<WorkHoursSettings>(vault.Settings);
 
     private static Task<List<VaultWorkHours>> VaultWorkHoursAsync(PowerLoomDbContext db, CancellationToken cancellation) =>
