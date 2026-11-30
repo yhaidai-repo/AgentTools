@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Tasks;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Tasks.RecoverInterrupted.Models;
 using PowerLoom.Persistence;
@@ -66,11 +67,38 @@ public sealed class VaultReviewDailyPickUpTests(PowerLoomHost host) : IAsyncLife
         var recovered = await RecoverAsync();
 
         Assert.Contains(Interrupted, recovered.TaskIds);
-        Assert.Equal(ItemStatus.Open, (await LoadAsync(Interrupted)).Status);
+        Assert.Equal((ItemStatus.Open, "[]"), ((await LoadAsync(Interrupted)).Status, (await LoadAsync(Interrupted)).HeldBy));
 
         await DispatchAsync();
 
         Assert.Equal(ItemStatus.InProgress, (await LoadAsync(Interrupted)).Status);
+    }
+
+    // The hold an interrupted task showed is a label: the dispatch never reads it, and the claim clears it.
+    [Fact]
+    public async Task A_task_left_open_with_the_interrupted_hold_and_no_run_is_started_by_the_next_pick_up()
+    {
+        await SeedAgentAsync(FiveVaultsBatch);
+        await SeedTasksAsync([OpenTask(Interrupted, PowerLoomHost.Vault, heldBy: $"[\"{InterruptedRecovery.Reason}\"]")]);
+
+        await DispatchAsync();
+
+        var task = await LoadAsync(Interrupted);
+
+        Assert.Equal((ItemStatus.InProgress, "[]"), (task.Status, task.HeldBy));
+    }
+
+    // The recovery removes the saga row, and with it the dispatch the runner's callback would have made: a daily agent would leave the task until its next pick-up.
+    [Fact]
+    public async Task Recovering_a_task_dispatches_its_agent_without_waiting_for_the_next_pick_up()
+    {
+        await SeedAgentAsync(FiveVaultsBatch);
+        await SeedTasksAsync([OpenTask(Interrupted, PowerLoomHost.Vault, ItemStatus.InProgress)]);
+        await InsertSagaRowAsync(Interrupted);
+
+        await RecoverAsync();
+
+        Assert.Equal(ItemStatus.InProgress, await StatusWithinAsync(Interrupted, TimeSpan.FromSeconds(30)));
     }
 
     [Fact]
@@ -97,7 +125,21 @@ public sealed class VaultReviewDailyPickUpTests(PowerLoomHost host) : IAsyncLife
         return host.Host.TrackActivity().DoNotAssertOnExceptionsDetected().Timeout(TimeSpan.FromSeconds(30)).InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
     }
 
-    private static LocalItem OpenTask(string id, string vault, ItemStatus status = ItemStatus.Open) => new()
+    private async Task<ItemStatus> StatusWithinAsync(string id, TimeSpan limit)
+    {
+        var until = DateTime.UtcNow + limit;
+        var status = (await LoadAsync(id)).Status;
+
+        while (status == ItemStatus.Open && DateTime.UtcNow < until)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+            status = (await LoadAsync(id)).Status;
+        }
+
+        return status;
+    }
+
+    private static LocalItem OpenTask(string id, string vault, ItemStatus status = ItemStatus.Open, string heldBy = "[]") => new()
     {
         Id = id,
         Kind = ItemKinds.VaultReview,
@@ -105,7 +147,7 @@ public sealed class VaultReviewDailyPickUpTests(PowerLoomHost host) : IAsyncLife
         Title = id,
         Status = status,
         Assignee = $"agent:{Agent}",
-        HeldBy = "[]",
+        HeldBy = heldBy,
     };
 
     private async Task SeedAgentAsync(string batchSize)
