@@ -14,6 +14,8 @@ Describe 'Deployment checkout and bind identity' {
         }
         Mock Read-DeploymentJson { $script:config }
         Mock Get-DeploymentContainers { param($Service) $script:containers[$Service] }
+        $script:printed = @()
+        Mock Write-Host { $script:printed += "$Object" }
     }
     It 'accepts a consistent checkout and shared binds' {
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
@@ -25,9 +27,36 @@ Describe 'Deployment checkout and bind identity' {
         $containers['agent-runner'].Config.Labels['com.docker.compose.project.working_dir'] = 'D:/other/PowerLoom'
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*agent-runner*'
     }
-    It 'refuses a changed skills or persistent-home bind' -ForEach @(@{ Target = '/app/PowerLoom/skills' }, @{ Target = '/codex-home' }) {
+    It 'accepts a changed skills or persistent-home source of the same checkout and says so' -ForEach @(@{ Target = '/app/PowerLoom/skills' }, @{ Target = '/codex-home' }) {
         ($containers['agent-runner'].Mounts | Where-Object Destination -eq $Target).Source = 'D:/other-location'
-        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind differs*'
+
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
+
+        $printed | Should -Be @("agent-runner: bind $Target moves from D:/other-location to $(($config.services['agent-runner'].volumes | Where-Object target -eq $Target).source)")
+    }
+    It 'accepts a bind the compose file now adds and prints one line for it' {
+        $config.services.flow.volumes += @{ type = 'bind'; source = "$deploymentRoot/repos"; target = '/repos' }
+
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
+
+        $printed | Should -Be @("flow: new bind /repos <- $deploymentRoot/repos")
+    }
+    It 'accepts a bind the compose file no longer declares and prints one line for it' {
+        $config.services.web.volumes = @()
+
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
+
+        $printed | Should -Be @("web: bind /app/PowerLoom/skills removed (was $deploymentRoot/skills)")
+    }
+    It 'prints nothing when the binds are the intended ones' {
+        Assert-DeploymentCheckout $deploymentRoot
+
+        $printed | Should -BeNullOrEmpty
+    }
+    It 'refuses another checkout even when its binds also changed' {
+        $config.services.flow.volumes += @{ type = 'bind'; source = "$deploymentRoot/repos"; target = '/repos' }
+
+        { Assert-DeploymentCheckout 'D:/synthetic/other-worktree/PowerLoom' } | Should -Throw '*checkout differs*'
     }
     It 'checks Flow and Configuration too' -ForEach @(@{ Service = 'flow' }, @{ Service = 'config' }) {
         $containers[$Service].Config.Labels['com.docker.compose.project.working_dir'] = 'D:/other/PowerLoom'
@@ -47,20 +76,17 @@ Describe 'Deployment checkout and bind identity' {
         $containers.web.Mounts[0].Source = '/run/desktop/mnt/host/d/synthetic/AgentTools/PowerLoom/skills'
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
     }
-    It 'accepts other binds when the updater switches branches, still refusing another checkout' {
-        ($containers['agent-runner'].Mounts | Where-Object Destination -eq '/codex-home').Source = 'D:/other-location'
-
-        { Assert-DeploymentCheckout $deploymentRoot -AcceptBindChanges } | Should -Not -Throw
-        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind differs*'
-        { Assert-DeploymentCheckout 'D:/synthetic/other-worktree/PowerLoom' -AcceptBindChanges } | Should -Throw '*checkout differs*'
-    }
-    It 'refuses missing container checkout metadata rather than guessing ownership' {
+    It 'refuses missing container checkout metadata rather than guessing ownership, even with a bind change' {
         $containers.mcp.Config.Labels.Clear()
+        $config.services.mcp.volumes += @{ type = 'bind'; source = "$deploymentRoot/repos"; target = '/repos' }
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*checkout differs*'
     }
-    It 'refuses an unexpected bind left on a service not being recreated' {
+    It 'accepts an extra bind on a service not being recreated, which the deployment recreates without it' {
         $containers['agent-runner'].Mounts += @{ Type = 'bind'; Source = 'D:/other'; Destination = '/other' }
-        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind sets differ*'
+
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
+
+        $printed | Should -Be @('agent-runner: bind /other removed (was D:/other)')
     }
     It 'leaves out an app that is not installed, whose container may still exist' {
         $config.services.Remove('web')
@@ -68,7 +94,7 @@ Describe 'Deployment checkout and bind identity' {
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
     }
     It 'still checks an app that is installed' {
-        $containers['mcp'].Mounts = @()
-        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind sets differ*'
+        $containers['mcp'].Config.Labels['com.docker.compose.project.working_dir'] = 'D:/other/PowerLoom'
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*checkout differs for mcp*'
     }
 }

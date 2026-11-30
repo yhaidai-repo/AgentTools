@@ -47,27 +47,19 @@ function Get-DeploymentContainers([string]$Service) {
     }
 }
 
-# -AcceptBindChanges (the updater switching a checkout from main to the release branch): the new branch's compose file
-# mounts other folders, and every service is recreated from the new checkout anyway, so only the checkout is checked.
-function Assert-DeploymentCheckout([string]$Root, [switch]$AcceptBindChanges) {
+# Only the checkout is checked: a container of this checkout was made from its compose file, so what that file mounts now is
+# the intended state and a deploy brings every container to it. A container of another checkout, or one without the
+# compose label (made by hand), is refused before anything is built or recreated.
+function Assert-DeploymentCheckout([string]$Root) {
     $config = Read-DeploymentJson @('compose', 'config', '--format', 'json')
     $expectedRoot = ConvertTo-DeploymentPath ([IO.Path]::GetFullPath($Root))
     # An app that is not installed is not in the configuration; its leftover container is removed by the deployment itself.
     foreach ($name in (@('powerloom', 'agent-runner', 'web', 'flow', 'config', 'mcp') | Where-Object { $config.services.ContainsKey($_) })) {
         foreach ($container in @(Get-DeploymentContainers $name)) {
-            Assert-ContainerDeployment $name $container $expectedRoot $config $AcceptBindChanges
+            Assert-ContainerCheckout $name $container $expectedRoot
+            Write-ContainerBindChanges $name $container $config
         }
     }
-}
-
-function Assert-ContainerDeployment([string]$Name, $Container, [string]$ExpectedRoot, $Config, [bool]$AcceptBindChanges) {
-    Assert-ContainerCheckout $Name $Container $ExpectedRoot
-
-    if ($AcceptBindChanges) {
-        return
-    }
-
-    Assert-ContainerBinds $Name $Container $Config
 }
 
 function Assert-ContainerCheckout([string]$Name, $Container, [string]$ExpectedRoot) {
@@ -77,17 +69,28 @@ function Assert-ContainerCheckout([string]$Name, $Container, [string]$ExpectedRo
     }
 }
 
-function Assert-ContainerBinds([string]$Name, $Container, $Config) {
+function Write-ContainerBindChanges([string]$Name, $Container, $Config) {
+    foreach ($change in @(Get-ContainerBindChanges $Name $Container $Config)) {
+        Write-Host $change
+    }
+}
+
+function Get-ContainerBindChanges([string]$Name, $Container, $Config) {
     $expectedBinds = @($Config.services[$Name].volumes | Where-Object type -eq 'bind')
     $actualBinds = @($Container.Mounts | Where-Object Type -eq 'bind')
-    if ($actualBinds.Count -ne $expectedBinds.Count) {
-        throw "Deployment bind differs for ${Name}: existing and intended bind sets differ. Coordinate all shared source and persistent mounts before deploying."
-    }
-    foreach ($volume in $expectedBinds) {
-        $mounted = @($Container.Mounts | Where-Object Destination -eq $volume.target)
-        if ($mounted.Count -ne 1 -or $mounted[0].Type -ne 'bind' -or
-            (ConvertTo-DeploymentPath $mounted[0].Source) -cne (ConvertTo-DeploymentPath $volume.source)) {
-            throw "Deployment bind differs for $Name at $($volume.target). Restore the deployed bind configuration or explicitly coordinate a full mount migration; nothing was built or recreated."
-        }
-    }
+    $declaredTargets = @($expectedBinds | ForEach-Object { $_.target })
+    $declaredChanges = @($expectedBinds | ForEach-Object { Get-DeclaredBindChange $Name $_ $actualBinds })
+    $removedChanges = @($actualBinds | Where-Object { $_.Destination -notin $declaredTargets } | ForEach-Object { "${Name}: bind $($_.Destination) removed (was $($_.Source))" })
+
+    return @($declaredChanges + $removedChanges | Where-Object { $_ })
+}
+
+function Get-DeclaredBindChange([string]$Name, $Volume, $ActualBinds) {
+    $mounted = @($ActualBinds | Where-Object Destination -eq $Volume.target)
+
+    if ($mounted.Count -eq 0) { return "${Name}: new bind $($Volume.target) <- $($Volume.source)" }
+
+    if ((ConvertTo-DeploymentPath $mounted[0].Source) -ceq (ConvertTo-DeploymentPath $Volume.source)) { return $null }
+
+    return "${Name}: bind $($Volume.target) moves from $($mounted[0].Source) to $($Volume.source)"
 }

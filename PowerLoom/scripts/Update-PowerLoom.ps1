@@ -224,8 +224,8 @@ function Invoke-Recreate {
     & (Join-Path $PSScriptRoot "deploy-web.ps1") @options -SkipBuild -WaitForRuns -WaitMinutes $WaitMinutes
 }
 
-# After a switch from main, the release's deploy-web.ps1 runs on the release's compose file, which mounts other folders:
-# -BranchSwitch lets its checkout check accept them.
+# After a switch from main it still passes -BranchSwitch, which an older deploy-web.ps1 needs to accept the release's other
+# binds; the current one accepts the bind changes of its own compose file whenever it deploys from the same checkout.
 function Get-DeployOptions {
     $options = @{ WithApi = $true; WithRunner = $true; RollbackOnFailure = $true }
     $previousBranch = (Read-PendingUpdate).previousBranch
