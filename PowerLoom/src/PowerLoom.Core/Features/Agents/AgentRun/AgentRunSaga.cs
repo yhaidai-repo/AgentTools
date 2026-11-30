@@ -29,7 +29,7 @@ public sealed class AgentRunSaga : Saga
     // on sending endpoints, so nothing orders a message sent from the handler after that commit. A timeout does not re-dispatch (a run
     // that always times out would loop); the next scheduled or manual dispatch picks the task up. A task with failed attempts
     // waits longer (RetryBackoff).
-    private static readonly TimeSpan RedispatchDelay = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan RedispatchDelay = TimeSpan.FromSeconds(5);
 
     // The saga's messages run on different queues (the runner queue, the timeout's and the callback's), so two of them can update
     // the row at once and one fails the version check. Run again, it loads the row as the other left it.
@@ -143,8 +143,6 @@ public sealed class AgentRunSaga : Saga
         MarkCompleted();
     }
 
-    // The task's current assignee, not this saga's agent: a flow may have reassigned the task meanwhile. A task for any agent of its
-    // kind goes to the agents that handle the kind.
     private static async Task<OutgoingMessages> DispatchAgainAsync(LocalItem? task, AgentConfigReader agents, CancellationToken cancellation)
     {
         var messages = new OutgoingMessages();
@@ -154,23 +152,10 @@ public sealed class AgentRunSaga : Saga
 
         var delay = task.Attempts > 0 ? RetryBackoff.DelayAfter(task.Attempts) : RedispatchDelay;
 
-        foreach (var agentId in await AssigneeAgentsAsync(task, agents, cancellation))
+        foreach (var agentId in await TaskAssigneeAgents.OfAsync(task, agents, cancellation))
             messages.Add(new DispatchAgent(agentId).DelayedFor(delay));
 
         return messages;
-    }
-
-    private static async Task<IEnumerable<string>> AssigneeAgentsAsync(LocalItem task, AgentConfigReader agents, CancellationToken cancellation)
-    {
-        var agentId = AgentStages.AgentIdOf(task.Assignee);
-
-        if (agentId is null)
-            return [];
-
-        if (agentId != AgentStages.AnyAgentId)
-            return [agentId];
-
-        return (await agents.ListAsync(cancellation)).Where(agent => agent.Handles.Contains(task.Kind)).Select(agent => agent.Id);
     }
 
     // A callback or timeout after the saga ended (the runner answered after the timeout, or was restarted and recovered
