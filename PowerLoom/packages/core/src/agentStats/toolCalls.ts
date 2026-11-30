@@ -5,7 +5,7 @@ import type { ToolConnectionCount } from "../models/ToolConnectionCount";
 import { callsInPeriod } from "./dataAccess";
 
 // The SDK's error when a model calls a name that is no tool: such a name is not a tool and stays out of the counts.
-export const NO_SUCH_TOOL_PREFIX = "No such tool available";
+export const NO_SUCH_TOOL_TEXT = "No such tool available";
 
 /** Each tool's calls in the period by the chosen agent, split by outcome, and the agents that made them, counted in the query.
  *  A name whose every call failed with the SDK's "No such tool available" is left out. */
@@ -23,7 +23,7 @@ export async function loadToolCallCounts(db: PowerLoomDb, vault: string, since: 
     .from(dataAccess)
     .where(callsInPeriod(vault, since, agent))
     .groupBy(dataAccess.tool)
-    .having(sql`count(*) FILTER (WHERE NOT (${dataAccess.outcome} = 'failed' AND ${dataAccess.reason} LIKE ${`${NO_SUCH_TOOL_PREFIX}%`})) > 0`);
+    .having(sql`count(*) FILTER (WHERE NOT (${dataAccess.outcome} = 'failed' AND ${dataAccess.reason} LIKE ${`%${NO_SUCH_TOOL_TEXT}%`})) > 0`);
 }
 
 /** The connections each tool reached in the period by the chosen agent, with their calls. A call whose resource is the

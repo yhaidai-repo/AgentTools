@@ -16,6 +16,6 @@ describe("loadToolCallCounts", () => {
     const { sql: text, params } = new PgDialect().sqlToQuery(having as SQL);
 
     assert.match(text, /count\(\*\) FILTER \(WHERE NOT \("data_access"\."outcome" = 'failed' AND "data_access"\."reason" LIKE \$1\)\) > 0/);
-    assert.deepEqual(params, ["No such tool available%"]);
+    assert.deepEqual(params, ["%No such tool available%"]);
   });
 });
