@@ -7,7 +7,7 @@ interface RunOutputsProps {
   /** The sub-session that made an output, by output; empty for a run without sub-sessions. */
   producers?: Record<string, string>;
   hrefs: RunHrefs;
-  /** The address of a vault note (an Obsidian link), or null when the app can't open it; without it a note shows its path. */
+  /** The address of a vault note (an Obsidian link), or null when the app can't open it; without it a note shows its label, with the path on hover. */
   noteHref?: (vault: string, path: string) => string | null;
 }
 
@@ -44,7 +44,7 @@ function refinementPathOf(pbiPath: string, adoId: number): string {
 }
 
 function NoteLink({ href, path, label }: { href: string | null | undefined; path: string; label: string }) {
-  return href ? <a href={href}>{label}</a> : <span>{label} ({path})</span>;
+  return href ? <a href={href}>{label}</a> : <span title={path}>{label}</span>;
 }
 
 function producedBy(producers: Record<string, string>, output: string): string {

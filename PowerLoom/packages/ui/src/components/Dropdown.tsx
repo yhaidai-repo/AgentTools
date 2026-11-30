@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type DropdownAlign, fittingAlign, fittingMaxHeight } from "../lib/dropdownAlign";
+import { type DropdownAlign, dropdownMenuClass, fittingAlign, fittingVertical, type MenuHeightFit } from "../lib/dropdownAlign";
 
 interface DropdownProps {
   /** What the button shows (the current choice). */
@@ -26,7 +26,7 @@ export function Dropdown({ trigger, label, align = "left", pill = false, chevron
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const shownAlign = useFittingAlign(open, align, root, menu);
-  const maxHeight = useFittingHeight(open && scrollsInside, menu);
+  const fit = useFittingHeight(open && scrollsInside, root, menu);
   const triggerButton = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   // Picking an item closes the menu and keeps the focus on its button, so what the pick opens (a window) gives the focus back to it.
@@ -44,7 +44,7 @@ export function Dropdown({ trigger, label, align = "left", pill = false, chevron
         {chevron && <Chevron />}
       </button>
       {open && (
-        <div ref={menu} className={`dropdown-menu align-${shownAlign}`} style={maxHeight === null ? undefined : { maxHeight, overflowY: "auto" }} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
+        <div ref={menu} className={dropdownMenuClass(shownAlign, scrollsInside, fit?.up === true)} style={fit === null ? undefined : { maxHeight: fit.maxHeight, overflowY: "auto" }} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
           {typeof children === "function" ? children(closeOnPick) : children}
         </div>
       )}
@@ -65,24 +65,24 @@ function useFittingAlign(open: boolean, wanted: DropdownAlign, root: RefObject<H
   return open ? fitted : wanted;
 }
 
-// Measured once the menu is drawn, and again when the window changes size.
-function useFittingHeight(isOn: boolean, menu: RefObject<HTMLDivElement | null>): number | null {
-  const [height, setHeight] = useState<number | null>(null);
+// Measured once the menu is drawn, and again when the window changes size (the menu stays open: a resize only moves it).
+function useFittingHeight(isOn: boolean, root: RefObject<HTMLDivElement | null>, menu: RefObject<HTMLDivElement | null>): MenuHeightFit | null {
+  const [fit, setFit] = useState<MenuHeightFit | null>(null);
 
   useLayoutEffect(() => {
-    if (!isOn || !menu.current) {
+    if (!isOn || !root.current || !menu.current) {
       return;
     }
 
-    const fit = () => setHeight(fittingMaxHeight(menu.current!.getBoundingClientRect().top, window.innerHeight));
+    const refit = () => setFit(fittingVertical(root.current!.getBoundingClientRect(), menu.current!.scrollHeight, window.innerHeight));
 
-    fit();
-    window.addEventListener("resize", fit);
+    refit();
+    window.addEventListener("resize", refit);
 
-    return () => window.removeEventListener("resize", fit);
-  }, [isOn, menu]);
+    return () => window.removeEventListener("resize", refit);
+  }, [isOn, root, menu]);
 
-  return isOn ? height : null;
+  return isOn ? fit : null;
 }
 
 function useCloseOnOutside(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void): void {

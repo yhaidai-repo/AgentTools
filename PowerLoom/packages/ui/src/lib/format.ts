@@ -83,3 +83,8 @@ export function formatBytes(bytes: number): string {
 
   return bytes >= 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${bytes} B`;
 }
+
+/** The text with its first letter in capitals, as every status pill words its label. */
+export function upperFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

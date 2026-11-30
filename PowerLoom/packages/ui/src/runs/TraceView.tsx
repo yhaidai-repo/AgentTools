@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { StoredTraceEvent } from "@agenttools/usage";
 import { LocalTime } from "../components/LocalTime";
-import { TRACE_FILTERS, eventLook, groupPhases, latestDetail, matchesFilter, summaryOf, unfoldPhases, type TraceFilter } from "../lib/traceLooks";
+import { TRACE_FILTERS, eventLook, foldLabel, groupPhases, latestDetail, matchesFilter, summaryOf, unfoldPhases, type TraceFilter } from "../lib/traceLooks";
 import type { TraceLine } from "../models/TraceLine";
 
 // A run's events as lines that wrap (user decision 2026-10-18): each kind its icon and colour, a result nested under
@@ -70,7 +70,7 @@ function PhasesFold({ events }: { events: StoredTraceEvent[] }) {
     <details className="trace-group" open={isOpen} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         <span className="fold-mark" aria-hidden="true">›</span>
-        <span>{events.length} {events[0].type.replace("_", " ")} events</span>
+        <span>{foldLabel(events)}</span>
         {detail && <span className="trace-text">{detail}</span>}
       </summary>
       {isOpen && unfoldPhases(events).map((line) => <TraceLineView key={line.key} line={line} />)}

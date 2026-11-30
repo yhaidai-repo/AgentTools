@@ -14,17 +14,18 @@ function pageOf(props: Parameters<typeof OtherVaultPage>[0]): string {
 
 describe("OtherVaultPage", () => {
   it("names the vault the item belongs to and offers to switch to it and open the item", () => {
-    const html = pageOf({ title: "RUN-7385", vault: "work-projects", canSwitch: true });
+    const html = pageOf({ title: "RUN-7385", vault: "work-projects", canSwitch: true, current: "demo", crumbs: [{ label: "Runs", href: "/runs" }, { label: "RUN-7385" }] });
 
     assert.match(html, /<h1>RUN-7385<\/h1>/);
-    assert.match(html, /RUN-7385 belongs to the vault <strong>work-projects<\/strong>/);
+    assert.match(html, /RUN-7385 belongs to vault <strong>work-projects<\/strong>\. You&#x27;re in vault <strong>demo<\/strong>/);
+    assert.match(html, /<a href="\/runs">Runs<\/a>/);
     assert.match(html, /<button type="button" class="button">Switch to work-projects and open<\/button>/);
   });
 
   it("only says where the item is when its vault is no longer configured", () => {
-    const html = pageOf({ title: "FX-209", vault: "old", canSwitch: false });
+    const html = pageOf({ title: "FX-209", vault: "old", canSwitch: false, current: "demo", crumbs: [{ label: "FX-209" }] });
 
-    assert.match(html, /belongs to the vault <strong>old<\/strong>/);
+    assert.match(html, /belongs to vault <strong>old<\/strong>/);
     assert.doesNotMatch(html, /<button/);
   });
 });

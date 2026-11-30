@@ -53,7 +53,7 @@ export function matchesFilter(event: StoredTraceEvent, filter: TraceFilter): boo
   }
 }
 
-// Consecutive phase or progress events say little one by one: those of one type fold into one line.
+// Consecutive phase or progress events say little one by one: those between two other events fold into one line, whatever their type.
 export function groupPhases(events: StoredTraceEvent[]): TraceLine[] {
   const lines: TraceLine[] = [];
 
@@ -73,6 +73,14 @@ export function summaryOf(event: StoredTraceEvent): string {
   return clip(traceEventSummary(event));
 }
 
+/** What a fold of bookkeeping events is called: "3 session progress events" while they are of one type, "3 status events" for a mix. */
+export function foldLabel(events: StoredTraceEvent[]): string {
+  const types = new Set(events.map((event) => event.type));
+  const name = types.size === 1 ? events[0].type.replace("_", " ") : "status";
+
+  return `${events.length} ${name} event${events.length === 1 ? "" : "s"}`;
+}
+
 /** What a tool last reported among folded progress events (a restore's step, its time left); null when none did. */
 export function latestDetail(events: StoredTraceEvent[]): string | null {
   const reported = [...events].reverse().find((event) => event.type === "tool_progress" && (event.payload as Payload).detail);
@@ -89,7 +97,7 @@ function addLine(lines: TraceLine[], event: StoredTraceEvent): void {
     return;
   }
 
-  if (last?.kind === "phases" && last.events[0].type === event.type) {
+  if (last?.kind === "phases") {
     last.events.push(event);
 
     return;

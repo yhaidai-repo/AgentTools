@@ -12,7 +12,7 @@ export function sessionAskOf(callPayload: Record<string, unknown>): SessionAsk |
     return null;
   }
 
-  return { readable: cutAt(readableText(prompt), MAX_ASK_CHARS), full: cutAt(prompt.trim(), MAX_FULL_ASK_CHARS) };
+  return { readable: cutAtWord(readableText(prompt), MAX_ASK_CHARS), full: cutAt(prompt.trim(), MAX_FULL_ASK_CHARS) };
 }
 
 // The prompt without its XML-like tags (their content stays) and with its whitespace collapsed.
@@ -22,4 +22,15 @@ function readableText(prompt: string): string {
 
 function cutAt(text: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit)}…` : text;
+}
+
+// The short text ends at a whole word, so it never stops mid-token.
+function cutAtWord(text: string, limit: number): string {
+  if (text.length <= limit) {
+    return text;
+  }
+
+  const lastSpace = text.slice(0, limit + 1).lastIndexOf(" ");
+
+  return `${text.slice(0, lastSpace > 0 ? lastSpace : limit).trimEnd()}…`;
 }

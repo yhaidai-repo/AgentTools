@@ -9,9 +9,26 @@ export function fittingAlign(wanted: DropdownAlign, button: { left: number; righ
 }
 
 const MENU_EDGE_GAP = 12;
-const MENU_LEAST_HEIGHT = 160;
+const MENU_OFFSET = 10;
+const MENU_LEAST_HEIGHT = 120;
 
-/** How tall a menu may be so its bottom stays on screen: the room under its top edge, never less than a few rows (the menu then scrolls inside itself). */
-export function fittingMaxHeight(menuTop: number, viewportHeight: number): number {
-  return Math.max(MENU_LEAST_HEIGHT, Math.floor(viewportHeight - menuTop - MENU_EDGE_GAP));
+export interface MenuHeightFit {
+  /** The menu opens above its button instead of under it. */
+  up: boolean;
+  /** How tall it may be so it stays on screen; it scrolls inside itself beyond that. */
+  maxHeight: number;
+}
+
+/** Under the button when the whole menu fits there; otherwise on the side with more room, scrolling inside itself when even that is short. */
+export function fittingVertical(button: { top: number; bottom: number }, contentHeight: number, viewportHeight: number): MenuHeightFit {
+  const below = Math.floor(viewportHeight - button.bottom - MENU_OFFSET - MENU_EDGE_GAP);
+  const above = Math.floor(button.top - MENU_OFFSET - MENU_EDGE_GAP);
+  const up = contentHeight > below && above > below;
+
+  return { up, maxHeight: Math.max(MENU_LEAST_HEIGHT, up ? above : below) };
+}
+
+/** A menu that scrolls inside itself keeps the wheel, drag and pan of a canvas behind it (React Flow's nowheel, nopan, nodrag) from reaching the canvas. */
+export function dropdownMenuClass(align: DropdownAlign, scrollsInside: boolean, up: boolean): string {
+  return ["dropdown-menu", `align-${align}`, scrollsInside ? "nowheel nopan nodrag" : "", up ? "opens-up" : ""].filter(Boolean).join(" ");
 }

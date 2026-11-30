@@ -5,7 +5,7 @@ import { AgentDots } from "@/components/AgentDots";
 import { StackedBar } from "@/components/StackedBar";
 import { outcomeParts } from "@/lib/callOutcomes";
 import { toolBadgeOf } from "@/lib/toolBadge";
-import { isOfferedToChats, type ToolCatalogRow } from "@/lib/toolUsage";
+import { ALL_AGENTS, isOfferedToChats, type ToolCatalogRow } from "@/lib/toolUsage";
 import { ToolDetail } from "./ToolDetail";
 
 interface ToolRowsProps {
@@ -14,11 +14,13 @@ interface ToolRowsProps {
   owners: Map<string, string>;
   connections: Map<string, ToolConnectionCount[]>;
   palette: AgentColorSource[];
+  /** The agent the tab is filtered to; all agents when none. */
+  agent: string;
 }
 
 // The chosen group's tools: name, what it does, MCP when chats get it, calls in the period by outcome, and the agents
-// whose Config grants it; a row opens its parameters and the connections it reached.
-export function ToolRows({ tools, owners, connections, palette }: ToolRowsProps) {
+// whose Config grants it (or, filtered to one agent, whether that one has it); a row opens its parameters and the connections it reached.
+export function ToolRows({ tools, owners, connections, palette, agent }: ToolRowsProps) {
   if (tools.length === 0) {
     return <p className="hint">No tool of this group for the agent chosen.</p>;
   }
@@ -32,12 +34,12 @@ export function ToolRows({ tools, owners, connections, palette }: ToolRowsProps)
         <span className="num">Calls</span>
         <span>Agents</span>
       </div>
-      {tools.map((tool) => <ToolRow key={tool.name} tool={tool} owner={owners.get(tool.name)} connections={connections.get(tool.name) ?? []} palette={palette} />)}
+      {tools.map((tool) => <ToolRow key={tool.name} tool={tool} owner={owners.get(tool.name)} connections={connections.get(tool.name) ?? []} palette={palette} agent={agent} />)}
     </div>
   );
 }
 
-function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; owner: string | undefined; connections: ToolConnectionCount[]; palette: AgentColorSource[] }) {
+function ToolRow({ tool, owner, connections, palette, agent }: { tool: ToolCatalogRow; owner: string | undefined; connections: ToolConnectionCount[]; palette: AgentColorSource[]; agent: string }) {
   return (
     <details className="tool-row">
       <summary>
@@ -45,11 +47,16 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
-        <span className="tool-agents"><AgentDots agents={tool.holders} palette={palette} /></span>
+        <span className="tool-agents">{agent === ALL_AGENTS ? <AgentDots agents={tool.holders} palette={palette} /> : <HoldingMark holds={tool.holders.includes(agent)} agent={agent} />}</span>
       </summary>
       <ToolDetail source={tool.source} parameters={tool.parameters} connections={connections} />
     </details>
   );
+}
+
+// With one agent chosen the column answers for that agent: its Config grants the tool, or it only called it.
+function HoldingMark({ holds, agent }: { holds: boolean; agent: string }) {
+  return holds ? <span className="tool-held" title={`${agent}'s Config grants this tool`}>✓ has it</span> : <span className="muted" title={`${agent}'s Config does not grant this tool`}>–</span>;
 }
 
 // A long name (the Azure MCP server's) wraps after an underscore instead of being cut, so two names that start the same

@@ -113,6 +113,11 @@
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.6);
 }
 
+:where(.ui-views) .dropdown-menu.opens-up {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
 :where(.ui-views) .dropdown-menu.align-right {
   right: 0;
 }
