@@ -136,6 +136,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
         services.AddSingleton<IConfluenceClientFactory>(provider => provider.GetRequiredService<FakeConfluenceClientFactory>());
         services.AddSingleton<IVaultCapture>(provider => provider.GetRequiredService<FakeVaultCapture>());
         services.AddSingleton<ICronSource, ProbeCronSource>();
+        services.AddSingleton<CatchUpProbeCronSource>();
+        services.AddSingleton<ICronSource>(provider => provider.GetRequiredService<CatchUpProbeCronSource>());
         services.AddSingleton<FakeRunnerClient>();
         services.AddSingleton<IRunnerClient>(provider => provider.GetRequiredService<FakeRunnerClient>());
         services.AddSingleton<FakeSqlConnectionTester>();

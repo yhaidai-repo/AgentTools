@@ -19,6 +19,8 @@ public static class StatusFeature
         services.AddScoped<MessagingStatusProbe>();
         services.AddScoped<RunsStatusProbe>();
         services.AddScoped<SchedulesStatusProbe>();
+        services.AddScoped<ScheduledJobsProbe>();
+        services.AddScoped<StalledScheduledTasksProbe>();
         services.AddScoped<BudgetStatusProbe>();
         services.AddScoped<OutsideAccessProbe>();
         services.AddScoped<CleanupStatusProbe>();

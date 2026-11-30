@@ -32,6 +32,6 @@ public sealed class CleanupSettings
     // the newest backup of each database stays. Containers and volumes are never removed.
     public int SqlAutoBackupDays { get; set; } = 30;
 
-    // Past this much storage in the stores above (MB), the cleanup starts without waiting for 03:00; 0 = no limit.
+    // Past this much storage in the stores above (MB), the cleanup starts without waiting for the daily cleanup; 0 = no limit.
     public int StorageLimitMb { get; set; }
 }

@@ -20,6 +20,8 @@ public sealed class SystemStatusReader(
     MessagingStatusProbe messaging,
     RunsStatusProbe runs,
     SchedulesStatusProbe schedules,
+    ScheduledJobsProbe scheduledJobs,
+    StalledScheduledTasksProbe stalledTasks,
     BudgetStatusProbe budget,
     OutsideAccessProbe outside,
     CleanupStatusProbe cleanups,
@@ -37,9 +39,17 @@ public sealed class SystemStatusReader(
         var syncs = await runs.RecentSyncsAsync(cancellation);
         var budgetStatus = await budget.ReadAsync(now, cancellation);
         var outsideReport = OutsideAccessRules.Evaluate(await outside.ReadAsync(now, cancellation));
-        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, syncs, budgetStatus).Concat(outsideReport.Attention).ToList();
+        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, syncs, budgetStatus).Concat(outsideReport.Attention).Concat(await ScheduleAttentionAsync(now, cancellation)).ToList();
 
         return new SystemStatus(now, database, tickerStatus, runnerStatus, await confluence.IsConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, await schedules.ReadAsync(now, cancellation), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
+    }
+
+    private async Task<List<Attention>> ScheduleAttentionAsync(DateTimeOffset now, CancellationToken cancellation)
+    {
+        var jobs = await scheduledJobs.ReadAsync(cancellation);
+        var tasks = await stalledTasks.ReadAsync(now - ScheduleAttentionRules.StalledTaskAfter, cancellation);
+
+        return ScheduleAttentionRules.MissedRuns(jobs, now).Concat(ScheduleAttentionRules.StalledTasks(tasks, now)).ToList();
     }
 
     private async Task<ComponentState> DatabaseAsync(CancellationToken cancellation)

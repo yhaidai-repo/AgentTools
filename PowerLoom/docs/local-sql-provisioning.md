@@ -112,7 +112,7 @@ servers keep the limit they were started with. `SQL_LOCAL_MEMORY_MB` is the defa
   folders and automatic backups.
 
 ## Cleanup
-The global cleanup job (daily at 03:00 UTC, Settings → Cleanup) has two stores for this feature, each with its own
+The global cleanup job (daily at 21:00 in each vault's Work hours time zone, Settings → Cleanup) has two stores for this feature, each with its own
 retention in days (default 30, 0 = off) and the job's Dry run switch:
 - `sql-snapshots`: export folders `.sql-snapshots/<name>/<UTC stamp>/` of the vault, aged by the stamp in the folder
   name. The newest export of every name and the one `latest.json` names always stay. Deleted for good, not trashed.

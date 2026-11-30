@@ -1,3 +1,4 @@
+using PowerLoom.Infrastructure.Scheduling.Models;
 using Wolverine;
 
 namespace PowerLoom.Infrastructure.Scheduling;
@@ -27,23 +28,66 @@ public sealed class ScheduleTicker(IEnumerable<ICronSource> sources, IServiceSco
     {
         using var scope = scopes.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var fires = scope.ServiceProvider.GetRequiredService<ScheduleFireStore>();
+        var fired = await FiredOrNoneAsync(fires, cancellation);
 
         foreach (var source in sources)
-            await PublishDueAsync(source, minute, bus, cancellation);
+            await PublishDueAsync(source, minute, new TickContext(bus, fires, fired), cancellation);
 
         LastTickAt = minute;
     }
 
-    private async Task PublishDueAsync(ICronSource source, DateTimeOffset minute, IMessageBus bus, CancellationToken cancellation)
+    private async Task PublishDueAsync(ICronSource source, DateTimeOffset minute, TickContext tick, CancellationToken cancellation)
     {
         var entries = await EntriesOrNoneAsync(source, minute, cancellation);
 
         WarnAboutInvalidCrons(entries);
 
-        foreach (var entry in entries.Where(entry => CronDue.IsDue(entry.Cron, minute, entry.TimeZone)))
+        var due = entries.Select(entry => (Entry: entry, Occurrence: CronCatchUp.OccurrenceToRun(entry, tick.Fired, minute))).Where(line => line.Occurrence is not null);
+
+        foreach (var line in due)
+            await PublishAsync(line.Entry, line.Occurrence!.Value, minute, tick, cancellation);
+    }
+
+    private async Task PublishAsync(CronEntry entry, DateTimeOffset occurrence, DateTimeOffset minute, TickContext tick, CancellationToken cancellation)
+    {
+        if (CronCatchUp.Applies(entry, tick.Fired) && !await TryRecordAsync(entry, occurrence, tick.Fires, cancellation))
+            return;
+
+        logger.LogInformation("schedule {Key}: {Message}{CatchUp}", entry.Key, entry.Message.GetType().Name, occurrence == minute ? "" : $" (catching up the run of {occurrence:u})");
+        await tick.Bus.PublishAsync(entry.Message);
+    }
+
+    // The occurrence is recorded before its message goes out: a record that can't be written means no message, so the next tick tries
+    // again instead of publishing the same occurrence every minute.
+    private async Task<bool> TryRecordAsync(CronEntry entry, DateTimeOffset occurrence, ScheduleFireStore fires, CancellationToken cancellation)
+    {
+        try
         {
-            logger.LogInformation("schedule {Key}: {Message}", entry.Key, entry.Message.GetType().Name);
-            await bus.PublishAsync(entry.Message);
+            await fires.RecordAsync(entry.Key, occurrence, cancellation);
+
+            return true;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogError(error, "schedule {Key}: the run of {Occurrence:u} couldn't be recorded; it is tried again on the next tick", entry.Key, occurrence);
+
+            return false;
+        }
+    }
+
+    // Without the record of what ran, catch-up lines fall back to their exact minute (CronCatchUp) instead of repeating every minute.
+    private async Task<IReadOnlyDictionary<string, DateTimeOffset>?> FiredOrNoneAsync(ScheduleFireStore fires, CancellationToken cancellation)
+    {
+        try
+        {
+            return await fires.LastFiredAsync(cancellation);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogError(error, "schedule: the record of the last runs can't be read; catch-up is off for this tick");
+
+            return null;
         }
     }
 
