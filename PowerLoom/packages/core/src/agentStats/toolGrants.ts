@@ -14,6 +14,8 @@ export const READ_CODE_GRANT = "readCode";
 export const EDIT_CODE_GRANT = "editCode";
 export const SHELL_GRANT = "shell";
 export const SUB_AGENTS_GRANT = "subAgents";
+/** The plan and build writers' switches: the runs they give a GSD worktree, whose workflows (/gsd-*) the Skill tool runs. */
+export const WORK_IN_GSD_GRANTS = ["writePlan", "writeImplementation"];
 /** The switch "Only granted tools" (quarantine): a run gets only the tools its other grants give and write_result. */
 export const ONLY_GRANTED_INTEGRATION = "onlyGranted";
 /** Held by an agent without the quarantine switch: what every agent has, but a quarantined run. */
