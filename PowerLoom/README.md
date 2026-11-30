@@ -113,6 +113,8 @@ docker compose up -d --build
   those two services), which the run guard skips because a chat reports its end later: with any open it refuses and lists them,
   unless `-Force`. `-ComposeArgs -p,<project>,-f,<file>,--env-file,<file>` passes the options another stack needs to every
   compose command the script runs, the one that reads the runs in progress (`docker compose exec db`) included.
+  Before it builds anything it checks the checkout: the API, runner and app containers must come from this checkout (their compose working folder),
+  or the deploy is refused; the bind mounts this checkout's compose file changes are listed and applied, with no switch needed.
 - Image names carry the compose project and a tag: `${COMPOSE_PROJECT_NAME}-app:${IMAGE_TAG:-dev}`. The tag defaults to `dev`; only
   `scripts/deploy-web.ps1` (`-ImageTag`, default `live`) and `install.ps1` set `IMAGE_TAG=live`, so the live stack runs
   `powerloom-app:live`, `powerloom-browser:live`, `powerloom-sandbox:live` and `powerloom-powerloom:live`, and a `docker compose build`
@@ -210,7 +212,7 @@ for a Stale fact, `**Stale because**`. Ids are never renumbered or deleted. Agen
 - **Readers.** `readVaultRegisters` returns `facts` as a fourth register, `vault_registers` takes `kind: facts`, `ref_read` reads `FACT-<n>` or
   `<project>/FACT-<n>` (ids are per project; a chat or run reads its own vault), and a PBI's context has a short `<project-facts>` pointer (project, register
   path, counts; never the facts).
-- Instructions: the framework (`_framework.md`, v11), the vault's `POWERLOOM.md` and the `AGENTS.md` template each have a short paragraph. An existing
+- Instructions: the framework (`_framework.md`), the vault's `POWERLOOM.md` and the `AGENTS.md` template each have a short paragraph. An existing
   vault's `AGENTS.md` is the user's and is not rewritten.
 
 ## Sync triggers (Flow)
@@ -376,6 +378,8 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   and browser sessions finish (up to 4 hours, `-WaitMinutes`), then the API, the installed apps, the option services and
   the runner are recreated on the `live` images. The popup follows it through the restart
   and offers Reload; when PowerLoom stays away for 10 minutes it says so.
+  An update someone asked for (the Update button) opens a window on this PC that follows the update's log (`scripts/Show-UpdateLog.ps1`) and says how it ended;
+  closing it leaves the update running, and the checks every few minutes stay windowless.
 - The Skills page's edits (`skills/`, a writable mount of the checkout) are never moved. The images ship the commit's
   own skills from git (`deploy-web.ps1` and `install.ps1` export them with `git archive` as the build's
   `shipped-skills` context), so an edit or a skill made on the page never counts as shipped. The fast-forward keeps
@@ -500,7 +504,7 @@ To prepare a host and a vault:
    per line, same single-command rule; `{files}` stands for a review's changed files: at most once, unquoted, the only `{…}` token allowed,
    stored as typed, and the engine passes each changed path as an argument of its own, never pasted into a shell line, because PR file names can hold
    spaces, `;`, `$(…)` and backticks; a check without it runs on the whole repo): what a review runs in its sandbox to read compiler and
-   analyzer warnings, only when the Better Review agent's Config grants Run compiler and analyzer checks (off by default; a repo with no checks uses its build command). The review's sandbox has the PR's code and its merge base, restores packages from the merge base's files only (never the PR's build files, which would run with the feeds' sign-ins), builds offline, and reports only the warnings the PR adds (head findings the base lacks) in its first message and in a *Compiler and analyzers* summary section: per check passed, N added, skipped with why, or cut. Every failure is a skipped check, never a blocked review; a follow-up checks the whole PR again, a run for other reviewers' comments with no code change checks nothing. Config options: check command time (5 min), all checks time (12 min), findings reported (30), changed files given to a check (200). Compiler text is untrusted data to the review model. A repo whose solutions need more than its root says so through `repo_saveCommands` too (no row in Settings yet):
+   analyzer warnings, only when the review agent's Config grants Run compiler and analyzer checks (off by default; a repo with no checks uses its build command). The review's sandbox has the PR's code and its merge base, restores packages from the merge base's files only (never the PR's build files, which would run with the feeds' sign-ins), builds offline, and reports only the warnings the PR adds (head findings the base lacks) in its first message and in a *Compiler and analyzers* summary section: per check passed, N added, skipped with why, or cut. Every failure is a skipped check, never a blocked review; a follow-up checks the whole PR again, a run for other reviewers' comments with no code change checks nothing. Config options: check command time (5 min), all checks time (12 min), findings reported (30), changed files given to a check (200). Compiler text is untrusted data to the review model. A repo whose solutions need more than its root says so through `repo_saveCommands` too (no row in Settings yet):
    `restore` (the solution `sandbox_restore` restores), `areas` (a folder with a solution of its own, such as `Signals` with
    `Signals/PVS.Signals.sln`, with its restore, build and test; `sandbox_restore` without a target restores the root's and each area's)
    and `siblings` (catalogue repos its solutions reference next to it, such as PVS.Shared for `..\PVS.Shared\x.csproj`: they are
@@ -565,7 +569,7 @@ npm run powerloom:dev:web          # needs DATABASE_URL, POWERLOOM_URL in env
 - Implementation (wave 3, 2026-10-29): the `implementation` agent takes `implement` tasks (`packages/agents/src/implementation`). It reads the plan review first: approve → GSD executes the plan on the PBI's work branch in its worktree (stored on the PBI at its first run as `<type>/<id>-<short-description>`: `bugfix` for a Bug, `feature` otherwise, a child item's being the top of its parents'; `pbi_get` shows it and its branch type, `pbi_saveBranch` changes the branch and `pbi_update` the type it is first named with) (local commits only, no ship step); changes, corrected facts or a PBI changed since its plan (`planning_snapshot.pbi_content_hash`) → a `design` task with the changes; a cancelled review → blocked. The planning agent marks its implement task `data.readsReview`, so `HandoffGates` lets a review that asked for changes through to it. `write_implementation` stores `implementation_snapshot`; the hand-over human task gets the branch, the worktree and the pull request description, and the worktree is held with `git worktree lock` (reason names the task) until someone unlocks it. A task without a PBI is planned and built the same way on `powerloom/task-<root>`, the root task being the flow execution's target or the top of its parents; its plans and builds are stored under `task_id` (exactly one of `pbi_id` and `task_id` is set), its repo is the first of its `data.repos` in the vault's catalogue, and `pbi_content_hash` then holds a hash of its title, body and `doneWhen`. A task's `data.gsdModels` (`{"executor": "<model id>", "verifier": "<model id>"}`) sets its execution models; the default is Opus 5.5 for both.
 
 ## Code rules
-The vault keeps the team's code rules in `code-rules/` (a note per repo with `RV-nnn` rules, `global.md` with `GR-nnn`; categories, optional Do/Don't examples). Better Review writes them and drafts replies to other reviewers, `codeRules_read` reads them, `review_createFixTask` makes one task for a review's open comments, and the startup moves the old `review-rules/` notes over. See [Code rules](docs/code-rules.md).
+The vault keeps the team's code rules in `code-rules/` (a note per repo with `RV-nnn` rules, `global.md` with `GR-nnn`; categories, optional Do/Don't examples). The review agent writes them and drafts replies to other reviewers, `codeRules_read` reads them, `review_createFixTask` makes one task for a review's open comments, and the startup moves the old `review-rules/` notes over. See [Code rules](docs/code-rules.md).
 
 ## Your own actions
 A vault adds its own tools in `actions/<name>/` (a manifest and a TypeScript entry, run with Deno, off until granted).

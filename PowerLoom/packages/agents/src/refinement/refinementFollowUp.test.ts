@@ -38,7 +38,7 @@ describe("refinement follow-up", () => {
     assert.deepEqual(followUpDependsOn({ ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], planningQueued: true }), []);
   });
 
-  it("takes Better Refinement's created tasks by assignee, in their committed order", () => {
+  it("takes Refinement's created tasks by assignee, in their committed order", () => {
     const tasks = [{ assignee: "user" }, { assignee: "research" }, { assignee: "user" }, { assignee: "docs" }] as CreatedTask[];
 
     const followUp = followUpOf({ id: RUN.taskId, pbiId: RUN.pbiId }, RUN.runId, tasks, ["Q-30474-001", "AT-30474-001", "HT-30474-002", "WT-007"]);

@@ -348,7 +348,7 @@ const VAULT_REVIEW_OPTIONS: AgentOptionSpec[] = [
 export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "better-refinement",
-    label: "Better Refinement",
+    label: "Refinement",
     description: "Makes a PBI or a task developable: collects all its information, checks repos and affected areas in the code, test data, dependencies and blockers, and creates the tasks that close the gaps. Reads Azure DevOps only when it has the tools.",
     enabled: false,
     schedule: "15 * * * *",
@@ -367,7 +367,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   },
   {
     id: "better-research",
-    label: "Better Research",
+    label: "Research",
     description: "Answers one question with evidence: why a bug happens, how something works, whether something exists, or which options a spike has; decides who works next.",
     enabled: false,
     schedule: "45 * * * *",
@@ -451,7 +451,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   // Azure DevOps (read) is on so it reads the other reviewers' threads; task_create hands open questions to research.
   {
     id: "better-review",
-    label: "Better Review",
+    label: "Review",
     description: "Reviews one pull request against its PBIs' goals and acceptance criteria, the business logic and the repo's own style; follows the repo's and the vault's global code rules, weighs the other reviewers' comments, learns decisions and lessons into them, asks research when unsure, and after fixes reviews only what changed since its last review. Never writes to ADO.",
     enabled: false,
     schedule: "*/15 * * * *",
@@ -472,7 +472,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "vault-review",
     label: "Vault review",
-    description: "Reviews the vaults chosen in Settings: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, and closes WWW/KI/OQ records the vault already settles or repeats.",
+    description: "Reviews the vaults chosen in Settings: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, closes WWW/KI/OQ records the vault already settles or repeats, and re-checks the facts whose re-check date has passed.",
     enabled: true,
     schedule: "15 * * * *",
     model: { provider: "anthropic", model: "claude-sonnet-5" },
@@ -572,7 +572,7 @@ AGENT_DEFAULTS.push({
 AGENT_DEFAULTS.push({
   id: "coordinator",
   label: "Coordinator",
-  description: "Splits a goal into pieces, briefs other agents in live sessions, checks their answers against the task and reports the result, within its budget and the agents it may start.",
+  description: "Splits a goal into pieces, briefs other agents (in live sessions or as tasks), checks their answers against the task and reports the result, within its budget and the agents it may start; in an orchestrated flow, the agents connected to it.",
   enabled: true,
   schedule: null,
   model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },

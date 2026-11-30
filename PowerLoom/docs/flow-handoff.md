@@ -5,6 +5,8 @@ Design and plan live in the docs vault (`personal-projects`, folder `adoa/flow/`
 `powerloom-flow-plan.md`; parent idea `adoa/architecture/powerloom-services-split.md`. The summary below is enough to
 continue without them.
 
+The branch, phase and "what to do next" tables are the state of 2026-11-06 and are not kept current; "How it works (as built)" is.
+
 ## Goal
 Split PowerLoom into three apps, each its own compose service with its own header and links to the others, all writing
 through the one write API (actions → `PowerLoomPort` → .NET endpoints):

@@ -159,7 +159,7 @@ describe("estimateText", () => {
 });
 
 describe("estimate grant defaults", () => {
-  it("is on for Better Refinement and planning, off for the others", () => {
+  it("is on for Refinement and planning, off for the others", () => {
     const granted = AGENT_DEFAULTS.filter((agent) => agent.capabilities.integrations?.[ESTIMATE_INTEGRATION] === true).map((agent) => agent.id);
     const offered = AGENT_DEFAULTS.every((agent) => agent.integrationSpecs?.some((spec) => spec.key === ESTIMATE_INTEGRATION));
 

@@ -32,7 +32,7 @@ function phaseOf(overrides: Partial<ReviewChecksPhase> = {}): ReviewChecksPhase 
 }
 
 describe("the reviewChecks grant", () => {
-  it("is off unless the agent's Config ticks it, and the stock Better Review agent has it off", () => {
+  it("is off unless the agent's Config ticks it, and the stock Review agent has it off", () => {
     assert.equal(reviewChecksGranted(agentWith({})), false);
     assert.equal(reviewChecksGranted(agentWith({ [REVIEW_CHECKS_INTEGRATION]: true })), true);
 
@@ -46,7 +46,7 @@ describe("the reviewChecks grant", () => {
     assert.deepEqual(checkLimitsOf(agentWith({}, { checkCommandTimeoutMinutes: 2, checkTotalMinutes: 3, maxCheckFindings: 5, maxCheckFiles: 7 })), { commandTimeoutMs: 120_000, totalMs: 180_000, maxFindings: 5, maxFiles: 7 });
   });
 
-  it("gives the stock Better Review agent the four options with their defaults, inside their ranges", () => {
+  it("gives the stock Review agent the four options with their defaults, inside their ranges", () => {
     const stock = AGENT_DEFAULTS.find((agent) => agent.id === "better-review")!;
     const keys = ["checkCommandTimeoutMinutes", "checkTotalMinutes", "maxCheckFindings", "maxCheckFiles"];
 

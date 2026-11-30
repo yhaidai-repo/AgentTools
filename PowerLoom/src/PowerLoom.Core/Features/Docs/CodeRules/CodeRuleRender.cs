@@ -34,7 +34,7 @@ public static partial class CodeRuleRender
             "---",
             $"# {title}",
             "",
-            $"What every review, plan and implementation for {reach} follows, by category. Better Review adds a **decision** when you decline a fix and it accepts your reason, and a **lesson** when another reviewer caught something it missed; the same rule learned again gets the new thread in its Source.",
+            $"What every review, plan and implementation for {reach} follows, by category. The review agent adds a **decision** when you decline a fix and it accepts your reason, and a **lesson** when another reviewer caught something it missed; the same rule learned again gets the new thread in its Source.",
             "Edit a rule here as you like; retire one with `[RESOLVED]` in its heading or `> **Retired**` as its status line.",
             OneRuleOnePlace(scope),
             ReportPointer);

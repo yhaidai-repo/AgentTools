@@ -43,7 +43,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: READ_REPOS_INTEGRATION,
     label: "Read repositories",
-    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. Better Review needs it.",
+    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. The review agent needs it.",
   },
   {
     key: CONFLUENCE_INTEGRATION,
@@ -141,7 +141,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: READ_CODE_RULES_INTEGRATION,
     label: "Read code rules",
-    description: "The agent may read the vault's code rules with codeRules_read: the active rules of the repos it works on and the vault's global ones, by category, with examples; narrowed by category or by a file's path. Better Review, planning and implementation have it on by default and read the rules before they review, plan or code; give it to any other agent that works on code.",
+    description: "The agent may read the vault's code rules with codeRules_read: the active rules of the repos it works on and the vault's global ones, by category, with examples; narrowed by category or by a file's path. The review, planning and implementation agents have it on by default and read the rules before they review, plan or code; give it to any other agent that works on code.",
   },
   // Coordinator tools are a grant of their own: starting agents (Agents it may start) and a skill's instructions are separate.
   {
@@ -196,22 +196,22 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: BETTER_REVIEW_INTEGRATION,
     owner: "better-review",
-    label: "Review pull requests (Better Review)",
+    label: "Review pull requests",
     description: "The agent reviews its task's pull request against its PBIs, the repo's and the vault's global code rules (it writes new ones and suggested replies) and the other reviewers' threads, with follow-ups anchored to the last reviewed commit; the PR is checked out for the repo tools. Needs Read repositories.",
   },
   {
     key: REVIEW_CHECKS_INTEGRATION,
-    label: "Run compiler and analyzer checks (Better Review)",
+    label: "Run compiler and analyzer checks (Review)",
     description: "A review runs the repo's check commands (Settings → Repositories: its review checks, else its build command) in a sandbox of its own on the PR's code and on its merge base, and reports only the warnings and errors the PR adds, in the first message and in the summary. The sandbox has no network; its packages are restored from the merge base's files, never the PR's. A check that fails or times out is skipped, never a block. Needs Read repositories and the sandbox service (SANDBOX_URL); not the Sandbox grant. Off until you grant it.",
   },
   {
     key: READ_LOCAL_BRANCHES_INTEGRATION,
-    label: "Read unpushed branches (Better Review)",
+    label: "Read unpushed branches (Review)",
     description: "A review whose task names no pull request (a flow's review of a PBI) reviews the PBI's work branch as PowerLoom has it, even when it was never pushed: the branch is read in PowerLoom's own clone of the repo, the local copy when it has commits the remote lacks (a warning says so when the two diverged), against the base the work was built from. It is shown in Reviews as \"PowerLoom (not pushed)\"; findings stay in PowerLoom and nothing is posted to Azure DevOps. Needs Read repositories. Off until you grant it.",
   },
   {
     key: READ_PC_CHECKOUTS_INTEGRATION,
-    label: "Read PC checkouts (Better Review, Autotest)",
+    label: "Read PC checkouts (Review, Autotest)",
     description: "Branches and edits in checkouts on this PC, read-only. A review of a PBI's work branch, and Autotest's build of a branch, also read the uncommitted edits of PowerLoom's own worktree of the branch, and the checkout the task names by its PC path (New task → PC checkout, or task_create's pcCheckout) inside the PC's repos folder: its branch is fetched from the read-only repos mount, never written, reset or checked out there. The copy whose commits include the other's is read (a warning when they diverged); uncommitted edits are read as a snapshot commit that leaves out files that look like secrets and files git ignores. Autotest builds a person's checkout through DevHub as before. Needs Read repositories (and REPOS_HOST_ROOT for the runner). Off until you grant it.",
   },
   {

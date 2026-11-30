@@ -29,13 +29,13 @@ describe("capabilityTools", () => {
   });
 
   it("puts the owned tools in Actions, after the sorted groups and before Other, with their owning agent", () => {
-    const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Better Refinement" }];
+    const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Refinement" }];
     const rows = [...ROWS, row("write_refinement", "Write refinements", 50), row("mystery_tool", "PowerLoom commands", 9)];
 
     const groups = capabilityTools(rows, "most", actions);
 
     assert.deepEqual(groups.slice(-2).map((group) => [group.key, group.tools.map((tool) => tool.name).join(",")]), [["actions", "write_refinement"], ["other", "mystery_tool"]]);
-    assert.deepEqual([...toolOwners(rows, actions)], [["write_refinement", "Better Refinement"]]);
+    assert.deepEqual([...toolOwners(rows, actions)], [["write_refinement", "Refinement"]]);
   });
 
   it("groups the user actions on their own, after the sorted groups and before Actions and Other, only when there are any", () => {

@@ -185,7 +185,7 @@ describe("follow-up scope", () => {
   });
 });
 
-describe("Better Review tools", () => {
+describe("Review tools", () => {
   it("shows the change since the anchor, and the whole PR diff on request", async () => {
     const run = await runWith();
     const diff = tool(run, "get_pr_diff");
@@ -331,7 +331,7 @@ describe("reviewer threads in a follow-up", () => {
   });
 });
 
-describe("Better Review summary and prompt", () => {
+describe("Review summary and prompt", () => {
   it("renders the reviewer notes", () => {
     const text = renderSummary({ verdict: "not_ready", assessment: "a", status: "complete", goals: [], criteria: [], businessLogic: "b", risks: [], notReviewed: [], nextReason: "c" }, [{ threadId: 3, verdict: "covered", coveredBy: "RC-7-004", note: "same point", suggestedReply: null }]);
 
@@ -341,9 +341,9 @@ describe("Better Review summary and prompt", () => {
   it("starts from the shared framework", async () => {
     const prompt = await loadPrompt("better-review", { team: "Core" });
 
-    assert.match(prompt.version, /^v8\+framework\./);
+    assert.match(prompt.version, /^v9\+framework\./);
     assert.match(prompt.text, /## How you work/);
-    assert.match(prompt.text, /Better Review of the Core team/);
+    assert.match(prompt.text, /the Review agent of the Core team/);
   });
 });
 
@@ -430,7 +430,7 @@ describe("BetterReviewWriter inputProblem", () => {
     assert.deepEqual([on.acquired, on.powerloom.steps], [[], []]);
   });
 
-  it("is off for Better Review until the Config ticks it", () => {
+  it("is off for Review until the Config ticks it", () => {
     const betterReview = AGENT_DEFAULTS.find((entry) => entry.id === "better-review")!;
 
     assert.equal(betterReview.capabilities.integrations?.[READ_LOCAL_BRANCHES_INTEGRATION], false);

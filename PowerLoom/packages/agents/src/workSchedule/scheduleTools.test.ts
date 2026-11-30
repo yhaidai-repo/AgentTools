@@ -87,7 +87,7 @@ function pathsOf(sent: SentRequest[]): string[] {
 afterEach(() => mock.restoreAll());
 
 describe("the Plan the schedule grant", () => {
-  it("is on for Better Refinement and planning only", () => {
+  it("is on for Refinement and planning only", () => {
     assert.deepEqual(AGENT_DEFAULTS.filter(offersSchedule).map((agent) => agent.id), ["better-refinement", "planning"]);
   });
 

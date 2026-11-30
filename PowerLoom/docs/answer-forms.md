@@ -27,7 +27,7 @@ A stored form that is not valid counts as none, in C# and TS alike: the item is 
 
 | When | Where | How |
 |---|---|---|
-| An agent creates the item | the tool (`hand_off` to a person, `create_question`, `record_finding`) | `validateForm` (`packages/core`): the agent gets the problem and retries |
+| An agent creates the item | the tool (`hand_off` to a person, `record_finding`) | `validateForm` (`packages/core`): the agent gets the problem and retries |
 | An item is created by the backend | `HumanTasks.CreateAsync` | `AnswerForms.ProblemOfNewItem` |
 | The item is answered | `ItemClosing` (`POST /api/items/{id}/close`, also the dry run) | the stored form is read again; `FormAnswerChecker` checks ids, kinds, options and required fields |
 

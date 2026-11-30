@@ -10,7 +10,7 @@ import { agentOf } from "../userActions/testing/grantedUserAction";
 import { READ_CODE_RULES_INTEGRATION } from "./readCodeRulesIntegration";
 
 describe("the read code rules grant", () => {
-  it("is on by default for Better Review, planning and implementation and off for the others", () => {
+  it("is on by default for Review, planning and implementation and off for the others", () => {
     const on = AGENT_DEFAULTS.filter((agent) => agent.capabilities.integrations[READ_CODE_RULES_INTEGRATION] === true).map((agent) => agent.id);
 
     assert.deepEqual(on, ["planning", "implementation", "better-review"]);
@@ -29,7 +29,7 @@ describe("the read code rules grant", () => {
     assert.equal(granted.capabilities.integrations[READ_CODE_RULES_INTEGRATION], true);
   });
 
-  it("keeps a stored Better Review config's own choices and adds the default for the new grant", () => {
+  it("keeps a stored Review config's own choices and adds the default for the new grant", () => {
     const shipped = agentOf("better-review");
     const { [READ_CODE_RULES_INTEGRATION]: _dropped, ...older } = shipped.capabilities.integrations;
     const refreshed = refreshSystemAgent({ ...shipped, capabilities: { ...shipped.capabilities, integrations: { ...older, [READ_CODE_RULES_INTEGRATION]: false } } }, shipped, new Set()).agent;
@@ -49,7 +49,7 @@ describe("the read code rules grant", () => {
 });
 
 describe("the prompts that use code rules", () => {
-  it("tell Better Review about categories, scope, examples and replies, and planning and implementation to read the rules first", async () => {
+  it("tell Review about categories, scope, examples and replies, and planning and implementation to read the rules first", async () => {
     const review = await loadPrompt("better-review", { team: "Core" });
     const planning = await loadPrompt("planning", { team: "Core" });
     const implementation = await loadPrompt("implementation", { team: "Core" });

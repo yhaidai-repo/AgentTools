@@ -3,7 +3,7 @@ import type { PostgresAgentConfigStore } from "@agenttools/config";
 const LEGACY_SKILL = "powerloom-better-review";
 const REVIEW_SKILL = "powerloom-code-review";
 
-// Saved skills override shipped defaults. Upgrade Better Review without replacing the user's other configuration.
+// Saved skills override shipped defaults. Upgrade the review skills without replacing the user's other configuration.
 export async function migrateReviewSkills(store: Pick<PostgresAgentConfigStore, "get" | "saveIfUnchanged">): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const current = await store.get("better-review");
@@ -16,5 +16,5 @@ export async function migrateReviewSkills(store: Pick<PostgresAgentConfigStore, 
     if (await store.saveIfUnchanged(current, { ...current, skills })) return;
   }
 
-  console.warn("Better Review's skill upgrade was deferred after concurrent configuration edits; the compatibility skill remains available.");
+  console.warn("The review skill upgrade was deferred after concurrent configuration edits; the compatibility skill remains available.");
 }

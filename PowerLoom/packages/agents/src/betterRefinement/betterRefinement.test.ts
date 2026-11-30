@@ -41,7 +41,7 @@ function input(overrides: Record<string, unknown> = {}): Input {
 
 const userTask = { assignee: "user", kind: "task" } as CreatedTask;
 
-describe("write_refinement (Better Refinement)", () => {
+describe("write_refinement (Refinement)", () => {
   it("saves the readable columns and the details, marking unverified repos and listing blockers as dependencies", async () => {
     const draft = emptyDraft();
     const tool = createRefinementTool(draft, new ReadLog("PBI-36756"), [], [userTask]);
@@ -105,7 +105,7 @@ describe("withTaskIds", () => {
 });
 
 describe("refinementBlock", () => {
-  it("adds Better Refinement's details for research and design", async () => {
+  it("adds Refinement's details for research and design", async () => {
     const draft = emptyDraft();
 
     await createRefinementTool(draft, new ReadLog("PBI-36756"), [], [userTask]).handler(input());
@@ -123,9 +123,9 @@ describe("better-refinement prompt", () => {
   it("starts with the shared framework and records both versions", async () => {
     const prompt = await loadPrompt("better-refinement", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v16+framework.v18");
+    assert.equal(prompt.version, "v17+framework.v19");
     assert.match(prompt.text, /^## How you work/);
-    assert.match(prompt.text, /You are Better Refinement for one PBI or one task of the Catalog team/);
+    assert.match(prompt.text, /You are the Refinement agent for one PBI or one task of the Catalog team/);
   });
 
   it("asks every acceptance-criteria gap a user would see as a question only the user answers", async () => {

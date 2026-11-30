@@ -231,7 +231,7 @@ describe("skill_list in a run", () => {
     assert.deepEqual(outcome, { ok: true, value: { text: "- csv-export: Export CSV" } });
   });
 
-  it("is Better Refinement's, by its writer grant", async () => {
+  it("is Refinement's, by its writer grant", async () => {
     const names = (await runToolsOf(agentOf("better-refinement"), "refinement")).map((tool) => tool.name);
 
     assert.equal(names.includes("skill_list"), true);

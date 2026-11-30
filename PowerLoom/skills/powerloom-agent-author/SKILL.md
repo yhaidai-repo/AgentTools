@@ -21,7 +21,7 @@ on demand: case knowledge, checklists, rules. Decide first which the user needs:
    the web? Each is a grant; read-only ones are cheap to give, writers change PowerLoom.
 3. **Output**: what does it write: just its result (`write_result`, always there)? The output tools for vault notes,
    research results, plans, implementations, refinements, reviews and test reports belong to the system agent that owns
-   each (tech-writer, better-research, planning, implementation, better-refinement, better-review, autotest); they can't be
+   each (agent ids tech-writer, better-research, planning, implementation, better-refinement, better-review, vault-review, demonstration, autotest); they can't be
    granted to a new agent, so say that when the user asks for one of those outputs.
 4. **When**: which task types it takes (`handles`): refinement, research, planning, implement (implementation takes it), docs, review, vault-review, test;
    on a schedule or on demand; whether it may hand work on (`canAssign`).
