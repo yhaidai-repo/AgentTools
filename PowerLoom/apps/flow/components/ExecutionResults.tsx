@@ -1,4 +1,4 @@
-import { ResultBlock, agentColorOf, formatDuration, LocalTime, type AgentColorSource, type RunEventsLoader } from "@powerloom/ui";
+import { ResultBlock, agentColorOf, agentLabelOf, formatDuration, LocalTime, type AgentColorSource, type RunEventsLoader } from "@powerloom/ui";
 import type { CSSProperties } from "react";
 import type { ResultVersion, TaskCoordinationRecord } from "@powerloom/core";
 import { readExecutionCoordinationRecords, versionKey } from "@powerloom/core";
@@ -60,7 +60,7 @@ function TaskResultsCard({ task, executionId, chosen, agentColors }: { task: Tas
   return (
     <article id={resultAnchor(task.taskId)} className="card run-result" style={{ "--agent-color": agentColorOf(agentColors, first.agent) } as CSSProperties}>
       <header className="run-result-head">
-        <code>{[...new Set(task.runs.map((run) => run.agent))].join(", ")}</code>
+        <code>{[...new Set(task.runs.map((run) => agentLabelOf(agentColors, run.agent)))].join(", ")}</code>
         <Link href={first.taskUrl}>{first.taskTitle}</Link>
         <Estimate runs={task.runs} />
         <span className="muted"><LocalTime date={first.startedAt} />, {formatDuration(task.runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)}</span>
@@ -69,7 +69,7 @@ function TaskResultsCard({ task, executionId, chosen, agentColors }: { task: Tas
       {task.sets.length === 0 ? <NoResult runs={task.runs} /> : task.sets.map((set) => (
         <div key={set.key} className="run-result-set">
           <h3>{set.title}</h3>
-          <ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} withQuestion={false} hidePicker={areAllRunVersions(task.runs, task.sets)} />
+          <ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} withQuestion={false} hidePicker={areAllRunVersions(task.runs, task.sets)} agents={agentColors} />
         </div>
       ))}
     </article>

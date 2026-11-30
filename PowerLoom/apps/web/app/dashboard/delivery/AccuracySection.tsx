@@ -1,12 +1,13 @@
 import { MIN_CALIBRATION_POINTS, type CalibrationFigures, type EstimateCalibration } from "@powerloom/core";
+import { agentLabelOf, type AgentColorSource } from "@powerloom/ui";
 import { Panel } from "@/components/Panel";
 import { formatPercent } from "@/lib/format";
 
 // How far the estimates were off, per stage's agent time and for the user's total time, so the user knows which
 // numbers can be planned with.
-export function AccuracySection({ calibration }: { calibration: EstimateCalibration }) {
+export function AccuracySection({ calibration, agents }: { calibration: EstimateCalibration; agents: AgentColorSource[] }) {
   const rows = [
-    ...calibration.stages.map((figures) => ({ label: `Agent: ${figures.stage}`, figures })),
+    ...calibration.stages.map((figures) => ({ label: `Agent: ${agentLabelOf(agents, figures.stage)}`, figures })),
     { label: "Your time, all stages", figures: calibration.userTotal },
   ];
 

@@ -3,6 +3,7 @@ import type { ResultSet } from "@powerloom/core/src/models/ResultSet";
 import type { ResultVersion } from "@powerloom/core/src/models/ResultVersion";
 import { chosenVersion } from "@powerloom/core/src/results/resultLinks";
 import { Folded } from "../components/Folded";
+import type { AgentColorSource } from "../models/AgentColorSource";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { ResultBody } from "./ResultBody";
 import { ResultMeta } from "./ResultMeta";
@@ -21,11 +22,13 @@ interface ResultBlockProps {
   withQuestion?: boolean;
   /** True when the page picks the version another way (the execution page's run tabs). */
   hidePicker?: boolean;
+  /** The agents with their labels: who wrote a version is named by its label, not its id. */
+  agents?: readonly AgentColorSource[];
 }
 
 // One result under its task (user decision 2026-10-21): the chosen version (the latest by default) and who wrote it,
 // the other versions one click away, long content folded, and the version's full page.
-export async function ResultBlock({ set, chosen, hrefOf, hrefs, loadResult, withQuestion = true, hidePicker = false }: ResultBlockProps) {
+export async function ResultBlock({ set, chosen, hrefOf, hrefs, loadResult, withQuestion = true, hidePicker = false, agents = [] }: ResultBlockProps) {
   const version = chosenVersion(set.versions, chosen ?? set.preferred);
 
   if (!version) {
@@ -36,7 +39,7 @@ export async function ResultBlock({ set, chosen, hrefOf, hrefs, loadResult, with
 
   return (
     <div className="result-block">
-      <ResultMeta version={version} hrefs={hrefs} />
+      <ResultMeta version={version} hrefs={hrefs} agents={agents} />
       {!hidePicker && <ResultVersionPicker versions={set.versions} chosen={version} hrefOf={hrefOf} />}
       {result ? <Folded><ResultBody result={result} hrefs={hrefs} withQuestion={withQuestion} /></Folded> : <p className="muted">This version is no longer stored.</p>}
     </div>

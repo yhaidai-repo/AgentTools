@@ -86,6 +86,7 @@ export type { SprintOption } from "./models/SprintOption";
 export type { Tone } from "./models/Tone";
 
 export { AGENT_COLOR_SLOTS, OTHER_AGENTS_COLOR, agentColor, agentColorOf } from "./lib/agentColors";
+export { agentLabelOf } from "./lib/agentLabel";
 export { NEUTRAL_HEX, SERIES_HEX, agentHexOf, colorsOfOthers, isHardToRead, randomAgentColor } from "./lib/agentColorPick";
 export type { AgentColorSource } from "./models/AgentColorSource";
 export { chooseDialog, confirmDialog, listenForDialogs, noticeDialog } from "./lib/confirmDialog";

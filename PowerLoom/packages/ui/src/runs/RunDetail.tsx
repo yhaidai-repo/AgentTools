@@ -67,7 +67,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
           </details>
         </Panel>
         <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
-        <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} loadRunEvents={loadRunEvents} isLive={run.outcome === "running"} sharedError={run.error} />
+        <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} loadRunEvents={loadRunEvents} isLive={run.outcome === "running"} sharedError={run.error} agents={palette} />
         {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
         <RunCaptures captures={data.captures} />
         <RunFailureReports reports={data.reports} />

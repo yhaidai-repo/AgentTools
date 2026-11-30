@@ -1,6 +1,7 @@
 import { estimateCalibration } from "@powerloom/core";
 import { Panel } from "@/components/Panel";
 import { getDb } from "@/lib/db";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { loadCostliestPbis } from "@/lib/pbiCosts";
 import { loadPbiEstimates } from "@/lib/pbiEstimates";
 import { loadTimeInStatus } from "@/lib/pipelineFlow";
@@ -52,7 +53,7 @@ export async function DeliveryTab({ vault, sprint }: { vault: string; sprint?: s
       <div className="section-label">Estimate vs effort</div>
       <EstimateSection estimates={estimates} />
       <div className="section-label">Estimate accuracy</div>
-      <AccuracySection calibration={calibration} />
+      <AccuracySection calibration={calibration} agents={await loadAgentColors()} />
       <div className="section-label">Pipeline: time in each status</div>
       <PipelineSection dwell={dwell} />
     </>

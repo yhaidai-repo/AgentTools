@@ -1,3 +1,4 @@
+import { agentLabelOf } from "@powerloom/ui";
 import type { ReactNode } from "react";
 import { loadAgentColors } from "@/lib/loadAgentColors";
 import { LinkPicker } from "@/components/LinkPicker";
@@ -41,7 +42,7 @@ export async function ToolsTab({ vault, params, tabs }: { vault: string; params:
         <SegLinks name="view" value={view} options={VIEWS} path="/agents" keep={withoutChoice(keep, "view")} small />
         <div className="tab-filters">
           <PeriodPicker value={range} path="/agents" keep={withoutChoice(keep, "range")} />
-          <LinkPicker label="Agent" value={agent} choices={agents.map((choice) => ({ key: choice, label: choice === ALL_AGENTS ? "All agents" : choice, href: agentsUrl({ ...keep, agent: choice }) }))} />
+          <LinkPicker label="Agent" value={agent} choices={agents.map((choice) => ({ key: choice, label: choice === ALL_AGENTS ? "All agents" : agentLabelOf(palette, choice), href: agentsUrl({ ...keep, agent: choice }) }))} />
         </div>
       </div>
       {unknown && <p className="hint">No agent {unknown}. Showing all agents.</p>}

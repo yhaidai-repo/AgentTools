@@ -1,4 +1,5 @@
 import type { RunAgentSessionView } from "@powerloom/core";
+import type { AgentColorSource } from "./AgentColorSource";
 import type { RunEventsLoader } from "./RunEventsLoader";
 import type { RunHrefs } from "./RunHrefs";
 
@@ -11,4 +12,6 @@ export interface RunAgentSessionsProps {
   loadRunEvents?: RunEventsLoader;
   /** What the page already says about how its run ended: a session that failed with the same words does not repeat it. */
   sharedError?: string | null;
+  /** The agents with their labels: a session's worker is named by its label, not its id. */
+  agents?: readonly AgentColorSource[];
 }

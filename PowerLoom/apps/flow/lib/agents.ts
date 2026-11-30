@@ -20,7 +20,7 @@ export interface AgentPalette {
 // FLOW_AGENTS_STUB=1 serves a fixed list instead, for a PC without the compose stack.
 export async function loadAgentPalette(): Promise<AgentPalette> {
   if (process.env.FLOW_AGENTS_STUB === "1") {
-    return { agents: STUB_AGENTS, colors: STUB_AGENTS.map((agent) => ({ id: agent.id })), agentModels: Object.fromEntries(STUB_AGENTS.map((agent) => [agent.id, "claude-opus-5-5"])), source: "stub", error: null };
+    return { agents: STUB_AGENTS, colors: STUB_AGENTS.map((agent) => ({ id: agent.id, label: agent.label })), agentModels: Object.fromEntries(STUB_AGENTS.map((agent) => [agent.id, "claude-opus-5-5"])), source: "stub", error: null };
   }
 
   try {
@@ -43,7 +43,7 @@ function modelsOf(definitions: AgentDefinition[]): Record<string, string> {
 }
 
 function colorsOf(definitions: AgentDefinition[]): AgentColorSource[] {
-  return definitions.map((agent) => ({ id: agent.id, color: agent.color }));
+  return definitions.map((agent) => ({ id: agent.id, color: agent.color, label: agent.label }));
 }
 
 // An agent's name as people read it; null when it is no longer configured.

@@ -1,5 +1,5 @@
 import { isFailedOutcome, type ReviewTaskData } from "@powerloom/core";
-import { LocalNote } from "@powerloom/ui";
+import { LocalNote, agentLabelOf, type AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -14,25 +14,25 @@ type TaskRow = ReviewDetail["tasks"][number];
 
 // Every run of the PR's review tasks, whichever review agent took them (user request 2026-10-16), as rows in the side
 // column (user decision 2026-10-18): what started it, how long it took, what it cost and how it ended.
-export function ReviewRuns({ detail }: { detail: ReviewDetail }) {
+export function ReviewRuns({ detail, agents }: { detail: ReviewDetail; agents: AgentColorSource[] }) {
   const tasks = new Map(detail.tasks.map((task) => [task.id, task]));
   const costUsd = detail.runs.reduce((sum, row) => sum + (row.usage?.costUsd ?? 0), 0);
 
   return (
     <Panel title="Runs" aside={<small>{detail.runs.length} · {formatUsd(costUsd, detail.runs.every((row) => row.usage?.accountingComplete !== false))}</small>}>
       {detail.runs.length === 0 && <p className="hint">No runs yet.</p>}
-      {detail.runs.map((row) => <RunLine key={row.run.id} row={row} task={row.run.itemId ? tasks.get(row.run.itemId) ?? null : null} />)}
+      {detail.runs.map((row) => <RunLine key={row.run.id} row={row} task={row.run.itemId ? tasks.get(row.run.itemId) ?? null : null} agents={agents} />)}
     </Panel>
   );
 }
 
-function RunLine({ row, task }: { row: RunRow; task: TaskRow | null }) {
+function RunLine({ row, task, agents }: { row: RunRow; task: TaskRow | null; agents: AgentColorSource[] }) {
   const { run, usage } = row;
 
   return (
     <div className="review-run">
       <span className={`dot ${dotClass(run.outcome)}`} />
-      <span><Link href={`/agents/runs/${run.id}`}>RUN-{run.id}</Link> {run.stage}</span>
+      <span><Link href={`/agents/runs/${run.id}`}>RUN-{run.id}</Link> {agentLabelOf(agents, run.stage)}</span>
       <span className="mono">{usage ? formatUsd(usage.costUsd, usage.accountingComplete) : "–"}</span>
       <span className="review-run-facts">
         {task ? <Link href={itemPath(task)}>{task.id}</Link> : run.itemId ?? "–"} · {task ? trigger(task.data as ReviewTaskData | null) : "–"}{usage && <> · {formatDuration(usage.durationMs)}</>} · <TimeAgo date={run.startedAt} />

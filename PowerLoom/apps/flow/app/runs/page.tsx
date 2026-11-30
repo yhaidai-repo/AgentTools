@@ -38,7 +38,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
   return (
     <div className="ui-views">
       <h1>Runs</h1>
-      <RunsFilters scope={scope} range={range} agent={agent} outcome={outcome} agents={agents} />
+      <RunsFilters scope={scope} range={range} agent={agent} outcome={outcome} agents={agents} labels={colors} />
       <RunsList rows={rows} outcome={outcome} paging={params} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} rerunSelected={rerunSelected} hrefOf={(change) => runsUrl({ ...keep, ...change })} />
     </div>
   );
