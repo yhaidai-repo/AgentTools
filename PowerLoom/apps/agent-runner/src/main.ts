@@ -8,6 +8,7 @@ import { SandboxClient } from "@powerloom/sandbox";
 import { SqlReader } from "@powerloom/sql";
 import { ClaudeAgentSdkRuntime, CodexSdkRuntime, RuntimeRegistry, branchTip, prepareCliAccount, squashBranch } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
+import { installExpectedWarningFilter } from "./expectedWarnings";
 import { sweepGsdExtensions } from "./gsdExtensions";
 import { PowerLoomCallback, type CompletedRun } from "./powerloomCallback";
 import { RunnerServer } from "./runnerServer";
@@ -35,6 +36,7 @@ const { db, pool } = createDb(requireEnv("DATABASE_URL"));
 
 // Warnings and errors also go to the error log, which chats read (logs_read) without Grafana.
 captureConsoleErrors(db, "runner");
+installExpectedWarningFilter();
 // PowerLoom's dispatcher decides what runs and when (it owns the schedules); this many tasks may run here at once
 // (Settings → Agents → Parallel runs, read at each start; RUNNER_MAX_PARALLEL_RUNS is the default, 1: one task at a time).
 // The log retention days are read at each cleanup.
