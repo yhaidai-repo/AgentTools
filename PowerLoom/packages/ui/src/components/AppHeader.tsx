@@ -18,7 +18,7 @@ export function AppHeader({ homeHref, appName, nav, vaultSwitch }: AppHeaderProp
         <span className="bar-sep" />
         {nav}
         <span className="bar-sep" />
-        {vaultSwitch}
+        <div className="bar-vault">{vaultSwitch}</div>
       </header>
     </div>
   );
