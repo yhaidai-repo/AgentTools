@@ -1,10 +1,11 @@
-import { loadDevHubState, readDevHubView, type DevHubState } from "@powerloom/core";
+import { loadDevHubState, readDevHubView } from "@powerloom/core";
+import type { VaultDevHub } from "@/models/VaultDevHub";
 import { getDb } from "./db";
 
-// Whether the DevHub the vault uses answers right now; null while the vault has DevHub switched off, since nothing there
-// depends on it.
-export async function loadVaultDevHubState(vault: string): Promise<DevHubState | null> {
+// Asks the DevHub the vault would use, whether the vault switched it on or not: an old "read" of it must not show green
+// while it doesn't answer (the Configuration page asks the same way).
+export async function loadVaultDevHubState(vault: string): Promise<VaultDevHub> {
   const view = await readDevHubView(getDb(), vault);
 
-  return view.enabled ? loadDevHubState(view) : null;
+  return { state: await loadDevHubState(view), isUsed: view.enabled };
 }

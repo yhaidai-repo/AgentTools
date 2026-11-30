@@ -1,4 +1,3 @@
-import type { DevHubState } from "@powerloom/core";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/Panel";
 import { StatusRow } from "@/components/StatusRow";
@@ -8,6 +7,7 @@ import type { StateLevel, SystemStatus } from "@/lib/systemStatus";
 import { toneOfState } from "@/lib/tone";
 import type { ObservabilityState } from "@/models/ObservabilityState";
 import type { Tone } from "@/models/Tone";
+import type { VaultDevHub } from "@/models/VaultDevHub";
 import { outsideLabel } from "./outsideLabel";
 import { hasAdoOn, outsideShown } from "./outsideShown";
 
@@ -25,8 +25,8 @@ interface StatePanelsProps {
   vault: string;
   /** Whether the local telemetry viewer answers. */
   observability: ObservabilityState;
-  /** Whether the vault's DevHub answers; null while the vault doesn't use it. */
-  devHub: DevHubState | null;
+  /** Whether the vault's DevHub answers, and whether the vault uses it. */
+  devHub: VaultDevHub;
 }
 
 // The state of each part, one panel per kind: PowerLoom's services, its messaging, and the selected vault's
@@ -72,9 +72,10 @@ function MessagingPanel({ messaging }: { messaging: SystemStatus["messaging"] })
 }
 
 // The vault's Azure DevOps sync, mail sync, Confluence, then the outside systems the agents read, each once.
-function IntegrationsPanel({ status, vault, devHub }: { status: SystemStatus; vault: VaultStatus | null; devHub: DevHubState | null }) {
+function IntegrationsPanel({ status, vault, devHub }: { status: SystemStatus; vault: VaultStatus | null; devHub: VaultDevHub }) {
   const outside = outsideShown(outsideWithDevHub(status.outside, devHub), hasAdoOn(vault));
   const outsideTones = outside.map((entry) => toneOfState(entry.state));
+  const hint = devHubHint(outside, devHub);
 
   return (
     <Panel title="Integrations" aside={<small>this vault</small>} tone={worstProblemTone(outsideTones)}>
@@ -85,9 +86,16 @@ function IntegrationsPanel({ status, vault, devHub }: { status: SystemStatus; va
       {outside.map((entry) => (
         <StatusRow key={`${entry.component}-${entry.tool}`} name={outsideLabel(entry.component)} value={readValue(entry.detail)} tone={toneOfState(entry.state)} />
       ))}
-      {devHub?.howToStart && <p className="hint">{devHub.howToStart}</p>}
+      {hint && <p className="hint">{hint}</p>}
     </Panel>
   );
+}
+
+// How to start DevHub is said only while its row says it is down.
+function devHubHint(outside: SystemStatus["outside"], devHub: VaultDevHub): string | null {
+  const isShownDown = outside.some((entry) => entry.component === "devhub" && entry.state === "degraded");
+
+  return isShownDown ? devHub.state.howToStart : null;
 }
 
 // "last read 2026-10-16 12:19:13Z" reads as "read 2d ago"; any other detail stays as PowerLoom says it.
