@@ -1,5 +1,6 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Host.ps1')
 
     . (Join-Path $PSScriptRoot '..' 'Install.NextSteps.ps1')
     . (Join-Path $PSScriptRoot '..' 'Install.Existing.ps1')

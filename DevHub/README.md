@@ -115,7 +115,7 @@ Changes to apps and dependencies are made on a copy, checked by `Use-DevSecrets.
 ./Start-DevHub.ps1 -Store <folder>    # another dev-secrets store
 ```
 
-PowerLoom's installer can run it instead (`PowerLoom/scripts/install.ps1` with `devhub` in `-Apps`): a scheduled task, `PowerLoom DevHub`, starts it without a window at logon. Its output goes to `<store>/stack/service/devhub.log` (one earlier log beside it; logs can hold secrets), and a start that fails is tried again three times, a minute apart. To restart it, for example after adding the first project (its stacks stop first):
+PowerLoom's installer can run it instead (`PowerLoom/scripts/install.ps1` with `devhub` in `-Apps`): a scheduled task, `PowerLoom DevHub`, starts it without a window at logon. A PowerLoom update installs it the same way for an install that uses DevHub and has none running (PowerLoom's README, Updates). Its output goes to `<store>/stack/service/devhub.log` (one earlier log beside it; logs can hold secrets), and a start that fails is tried again three times, a minute apart. To restart it, for example after adding the first project (its stacks stop first):
 
 ```powershell
 ./Restart-DevHub.ps1

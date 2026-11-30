@@ -9,6 +9,7 @@ BeforeAll {
     }
 
     . (Join-Path $scripts 'Deployment.Apps.ps1')
+    . (Join-Path $scripts 'Deployment.Host.ps1')
     . (Join-Path $scripts 'Deployment.AppContainers.ps1')
     . (Join-Path $scripts 'Deployment.Release.ps1')
     . (Join-Path $scripts 'Deployment.ShippedSkills.ps1')

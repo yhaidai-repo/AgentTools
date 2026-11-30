@@ -15,6 +15,8 @@
 # The self-update (Update-PowerLoom.ps1) adds: -WaitForRuns, which lets agent runs in progress finish (the maintenance
 # lease starts no new one) for up to -WaitMinutes instead of refusing; -BuildOnly, then -SkipBuild, to split the build
 # from the recreation; -RollbackOnFailure, which keeps the running images and goes back to them when a step fails.
+# On the live stack it also installs and starts DevHub, when this install uses it and it is not installed or running
+# (Deployment.DevHubUpdate.ps1): a problem there is one warning, never a failed deployment.
 # No value binds by its position: a stray one fails instead of landing in another parameter.
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -44,17 +46,14 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
 . "$PSScriptRoot/Deployment.Observability.ps1"
+. "$PSScriptRoot/Deployment.Host.ps1"
+. "$PSScriptRoot/Deployment.DevHub.ps1"
+. "$PSScriptRoot/Deployment.DevHubUpdate.ps1"
 # Chat sessions (the MCP server's runs, stage chat) don't hold the guard: they report their end later and survive a restart.
 $RunningRunsSql = "select id || ' ' || stage || ' ' || coalesce(item_id, '-') || ' since ' || to_char(started_at, 'HH24:MI') from agent_run where outcome = 'running' and stage <> 'chat' order by id"
 
 function Get-RunningRuns {
-    $rows = $RunningRunsSql | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not read the runs in progress from the database."
-    }
-
-    return @($rows | Where-Object { $_ })
+    return Invoke-DatabaseQuery $RunningRunsSql "Could not read the runs in progress from the database."
 }
 
 function Show-RunningRuns([string[]]$runs) {
@@ -86,6 +85,16 @@ function Invoke-PowerLoomDeployment {
     Invoke-Deployment
 }
 
+# Before the containers are recreated, which read DEVHUB_URL and DEVHUB_TOKEN from .env. Only the live stack: another stack's
+# deployment must not touch this PC's DevHub.
+function Invoke-DevHubUpdate {
+    if ($BuildOnly -or $ComposeArgs.Count -gt 0) {
+        return
+    }
+
+    Update-DevHubInstallation (Join-Path (Get-Location) ".env") (Split-Path -Parent (Get-Location))
+}
+
 Set-Location (Join-Path $PSScriptRoot "..")
 # The compose options and the image tag are in the environment only while the deployment runs; without -ComposeArgs the
 # project, files and env file of the caller's shell are cleared, so the live `powerloom` project is always the target.
@@ -96,5 +105,6 @@ Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
     # The checkout check and every compose call below read the profiles from .env.
     Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
     Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
+    Invoke-DevHubUpdate
     Invoke-PowerLoomDeployment
 }
