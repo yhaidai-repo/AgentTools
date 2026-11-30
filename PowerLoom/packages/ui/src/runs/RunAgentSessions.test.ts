@@ -40,10 +40,10 @@ function sessionRow(id: number, parentRunId: number, overrides: Record<string, u
   return { id, stage: "reviewer", model: null, startedAt: new Date("2026-11-29T18:17:40Z"), endedAt: null, parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
 }
 
-async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage, loadRunEvents?: () => Promise<[]>): Promise<string> {
+async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage, loadRunEvents?: () => Promise<[]>, isLive = false): Promise<string> {
   const agentSessions = await loadRunAgentSessions(dbReturning(rows), costs, callerRunIds);
 
-  return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS, loadRunEvents }));
+  return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS, loadRunEvents, isLive }));
 }
 
 function metasOf(html: string): string[] {
@@ -157,6 +157,19 @@ describe("RunAgentSessions, the panel the run and execution pages share", () => 
     assert.doesNotMatch(html, /agent-turn-label">Answer/);
   });
 
+  it("says live only while the run that asked still runs", async () => {
+    const rows = [sessionRow(11, 10)];
+
+    assert.match(await runPagePanel(rows, 10, usage, undefined, true), /Agent sessions <small>live<\/small>/);
+    assert.doesNotMatch(await runPagePanel(rows), /live/);
+  });
+
+  it("shows when a worker started as a local date and time, not a bare clock time", async () => {
+    const html = await runPagePanel([sessionRow(11, 10)]);
+
+    assert.match(html, /<time dateTime="2026-11-29T18:17:40.000Z"[^>]*>2026-11-29 18:17 UTC<\/time>/);
+  });
+
   it("shows script-like message and answer text as text, never as markup", async () => {
     const body = ['Done <img src=x onerror="alert(1)">', "", '<script>alert("answer")</script>'].join("\n");
     const html = await runPagePanel([sessionRow(11, 10, { input: wrapSessionMessage("coordinator", '<script>alert("message")</script>'), body })]);
@@ -172,7 +185,7 @@ describe("RunAgentSessions, the panel the run and execution pages share", () => 
     const html = await runPagePanel([sessionRow(11, 10, { input: wrapSessionMessage("coordinator", message), body })], 10, usageOf({ "11": 0.5 }));
     const answer = disclosureWith(html, "LONG-ANSWER-TAIL");
     const opened = disclosureWith(html, "LONG-MESSAGE-TAIL");
-    const sectionStart = '<section class="panel"><h3><span>Agent sessions <small>live</small></span></h3><div class="panel-body"><section class="agent-conversation"><h4 class="agent-conversation-head">reviewer <small>1 message</small></h4><ol class="agent-turns"><li class="agent-turn"><div class="agent-turn-meta">';
+    const sectionStart = '<section class="panel"><h3><span>Agent sessions</span></h3><div class="panel-body"><section class="agent-conversation"><h4 class="agent-conversation-head">reviewer <small>1 message</small></h4><ol class="agent-turns"><li class="agent-turn"><div class="agent-turn-meta">';
 
     assert.equal(html.slice(0, sectionStart.length), sectionStart);
     assert.match(answer.summary, /Archive after 30 days\./);

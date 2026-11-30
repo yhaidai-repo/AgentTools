@@ -18,6 +18,12 @@ describe("pbiSearchPattern", () => {
     assert.equal(pbiSearchPattern(" #102 "), "%102%");
     assert.equal(pbiSearchPattern("100%_a\\b"), "%100\\%\\_a\\\\b%");
   });
+
+  it("searches the id of a pasted Azure DevOps link or PBI-123", () => {
+    assert.equal(pbiSearchPattern("https://dev.azure.com/o/p/_workitems/edit/41776"), "%41776%");
+    assert.equal(pbiSearchPattern("https://dev.azure.com/o/p/_boards/board/t/T/Stories/?workitem=41776"), "%41776%");
+    assert.equal(pbiSearchPattern("PBI-9"), "%9%");
+  });
 });
 
 // The filter, the order and the cut run in the one query.

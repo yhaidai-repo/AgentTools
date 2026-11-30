@@ -5,9 +5,9 @@ import { BarLegend } from "@/components/StackedBar";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { CALL_OUTCOMES } from "@/lib/callOutcomes";
 import { getAgentConfig } from "@/lib/agentConfig";
-import { capabilityTools, connectionsByTool, selectedGroup, toolOwners } from "@/lib/capabilityView";
+import { capabilityTools, connectionsByTool, inOrderOf, selectedGroup, toolOwners } from "@/lib/capabilityView";
 import { getDb } from "@/lib/db";
-import { loadToolCallCounts, loadToolConnectionCounts, ownedActions, readKnownTools, readToolOffers, readVaultActionListings, toolCatalog, toolsOfAgent } from "@/lib/toolUsage";
+import { ALL_AGENTS, loadToolCallCounts, loadToolConnectionCounts, ownedActions, readKnownTools, readToolOffers, readVaultActionListings, toolCatalog, toolsOfAgent } from "@/lib/toolUsage";
 import type { ToolSort } from "@/models/ToolSort";
 import { CapabilityList } from "./CapabilityList";
 import { ToolRows } from "./ToolRows";
@@ -29,11 +29,13 @@ interface CapabilitiesViewProps {
 // the ones whose Config grants it; the vault's own actions come from its loaded manifests.
 export async function CapabilitiesView({ vault, since, agent, palette, sort, group, keep }: CapabilitiesViewProps) {
   const db = getDb();
-  const counts = await loadToolCallCounts(db, vault, since, agent);
   const agents = await getAgentConfig().list();
   const actions = ownedActions(agents);
   const listing = (await readVaultActionListings(db)).find((vaultListing) => vaultListing.vault === vault) ?? null;
-  const groups = capabilityTools(toolsOfAgent(toolCatalog(await readToolOffers(db, vault), counts, await readKnownTools(db, vault), agents, undefined, listing), agent), sort, actions);
+  const offers = await readToolOffers(db, vault);
+  const known = await readKnownTools(db, vault);
+  const groupsFor = async (forAgent: string) => capabilityTools(toolsOfAgent(toolCatalog(offers, await loadToolCallCounts(db, vault, since, forAgent), known, agents, undefined, listing), forAgent), sort, actions);
+  const groups = agent === ALL_AGENTS ? await groupsFor(agent) : inOrderOf(await groupsFor(agent), (await groupsFor(ALL_AGENTS)).map((group) => group.key));
   const selected = selectedGroup(groups, group);
   const connections = connectionsByTool(await loadToolConnectionCounts(db, vault, since, agent));
   const groupHref = (key: CapabilityKey) => agentsUrl({ ...keep, sort, group: key });

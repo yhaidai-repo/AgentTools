@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fittingAlign } from "./dropdownAlign";
+import { fittingAlign, fittingMaxHeight } from "./dropdownAlign";
 
 describe("fittingAlign", () => {
   it("keeps the wanted side while the menu fits there", () => {
@@ -18,5 +18,15 @@ describe("fittingAlign", () => {
 
   it("keeps the wanted side when the menu fits on neither", () => {
     assert.equal(fittingAlign("right", { left: 20, right: 80 }, 900, 800), "right");
+  });
+});
+
+describe("fittingMaxHeight", () => {
+  it("leaves the room under the menu's top, less a gap", () => {
+    assert.equal(fittingMaxHeight(200, 600), 388);
+  });
+
+  it("never goes under a few rows, however low the menu starts", () => {
+    assert.equal(fittingMaxHeight(580, 600), 160);
   });
 });

@@ -154,7 +154,7 @@ describe("the execution page's Results and Coordination", () => {
     const plan = callerCardsOf(coordination)[1] ?? "";
     const [reviewer = "", planner = ""] = conversationsOf(plan);
 
-    assert.match(plan, /<section class="panel"><h3><span>Agent sessions <small>live<\/small><\/span><\/h3>/);
+    assert.match(plan, /<section class="panel"><h3><span>Agent sessions<\/span><\/h3>/);
     assert.deepEqual(conversationsOf(plan).map(runLinksIn), [[11, 13], [12]]);
     assert.match(reviewer, /MESSAGE-TAIL-11[\s\S]*ANSWER-TAIL-11[\s\S]*MESSAGE-TAIL-13[\s\S]*ANSWER-TAIL-13/);
     assert.match(planner, /PLANNER-ANSWER-12/);

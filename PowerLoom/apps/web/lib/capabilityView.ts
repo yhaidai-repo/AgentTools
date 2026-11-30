@@ -41,9 +41,16 @@ export function toolOwners(rows: ToolCatalogRow[], actions: OwnedAction[]): Map<
   return new Map(owned.filter((entry): entry is readonly [string, string] => entry[1] !== undefined));
 }
 
-/** The group the URL names, else the first in the chosen order. */
+/** The group the URL names, else the first one that holds a tool (the first when none does), so a view filtered to one agent never opens on an empty group. */
 export function selectedGroup(groups: CapabilityTools[], key: string | undefined): CapabilityTools {
-  return groups.find((group) => group.key === key) ?? groups[0];
+  return groups.find((group) => group.key === key) ?? groups.find((group) => group.tools.length > 0) ?? groups[0];
+}
+
+/** The groups in the order of `order` (the keys of the unfiltered view), so filtering by agent does not reshuffle them; a group `order` lacks goes last. */
+export function inOrderOf(groups: CapabilityTools[], order: CapabilityKey[]): CapabilityTools[] {
+  const rank = (group: CapabilityTools) => (order.includes(group.key) ? order.indexOf(group.key) : order.length);
+
+  return [...groups].sort((left, right) => rank(left) - rank(right));
 }
 
 /** The connections each tool reached, by tool name, in the order the query gave (most calls first). */

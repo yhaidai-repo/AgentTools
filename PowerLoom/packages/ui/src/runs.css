@@ -510,3 +510,12 @@
 .run-body > * {
   margin: 0;
 }
+
+.session-ask-full {
+  margin-top: 4px;
+}
+
+.session-ask-full summary {
+  cursor: pointer;
+  color: var(--faint);
+}

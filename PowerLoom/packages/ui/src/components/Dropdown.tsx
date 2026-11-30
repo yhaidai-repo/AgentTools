@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type DropdownAlign, fittingAlign } from "../lib/dropdownAlign";
+import { type DropdownAlign, fittingAlign, fittingMaxHeight } from "../lib/dropdownAlign";
 
 interface DropdownProps {
   /** What the button shows (the current choice). */
@@ -13,17 +13,20 @@ interface DropdownProps {
   pill?: boolean;
   /** The chevron after the trigger; false for an icon-only menu (a card's ⋯). */
   chevron?: boolean;
+  /** The menu is as tall as the room under it and scrolls inside itself, so its last row can always be reached (a menu with settings). */
+  scrollsInside?: boolean;
   /** The items; a function gets `close` and keeps the menu open on clicks inside (a search box, a list). */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 // One dropdown look for every picker (user, 2026-10-18: no unstyled system lists): an opaque menu under its button;
 // a click inside picks and closes it, a click outside or Escape closes it. The menu opens to the side that keeps it on screen.
-export function Dropdown({ trigger, label, align = "left", pill = false, chevron = true, children }: DropdownProps) {
+export function Dropdown({ trigger, label, align = "left", pill = false, chevron = true, scrollsInside = false, children }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const shownAlign = useFittingAlign(open, align, root, menu);
+  const maxHeight = useFittingHeight(open && scrollsInside, menu);
   const triggerButton = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   // Picking an item closes the menu and keeps the focus on its button, so what the pick opens (a window) gives the focus back to it.
@@ -41,7 +44,7 @@ export function Dropdown({ trigger, label, align = "left", pill = false, chevron
         {chevron && <Chevron />}
       </button>
       {open && (
-        <div ref={menu} className={`dropdown-menu align-${shownAlign}`} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
+        <div ref={menu} className={`dropdown-menu align-${shownAlign}`} style={maxHeight === null ? undefined : { maxHeight, overflowY: "auto" }} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
           {typeof children === "function" ? children(closeOnPick) : children}
         </div>
       )}
@@ -60,6 +63,26 @@ function useFittingAlign(open: boolean, wanted: DropdownAlign, root: RefObject<H
   }, [open, wanted, root, menu]);
 
   return open ? fitted : wanted;
+}
+
+// Measured once the menu is drawn, and again when the window changes size.
+function useFittingHeight(isOn: boolean, menu: RefObject<HTMLDivElement | null>): number | null {
+  const [height, setHeight] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isOn || !menu.current) {
+      return;
+    }
+
+    const fit = () => setHeight(fittingMaxHeight(menu.current!.getBoundingClientRect().top, window.innerHeight));
+
+    fit();
+    window.addEventListener("resize", fit);
+
+    return () => window.removeEventListener("resize", fit);
+  }, [isOn, menu]);
+
+  return isOn ? height : null;
 }
 
 function useCloseOnOutside(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void): void {

@@ -30,6 +30,10 @@
   background: var(--surface-hi);
 }
 
+:where(.ui-views) .capability-item.empty:not(.active) {
+  opacity: 0.55;
+}
+
 :where(.ui-views) .capability-item.active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 10%, transparent);

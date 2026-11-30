@@ -76,7 +76,7 @@ export function scheduleSummary(cron: string): string {
     case "hours":
       return `${form.hours === 1 ? "Every hour" : `Every ${form.hours} hours`}${form.time === MIDNIGHT ? "" : ` from ${form.time}`}`;
     default:
-      return customWordsOf(form.cron.trim()) ?? CUSTOM_SUMMARY;
+      return customSummaryOf(form.cron.trim());
   }
 }
 
@@ -116,6 +116,17 @@ export function browserTimeZone(): string {
 /** Every day at 09:00 in the browser's time zone. */
 export function defaultSchedule(): FlowSchedule {
   return { cron: DEFAULT_CRON, timeZone: browserTimeZone() };
+}
+
+// A custom cron the server would refuse for its spacing is not described as if it ran: the summary says it is not valid.
+function customSummaryOf(cron: string): string {
+  const gap = minimumGapMinutes(cron);
+
+  if (isFiveFields(cron) && gap !== null && gap < MINIMUM_GAP_MINUTES) {
+    return `Not valid: runs must be at least ${MINIMUM_GAP_MINUTES} minutes apart`;
+  }
+
+  return customWordsOf(cron) ?? CUSTOM_SUMMARY;
 }
 
 function customWordsOf(cron: string): string | null {

@@ -1,10 +1,10 @@
-import { loadRunPage } from "@powerloom/core";
-import { RunDetail, RunRerun } from "@powerloom/ui";
+import { loadRunPage, runVaultOf } from "@powerloom/core";
+import { OtherVaultPage, RunDetail, RunRerun, otherVaultOf } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NoVault } from "@/components/NoVault";
 import { loadAgentColors } from "@/lib/loadAgentColors";
 import { agentsUrl } from "@/lib/agentsUrl";
-import { currentVault } from "@/lib/currentVault";
+import { vaultChoice } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { obsidianLink } from "@/lib/obsidian";
 import { runHrefs } from "@/lib/runHrefs";
@@ -16,9 +16,9 @@ import { loadRunEvents } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-// One run (RunDetail). A run of another vault is not found: every page shows only the vault picked at the top.
+// One run (RunDetail). A run of another vault shows which vault it belongs to, with a switch to it; every page otherwise shows only the vault picked at the top.
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
-  const vault = await currentVault();
+  const { current: vault, vaults } = await vaultChoice();
 
   if (!vault) {
     return <NoVault title="Agents" />;
@@ -26,6 +26,12 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
   const runId = Number((await params).id);
   const data = Number.isInteger(runId) ? await loadRunPage(getDb(), getUsageStore(), runId, vault) : null;
+
+  const owner = data ? null : otherVaultOf(await runVaultOf(getDb(), runId), vault);
+
+  if (owner) {
+    return <OtherVaultPage title={`RUN-${runId}`} vault={owner} canSwitch={vaults.includes(owner)} />;
+  }
 
   if (!data) {
     notFound();

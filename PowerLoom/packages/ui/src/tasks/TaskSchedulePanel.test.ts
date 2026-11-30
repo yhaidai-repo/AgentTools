@@ -46,5 +46,7 @@ describe("the task form's Schedule", () => {
     const html = render({ cron: "*/5 * * * *", timeZone: "Europe/Kyiv" });
 
     assert.match(html, /<p class="mail-filter-hint" role="alert">Runs must be at least 15 minutes apart: every run is a paid one\.<\/p>/);
+    assert.match(html, /Not valid: runs must be at least 15 minutes apart/);
+    assert.doesNotMatch(html, /Every 5 minutes/);
   });
 });

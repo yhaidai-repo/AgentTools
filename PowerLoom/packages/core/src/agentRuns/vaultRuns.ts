@@ -36,6 +36,19 @@ export async function isRunInVault(db: PowerLoomDb, runId: number, vault: string
   return rows.length > 0;
 }
 
+// The vault a run belongs to, whichever vault is picked; null for a run that does not exist. For the page that tells a link to another vault's run where it lives.
+export async function runVaultOf(db: PowerLoomDb, runId: number): Promise<string | null> {
+  const [row] = await db
+    .select({ vault: sql<string | null>`coalesce(${localItem.vault}, ${workItem.vault}, ${askerVault})` })
+    .from(agentRun)
+    .leftJoin(localItem, sql`${localItem.id} = ${agentRun.itemId}`)
+    .leftJoin(workItem, sql`${workItem.adoId} = ${agentRun.pbiId}`)
+    .where(eq(agentRun.id, runId))
+    .limit(1);
+
+  return row?.vault ?? null;
+}
+
 // The newest runs of one agent in the vault, with how each ended.
 export async function latestVaultRunsOfAgent(db: PowerLoomDb, vault: string, agentId: string, limit: number): Promise<{ id: number; startedAt: Date; outcome: string }[]> {
   return db

@@ -5,6 +5,8 @@ import type { RunHrefs } from "./RunHrefs";
 export interface RunAgentSessionsProps {
   agentSessions: RunAgentSessionView[];
   hrefs: RunHrefs;
+  /** True while the run that asked still runs: the panel then says "live". */
+  isLive?: boolean;
   /** The app's server action that loads a run's events; without it a session shows no trace. */
   loadRunEvents?: RunEventsLoader;
 }

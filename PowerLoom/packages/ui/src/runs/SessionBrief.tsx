@@ -8,11 +8,25 @@ import { sessionCostText } from "../lib/sessionLooks";
 export function SessionBrief({ session }: { session: RunSession }) {
   return (
     <dl className="session-brief">
-      {session.ask && <BriefFact label="Asked"><span className="session-ask">{session.ask}</span></BriefFact>}
+      {session.ask && <BriefFact label="Asked"><span className="session-ask">{session.ask}</span><FullPrompt session={session} /></BriefFact>}
       {session.model && <BriefFact label="Model"><span className="mono">{session.modelLabel ?? session.model}</span></BriefFact>}
-      {session.startedAt && <BriefFact label="Started"><LocalTime date={session.startedAt} shows="time" /></BriefFact>}
+      {session.startedAt && <BriefFact label="Started"><LocalTime date={session.startedAt} /></BriefFact>}
       <BriefFact label="Cost">{sessionCostText(session)}</BriefFact>
     </dl>
+  );
+}
+
+// The prompt as sent, behind a fold, when the short text above is not all of it.
+function FullPrompt({ session }: { session: RunSession }) {
+  if (!session.fullAsk || session.fullAsk === session.ask) {
+    return null;
+  }
+
+  return (
+    <details className="session-ask-full">
+      <summary>Show full prompt</summary>
+      <pre className="run-input">{session.fullAsk}</pre>
+    </details>
   );
 }
 

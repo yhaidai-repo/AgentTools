@@ -48,7 +48,7 @@ function TriggerMenu({ view, actions }: SettingsProps) {
 
   return (
     <div className="trigger-menu nodrag ui-views" title={title}>
-      <Dropdown trigger={<><TriggerIcon on={trigger !== null} shared={note !== null} />{summary}{cron !== null && <small className="trigger-cron">{cron}</small>}</>} label={title} pill>
+      <Dropdown trigger={<><TriggerIcon on={trigger !== null} shared={note !== null} />{summary}{cron !== null && <small className="trigger-cron">{cron}</small>}</>} label={title} pill scrollsInside>
         {(close) => (
           <>
             {TRIGGER_CHOICES.map((choice) => <TriggerItem key={choice ?? "none"} choice={choice} current={trigger} disabled={view.busy} onChoose={(picked) => chooseTrigger(view, actions, picked, close)} />)}

@@ -7,3 +7,11 @@ export function fittingAlign(wanted: DropdownAlign, button: { left: number; righ
 
   return fits(wanted) || !fits(other) ? wanted : other;
 }
+
+const MENU_EDGE_GAP = 12;
+const MENU_LEAST_HEIGHT = 160;
+
+/** How tall a menu may be so its bottom stays on screen: the room under its top edge, never less than a few rows (the menu then scrolls inside itself). */
+export function fittingMaxHeight(menuTop: number, viewportHeight: number): number {
+  return Math.max(MENU_LEAST_HEIGHT, Math.floor(viewportHeight - menuTop - MENU_EDGE_GAP));
+}
