@@ -1,16 +1,23 @@
 import type { DeadLetter } from "@/lib/deadLetters";
+import type { SystemStatus } from "@/lib/systemStatus";
 
 export interface DeadLetterGroup {
   summary: string;
   letters: DeadLetter[];
+  /** Every dead letter of this kind PowerLoom holds; `letters` is only the loaded sample. */
+  total: number;
 }
+
+export type DeadLetterKind = SystemStatus["messaging"]["deadLetterKinds"][number];
+
+type Summarized = Pick<DeadLetter, "messageType" | "exceptionType" | "exceptionMessage">;
 
 const SAGA_CONFLICT = "SagaConcurrencyException";
 const SAGA_NAME = /\b(\w+Saga)\b/;
 
 // One plain line for what went wrong, so ten copies of a raw exception read as one problem. A kind this does not know
 // is named by its exception and the message that failed; the raw text stays in the details.
-export function summarizeDeadLetter(letter: DeadLetter): string {
+export function summarizeDeadLetter(letter: Summarized): string {
   const exception = shortName(letter.exceptionType);
 
   if (exception === SAGA_CONFLICT) {
@@ -22,8 +29,9 @@ export function summarizeDeadLetter(letter: DeadLetter): string {
   return exception ? `${humanize(exception)} while handling ${letter.messageType}` : `Failed while handling ${letter.messageType}`;
 }
 
-// Letters with the same summary, newest group first; the letters keep the order they came in.
-export function groupDeadLetters(letters: DeadLetter[]): DeadLetterGroup[] {
+// Letters with the same summary, newest group first; the letters keep the order they came in. The total of a group is the
+// database's count per cause (`kinds`), never fewer than the letters loaded; without it, the letters loaded.
+export function groupDeadLetters(letters: DeadLetter[], kinds: DeadLetterKind[] = []): DeadLetterGroup[] {
   const groups = new Map<string, DeadLetter[]>();
 
   for (const letter of letters) {
@@ -32,7 +40,13 @@ export function groupDeadLetters(letters: DeadLetter[]): DeadLetterGroup[] {
     groups.set(summary, [...(groups.get(summary) ?? []), letter]);
   }
 
-  return [...groups].map(([summary, grouped]) => ({ summary, letters: grouped }));
+  return [...groups].map(([summary, grouped]) => ({ summary, letters: grouped, total: Math.max(grouped.length, countOfKinds(kinds, summary)) }));
+}
+
+function countOfKinds(kinds: DeadLetterKind[], summary: string): number {
+  return kinds
+    .filter((kind) => summarizeDeadLetter({ messageType: kind.messageType, exceptionType: kind.exceptionType, exceptionMessage: kind.saga }) === summary)
+    .reduce((sum, kind) => sum + kind.count, 0);
 }
 
 function shortName(type: string | null): string {

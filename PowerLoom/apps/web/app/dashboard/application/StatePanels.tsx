@@ -60,13 +60,10 @@ function ServicesPanel({ status, observability }: { status: SystemStatus; observ
 const OBSERVABILITY_TONES: Record<ObservabilityState, Tone> = { off: "plain", answers: "good", "no answer": "warn" };
 
 function MessagingPanel({ messaging }: { messaging: SystemStatus["messaging"] }) {
-  const deadTone: Tone = messaging.deadLetters > 0 ? "warn" : "good";
-
   return (
-    <Panel title="Messaging" tone={deadTone === "warn" ? "warn" : "plain"}>
+    <Panel title="Messaging">
       <StatusRow name="Waiting" value={String(messaging.incoming)} tone="good" />
       <StatusRow name="Scheduled" value={String(messaging.scheduled)} tone="good" />
-      <StatusRow name="Dead letters" value={`${messaging.deadLetters} · ${messaging.deadLettersLast24h} in 24 h`} tone={deadTone} />
     </Panel>
   );
 }

@@ -27,7 +27,7 @@ export async function ApplicationTab({ status, vault }: ApplicationTabProps) {
       {status ? <HealthBand status={status} /> : <Panel tone="error"><p className="text-error">PowerLoom doesn&apos;t answer: its status is unknown.</p></Panel>}
       {status && <div className="section-label">Status</div>}
       {status && <StatePanels status={status} vault={vault} observability={observability} devHub={devHub} />}
-      <DeadLetters letters={letters} total={status?.messaging.deadLetters ?? null} />
+      <DeadLetters letters={letters} total={status?.messaging.deadLetters ?? null} kinds={status?.messaging.deadLetterKinds ?? []} />
       <PerformanceCharts history={performance} />
       <div className="gap-top"><TelemetryPanel state={observability} url={telemetryDashboardUrl()} /></div>
     </>

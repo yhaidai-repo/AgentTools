@@ -34,4 +34,18 @@ describe("groupDeadLetters", () => {
 
     assert.deepEqual(groups.map((group) => [group.summary, group.letters.length]), [["Run state changed twice at once (AgentRunSaga)", 10], ["Timeout error while handling AdvanceRun", 1]]);
   });
+
+  it("counts a kind by the database's total, not by the letters loaded", () => {
+    const letters = Array.from({ length: 50 }, (_, index) => letter(`s${index}`, SAGA_CONFLICT, SAGA_MESSAGE));
+    const kinds = [{ messageType: "AdvanceRun", exceptionType: SAGA_CONFLICT, saga: "AgentRunSaga", count: 6516 }];
+
+    assert.deepEqual(groupDeadLetters(letters, kinds).map((group) => [group.letters.length, group.total]), [[50, 6516]]);
+  });
+
+  it("falls back to the letters loaded when no count is known, and never counts fewer than it loaded", () => {
+    const letters = [letter("a", SAGA_CONFLICT, SAGA_MESSAGE), letter("b", SAGA_CONFLICT, SAGA_MESSAGE)];
+
+    assert.equal(groupDeadLetters(letters)[0].total, 2);
+    assert.equal(groupDeadLetters(letters, [{ messageType: "AdvanceRun", exceptionType: SAGA_CONFLICT, saga: "AgentRunSaga", count: 1 }])[0].total, 2);
+  });
 });

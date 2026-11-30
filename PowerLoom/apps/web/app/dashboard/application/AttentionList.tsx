@@ -1,18 +1,19 @@
 import { LocalText } from "@powerloom/ui";
 import Link from "next/link";
 import type { Attention } from "@/lib/systemStatus";
+import { deadLetterPointer } from "./deadLetterPointer";
 import { dismissReplacedEditsForm } from "./replacedEditsActions";
 
 const REPLACED_EDITS = "replaced-edits";
 
 // What PowerLoom asks the user to look at; the dead-letter entry links to the list below, and an item with links names the
 // pages that show it.
-export function AttentionList({ items }: { items: Attention[] }) {
+export function AttentionList({ items, deadLetters }: { items: Attention[]; deadLetters: number }) {
   return (
     <ul className="attention-list">
       {items.map((item, index) => (
         <li key={index} className={item.severity === "failed" ? "text-error" : "text-warn"}>
-          <AttentionText item={item} />
+          <AttentionText item={item} deadLetters={deadLetters} />
           <AttentionLinks item={item} />
           <DismissReplacedEdits item={item} />
         </li>
@@ -21,8 +22,8 @@ export function AttentionList({ items }: { items: Attention[] }) {
   );
 }
 
-function AttentionText({ item }: { item: Attention }) {
-  return item.component === "messaging" ? <Link href="/dashboard?tab=application#dead-letters"><LocalText text={item.message} /></Link> : <LocalText text={item.message} />;
+function AttentionText({ item, deadLetters }: { item: Attention; deadLetters: number }) {
+  return item.component === "messaging" ? <a href="#dead-letters">{deadLetterPointer(deadLetters)}</a> : <LocalText text={item.message} />;
 }
 
 function AttentionLinks({ item }: { item: Attention }) {
