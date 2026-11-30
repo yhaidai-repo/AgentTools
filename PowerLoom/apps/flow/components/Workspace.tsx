@@ -21,6 +21,7 @@ import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
 import { barBottomPx, fitPadding } from "@/lib/fitPadding";
+import { firstFitOptions } from "@/lib/firstFit";
 import { focusPipelineName } from "./focusPipelineName";
 import { LoopChips } from "./LoopChips";
 import { minimapLooks } from "./minimapLooks";
@@ -240,8 +241,9 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, s
 
   const startsFitted = prefs.viewport === null || focusFlowId !== null;
   // A new object on every render would replace the options of a fitView call still queued in React Flow's store.
-  // The first fit leaves the top bar's height free (the bar is measured before the workspace is ready).
-  const initialFit = useMemo(() => ({ padding: fitPadding(focusFlowId ? 0.2 : 0.15, barBottomPx()), maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId, prefs.ready]);
+  // The first fit leaves the top bar's height free (the bar is measured before the workspace is ready) and shows the
+  // top-left flows at a readable zoom (lib/firstFit); the nodes at the time of the first fit are all it needs.
+  const initialFit = useMemo(() => (prefs.ready ? firstFitOptions(drawn, focusFlowId) : undefined), [focusFlowId, prefs.ready]);
 
   return (
     <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentColors: palette.colors, pausedAgents, mailboxes, integrations, scheduleZone }}>

@@ -9,6 +9,25 @@
   padding: 10px 16px 0;
 }
 
+/* The page scrolls under the bar: a backdrop fades the content out behind it, so a button never shows through the bar's
+   glass; what is focused or linked to scrolls to just under it. Flow's canvas floats behind the bar on purpose. */
+.bar-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -10px 0 -12px;
+  z-index: -1;
+  background: linear-gradient(var(--bg) 75%, transparent);
+  pointer-events: none;
+}
+
+body:has(.workspace) .bar-wrap::before {
+  display: none;
+}
+
+html {
+  scroll-padding-top: var(--bar-bottom, 72px);
+}
+
 .bar {
   position: relative;
   display: flex;
