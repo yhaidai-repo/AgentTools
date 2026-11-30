@@ -20,7 +20,7 @@ describe("the Tools tab's Actions from the shipped specs", () => {
       ["inspectionReport", "inspector"],
       ["writeTestReports", "autotest"],
     ]);
-    assert.equal(actions.find((action) => action.key === "writeRefinement")?.ownerName, "Better Refinement");
+    assert.equal(actions.find((action) => action.key === "writeRefinement")?.ownerName, "Refinement");
   });
 
   it("puts the tools an owner's run is given under its owned grant in actions, and a shared grant's elsewhere", () => {

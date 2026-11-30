@@ -25,7 +25,7 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const WRITE_REFINEMENT_INTEGRATION = "writeRefinement";
 
-// Better Refinement's tools as a granted writer (stage 2b, 2026-10-23): write_refinement with the skills it may
+// Refinement's tools as a granted writer (stage 2b, 2026-10-23): write_refinement with the skills it may
 // recommend; the first message carries the PBI as the refinement agents read it. Refinement must estimate when its
 // Config grants it (user decision 2026-10-18): write_refinement refuses until record_estimate was called.
 export class RefinementWriter implements RunWriter {
@@ -62,7 +62,7 @@ export class RefinementWriter implements RunWriter {
     }
 
     const { deps } = target;
-    const pages = withPagesRead(this.draft.pages, await confluencePagesReadInRun(deps, target.runId), "Read by Better Refinement while refining.");
+    const pages = withPagesRead(this.draft.pages, await confluencePagesReadInRun(deps, target.runId), "Read by the refinement agent while refining.");
     const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly, approval: approvalOfTask(target.task.data) };
     const task = { id: target.task.id, pbiId: requirePbiId(target.task), vault: target.task.vault };
     const outputs = [...(target.taskStep?.outputs ?? []), ...refinementOutputs(task, target.runId, { refinement: this.draft.refinement, pages }, { tasks: target.tasks, taskIds: target.taskIds }, extra)];

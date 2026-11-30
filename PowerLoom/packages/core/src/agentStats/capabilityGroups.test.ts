@@ -19,7 +19,7 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "github_issues", source: "GitHub (read)" }), "github");
     assert.equal(capabilityOf({ name: "record_estimate", source: "Give estimates" }), "work");
     assert.equal(capabilityOf({ name: "read_file", source: "Read repositories" }), "code");
-    assert.equal(capabilityOf({ name: "add_review_comment", source: "Review pull requests (Better Review)" }), "code");
+    assert.equal(capabilityOf({ name: "add_review_comment", source: "Review pull requests" }), "code");
     assert.equal(capabilityOf({ name: "read_confluence_page", source: "Confluence (read)" }), "confluence");
     assert.equal(capabilityOf({ name: "drive_search", source: "Google Drive (read)" }), "drive");
     assert.equal(capabilityOf({ name: "write_note", source: "Write vault notes" }), "vault");
@@ -110,7 +110,7 @@ describe("capabilityOf", () => {
   });
 
   it("puts every tool of an owned grant in actions, whatever its name says", () => {
-    const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Better Refinement" }];
+    const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Refinement" }];
 
     assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }, actions), "actions");
     assert.equal(capabilityOf({ name: "fix_link", source: "writeRefinement" }, actions), "actions");

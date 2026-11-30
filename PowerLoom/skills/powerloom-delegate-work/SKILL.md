@@ -48,7 +48,7 @@ Choose the lowest tier that can finish the piece without making a decision of it
 | Bounded | Code that follows a plan, with its tests | `claude-sonnet-5-5` | `gpt-6.1-sol` |
 | Mechanical | Renames, moves, config, repeated edits, searching and summarising | `claude-haiku-5-5` | `gpt-6-luna` |
 
-These ids age: when the host lists its models, that list wins.
+These ids age: when the host lists its models, that list wins. A PowerLoom run takes only models of its catalog (Claude Opus, Sonnet and Haiku 5.5; Codex `gpt-6.1-sol` and `gpt-6-astra`): it has no `gpt-6-luna`, so give the Bounded and Mechanical pieces on Codex `gpt-6.1-sol` there.
 
 ## 3. Get the OK
 Show the user the pieces, their models and their order, then wait, unless they already told you to go ahead. Re-check the base

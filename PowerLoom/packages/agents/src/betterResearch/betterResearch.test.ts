@@ -36,7 +36,7 @@ function resultInput(overrides: Record<string, unknown> = {}): ResultInput {
   } as ResultInput;
 }
 
-describe("write_research_result (Better Research)", () => {
+describe("write_research_result (Research)", () => {
   it("saves a result whose evidence the run read", async () => {
     const draft = emptyDraft();
     const tool = createResultTool(draft, new ReadLog("PBI 34881"));
@@ -97,9 +97,9 @@ describe("better-research prompt", () => {
   it("starts with the shared framework and records both versions", async () => {
     const prompt = await loadPrompt("better-research", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v8+framework.v18");
+    assert.equal(prompt.version, "v9+framework.v19");
     assert.match(prompt.text, /^## How you work/);
-    assert.match(prompt.text, /You are Better Research of the Catalog team/);
+    assert.match(prompt.text, /You are the Research agent of the Catalog team/);
   });
 });
 

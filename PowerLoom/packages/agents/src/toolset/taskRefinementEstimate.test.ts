@@ -27,7 +27,7 @@ function toolOf(toolset: AgentToolset, name: string): ToolDefinition<any> {
 }
 
 describe("record_estimate on a refinement of a task without a PBI", () => {
-  it("is offered to Better Refinement", () => {
+  it("is offered to Refinement", () => {
     const names = toolsetOf("better-refinement", "refinement", null).tools("S0").map((tool) => tool.name);
 
     assert.ok(names.includes("record_estimate"));

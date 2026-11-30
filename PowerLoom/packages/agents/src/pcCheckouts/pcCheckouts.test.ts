@@ -182,7 +182,7 @@ describe("readBranchSource: PowerLoom's own worktree", () => {
 describe("Read PC checkouts grant", () => {
   const betterReview = () => structuredClone(AGENT_DEFAULTS.find((agent) => agent.id === "better-review")!);
 
-  it("is offered in Config and off for Better Review and Autotest until ticked", () => {
+  it("is offered in Config and off for Review and Autotest until ticked", () => {
     const autotest = AGENT_DEFAULTS.find((agent) => agent.id === "autotest")!;
 
     assert.ok(INTEGRATIONS.some((spec) => spec.key === READ_PC_CHECKOUTS_INTEGRATION && /read-only/.test(spec.description)));

@@ -59,7 +59,7 @@ function writerWith(granted: boolean): BetterReviewWriter {
   return new BetterReviewWriter({ agent, deps: { db: fakeDb([]) } } as unknown as TaskContext);
 }
 
-describe("Better Review picks each source", () => {
+describe("Review picks each source", () => {
   it("reviews PowerLoom's commit as before while the grant is off", async () => {
     const fixture = await pcFixture();
     const runner = await fixture.runnerBranch("feature/7", { "r.txt": "runner\n" });

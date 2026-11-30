@@ -16,11 +16,11 @@ function contextOf(agentId: string): TaskContext {
 }
 
 describe("grantedWriters", () => {
-  it("gives Better Refinement its refinement writer on a PBI", () => {
+  it("gives Refinement its refinement writer on a PBI", () => {
     assert.deepEqual(grantedWriters(contextOf("better-refinement"), refinementOf(7)).map((writer) => writer.integration), [WRITE_REFINEMENT_INTEGRATION]);
   });
 
-  it("gives Better Refinement no writer on a task without a PBI, so write_result is its output", () => {
+  it("gives Refinement no writer on a task without a PBI, so write_result is its output", () => {
     assert.deepEqual(grantedWriters(contextOf("better-refinement"), refinementOf(null)), []);
   });
 
