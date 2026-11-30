@@ -11,7 +11,7 @@ import { INTEGRATION_AZURE_KINDS } from "@/lib/azureKindPages";
 import { azureResourceRows } from "@/lib/azureResourceRows";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
-import { ADO_DESCRIPTION, GITHUB_DESCRIPTION } from "@/lib/integrationDescriptions";
+import { ADO_DESCRIPTION } from "@/lib/integrationDescriptions";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import type { GitHubValues } from "@/models/GitHubValues";
 import { MailAndGoogle } from "./MailAndGoogle";
@@ -54,9 +54,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       <Suspense fallback={<SkeletonPanels count={2} height={180} />}>
         <MailAndGoogle vault={current} drive={drive} calendar={calendar} message={driveMessage ?? null} />
       </Suspense>
-      <ConnectGate key={`github-${current}-${github.owner}-${github.login}`} title="GitHub" description={GITHUB_DESCRIPTION} isConnected={github.token.length > 0}>
-        <GitHubForm values={gitHubValues(github)} />
-      </ConnectGate>
+      <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
   );
 }
