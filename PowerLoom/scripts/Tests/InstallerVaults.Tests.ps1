@@ -1,6 +1,7 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'Install.Updater.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Host.ps1')
     . (Join-Path $PSScriptRoot '..' 'Install.NextSteps.ps1')
     . (Join-Path $PSScriptRoot '..' 'Install.Existing.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)

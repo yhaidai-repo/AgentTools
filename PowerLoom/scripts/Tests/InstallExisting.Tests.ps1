@@ -2,7 +2,7 @@ BeforeAll {
     $scripts = Join-Path $PSScriptRoot '..'
 
     # Read-EnvValue's helpers: Deployment.Env.ps1 on main, Deployment.Apps.ps1 on the release.
-    @('Deployment.Env.ps1', 'Deployment.Apps.ps1') | ForEach-Object { Join-Path $scripts $_ } | Where-Object { Test-Path $_ } | ForEach-Object { . $_ }
+    @('Deployment.Env.ps1', 'Deployment.Apps.ps1', 'Deployment.Host.ps1') | ForEach-Object { Join-Path $scripts $_ } | Where-Object { Test-Path $_ } | ForEach-Object { . $_ }
     . (Join-Path $scripts 'Install.Existing.ps1')
 
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $scripts 'install.ps1'), [ref]$null, [ref]$null)

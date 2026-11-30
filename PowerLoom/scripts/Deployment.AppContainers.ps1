@@ -105,6 +105,17 @@ function Invoke-Compose([string[]]$arguments) {
     }
 }
 
+# The rows one query returns, read in the db service through compose (the project and files of the deployment).
+function Invoke-DatabaseQuery([string]$sql, [string]$failure = "Could not read the database.") {
+    $rows = $sql | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
+
+    if ($LASTEXITCODE -ne 0) {
+        throw $failure
+    }
+
+    return @($rows | Where-Object { $_ })
+}
+
 function Get-ComposeServices([string[]]$arguments) {
     $services = docker compose @arguments
 
