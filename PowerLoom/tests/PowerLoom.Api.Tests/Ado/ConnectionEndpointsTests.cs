@@ -59,6 +59,24 @@ public sealed class ConnectionEndpointsTests(PowerLoomHost host)
         Assert.True(await VaultFeatures.IsOnAsync(db, PowerLoomHost.Vault, VaultFeatures.AdoSync, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task An_off_save_accepts_empty_fields_and_an_on_save_without_a_token_is_refused()
+    {
+        var off = await host.Host.PutJson(new SaveConnectionRequest(false, "", "", "", "", ""), Connection).Receive<SavedConnection>();
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(new SaveConnectionRequest(true, "https://dev.azure.com/org", "Proj", "Team", "sam@x.io", "")).ToUrl(Connection);
+            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+        });
+
+        var saved = await ReadAdoAsync();
+
+        Assert.False(off!.Enabled);
+        Assert.False(saved!.Enabled);
+        Assert.Equal("", saved.OrgUrl);
+    }
+
     private async Task<AdoSettings?> ReadAdoAsync()
     {
         using var scope = host.Host.Services.CreateScope();

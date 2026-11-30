@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { changedLogRetention } from "@/lib/logRetention";
 import { savedCommandsMessage } from "./savedCommandsMessage";
 import { requireVault } from "@/lib/currentVault";
+import { missingAdoFields } from "@/lib/adoConnectionFields";
 import { field, isEnabled } from "@/lib/formFields";
 import { saveLinkJob, saveTrusted } from "@/lib/mailApi";
 import { combinedSaveResult, type SavePart } from "@/lib/saveParts";
@@ -23,6 +24,12 @@ import type { CodexLoginStart, CodexLoginStatus } from "@/lib/aiProviders";
 export async function saveAdoIntegration(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const vault = await requireVault();
   const enabled = isEnabled(form);
+  const missing = enabled ? missingAdoFields(form) : [];
+
+  if (missing.length > 0) {
+    return { ok: false, message: `Fill in ${missing.join(", ")} to switch Azure DevOps on.` };
+  }
+
   const saved = await powerloom.PUT("/api/vaults/{vault}/ado/connection", {
     params: { path: { vault } },
     body: { enabled, orgUrl: field(form, "orgUrl"), project: field(form, "project"), team: field(form, "team"), user: field(form, "user"), pat: field(form, "pat") },
