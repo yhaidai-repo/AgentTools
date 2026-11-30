@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { ENTRY_ORDER, containing, pillCondition, taskEntries } from "./taskEntries";
+import { ENTRY_ORDER, containing, entryOrder, pillCondition, taskEntries } from "./taskEntries";
 
 const SINCE = new Date("2026-11-01T00:00:00Z");
 
@@ -40,6 +40,20 @@ describe("taskEntries", () => {
 
   it("orders newest change first, with no group ahead of it", () => {
     assert.equal(render(ENTRY_ORDER).sql, "e.last_change desc, e.id desc");
+  });
+});
+
+describe("the For you list", () => {
+  it("puts executions with open work before those with only an open finding, the latest change first in each", () => {
+    assert.equal(render(entryOrder("you")).sql, "e.waits_for_work desc, e.last_change desc, e.id desc");
+    assert.equal(render(entryOrder("all")).sql, "e.last_change desc, e.id desc");
+  });
+
+  it("reads open work as an open human item that is not a finding, in the same query as the count", () => {
+    const { sql } = render(taskEntries(null, SINCE, "work"));
+
+    assert.match(sql, /h\.assignee = 'human' and h\.kind <> 'finding' and h\.status in \('open', 'in-progress'\)\) as waits_for_work/);
+    assert.equal(render(pillCondition("you")).sql, "e.waits");
   });
 });
 
