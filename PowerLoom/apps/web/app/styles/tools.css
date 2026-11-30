@@ -51,9 +51,7 @@
 :where(.ui-views) .capability-name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 :where(.ui-views) .capability-count {
@@ -299,4 +297,15 @@
   :where(.ui-views) .call-rows {
     --call-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
   }
+}
+
+/* A light sub-heading between the sections of a group's tool list (the Work group). */
+:where(.ui-views) .tool-section-title {
+  margin: 14px 0 4px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
 }

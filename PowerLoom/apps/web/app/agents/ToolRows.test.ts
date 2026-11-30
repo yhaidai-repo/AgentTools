@@ -8,7 +8,7 @@ import { ToolRows } from "./ToolRows";
 Object.assign(globalThis, { React });
 
 const tool = (name: string, holders: string[], calls = 0) => ({ name, summary: "does it", source: "x", holders, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [], parameters: null, annotations: null }) as unknown as ToolCatalogRow;
-const render = (agent: string, tools: ToolCatalogRow[]) => renderToStaticMarkup(createElement(ToolRows, { tools, owners: new Map(), connections: new Map(), palette: [], agent }));
+const render = (agent: string, tools: ToolCatalogRow[]) => renderToStaticMarkup(createElement(ToolRows, { sections: [{ title: null, tools }], owners: new Map(), connections: new Map(), palette: [], agent }));
 
 describe("the Agents column of the Tools tab", () => {
   it("counts the agents that hold a tool while no agent is chosen", () => {
