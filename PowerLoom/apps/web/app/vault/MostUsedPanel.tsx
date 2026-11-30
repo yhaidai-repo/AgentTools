@@ -1,3 +1,4 @@
+import { loggedAgentId } from "@powerloom/core";
 import type { AgentColorSource } from "@powerloom/ui";
 import { AgentDots } from "@/components/AgentDots";
 import { Panel } from "@/components/Panel";
@@ -31,7 +32,7 @@ export function MostUsedPanel({ vault, rows, palette, agent }: { vault: string; 
                 <td className="title">
                   <DocLink vault={vault} path={row.path}>{row.title}</DocLink>
                   <span className="note-path">{row.path}</span>
-                  <div className="row-facts"><AgentDots agents={row.agents} palette={palette} /></div>
+                  <div className="row-facts"><AgentDots agents={row.agents.map(loggedAgentId)} palette={palette} /></div>
                 </td>
                 <td className="col-uses"><StackedBar parts={partsOf(row)} /></td>
                 <td className="col-when num"><TimeAgo date={row.lastUsed} /></td>

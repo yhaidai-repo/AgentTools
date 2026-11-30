@@ -16,6 +16,11 @@ export function noteAgentChoices(events: VaultUsageEvent[]): string[] {
   return [ALL_NOTE_AGENTS, ...(hasPowerLoom ? [ALL_POWERLOOM] : []), ...agents];
 }
 
+// The log names a PowerLoom agent "powerloom:<id>"; its colour and links go by the plain id.
+export function loggedAgentId(agent: string): string {
+  return agent.startsWith(POWERLOOM_PREFIX) ? agent.slice(POWERLOOM_PREFIX.length) : agent;
+}
+
 // Each note's use in the period by the chosen agent; "used" = read, search or shell. lastUsed looks at the whole log, so an
 // unused note shows when it was last used, if ever.
 export function noteUsage(notes: VaultNote[], events: VaultUsageEvent[], since: Date, agent: string): NoteUsage[] {
