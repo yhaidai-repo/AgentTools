@@ -50,9 +50,9 @@ export function groupsOfVault(groups: CapabilityTools[], integrations: VaultInte
   });
 }
 
-/** The owning agent's name of each tool an owned grant gives, by tool name. */
+/** The owning agent's name of each tool in Actions (an owned grant gives it and no other group claims it), by tool name. */
 export function toolOwners(rows: ToolCatalogRow[], actions: OwnedAction[]): Map<string, string> {
-  const owned = rows.map((row) => [row.name, actionOf(row, actions)?.ownerName] as const);
+  const owned = rows.filter((row) => capabilityOf(row, actions) === "actions").map((row) => [row.name, actionOf(row, actions)?.ownerName] as const);
 
   return new Map(owned.filter((entry): entry is readonly [string, string] => entry[1] !== undefined));
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import { AGENT_DEFAULTS } from "../agentDefaults";
-import { FORMER_TOOL_NAMES } from "../resume/formerToolNames";
+import { FORMER_TOOL_NAMES } from "@powerloom/core";
 import { everyTool } from "./catalog/everyTool";
 
 // The run tools an action replaced (A8, user decision 2026-11-27: no aliases). Text an agent reads that still names one

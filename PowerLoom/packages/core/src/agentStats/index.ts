@@ -7,6 +7,7 @@ export { loadCostliestPbis } from "./pbiCosts";
 export { ALL_ACCESS_AGENTS, accessAgentChoices, configuredResources, dataAccessAgents, isResourceUsed, latestCalls, loadDataAccess, resourceUsage } from "./dataAccess";
 export { readKnownTools, readToolOffers, saveToolOffer } from "./toolOffers";
 export { agentsOf, CHAT_HOLDER, EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCatalog } from "./toolCatalog";
+export { FORMER_TOOL_NAMES } from "./formerToolNames";
 export { isLoggedAccess } from "./loggedAccess";
 export { loadToolCallCounts, loadToolConnectionCounts } from "./toolCalls";
 export { AUTO_FLOW_GRANT, CAN_ASSIGN_GRANT, CAN_START_AGENTS_GRANT, holdersOf, JOINT_GRANT_SEPARATOR, NOT_ONLY_GRANTED_GRANT, ONLY_GRANTED_INTEGRATION, SKILLS_GRANT, WEB_ACCESS_GRANT } from "./toolGrants";

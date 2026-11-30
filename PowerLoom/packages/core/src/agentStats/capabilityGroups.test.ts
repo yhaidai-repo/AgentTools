@@ -113,8 +113,25 @@ describe("capabilityOf", () => {
     const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Refinement" }];
 
     assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }, actions), "actions");
-    assert.equal(capabilityOf({ name: "fix_link", source: "writeRefinement" }, actions), "actions");
+    assert.equal(capabilityOf({ name: "write_research_result", source: "writeRefinement" }, actions), "actions");
     assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }), "work");
+  });
+
+  it("keeps the vault tools an owned grant lists in vault, and the owner's own outputs in actions", () => {
+    const actions = [
+      { key: "reviewVault", label: "Review a vault", owner: "vault-review", ownerName: "Vault review" },
+      { key: "writeNotes", label: "Write vault notes", owner: "tech-writer", ownerName: "Tech-writer" },
+    ];
+    const upkeep = ["list_due_facts", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "request_actualization", "fix_link", "keep_note", "keep_record", "remove_note", "fact_holds", "fact_stale", "fact_unchecked", "list_links", "list_backlinks", "register_close", "vault_notes"];
+
+    for (const name of upkeep) {
+      assert.equal(capabilityOf({ name, source: "Review a vault" }, actions), "vault", name);
+    }
+
+    assert.equal(capabilityOf({ name: "vault_registers", source: "Write vault notes" }, actions), "vault");
+    assert.equal(capabilityOf({ name: "write_note", source: "Write vault notes" }, actions), "actions");
+    assert.equal(capabilityOf({ name: "record_finding", source: "Write vault notes" }, actions), "actions");
+    assert.equal(capabilityOf({ name: "write_review_summary", source: "Review a vault" }, actions), "actions");
   });
 
   it("puts a user action's tool in custom actions, whatever its name says, also when only seen in calls", () => {
