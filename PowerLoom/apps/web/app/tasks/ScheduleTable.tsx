@@ -1,5 +1,5 @@
 import type { TaskSchedule } from "@powerloom/core";
-import { ScheduleWords } from "@powerloom/ui";
+import { NextRuns, ScheduleWords } from "@powerloom/ui";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { StatusRow } from "@/components/StatusRow";
@@ -22,6 +22,7 @@ export function ScheduleTable({ schedules }: { schedules: TaskSchedule[] }) {
             <Link href={`/tasks/schedules/${schedule.id}`} className="schedule-name">{schedule.name}</Link>
             <span className="item-title" title={schedule.cron}>
               {schedule.taskType ? null : `${schedule.agentId} · `}<ScheduleWords cron={schedule.cron} timeZone={schedule.timeZone} />{schedule.enabled ? "" : " · off"}
+              {schedule.enabled && <NextRuns cron={schedule.cron} timeZone={schedule.timeZone} />}
               <span className="file-meta">{paramsText(schedule.params)}</span>
             </span>
             <span className="item-state">{schedule.lastRunAt ? <>last tick <TimeAgo date={schedule.lastRunAt} />{schedule.lastResult ? `: ${schedule.lastResult}` : ""}</> : "no tick yet"}</span>

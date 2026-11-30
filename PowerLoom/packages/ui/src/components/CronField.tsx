@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { NextRuns } from "../schedule/NextRuns";
 import { CronText } from "./CronText";
 
 // A schedule's cron with the same schedule in words under it (user decision 2026-10-18), posted as `name`. The input and
@@ -18,7 +19,8 @@ export function CronField({ label, value, name = "cron", hint, required = true, 
       <span>{label}{hint && <small>{hint}</small>}</span>
       <span className="cron-control">
         <input name={name} value={cron} onChange={(event) => change(event.target.value)} required={required} placeholder={placeholder} />
-        {cron.trim() !== "" && <span className="cron-words"><CronText cron={cron.trim()} zoneNote=" your time" /></span>}
+        {cron.trim() !== "" && <span className="cron-words"><CronText cron={cron.trim()} /></span>}
+        {cron.trim() !== "" && <NextRuns cron={cron.trim()} timeZone="UTC" />}
       </span>
     </label>
   );

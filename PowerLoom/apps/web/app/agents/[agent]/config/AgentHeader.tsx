@@ -1,5 +1,5 @@
 import type { AgentDefinition } from "@agenttools/config";
-import { CronText, WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
+import { CronText, NextRuns, WorkEffortStats, WorkFact, WorkHeader, WorkStat, agentHexOf, agentWorkStatus, colorsOfOthers, type WorkTotals } from "@powerloom/ui";
 import Link from "next/link";
 import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
@@ -62,7 +62,7 @@ function OwnFacts({ agent }: { agent: AgentDefinition }) {
   return (
     <>
       <WorkFact label="Model"><span className="mono">{agent.model.model} · {agent.model.effort ?? "default"} effort</span></WorkFact>
-      <WorkFact label="Schedule">{agent.schedule ? <CronText cron={agent.schedule} /> : "on demand"}</WorkFact>
+      <WorkFact label="Schedule">{agent.schedule ? <><CronText cron={agent.schedule} /> <NextRuns cron={agent.schedule} timeZone="UTC" /></> : "on demand"}</WorkFact>
     </>
   );
 }

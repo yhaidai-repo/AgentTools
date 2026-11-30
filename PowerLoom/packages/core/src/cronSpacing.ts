@@ -1,3 +1,5 @@
+import type { CronSchedule } from "./models/CronSchedule";
+
 const FIELD_COUNT = 5;
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -22,23 +24,16 @@ const DAY_OF_MONTH: Field = { min: 1, max: 31 };
 const MONTH: Field = { min: 1, max: 12, names: { list: NAMES_OF_MONTHS, first: 1 } };
 const DAY_OF_WEEK: Field = { min: 0, max: 7, names: { list: NAMES_OF_WEEKDAYS, first: 0 } };
 
-interface Schedule {
-  minutes: number[];
-  hours: number[];
-  daysOfMonth: Set<number>;
-  months: Set<number>;
-  daysOfWeek: Set<number>;
-}
-
 /** The least minutes between two runs of a cron, found as the server finds it: by walking the occurrences of the year after `from` (UTC), a day
  *  matching only when its day of month, month and day of week all do. Infinity when fewer than two; null when the cron can't be read (the server judges those). */
 export function minimumGapMinutes(cron: string, from: Date = new Date()): number | null {
-  const schedule = scheduleOf(cron);
+  const schedule = parseCronSchedule(cron);
 
   return schedule === null ? null : leastGap(schedule, from);
 }
 
-function scheduleOf(cron: string): Schedule | null {
+/** The cron read into the values each field allows; null when it can't be read. */
+export function parseCronSchedule(cron: string): CronSchedule | null {
   const fields = cron.trim().split(/\s+/);
 
   if (fields.length !== FIELD_COUNT) {
@@ -54,7 +49,7 @@ function scheduleOf(cron: string): Schedule | null {
   return { minutes, hours, daysOfMonth: new Set(daysOfMonth), months: new Set(months), daysOfWeek: new Set(daysOfWeek.map((day) => day % 7)) };
 }
 
-function leastGap(schedule: Schedule, from: Date): number {
+function leastGap(schedule: CronSchedule, from: Date): number {
   const start = Math.ceil(from.getTime() / MS_PER_MINUTE);
   const end = start + HORIZON_DAYS * MINUTES_PER_DAY;
   let least = Infinity;
@@ -75,11 +70,20 @@ function gapWithin(times: number[]): number {
 }
 
 // The minutes of one day (days since 1970) the cron runs at, in order; none when the day isn't one of its days.
-function timesOfDay(schedule: Schedule, day: number): number[] {
+function timesOfDay(schedule: CronSchedule, day: number): number[] {
   const date = new Date(day * MS_PER_DAY);
-  const isDay = schedule.daysOfMonth.has(date.getUTCDate()) && schedule.months.has(date.getUTCMonth() + 1) && schedule.daysOfWeek.has(date.getUTCDay());
 
-  return isDay ? schedule.hours.flatMap((hour) => schedule.minutes.map((minute) => hour * 60 + minute)) : [];
+  return isScheduledDay(schedule, date) ? minutesOfRunDay(schedule) : [];
+}
+
+/** Whether a calendar day is one the cron runs on: its day of month, month and day of week all match. The date is read in UTC, so a caller passes the day as a UTC date. */
+export function isScheduledDay(schedule: CronSchedule, date: Date): boolean {
+  return schedule.daysOfMonth.has(date.getUTCDate()) && schedule.months.has(date.getUTCMonth() + 1) && schedule.daysOfWeek.has(date.getUTCDay());
+}
+
+/** The minutes after midnight the cron runs at on a day it runs on, in order. */
+export function minutesOfRunDay(schedule: CronSchedule): number[] {
+  return schedule.hours.flatMap((hour) => schedule.minutes.map((minute) => hour * 60 + minute));
 }
 
 // A field's values, sorted: `*`, `?`, `a`, `a-b`, `*/n`, `a/n`, `a-b/n` and lists of them (names for months and weekdays); null for anything else or a value out of range.

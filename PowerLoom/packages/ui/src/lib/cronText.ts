@@ -1,10 +1,11 @@
 import type { CronTimeReading } from "../models/CronTimeReading";
 import type { ReadCronTime } from "../models/ReadCronTime";
+import { YOUR_TIME } from "@powerloom/core/src/zoneLabels";
 import { nextUtcTime } from "./localTime";
 
 // A schedule's cron as people say it (user decision 2026-10-18): "*/5 * * * *" → "every 5 min", "0 */6 * * *" →
-// "every 6 h", "30 7 * * *" → "daily at 07:30 UTC", "0 6 * * 1,4" → "Mon, Thu at 06:00 UTC". Anything else, a minute
-// or hour out of range included, stays as written, labelled UTC.
+// "every 6 h", "30 7 * * *" → "daily at 07:30 (UTC)", "0 6 * * 1,4" → "Mon, Thu at 06:00 (UTC)". Anything else, a minute
+// or hour out of range included, stays as written, labelled (UTC).
 const MINUTE = "([0-5]?\\d)";
 const HOUR = "([01]?\\d|2[0-3])";
 
@@ -27,11 +28,11 @@ export function cronText(cron: string, read: ReadCronTime = utcReading): string 
 
   const found = PATTERNS.map((entry) => ({ entry, match: entry.pattern.exec(trimmed) })).find((candidate) => candidate.match !== null);
 
-  return found?.match ? found.entry.text(found.match, read) : `${trimmed} UTC`;
+  return found?.match ? found.entry.text(found.match, read) : `${trimmed} (UTC)`;
 }
 
 /** Reads a cron's times on the viewer's clock, each at its next occurrence after `now` (daylight saving follows it). */
-export function localReading(now: Date, zoneNote = ""): ReadCronTime {
+export function localReading(now: Date, zoneNote = ` ${YOUR_TIME}`): ReadCronTime {
   return (hour, minute) => {
     const next = nextUtcTime(hour, minute, now);
     const clock = `${pad(next.getHours())}:${pad(next.getMinutes())}`;
@@ -46,7 +47,7 @@ function timedPattern(weekdays: string): RegExp {
 }
 
 function utcReading(hour: number, minute: number): CronTimeReading {
-  return { time: `${pad(hour)}:${pad(minute)} UTC`, dayShift: 0 };
+  return { time: `${pad(hour)}:${pad(minute)} (UTC)`, dayShift: 0 };
 }
 
 function readingOf(match: RegExpExecArray, read: ReadCronTime): CronTimeReading {
