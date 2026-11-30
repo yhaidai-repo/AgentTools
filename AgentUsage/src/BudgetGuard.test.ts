@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { BudgetGuard } from "./BudgetGuard";
+import { BudgetGuard, RESERVATION_HOLD_REASON } from "./BudgetGuard";
 import { BudgetReservations } from "./BudgetReservations";
 import { budgetDayStart } from "./budgetDay";
 import { PriceBook } from "./PriceBook";
@@ -59,8 +59,20 @@ describe("BudgetGuard.canStart", () => {
     const agent = new BudgetGuard(POLICY, storeSpending({ coder: 10 }), new BudgetReservations());
     const global = new BudgetGuard(POLICY, storeSpending({ coder: 4, other: 16 }), new BudgetReservations());
 
-    assert.match((await agent.canStart({ agent: "coder" })).reason ?? "", /\{"agent":"coder"\}: \$10.0000 of \$10.00/);
-    assert.match((await global.canStart({ agent: "coder" })).reason ?? "", /all runs: \$20.0000 of \$20.00/);
+    assert.match((await agent.canStart({ agent: "coder" })).reason ?? "", /Daily budget reached for \{"agent":"coder"\}: \$10.00 spent of \$10.00/);
+    assert.match((await global.canStart({ agent: "coder" })).reason ?? "", /Daily budget reached for all runs: \$20.00 spent of \$20.00/);
+  });
+
+  it("says plainly that runs in progress hold the budget when only their reservations fill it, not that it was reached", async () => {
+    const ledger = new BudgetReservations();
+    const guard = new BudgetGuard(POLICY, storeSpending({}), ledger);
+
+    ledger.add({ agent: "coder" }, 10);
+
+    const reason = (await guard.canStart({ agent: "coder" })).reason ?? "";
+
+    assert.equal(reason, `${RESERVATION_HOLD_REASON} the daily budget for {"agent":"coder"} ($10.00 reserved, $0.00 spent, of $10.00)`);
+    assert.doesNotMatch(reason, /reached/);
   });
 });
 
@@ -73,7 +85,7 @@ describe("BudgetGuard.reserve", () => {
     const starts = await Promise.all([1, 2, 3].map(() => guard.reserve({ agent: "coder" }, 5)));
 
     assert.deepEqual(starts.map((start) => start.allowed), [true, true, false]);
-    assert.match(starts[2].reason ?? "", /\$2.0000 plus \$10.0000 reserved by runs in progress of \$10.00/);
+    assert.match(starts[2].reason ?? "", /runs in progress hold the daily budget for \{"agent":"coder"\} \(\$10.00 reserved, \$2.00 spent, of \$10.00\)/);
     assert.equal(ledger.count, 2);
   });
 
@@ -104,7 +116,7 @@ describe("BudgetGuard.reserve", () => {
 
     assert.equal(coder.allowed, true, "the writers' 18 reserved stay under the global 20 and don't touch the coder's budget");
     assert.equal(writer.allowed, false);
-    assert.match(writer.reason ?? "", /all runs: \$0.0000 plus \$23.0000 reserved/);
+    assert.match(writer.reason ?? "", /hold the daily budget for all runs \(\$23.00 reserved, \$0.00 spent/);
   });
 
   it("keeps deciding after a store failure", async () => {
@@ -236,7 +248,7 @@ describe("BudgetGuard.snapshot", () => {
 
     assert.equal(agent.remainingUsd, 0);
     assert.equal(decision.allowed, false);
-    assert.match(decision.reason ?? "", /\$6.0000 plus \$4.0000 reserved by runs in progress of \$10.00/);
+    assert.match(decision.reason ?? "", /hold the daily budget for \{"agent":"coder"\} \(\$4.00 reserved, \$6.00 spent, of \$10.00\)/);
   });
 
   it("reads without reserving, releasing or writing, so repeated snapshots leave the reservations and stored records as they were", async (t) => {

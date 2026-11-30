@@ -77,6 +77,15 @@ public static class OpenAgentTasks
         return OpenTasksOfAgent(db, agentId, handles, explicitRun).AnyAsync(task => liveSagas.Any(saga => saga.Id == task.Id), cancellation);
     }
 
+    // Open tasks of this agent the runner refused to start while runs in progress reserved its daily budget (BudgetHold).
+    public static Task<bool> AnyHeldForReservationAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, CancellationToken cancellation)
+    {
+        var pattern = $"%{BudgetHold.ReservationMarker}%";
+        var heldForReservation = db.LocalItems.FromSql($"select * from local_item where held_by::text like {pattern}");
+
+        return OpenTasksOfAgent(heldForReservation, agentId, handles, explicitRun: false).AnyAsync(cancellation);
+    }
+
     private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun)
     {
         var open = OpenTasksOfAgent(db, agentId, handles, explicitRun).Where(HasNoLiveSaga(db, sagaLiveSince));
@@ -84,13 +93,15 @@ public static class OpenAgentTasks
         return explicitRun ? open : open.Where(RetryBackoff.IsDue(DateTime.UtcNow));
     }
 
-    private static IQueryable<LocalItem> OpenTasksOfAgent(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun)
+    private static IQueryable<LocalItem> OpenTasksOfAgent(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun) => OpenTasksOfAgent(db.LocalItems, agentId, handles, explicitRun);
+
+    private static IQueryable<LocalItem> OpenTasksOfAgent(IQueryable<LocalItem> tasks, string agentId, IReadOnlyList<string> handles, bool explicitRun)
     {
         string[] byHand = explicitRun ? [] : [.. TaskActions.StartedByHand];
         var pinned = AgentStages.AssigneeOf(agentId);
         var kinds = TaskKinds.Parse(handles);
 
-        return db.LocalItems.Where(task => task.Status == ItemStatus.Open && !byHand.Contains(task.Kind) && (task.Assignee == pinned || (task.Assignee == AgentStages.AnyAgent && kinds.Contains(task.Kind))));
+        return tasks.Where(task => task.Status == ItemStatus.Open && !byHand.Contains(task.Kind) && (task.Assignee == pinned || (task.Assignee == AgentStages.AnyAgent && kinds.Contains(task.Kind))));
     }
 
     // A run that failed fast reopens its task before its saga (id = task id) has handled AgentRunCompleted. Starting the task then

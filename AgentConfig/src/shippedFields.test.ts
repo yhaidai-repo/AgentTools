@@ -157,3 +157,30 @@ describe("mergeGlobal and the shipped framework", () => {
     assert.equal(mergeGlobal(stored, { paused: false, pausedUntil: null, dailyBudgetUsd: 10 }, NOW).framework, "Edited framework.");
   });
 });
+
+describe("the vault review's budget", () => {
+  const SHIPPED = { perRunUsd: 5, dailyUsd: 30 };
+
+  function vaultReview(budgets: AgentDefinition["budgets"]): Partial<AgentDefinition> {
+    return { ...storedByOlderVersion(), id: "vault-review", budgets };
+  }
+
+  function budgetAfterRefresh(stored: Partial<AgentDefinition>): AgentDefinition["budgets"] {
+    return refreshSystemAgent(stored, shippedAgent({ id: "vault-review", budgets: SHIPPED }), SHIPPED_SKILLS, NOW).agent.budgets;
+  }
+
+  it("takes the shipped pair in place of the old ones (1/3 and 30/30)", () => {
+    assert.deepEqual(budgetAfterRefresh(vaultReview({ perRunUsd: 30, dailyUsd: 30 })), SHIPPED);
+    assert.deepEqual(budgetAfterRefresh(vaultReview({ perRunUsd: 1, dailyUsd: 3 })), SHIPPED);
+  });
+
+  it("keeps a pair the user set themselves", () => {
+    assert.deepEqual(budgetAfterRefresh(vaultReview({ perRunUsd: 8, dailyUsd: 50 })), { perRunUsd: 8, dailyUsd: 50 });
+  });
+
+  it("leaves another agent's 30/30 alone", () => {
+    const stored = { ...storedByOlderVersion(), budgets: { perRunUsd: 30, dailyUsd: 30 } };
+
+    assert.deepEqual(refreshSystemAgent(stored, shippedAgent(), SHIPPED_SKILLS, NOW).agent.budgets, { perRunUsd: 30, dailyUsd: 30 });
+  });
+});

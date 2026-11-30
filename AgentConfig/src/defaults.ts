@@ -2,6 +2,7 @@ import type { AgentDefinition } from "./models/AgentDefinition";
 import type { AgentsGlobal } from "./models/AgentsGlobal";
 import type { SystemAgentRefresh } from "./models/SystemAgentRefresh";
 import { actionSwitches } from "./actionGrants";
+import { budgetsOf } from "./legacyBudgets";
 import { codeOwnedFields, editedFields, replacedFields, shippedFieldsOf } from "./shippedFields";
 
 // A system agent's stored copy merged with the code: the user's settings come from the stored copy, the code-owned
@@ -47,7 +48,7 @@ function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinitio
     schedule: stored.schedule === undefined ? defaults.schedule : stored.schedule,
     model: { ...defaults.model, ...stored.model },
     limits: { ...defaults.limits, ...stored.limits },
-    budgets: { ...defaults.budgets, ...stored.budgets },
+    budgets: budgetsOf(defaults.id, stored.budgets, defaults.budgets),
     capabilities: {
       ...defaults.capabilities,
       webAccess: stored.capabilities?.webAccess ?? defaults.capabilities.webAccess,
