@@ -29,10 +29,14 @@ export function formatDayOfMonth(day: string): string {
   return String(Number(day.slice(8, 10)));
 }
 
-// Two YYYY-MM-DD dates as a short span: "Oct 5 – 16", or "Sep 22 – Oct 3" across months.
+// Two YYYY-MM-DD dates as a short span: "Oct 5 – 16", or "Sep 22 – Oct 3" across months; one day for the same two.
 export function formatDaySpan(first: string, last: string): string {
   const start = shortDay(first);
   const end = shortDay(last);
+
+  if (first === last) {
+    return start;
+  }
 
   return first.slice(0, 7) === last.slice(0, 7) ? `${start} – ${end.split(" ")[1]}` : `${start} – ${end}`;
 }

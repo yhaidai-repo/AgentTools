@@ -5,9 +5,9 @@ import type { PbiCost } from "@/models/PbiCost";
 
 // The vault's PBIs the agents spent the most on in the period, most expensive first; a title takes one line, the full
 // one shows on hover.
-export function CostliestPbis({ pbis }: { pbis: PbiCost[] }) {
+export function CostliestPbis({ pbis, period }: { pbis: PbiCost[]; period: string | null }) {
   if (pbis.length === 0) {
-    return <Panel><p className="empty">No agent runs on a PBI in this period.</p></Panel>;
+    return <Panel><p className="empty">{period ? `No agent has run on a PBI of this vault in ${period} yet.` : "No agent runs on a PBI in this period."}</p></Panel>;
   }
 
   return (
