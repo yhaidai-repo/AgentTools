@@ -145,6 +145,14 @@ describe("capabilityOf", () => {
     }
   });
 
+  // The live shape: every agent's stored offer still lists the replaced use_skill under the source "Skills", and a period without calls gives it no kind.
+  it("puts the replaced use_skill in actions whatever its source and kind", () => {
+    assert.equal(capabilityOf({ name: "use_skill", source: "Skills" }), "actions");
+    assert.equal(capabilityOf({ name: "use_skill", source: "Skills", kind: null }), "actions");
+    assert.equal(capabilityOf({ name: "use_skill", source: SEEN_IN_CALLS_ONLY, kind: "skills" }), "actions");
+    assert.equal(capabilityOf({ name: "use_skill", source: EVERY_AGENT }), "actions");
+  });
+
   it("puts a tool that fits no group in other", () => {
     assert.equal(capabilityOf({ name: "mystery_tool", source: ACTIONS_SOURCE }), "other");
     assert.equal(capabilityOf({ name: "repository_lookup", source: "Skills" }), "other");

@@ -72,7 +72,11 @@ const KIND_GROUPS: Record<string, CapabilityKey> = {
 // action's tool carries its prefix, so it keeps its group when it is only seen in calls.
 export const BUILT_IN_TOOLS = ["Bash", "BashOutput", "KillShell", "Read", "Write", "Edit", "Glob", "Grep", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Agent", "ExitPlanMode", "Skill", "ToolSearch", "SlashCommand", "shell", "local_shell", "web_search", "update_plan", "codex_collab_tool_call"];
 
-const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("builtin", ...BUILT_IN_TOOLS), ...words("devhub", "list_secret_names")];
+// A tool that action replaced (use_skill, now skill_get) stays in every agent's stored offer until the agent runs again, under the
+// source "Skills" and without calls in the period, so neither its source, its name nor its kind places it: it goes by its name.
+const OFFERED_FORMER_TOOLS = ["use_skill"];
+
+const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("builtin", ...BUILT_IN_TOOLS), ...words("devhub", "list_secret_names"), ...words("actions", ...OFFERED_FORMER_TOOLS)];
 
 // The sources that give many kinds of tools (every agent, the PowerLoom actions, a writer grant): their tools go by
 // name, the first group whose word starts the name. An action's tool is its name with "_" for "." (task.create →
