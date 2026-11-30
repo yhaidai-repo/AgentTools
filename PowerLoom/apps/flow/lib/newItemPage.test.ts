@@ -23,7 +23,7 @@ const FLOWS = [oneAgentFlow("FL-1", "planning", "auto"), oneAgentFlow("FL-2", "r
 
 // New item. `address` is its query, which the Flow select changes through the router; `runs` keeps the
 // flow each created task was to run.
-function newItemPage(react: unknown, address: Record<string, string> = {}, pushed: string[] = [], runs: string[] = [], repos = TWO_REPOS): () => ReactNode {
+function newItemPage(react: unknown, address: Record<string, string> = {}, pushed: string[] = [], runs: string[] = [], repos = TWO_REPOS, ado = true): () => ReactNode {
   const ui = newPbiUiPort(react);
   const newTask = source("./newTask.ts", {});
   const select = source("../components/NewTaskFlowSelect.tsx", {
@@ -31,7 +31,7 @@ function newItemPage(react: unknown, address: Record<string, string> = {}, pushe
   });
   const page = source("../app/tasks/new/page.tsx", {
     "@powerloom/ui": ui, "next/navigation": { notFound() { throw new Error("not found"); } },
-    "@powerloom/core": { ...core, enabledRepos: async () => repos },
+    "@powerloom/core": { ...core, enabledRepos: async () => repos, readVaultIntegrations: async () => ({ ado, github: false }) },
     "@/components/NewTaskFlowSelect": select,
     "@/components/NoVault": { NoVault: nothing }, "@/lib/currentVault": { currentVault: async () => "synthetic" },
     "@/lib/agents": { loadAgentPalette: async () => ({ agents: [], agentModels: {} }) },
@@ -148,6 +148,17 @@ describe("Flow's task form", () => {
     assert.equal(textOf(find(nodes, "h1", () => true)), "New item");
     assert.equal(textOf(find(nodes, "nav", (node) => node.props["aria-label"] === "Breadcrumb")), "Tasks/New item");
     assert.equal(textOf(find(nodes, "span", (node) => node.props.className === "form-footer-note")), "Creates a PowerLoom PBI in synthetic · no Azure DevOps item");
+  });
+
+  it("says nothing of Azure DevOps in the footer of a vault without it", async () => {
+    const screen = componentScreen();
+    const element = newItemPage(screen.reactPort, {}, [], [], undefined, false);
+
+    find(await screen.render(element()), "button", (button) => textOf(button) === "PBI").props.onClick();
+
+    const nodes = await screen.render(element());
+
+    assert.equal(textOf(find(nodes, "span", (node) => node.props.className === "form-footer-note")), "Creates a PowerLoom PBI in synthetic");
   });
 
   it("keeps the Flow select in one place under the Item pills, on Task only, so the form does not jump", async () => {

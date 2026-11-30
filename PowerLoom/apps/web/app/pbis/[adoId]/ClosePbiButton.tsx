@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
+import { adoUnchangedNote } from "@/lib/adoUnchangedNote";
 import { closePbiServerAction, reopenPbiServerAction } from "../actions";
 
 // Close keeps the PBI for the agents to read (unlike Delete); Reopen brings back one the user closed. A PBI closed in
 // ADO shows neither: it follows ADO. In the header's ⋯ menu it is a menu entry, and a refusal shows as an alert (the
 // menu closes on the click).
-export function ClosePbiButton({ adoId, closedByUser, isClosed, inMenu = false }: { adoId: number; closedByUser: boolean; isClosed: boolean; inMenu?: boolean }) {
+export function ClosePbiButton({ adoId, closedByUser, isClosed, hasAdo, inMenu = false }: { adoId: number; closedByUser: boolean; isClosed: boolean; hasAdo: boolean; inMenu?: boolean }) {
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -16,7 +17,7 @@ export function ClosePbiButton({ adoId, closedByUser, isClosed, inMenu = false }
   }
 
   async function onClose() {
-    const isConfirmed = await confirmDialog({ title: `Close PBI-${adoId} in PowerLoom?`, message: "Its open tasks and questions are cancelled and its open child items close with it. It stays for the agents to read; Azure DevOps is not changed.", confirmLabel: "Close PBI", isDanger: true });
+    const isConfirmed = await confirmDialog({ title: `Close PBI-${adoId} in PowerLoom?`, message: `Its open tasks and questions are cancelled and its open child items close with it. It stays for the agents to read.${adoUnchangedNote(hasAdo)}`, confirmLabel: "Close PBI", isDanger: true });
 
     if (!isConfirmed) {
       return;

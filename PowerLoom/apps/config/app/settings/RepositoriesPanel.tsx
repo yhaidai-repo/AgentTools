@@ -1,5 +1,6 @@
-import { buildCommandsOf, checksText, repoSetupOf, type RepoCommandSettings, type RepoRow } from "@powerloom/core";
+import { buildCommandsOf, checksText, repoSetupOf, type RepoCommandSettings, type RepoRow, type VaultIntegrations } from "@powerloom/core";
 import Link from "next/link";
+import { emptyReposNote } from "@/lib/emptyReposNote";
 import { AddLocalRepoForm } from "./AddLocalRepoForm";
 import { RepoRowForm } from "./RepoRowForm";
 
@@ -12,7 +13,7 @@ const SHOWS = [
 // Repository configuration (user decision 2026-10-06): the vault's ADO integration and GitHub (user decision 2026-10-25)
 // fill it with their repos, local checkouts are added by hand; the enabled ones are what agents clone and the PBI page
 // offers. One row each with its switch and its build and test commands, and All / On / Off pills (user decision 2026-10-18).
-export function RepositoriesPanel({ repos, commands, reposRoot, adoActive, show }: { repos: RepoRow[]; commands: RepoCommandSettings; reposRoot: string | null; adoActive: boolean; show: string }) {
+export function RepositoriesPanel({ repos, commands, reposRoot, integrations, show }: { repos: RepoRow[]; commands: RepoCommandSettings; reposRoot: string | null; integrations: VaultIntegrations; show: string }) {
   const shown = repos.filter((row) => show === "all" || (show === "on") === !row.excluded);
 
   return (
@@ -25,7 +26,7 @@ export function RepositoriesPanel({ repos, commands, reposRoot, adoActive, show 
         <span className="tab-filters hint">What agents clone and the PBI page offers</span>
       </div>
       <div className="panel">
-        {repos.length === 0 && <p className="panel-body hint">{adoActive ? "No repositories yet: the next PBI sync lists the ADO repositories." : "No repositories yet: add local ones above, or connect GitHub or Azure DevOps on the Integrations page."}</p>}
+        {repos.length === 0 && <p className="panel-body hint">{emptyReposNote(integrations)}</p>}
         {shown.map((row) => <RepoRowForm key={row.id} repo={row} commands={buildCommandsOf(commands, row.name)} checks={repoSetupOf(commands, row.name).checks} checksText={checksText(repoSetupOf(commands, row.name).checks)} />)}
       </div>
     </>

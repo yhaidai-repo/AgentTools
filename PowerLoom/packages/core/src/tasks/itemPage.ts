@@ -9,7 +9,7 @@ import type { ItemPlan } from "../models/ItemPlan";
 import type { ResultSet } from "../models/ResultSet";
 import { loadTaskResultSets } from "../results/resultVersions";
 import { readTaskPlan } from "../savedSchedule/itemPlan";
-import { readAdoSettings } from "../settings";
+import { readActiveAdoSettings } from "../vaultIntegrations";
 import { loadItemDetail } from "./itemDetail";
 import { showsHandoff } from "./showsHandoff";
 
@@ -52,7 +52,7 @@ async function loadPbi(db: PowerLoomDb, item: ItemDetail["item"]): Promise<ItemP
 
   const [row] = await db.select({ adoId: workItem.adoId, title: workItem.title, source: workItem.source }).from(workItem).where(eq(workItem.adoId, item.pbiId));
 
-  return row ? { adoId: row.adoId, title: row.title, adoUrl: workItemUrl(await readAdoSettings(db, item.vault), row) } : null;
+  return row ? { adoId: row.adoId, title: row.title, adoUrl: workItemUrl(await readActiveAdoSettings(db, item.vault), row) } : null;
 }
 
 // The hand-offs into an item as a person reads them: each sender's package, then how what it waits for closed; null

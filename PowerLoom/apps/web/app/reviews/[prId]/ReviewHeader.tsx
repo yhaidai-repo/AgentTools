@@ -57,7 +57,7 @@ function Actions({ detail }: { detail: ReviewDetail }) {
     <>
       <QueueReviewButton prId={pr.id} state={detail.state} hasBeenReviewed={review.reviewedAt !== null} />
       {!isClosed && <ContinueChat target={{ kind: "review", prId: pr.id }} />}
-      <ReviewMoreActions prId={pr.id} isClosed={isClosed} />
+      <ReviewMoreActions prId={pr.id} isClosed={isClosed} hasAdo={pr.origin === "ado"} />
     </>
   );
 }

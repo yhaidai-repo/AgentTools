@@ -4,20 +4,21 @@ import { useRouter } from "next/navigation";
 import { confirmDialog } from "@powerloom/ui";
 import { useActionState, useState, useTransition } from "react";
 import { Dropdown } from "@/components/Dropdown";
+import { adoUnchangedNote } from "@/lib/adoUnchangedNote";
 import type { ActionResult } from "@/models/ActionResult";
 import { closeReviewServerAction, deleteReview } from "../actions";
 import { KeptForm } from "@/components/KeptForm";
 
 // The header's ⋯ menu (user decision 2026-10-18): Close asks for an optional reason in a small form under the actions
 // (the menu closes on a click, so the field can't live in it); Delete asks first, then goes back to the list.
-export function ReviewMoreActions({ prId, isClosed }: { prId: number; isClosed: boolean }) {
+export function ReviewMoreActions({ prId, isClosed, hasAdo }: { prId: number; isClosed: boolean; hasAdo: boolean }) {
   const router = useRouter();
   const [isClosing, setClosing] = useState(false);
   const [deleted, setDeleted] = useState<ActionResult | null>(null);
   const [isDeleting, startDelete] = useTransition();
 
   async function onDelete() {
-    const isConfirmed = await confirmDialog({ title: `Delete the review of PR ${prId}?`, message: "Its comments, tasks and runs are removed, and the pull request check won't list the PR again. Azure DevOps is not changed.", confirmLabel: "Delete review", isDanger: true });
+    const isConfirmed = await confirmDialog({ title: `Delete the review of PR ${prId}?`, message: `Its comments, tasks and runs are removed, and the pull request check won't list the PR again.${adoUnchangedNote(hasAdo)}`, confirmLabel: "Delete review", isDanger: true });
 
     if (!isConfirmed) {
       return;

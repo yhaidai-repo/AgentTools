@@ -1,4 +1,6 @@
 export * from "./settings";
+export * from "./vaultIntegrations";
+export { notConnectedMessage } from "./notConnectedMessage";
 export * from "./vaults";
 export * from "./repos";
 export type { RepoRow } from "./models/RepoRow";
@@ -48,6 +50,7 @@ export { devHubStateOf, isDevHubAnswering, loadDevHubState } from "./devHubState
 export type { WebSearchSettings } from "./models/WebSearchSettings";
 export type { SandboxSettings } from "./models/SandboxSettings";
 export type { GitHubSettings } from "./models/GitHubSettings";
+export type { VaultIntegrations } from "./models/VaultIntegrations";
 export type { GitHubCheckStatus } from "./models/GitHubCheckStatus";
 export type { GoogleDriveSettings } from "./models/GoogleDriveSettings";
 export { GOOGLE_CALENDAR_SCOPES, allowsGoogleCalendar, readGoogleCalendarSettings } from "./googleCalendar";

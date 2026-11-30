@@ -1,3 +1,4 @@
+import type { VaultIntegrations } from "@powerloom/core/src/models/VaultIntegrations";
 import type { AgentColorSource } from "@powerloom/ui";
 import type { MailboxChoice } from "./MailboxChoice";
 import type { PipelineActions } from "./PipelineActions";
@@ -13,4 +14,6 @@ export interface PipelineContextValue {
   pausedAgents: ReadonlySet<string>;
   /** The vault's connected mailboxes: a New mail trigger's filter picks one; null when they could not be read. */
   mailboxes: readonly MailboxChoice[] | null;
+  /** Which outside systems the vault has: the trigger menu offers pull request triggers only with a source for them. */
+  integrations: VaultIntegrations;
 }

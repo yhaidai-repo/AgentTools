@@ -5,11 +5,13 @@ import { AdoIntegrationForm } from "@/app/settings/AdoIntegrationForm";
 import { ConfluenceForm } from "@/app/settings/ConfluenceForm";
 import { GitHubForm } from "@/app/settings/GitHubForm";
 import { ReadAzurePanel } from "@/app/settings/ReadAzurePanel";
+import { ConnectGate } from "@/components/ConnectGate";
 import { NoVault } from "@/components/NoVault";
 import { INTEGRATION_AZURE_KINDS } from "@/lib/azureKindPages";
 import { azureResourceRows } from "@/lib/azureResourceRows";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
+import { ADO_DESCRIPTION, GITHUB_DESCRIPTION } from "@/lib/integrationDescriptions";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import type { GitHubValues } from "@/models/GitHubValues";
 import { MailAndGoogle } from "./MailAndGoogle";
@@ -44,13 +46,17 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <AdoIntegrationForm key={current} values={integrationValues(ado)} />
+      <ConnectGate key={`ado-${current}`} title="Azure DevOps" description={ADO_DESCRIPTION} isConnected={ado !== null}>
+        <AdoIntegrationForm values={integrationValues(ado)} />
+      </ConnectGate>
       <ReadAzurePanel key={`azure-${current}`} kinds={INTEGRATION_AZURE_KINDS} enabledKinds={azure.enabledKinds} resources={azureResourceRows(azure)} account={account} subscription={azure.subscription} />
       <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <Suspense fallback={<SkeletonPanels count={2} height={180} />}>
         <MailAndGoogle vault={current} drive={drive} calendar={calendar} message={driveMessage ?? null} />
       </Suspense>
-      <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
+      <ConnectGate key={`github-${current}-${github.owner}-${github.login}`} title="GitHub" description={GITHUB_DESCRIPTION} isConnected={github.token.length > 0}>
+        <GitHubForm values={gitHubValues(github)} />
+      </ConnectGate>
     </>
   );
 }

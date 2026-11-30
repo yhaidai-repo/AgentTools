@@ -20,7 +20,7 @@ import { RepoPanel } from "./RepoPanel";
 // steps and results where a PBI says its description and acceptance criteria (user decision 2026-11-29). The fields keep
 // what you typed when creating fails (React clears a form's own fields after its action; the files go back into the
 // input), and an empty title is told inline.
-export function PbiForm({ action: createPbi, accept, cancelHref, vault, repos, settingsHref, searchParent, kind, onKind, text, onText, bug, onBug }: PbiFormProps) {
+export function PbiForm({ action: createPbi, accept, cancelHref, vault, repos, settingsHref, hasAdo = false, searchParent, kind, onKind, text, onText, bug, onBug }: PbiFormProps) {
   const [outcome, action, isSaving] = useActionState<FormOutcome | null, FormData>(createAndKeepFiles, null);
   const result = outcome?.result ?? null;
   const [criteria, setCriteria] = useState("");
@@ -85,7 +85,7 @@ export function PbiForm({ action: createPbi, accept, cancelHref, vault, repos, s
         </div>
       </div>
       <div className="form-footer">
-        <span className="form-footer-note">{result && !result.ok ? <span className="text-error">{result.message}</span> : <>Creates a PowerLoom {noun} in <b>{vault}</b> · no Azure DevOps item</>}</span>
+        <span className="form-footer-note">{result && !result.ok ? <span className="text-error">{result.message}</span> : <>Creates a PowerLoom {noun} in <b>{vault}</b>{hasAdo && " · no Azure DevOps item"}</>}</span>
         <Link className="button secondary" href={cancelHref}>Cancel</Link>
         <button type="submit" disabled={isSaving}>{isSaving ? "Creating…" : `Create ${noun}`}</button>
       </div>

@@ -21,7 +21,7 @@ export interface MarkInputs {
 // Each header link's dot and count, read once in the layout; Sync pulses amber while a connected mailbox can't be read or gave up on mails.
 export async function settingsMarks(db: PowerLoomDb, current: string): Promise<SettingsMarks> {
   const [inputs, mail] = await Promise.all([readMarkInputs(db, current), loadMail(current)]);
-  const isQuiet = inputs.adoActive && (mail?.mailboxes.some(mailboxHasProblem) ?? false);
+  const isQuiet = mail?.mailboxes.some(mailboxHasProblem) ?? false;
 
   return marksOf(inputs, isQuiet);
 }
@@ -49,7 +49,7 @@ export function marksOf(inputs: MarkInputs, isQuiet: boolean): SettingsMarks {
 
   return {
     integrations: { dot: inputs.adoActive || inputs.gitHubActive || azureOn ? "ok" : "off" },
-    sync: { dot: !inputs.adoActive && !inputs.gitHubActive ? "off" : isQuiet ? "warn" : "ok" },
+    sync: { dot: isQuiet ? "warn" : !inputs.adoActive && !inputs.gitHubActive ? "off" : "ok" },
     repos: { count: `${inputs.repos.filter((row) => !row.excluded).length}/${inputs.repos.length}` },
     data: { dot: dataOn ? "ok" : "off" },
     devhub: { dot: inputs.devHubOn ? "ok" : "off" },

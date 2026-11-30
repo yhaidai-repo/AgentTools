@@ -11,7 +11,7 @@ const CHART_PBIS = 12;
 // The PBIs' Original Estimate and the latest agent estimate against the effort the user reported (user
 // requests 2026-10-16 and 2026-10-18): the totals over the PBIs that had an estimate, the latest ones as a chart (the
 // agents' estimate for a developer only, user request 2026-10-18), and both agent values per PBI in the table.
-export function EstimateSection({ estimates }: { estimates: PbiEstimate[] }) {
+export function EstimateSection({ estimates, hasAdo }: { estimates: PbiEstimate[]; hasAdo: boolean }) {
   if (estimates.length === 0) {
     return <Panel><p className="empty">No PBIs with your effort recorded yet.</p></Panel>;
   }
@@ -37,20 +37,20 @@ export function EstimateSection({ estimates }: { estimates: PbiEstimate[] }) {
       </div>
       <div className="grid two gap-top">
         <GroupedColumns title="Estimates and effort, hours" labels={shown.map((pbi) => `PBI-${pbi.pbiId}`)} series={series} format={formatEffortHours} axisLabel={(label) => label.replace("PBI-", "")} />
-        <EstimateTable estimates={estimates} />
+        <EstimateTable estimates={estimates} hasAdo={hasAdo} />
       </div>
     </>
   );
 }
 
-function EstimateTable({ estimates }: { estimates: PbiEstimate[] }) {
+function EstimateTable({ estimates, hasAdo }: { estimates: PbiEstimate[]; hasAdo: boolean }) {
   return (
     <Panel table>
       <table className="data-table">
         <thead>
           <tr>
             <th>PBI</th>
-            <th className="num" title="Your Tasks' Original Estimate in ADO">Original</th>
+            <th className="num" title={hasAdo ? "Your Tasks' Original Estimate in ADO" : "Your Tasks' Original Estimate"}>Original</th>
             <th className="num" title="The latest agent estimate for a developer without an agent">Human</th>
             <th className="num" title="The latest agent estimate for an agent implementing it">Agent</th>
             <th className="num" title="The hours you reported on the PBI">Effort</th>

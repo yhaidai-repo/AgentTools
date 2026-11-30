@@ -15,4 +15,6 @@ export interface PbiFormAppProps {
   repos: string[];
   /** Where the Repositories panel's "turn them on" link goes; the app's own /settings when unset. */
   settingsHref?: string;
+  /** Whether the vault has Azure DevOps: only then does the bar say the item has none there. */
+  hasAdo?: boolean;
 }

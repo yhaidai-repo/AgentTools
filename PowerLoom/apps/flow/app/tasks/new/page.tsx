@@ -1,9 +1,11 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
+import { readVaultIntegrations } from "@powerloom/core";
 import { NewPbiForm } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NewTaskFlowSelect } from "@/components/NewTaskFlowSelect";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
+import { getDb } from "@/lib/db";
 import { newTaskSetup } from "./newTaskSetup";
 import { createPbiServerAction, searchParentPbisAction } from "./pbiActions";
 
@@ -23,6 +25,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
 
   const flowId = ((await searchParams).flow ?? "").trim();
   const { flows, form } = await setupOfKnownFlow(vault, flowId);
+  const { ado } = await readVaultIntegrations(getDb(), vault);
 
   return (
     <div className="ui-views">
@@ -33,6 +36,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
         cancelHref="/tasks"
         listCrumb={{ label: "Tasks", href: "/tasks" }}
         vault={vault}
+        hasAdo={ado}
         repos={form.repos}
         settingsHref={form.settingsHref}
         task={form}

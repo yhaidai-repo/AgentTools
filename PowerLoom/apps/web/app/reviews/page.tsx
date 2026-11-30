@@ -1,4 +1,4 @@
-import { enabledRepos, isAdoActive, isGitHubActive, readAdoSettings, readGitHubSettings } from "@powerloom/core";
+import { enabledRepos, readVaultIntegrations } from "@powerloom/core";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { FocusRow } from "@/components/FocusRow";
@@ -45,8 +45,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
   const shown = found.filter((row) => matchesReviewStatus(row, filter.status));
   const pages = Math.max(Math.ceil(shown.length / filter.size), 1);
   const page = Math.min(pageOf(shown, filter), pages);
-  const adoActive = isAdoActive(await readAdoSettings(db, vault));
-  const gitHubActive = isGitHubActive(await readGitHubSettings(db, vault));
+  const { ado: adoActive, github: gitHubActive } = await readVaultIntegrations(db, vault);
   const repos = (await enabledRepos(db, vault)).map((entry) => ({ kind: entry.kind, name: entry.name, defaultBranch: entry.defaultBranch }));
   const localRepos = repos.filter((entry) => entry.kind === "local");
 
@@ -68,21 +67,30 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
           {adoActive || gitHubActive ? <CheckLine rows={rows} /> : <NoAdoLine vault={vault} hasLocalRepos={localRepos.length > 0} />}
         </div>
       </div>
-      {shown.length === 0 ? <p className="empty-note">{filter.search ? `No review matches "${filter.search}".` : "No reviews. Check now lists the active PRs where you&apos;re a reviewer or the author; you start each review."}</p> : <ReviewsForm><ReviewTable rows={shown.slice((page - 1) * filter.size, page * filter.size)} /></ReviewsForm>}
+      {shown.length === 0 ? <p className="empty-note">{emptyNote(filter.search, adoActive || gitHubActive)}</p> : <ReviewsForm hasAdo={adoActive}><ReviewTable rows={shown.slice((page - 1) * filter.size, page * filter.size)} /></ReviewsForm>}
       {shown.length > 0 && <Pager page={page} size={filter.size} sizes={REVIEW_PAGE_SIZES} pages={pages} total={shown.length} noun="reviews" hrefOf={(change) => reviewsUrl({ status: filter.status, search: filter.search, page: change.page, size: change.size ?? filter.size })} />}
       {filter.focus !== null && <FocusRow rowId={`pr-${filter.focus}`} />}
     </>
   );
 }
 
-// Without Azure DevOps or GitHub there are no pull requests to list, but a local repo's branches can still be reviewed.
+// Without Azure DevOps or GitHub there are no pull requests to list, but a local repo's branches can still be reviewed;
+// the line names neither system (Configuration → Integrations is where a vault connects one).
 function NoAdoLine({ vault, hasLocalRepos }: { vault: string; hasLocalRepos: boolean }) {
   return (
     <span className="sync-line">
-      No Azure DevOps or GitHub for {vault}: connect one in <a href="/settings">Settings</a> to list pull requests.
+      No pull request source for {vault}: connect one in <a href="/settings">Settings</a>.
       {!hasLocalRepos && <> Local reviews need a local repo: add one in <a href="/settings?tab=repos">Settings → Repositories</a>.</>}
     </span>
   );
+}
+
+function emptyNote(search: string, hasPullRequests: boolean): string {
+  if (search) {
+    return `No review matches "${search}".`;
+  }
+
+  return hasPullRequests ? "No reviews. Check now lists the active PRs where you're a reviewer or the author; you start each review." : "No reviews. You start each review.";
 }
 
 function filterOf(params: Record<string, string | undefined>, focus: number | null): ReviewFilter {

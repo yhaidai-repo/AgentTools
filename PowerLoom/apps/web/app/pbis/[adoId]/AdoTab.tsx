@@ -1,11 +1,10 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
-import { attachmentRef, documentUrl, linkedDocumentKind, pbiLinkedUrls, readAdoSettings } from "@powerloom/core";
+import { attachmentRef, documentUrl, linkedDocumentKind, pbiLinkedUrls, type AdoSettings } from "@powerloom/core";
 import { AttachmentRow, ExternalLink } from "@powerloom/ui";
 import Link from "next/link";
 import { MarkdownBlock } from "@/components/MarkdownBlock";
 import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
-import { getDb } from "@/lib/db";
 import type { PbiDetail } from "@/lib/pbiDetail";
 import { shortUrl } from "@/lib/shortUrl";
 import { AttachmentForm } from "./AttachmentForm";
@@ -19,17 +18,19 @@ const ACCEPT = ACCEPT_ANY_FILE;
 const LINK_ADDED_BY: Record<string, string> = { user: "you", refinement: "refinement", research: "research", design: "design" };
 
 // The PBI as Azure DevOps has it, with what the agents read on top: its Azure DevOps child items, linked documents,
-// attachments. Children created in PowerLoom (reported bugs) are on the Agents tab.
-export async function AdoTab({ detail }: { detail: PbiDetail }) {
+// attachments. Children created in PowerLoom (reported bugs) are on the Agents tab. `ado` is the vault's active
+// integration: without it the tab is the PBI's own details and says nothing of Azure DevOps.
+export function AdoTab({ detail, ado }: { detail: PbiDetail; ado: AdoSettings | null }) {
   const { pbi } = detail;
   const adoChildren = detail.children.filter((child) => child.source === "ado");
+  const emptyText = ado ? "Empty in Azure DevOps." : "Empty.";
 
   return (
     <div className="pbi-page-panels">
-      <Panel title="Description"><TextBlock text={pbi.descriptionMd} /></Panel>
-      <Panel title="Acceptance criteria"><TextBlock text={pbi.acceptanceCriteriaMd} /></Panel>
-      {pbi.extraFieldsMd && <Panel title="More from Azure DevOps"><MarkdownBlock text={pbi.extraFieldsMd} /></Panel>}
-      <Panel title="Child items" table={adoChildren.length > 0}><ChildItems items={adoChildren} ado={await readAdoSettings(getDb(), pbi.vault)} /></Panel>
+      <Panel title="Description"><TextBlock text={pbi.descriptionMd} emptyText={emptyText} /></Panel>
+      <Panel title="Acceptance criteria"><TextBlock text={pbi.acceptanceCriteriaMd} emptyText={emptyText} /></Panel>
+      {ado && pbi.extraFieldsMd && <Panel title="More from Azure DevOps"><MarkdownBlock text={pbi.extraFieldsMd} /></Panel>}
+      <Panel title="Child items" table={adoChildren.length > 0}><ChildItems items={adoChildren} ado={ado} /></Panel>
       <Panel title="Linked documents"><LinkedDocuments detail={detail} /></Panel>
       <Panel title="Attachments"><Attachments detail={detail} /></Panel>
     </div>
@@ -37,8 +38,8 @@ export async function AdoTab({ detail }: { detail: PbiDetail }) {
 }
 
 // Description and acceptance criteria are markdown (sync converts ADO's HTML).
-function TextBlock({ text }: { text: string | null }) {
-  return text ? <MarkdownBlock text={text} /> : <p className="empty">Empty in Azure DevOps.</p>;
+function TextBlock({ text, emptyText }: { text: string | null; emptyText: string }) {
+  return text ? <MarkdownBlock text={text} /> : <p className="empty">{emptyText}</p>;
 }
 
 function LinkedDocuments({ detail }: { detail: PbiDetail }) {

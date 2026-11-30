@@ -9,6 +9,7 @@ import { toneOfState } from "@/lib/tone";
 import type { ObservabilityState } from "@/models/ObservabilityState";
 import type { Tone } from "@/models/Tone";
 import { outsideLabel } from "./outsideLabel";
+import { hasAdoOn, outsideShown } from "./outsideShown";
 
 type VaultStatus = SystemStatus["vaults"][number];
 
@@ -72,7 +73,7 @@ function MessagingPanel({ messaging }: { messaging: SystemStatus["messaging"] })
 
 // The vault's Azure DevOps sync, mail sync, Confluence, then the outside systems the agents read, each once.
 function IntegrationsPanel({ status, vault, devHub }: { status: SystemStatus; vault: VaultStatus | null; devHub: DevHubState | null }) {
-  const outside = outsideWithDevHub(status.outside, devHub);
+  const outside = outsideShown(outsideWithDevHub(status.outside, devHub), hasAdoOn(vault));
   const outsideTones = outside.map((entry) => toneOfState(entry.state));
 
   return (
@@ -96,13 +97,10 @@ function readValue(detail: string): ReactNode {
   return match ? <>read <TimeAgo date={`${match[1]}T${match[2]}Z`} /></> : detail;
 }
 
+// A vault without the integration shows nothing of it; Configuration is where it is connected.
 function AdoRows({ vault }: { vault: VaultStatus | null }) {
-  if (!vault || !vault.adoConfigured) {
-    return <StatusRow name="Azure DevOps" value="not configured" />;
-  }
-
-  if (!vault.adoEnabled) {
-    return <StatusRow name="Azure DevOps" value="off" />;
+  if (!vault || !hasAdoOn(vault)) {
+    return null;
   }
 
   return (

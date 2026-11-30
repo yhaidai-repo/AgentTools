@@ -2,16 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
+import { adoUnchangedNote } from "@/lib/adoUnchangedNote";
 import { deletePbiAction } from "../actions";
 
 // Asks first: the PBI and everything PowerLoom made for it go, and sync won't bring it back (ADO stays untouched).
 // In the header's ⋯ menu it is a rose menu entry, and a refusal shows as an alert (the menu closes on the click).
-export function DeletePbiButton({ adoId, inMenu = false }: { adoId: number; inMenu?: boolean }) {
+export function DeletePbiButton({ adoId, hasAdo, inMenu = false }: { adoId: number; hasAdo: boolean; inMenu?: boolean }) {
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   async function onDelete() {
-    const isConfirmed = await confirmDialog({ title: `Delete PBI-${adoId} from PowerLoom?`, message: "Its child items, tasks, questions, runs, attachments, repos and notes are removed, and sync won't import it again (Sync PBI brings it back). Azure DevOps is not changed.", confirmLabel: "Delete PBI", isDanger: true });
+    const isConfirmed = await confirmDialog({ title: `Delete PBI-${adoId} from PowerLoom?`, message: `Its child items, tasks, questions, runs, attachments, repos and notes are removed${hasAdo ? ", and sync won't import it again (Sync PBI brings it back)" : ""}.${adoUnchangedNote(hasAdo)}`, confirmLabel: "Delete PBI", isDanger: true });
 
     if (!isConfirmed) {
       return;

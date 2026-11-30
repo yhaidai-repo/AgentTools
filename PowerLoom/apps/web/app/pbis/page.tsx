@@ -1,5 +1,5 @@
 import { loadSprintChoices } from "@powerloom/ado";
-import { isAdoActive, readAdoSettings, readCurrentSprint, readSyncSettings, type AdoSettings } from "@powerloom/core";
+import { readActiveAdoSettings, readCurrentSprint, readSyncSettings, type AdoSettings } from "@powerloom/core";
 import { pipelineStatus, type PowerLoomDb } from "@powerloom/db";
 import { SkeletonPanels } from "@powerloom/ui";
 import Link from "next/link";
@@ -49,7 +49,7 @@ export default async function PbisPage({ searchParams }: { searchParams: SearchP
   const statuses = (params.status ?? "").split(",").filter((status) => STATUSES.includes(status));
   const matches = (row: BacklogRow) => statuses.length === 0 || statuses.includes(row.pipelineStatus);
   const db = getDb();
-  const ado = await readAdoSettings(db, vault);
+  const ado = await readActiveAdoSettings(db, vault);
   const rows = await loadBacklogRows(db, vault, { flowExecutions: true });
   const groups = groupBacklogRows(rows, matches);
   const size = pageSizeOf(params.size);
@@ -66,18 +66,14 @@ export default async function PbisPage({ searchParams }: { searchParams: SearchP
       <RememberFilters vault={vault} />
       <div className="backlog-bar">
         <StatusPills rows={rows} statuses={STATUSES} view={view} />
-        {isAdoActive(ado) && <SyncLine db={db} vault={vault} />}
+        {ado && <SyncLine db={db} vault={vault} />}
       </div>
-      <BacklogForm>
+      <BacklogForm hasAdo={ado !== null}>
         <PbiTable groups={slicePage(groups, size, view.page)} ado={ado} focus={focus} />
       </BacklogForm>
-      {groups.length === 0 ? <p className="empty-note">No PBIs match. Check the status, or sync a sprint.</p> : <Pager page={view.page} size={size} sizes={PAGE_SIZES} pages={pageCount(groups, size)} total={groups.length} noun="PBIs" hrefOf={(change) => backlogUrl({ statuses, size: change.size ?? size, page: change.page })} />}
+      {groups.length === 0 ? <p className="empty-note">{ado ? "No PBIs match. Check the status, or sync a sprint." : "No PBIs match. Check the status."}</p> :<Pager page={view.page} size={size} sizes={PAGE_SIZES} pages={pageCount(groups, size)} total={groups.length} noun="PBIs" hrefOf={(change) => backlogUrl({ statuses, size: change.size ?? size, page: change.page })} />}
       {focus !== null && <FocusRow rowId={`pbi-${focus}`} />}
-      <div className="section-label">Sync</div>
-      {/* Its sprint list comes from Azure DevOps, which can take seconds: the table above must not wait for it. */}
-      <Suspense fallback={<SkeletonPanels count={1} height={160} />}>
-        <SyncSection db={db} vault={vault} ado={ado} />
-      </Suspense>
+      {ado && <SyncPanels db={db} vault={vault} ado={ado} />}
     </>
   );
 }
@@ -98,12 +94,21 @@ async function SyncLine({ db, vault }: { db: PowerLoomDb; vault: string }) {
   );
 }
 
-// Everything Azure DevOps brings in sits together, only with the vault's integration on (user decision 2026-10-06).
-async function SyncSection({ db, vault, ado }: { db: PowerLoomDb; vault: string; ado: AdoSettings | null }) {
-  if (!isAdoActive(ado)) {
-    return <p className="empty-note">No Azure DevOps integration for <code>{vault}</code>: enable it in <a href="/settings">Settings</a> to sync and import PBIs.</p>;
-  }
+// Everything Azure DevOps brings in sits together, only with the vault's integration on (user decision 2026-10-06);
+// a vault without it shows nothing of it.
+function SyncPanels({ db, vault, ado }: { db: PowerLoomDb; vault: string; ado: AdoSettings }) {
+  return (
+    <>
+      <div className="section-label">Sync</div>
+      {/* Its sprint list comes from Azure DevOps, which can take seconds: the table above must not wait for it. */}
+      <Suspense fallback={<SkeletonPanels count={1} height={160} />}>
+        <SyncSection db={db} vault={vault} ado={ado} />
+      </Suspense>
+    </>
+  );
+}
 
+async function SyncSection({ db, vault, ado }: { db: PowerLoomDb; vault: string; ado: AdoSettings }) {
   const sync = await readSyncSettings(db, vault);
 
   return (

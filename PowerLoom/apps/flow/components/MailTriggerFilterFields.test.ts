@@ -13,7 +13,7 @@ Object.assign(globalThis, { React });
 const mailboxes: MailboxChoice[] = [{ id: "mbx-1", name: "Work" }, { id: "mbx-2", name: "Home" }];
 
 function fields(filter: Parameters<typeof MailTriggerFilterFields>[0]["filter"], connected: readonly MailboxChoice[] | null = mailboxes, disabled = false): string {
-  const context = { views: new Map(), actions: {} as PipelineActions, agentColors: [], pausedAgents: new Set<string>(), mailboxes: connected };
+  const context = { views: new Map(), actions: {} as PipelineActions, agentColors: [], pausedAgents: new Set<string>(), mailboxes: connected, integrations: { ado: false, github: false } };
 
   return renderToStaticMarkup(createElement(PipelineContext.Provider, { value: context }, createElement(MailTriggerFilterFields, { filter, disabled, onChange: () => undefined })));
 }

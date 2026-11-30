@@ -4,15 +4,13 @@ import { Dropdown, useBrowserTimeZone } from "@powerloom/ui";
 import { MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowSchedule, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 import { isMailboxRemoved } from "@/lib/mailFilter";
 import { defaultSchedule } from "@powerloom/core/src/schedulePreset";
-import { approvalLabel, approvalToggleTitle, FLOW_TRIGGERS, nextRunNote, sharedTriggerNote, triggerCronNote, triggerName, triggerSummary, triggerTitle } from "@/lib/flowSettings";
+import { approvalLabel, approvalToggleTitle, NEEDS_PULL_REQUEST_SOURCE, needsPullRequestSource, nextRunNote, sharedTriggerNote, triggerChoicesOf, triggerCronNote, triggerName, triggerSummary, triggerTitle } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
-import { useMailboxes } from "./PipelineContext";
+import { useIntegrations, useMailboxes } from "./PipelineContext";
 import { ScheduleFields } from "./ScheduleFields";
 import { TriggerIcon } from "./TriggerIcon";
-
-const TRIGGER_CHOICES: readonly (FlowTrigger | null)[] = [null, ...FLOW_TRIGGERS];
 
 interface SettingsProps {
   view: PipelineView;
@@ -42,8 +40,10 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   const browserZone = useBrowserTimeZone();
   const summary = triggerSummary(view.settings, mailboxRemoved, browserZone);
   const cron = triggerCronNote(view.settings);
+  const integrations = useIntegrations();
   const named = cron === null ? summary : `${summary} (${cron})`;
-  const title = triggerTitle(named, note, view.triggerUnsaved, nextRunNote(view.settings, browserZone, new Date()));
+  const marked = needsPullRequestSource(trigger, integrations) ? `${named} · ${NEEDS_PULL_REQUEST_SOURCE}` : named;
+  const title = triggerTitle(marked, note, view.triggerUnsaved, nextRunNote(view.settings, browserZone, new Date()));
   const changeFilter = (triggerFilter: MailTriggerFilter) => actions.setSettings(view.id, { triggerFilter });
   const changeSchedule = (schedule: FlowSchedule) => actions.setSettings(view.id, { schedule });
 
@@ -52,7 +52,7 @@ function TriggerMenu({ view, actions }: SettingsProps) {
       <Dropdown trigger={<><TriggerIcon on={trigger !== null} shared={note !== null} /><span className="trigger-text">{summary}</span>{cron !== null && <small className="trigger-cron">{cron}</small>}{view.triggerUnsaved && <small className="trigger-unsaved">unsaved</small>}</>} label={title} pill scrollsInside>
         {(close) => (
           <>
-            {TRIGGER_CHOICES.map((choice) => <TriggerItem key={choice ?? "none"} choice={choice} current={trigger} disabled={view.busy} onChoose={(picked) => chooseTrigger(view, actions, picked, close)} />)}
+            {triggerChoicesOf(integrations, trigger).map((choice) => <TriggerItem key={choice ?? "none"} choice={choice} current={trigger} isUnavailable={needsPullRequestSource(choice, integrations)} disabled={view.busy} onChoose={(picked) => chooseTrigger(view, actions, picked, close)} />)}
             {trigger === MAIL_TRIGGER && <MailTriggerFilterFields filter={view.settings.triggerFilter} disabled={view.busy} onChange={changeFilter} />}
             {trigger === SCHEDULE_TRIGGER && <ScheduleFields schedule={view.settings.schedule} disabled={view.busy} isUnsaved={view.triggerUnsaved} onChange={changeSchedule} />}
           </>
@@ -72,12 +72,12 @@ function chooseTrigger(view: PipelineView, actions: PipelineActions, choice: Flo
   }
 }
 
-function TriggerItem({ choice, current, disabled, onChoose }: { choice: FlowTrigger | null; current: FlowTrigger | null; disabled: boolean; onChoose(choice: FlowTrigger | null): void }) {
+function TriggerItem({ choice, current, isUnavailable, disabled, onChoose }: { choice: FlowTrigger | null; current: FlowTrigger | null; isUnavailable: boolean; disabled: boolean; onChoose(choice: FlowTrigger | null): void }) {
   const isCurrent = choice === current;
 
   return (
     <button type="button" role="menuitemradio" aria-checked={isCurrent} className={`menu-item${isCurrent ? " current" : ""}`} disabled={disabled} onClick={() => onChoose(choice)}>
-      {triggerName(choice)}
+      {triggerName(choice)}{isUnavailable && ` · ${NEEDS_PULL_REQUEST_SOURCE}`}
     </button>
   );
 }

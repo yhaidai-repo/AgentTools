@@ -14,17 +14,19 @@ interface ImportSettingsFormProps {
   /** Each source as the import job last saw it, rendered on the server. */
   status: ReactNode;
   trusted: TrustedValues | null;
+  /** Whether the vault has Azure DevOps: only then do linked PBIs sync and the Backlog show the imports. */
+  hasAdo: boolean;
 }
 
-// Mail sync: the schedule and cap of the mail sync (connected mailboxes); PBIs linked in a mail are synced and New mail flows start.
+// Mail sync: the schedule and cap of the mail sync (connected mailboxes); New mail flows start, and with Azure DevOps the PBIs linked in a mail are synced.
 // The whole PowerLoom's trusted addresses, whose mail it acts on, follow in the same card and save with it (user decision
 // 2026-11-29).
-export function ImportSettingsForm({ enabled, settings, status, trusted }: ImportSettingsFormProps) {
+export function ImportSettingsForm({ enabled, settings, status, trusted, hasAdo }: ImportSettingsFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveImportSettingsAction, null);
 
   return (
     <KeptForm action={action} className="panel settings-card">
-      <SettingsHead title="Mail sync" description="Reads the connected mailboxes: PBIs linked in a mail are synced, and New mail flows start." enabled={enabled} />
+      <SettingsHead title="Mail sync" description={hasAdo ? "Reads the connected mailboxes: PBIs linked in a mail are synced, and New mail flows start." : "Reads the connected mailboxes: New mail flows start."} enabled={enabled} />
       <div className="settings-body">
         {status}
         <div className="field-grid">
@@ -34,7 +36,7 @@ export function ImportSettingsForm({ enabled, settings, status, trusted }: Impor
       </div>
       <TrustedAddressesSection trusted={trusted} />
       <div className="settings-foot">
-        <span className="settings-note">Results show on the Backlog under Sync and imports.</span>
+        {hasAdo && <span className="settings-note">Results show on the Backlog under Sync and imports.</span>}
         <ResultLine result={result} />
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>

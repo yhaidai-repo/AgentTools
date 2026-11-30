@@ -5,6 +5,7 @@ import { timeZoneChoices } from "@powerloom/ui";
 import { loadCleanupLastRun } from "@/lib/cleanupLastRun";
 import { readCleanupUsage } from "@/lib/cleanupUsage";
 import { logRetentionDaysOf } from "@/lib/logRetention";
+import { syncCardsOf } from "@/lib/syncCards";
 import { loadLinkJob, loadMail, loadTrusted } from "@/lib/mailSettings";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
@@ -15,18 +16,21 @@ import { SettingsForm } from "./SettingsForm";
 import { WorkHoursForm } from "./WorkHoursForm";
 
 // Each sync of an integration that is configured (user decisions 2026-10-06, 2026-10-26: Azure DevOps' PBI sync and mail
-// import; one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), then the artefact cleanup,
-// which needs neither. The cleanup card also holds the agents' log keep periods, one value
+// import (the mail sync itself shows in every vault); one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), and nothing of one the vault
+// has not connected; then the artefact cleanup, which needs neither. The cleanup card also holds the agents' log keep periods, one value
 // for the whole PowerLoom (user decision 2026-11-28; they were a Log retention card of their own). The vault's work hours
 // come first, as the hours its schedule plans in (user decision 2026-11-29; they were on Data).
 export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
   const workHours = await readWorkHours(db, current);
+  const cards = syncCardsOf({ ado: ado !== null, github: github !== null });
 
   return (
     <>
       <WorkHoursForm key={`work-hours-${current}`} settings={workHours} timeZones={timeZoneChoices(new Date(), workHours.timeZone)} />
-      {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
-      {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
+      {cards.includes("pbiSync") && ado && <PbiSyncCard db={db} current={current} ado={ado} />}
+      {cards.includes("mailSync") && <MailSyncCard db={db} current={current} hasAdo={ado !== null} />}
+      {cards.includes("linkJob") && <LinkJobCard current={current} />}
+      {cards.includes("pullRequests") && <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} />}
       <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} logDays={logRetentionDaysOf(await readOperationsView(db))} lastRun={await loadCleanupLastRun(current)} />
     </>
   );
@@ -39,20 +43,25 @@ async function PullRequestsCard({ db, current, ado, github, repos }: { db: Power
   const gitHubNames = github ? enabled.filter((row) => row.kind === "github").map((row) => `${row.adoProject}/${row.name}`) : [];
   const gitHubCheck = github ? { status: await readGitHubCheckStatus(db, current) } : null;
 
-  return <PullRequestSettingsForm key={`prs-${current}`} enabled={vault.features.pullRequests} settings={await readPullRequestSettings(db, current)} repoNames={[...adoNames, ...gitHubNames]} gitHubCheck={gitHubCheck} />;
+  return <PullRequestSettingsForm key={`prs-${current}`} enabled={vault.features.pullRequests} settings={await readPullRequestSettings(db, current)} repoNames={[...adoNames, ...gitHubNames]} gitHubCheck={gitHubCheck} sources={[...(ado ? ["Azure DevOps"] : []), ...(github ? ["GitHub"] : [])]} />;
 }
 
-async function AdoSyncs({ db, current, ado }: { db: PowerLoomDb; current: string; ado: AdoSettings }) {
+async function PbiSyncCard({ db, current, ado }: { db: PowerLoomDb; current: string; ado: AdoSettings }) {
   const vault = (await readVault(db, current))!;
-  const sync = await readSyncSettings(db, current);
-  const mailboxes = (await loadMail(current))?.mailboxes ?? null;
-  const importStatus = <ImportStatus mailboxes={mailboxes} />;
 
-  return (
-    <>
-      <SettingsForm key={current} enabled={vault.features.adoSync} sync={sync} sprintOptions={await loadSprintChoices(ado)} currentSprint={await readCurrentSprint(db, current)} />
-      <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} settings={await readImportSettings(db, current)} status={importStatus} trusted={await loadTrusted()} />
-      <LinkJobForm key={`link-job-${current}`} linkJob={await loadLinkJob(current)} mailboxes={mailboxes} />
-    </>
-  );
+  return <SettingsForm key={current} enabled={vault.features.adoSync} sync={await readSyncSettings(db, current)} sprintOptions={await loadSprintChoices(ado)} currentSprint={await readCurrentSprint(db, current)} />;
+}
+
+// Mail is read in every vault: New mail flows and the trusted addresses need no integration.
+async function MailSyncCard({ db, current, hasAdo }: { db: PowerLoomDb; current: string; hasAdo: boolean }) {
+  const vault = (await readVault(db, current))!;
+  const mailboxes = (await loadMail(current))?.mailboxes ?? null;
+
+  return <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} settings={await readImportSettings(db, current)} status={<ImportStatus mailboxes={mailboxes} />} trusted={await loadTrusted()} hasAdo={hasAdo} />;
+}
+
+async function LinkJobCard({ current }: { current: string }) {
+  const mailboxes = (await loadMail(current))?.mailboxes ?? null;
+
+  return <LinkJobForm key={`link-job-${current}`} linkJob={await loadLinkJob(current)} mailboxes={mailboxes} />;
 }

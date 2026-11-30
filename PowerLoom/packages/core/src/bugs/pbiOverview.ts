@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { workItemUrl } from "../adoLinks";
 import type { PbiOverview } from "../models/PbiOverview";
 import { pbiRepoNames } from "../pbiRepos";
-import { readAdoSettings } from "../settings";
+import { readActiveAdoSettings } from "../vaultIntegrations";
 import { readBug } from "./bugRecords";
 import { readChildItems } from "./childItems";
 
@@ -31,7 +31,7 @@ export async function readPbiOverview(db: PowerLoomDb, adoId: number): Promise<P
     vault: row.vault,
     adoState: row.adoState,
     pipelineStatus: row.pipelineStatus,
-    adoUrl: workItemUrl(await readAdoSettings(db, row.vault), row),
+    adoUrl: workItemUrl(await readActiveAdoSettings(db, row.vault), row),
     notePath: row.vaultPath,
     descriptionMd: row.descriptionMd,
     acceptanceCriteriaMd: row.acceptanceCriteriaMd,
