@@ -610,6 +610,23 @@ export class AgentToolset {
     return hasAsked || this.approvalWaits().length > 0 || this.actionApprovalWaits().length > 0 || (this.flowWorkers?.callsWorker(this.tasks) ?? false);
   }
 
+  /** True when the run has its result. One the agent never wrote with write_result is taken from the writer whose own output already states it (a saved research result), so a task that steers the agent off write_result doesn't fail a finished run. */
+  hasResultAtEnd(): boolean {
+    if (!this.result.isWritten) {
+      this.adoptWriterResult();
+    }
+
+    return this.result.isWritten;
+  }
+
+  private adoptWriterResult(): void {
+    const implied = this.writers.map((writer) => writer.impliedResult?.() ?? null).find((result) => result !== null);
+
+    if (implied) {
+      this.result.record(implied);
+    }
+  }
+
   private completionProblem(): string | null {
     if (this.settlesAsWait()) {
       return null;

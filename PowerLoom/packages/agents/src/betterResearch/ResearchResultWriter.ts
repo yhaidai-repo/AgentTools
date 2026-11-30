@@ -1,5 +1,6 @@
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
+import type { ResultDraft } from "../result/models/ResultDraft";
 import { docsReadInRun } from "../stage";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
@@ -35,6 +36,17 @@ export class ResearchResultWriter implements RunWriter {
 
   completionProblem(): string | null {
     return missingOutputProblem(this.settlement(), RESULT_TOOL);
+  }
+
+  // The conclusion stands for write_result when the agent saved the research result and never called it: not_found answers the task.
+  impliedResult(): ResultDraft | null {
+    const result = this.draft.result;
+
+    if (!result) {
+      return null;
+    }
+
+    return { status: result.status === "not_found" ? "complete" : result.status, body: result.conclusion, data: null, evidence: [], waitingFor: [] };
   }
 
   // The research result is the task's output.
