@@ -1,5 +1,6 @@
 import { SwitchField } from "@/components/SwitchField";
 import { ACTION_GRANT_FIELDS } from "@/lib/actionGrantForm";
+import { offeredTo } from "@/lib/customActionOffer";
 import type { CustomActionRow } from "@/models/CustomActionRow";
 import type { CustomActionVault } from "@/models/CustomActionVault";
 
@@ -64,7 +65,7 @@ function Declaration({ action }: { action: NonNullable<CustomActionRow["listed"]
       <Declared term="Writes" value={listed(declares.writes)} />
       <Declared term="Hosts" value={listed(declares.hosts)} />
       <Declared term="Secrets" value={listed(declares.secrets)} />
-      {(effect !== "read" || needsPersonYes) && <Declared term="Offered to" value={needsPersonYes ? "chats only, which ask you before each call; one that can't ask doesn't run it" : "chats only: agent runs get reads that need no yes"} />}
+      {(effect !== "read" || needsPersonYes) && <Declared term="Offered to" value={offeredTo(effect, needsPersonYes)} />}
     </dl>
   );
 }
