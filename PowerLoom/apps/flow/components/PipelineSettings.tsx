@@ -4,7 +4,7 @@ import { Dropdown, useBrowserTimeZone } from "@powerloom/ui";
 import { MAIL_TRIGGER, SCHEDULE_TRIGGER, type FlowSchedule, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 import { isMailboxRemoved } from "@/lib/mailFilter";
 import { defaultSchedule } from "@powerloom/core/src/schedulePreset";
-import { approvalLabel, approvalToggleTitle, NEEDS_PULL_REQUEST_SOURCE, needsPullRequestSource, nextRunNote, sharedTriggerNote, triggerChoicesOf, triggerCronNote, triggerName, triggerSummary, triggerTitle } from "@/lib/flowSettings";
+import { approvalToggleTitle, NEEDS_PULL_REQUEST_SOURCE, needsPullRequestSource, nextRunNote, sharedTriggerNote, triggerChoicesOf, triggerCronNote, triggerName, triggerSummary, triggerTitle } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
@@ -88,7 +88,7 @@ function AutoToggle({ view, actions }: SettingsProps) {
 
   return (
     <button type="button" className={`auto-toggle nodrag${isAuto ? " on" : ""}`} aria-pressed={isAuto} title={approvalToggleTitle(view.settings.approval)} disabled={view.busy} onClick={() => actions.setSettings(view.id, { approval: isAuto ? "ask" : "auto" })}>
-      {approvalLabel(view.settings.approval)}
+      Auto
     </button>
   );
 }

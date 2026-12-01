@@ -51,13 +51,6 @@ export function triggerChoicesOf(integrations: VaultIntegrations, current: FlowT
   return [null, ...FLOW_TRIGGERS].filter((choice) => choice === current || !needsPullRequestSource(choice, integrations));
 }
 
-const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto: "Auto" };
-
-/** The approval chip's text: the mode the flow is in, not the mode a click would switch to. */
-export function approvalLabel(approval: ApprovalMode): string {
-  return APPROVAL_LABELS[approval];
-}
-
 /** When a Schedule flow runs next, on the viewer's clock ("Next: Tue 09:00, 13:00, 17:00"): its cron is read in `scheduleZone`, the vault's Work hours zone. Empty for any other trigger, a schedule the server would refuse, or while the browser's zone is not known yet. */
 export function nextRunNote(settings: FlowSettings, scheduleZone: string, browserZone: string | null, now: Date): string {
   if (browserZone === null || settings.trigger !== SCHEDULE_TRIGGER || settings.schedule === null || scheduleProblemOf(settings) !== null) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, approvalLabel, approvalToggleTitle, isTriggerUnsaved, needsPullRequestSource, nextRunNote, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, approvalToggleTitle, isTriggerUnsaved, needsPullRequestSource, nextRunNote, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
@@ -112,9 +112,7 @@ describe("a flow's trigger and approval", () => {
     }
   });
 
-  it("names the mode the flow is in on the approval chip, not the one a click would switch to", () => {
-    assert.equal(approvalLabel("ask"), "Auto");
-    assert.equal(approvalLabel("auto"), "Auto");
+  it("says on hover what a click on the Auto switch does", () => {
     assert.match(approvalToggleTitle("ask"), /^Ask: .*switch to Auto$/);
     assert.match(approvalToggleTitle("auto"), /^Auto: .*switch to Ask$/);
   });
