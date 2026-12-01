@@ -7,7 +7,7 @@ import { AgentTag } from "../components/AgentTag";
 import { LocalNote } from "../components/LocalNote";
 import { SelectAll } from "../components/SelectAll";
 import { TimeAgo } from "../components/TimeAgo";
-import { formatDuration, formatSharePercent, formatTokens, formatUsd } from "../lib/format";
+import { ESTIMATED_COST_NOTE, formatDuration, formatSharePercent, formatTokens, formatUsdCell } from "../lib/format";
 import { outcomeDot } from "../lib/runOutcomes";
 import type { AgentColorSource } from "../models/AgentColorSource";
 import type { RunHrefs } from "../models/RunHrefs";
@@ -65,7 +65,7 @@ function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: 
           {run.error && run.outcome === USAGE_LIMIT_OUTCOME && <LocalNote className="run-error" text={run.error} />}
         </div>
       </td>
-      <td className="col-cost num">{usage ? formatUsd(usage.costUsd, usage.accountingComplete) : "–"}{usage && <small className="cost-per-run">{formatTokens(tokens)} tokens</small>}</td>
+      <td className="col-cost num" title={usage && !usage.accountingComplete ? ESTIMATED_COST_NOTE : undefined}>{usage ? formatUsdCell(usage.costUsd, usage.accountingComplete) : "–"}{usage && <small className="cost-per-run">{formatTokens(tokens)} tokens</small>}</td>
       <td className="col-took num">{usage ? formatDuration(usage.durationMs) : "–"}</td>
       <td className="col-outcome"><span className="run-outcome"><span className={`dot ${outcomeDot(run.outcome)}`} />{run.outcome}</span><small className="cost-per-run"><TimeAgo date={run.startedAt} /></small></td>
     </tr>
