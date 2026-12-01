@@ -12,14 +12,14 @@ const API_OFF: ActionResult = {
   pageLink: { href: "https://console.developers.google.com/apis/api/calendar-json.googleapis.com/overview?project=1", label: "Enable it" },
 };
 
-function render(result: ActionResult | null, isCreating = false, hasCalendar = false): string {
+function render(result: ActionResult | null, isCreating = false): string {
   // Match the isolated JSX runner's React binding without changing Next's component compilation.
   const previous = Reflect.get(globalThis, "React");
 
   Reflect.set(globalThis, "React", React);
 
   try {
-    return renderToStaticMarkup(createElement(CreateCalendarRow, { result, isCreating, hasCalendar }));
+    return renderToStaticMarkup(createElement(CreateCalendarRow, { result, isCreating }));
   } finally {
     if (previous === undefined) {
       Reflect.deleteProperty(globalThis, "React");
@@ -52,11 +52,4 @@ it("keeps an action's button text on one line", () => {
   const css = readFileSync(new URL("../../../../packages/ui/src/app-base.css", import.meta.url), "utf8");
 
   assert.match(css, /\.actions > button \{[^}]*white-space: nowrap;/);
-});
-
-it("names the button as a repair once the calendar exists", () => {
-  const html = render(null, false, true);
-
-  assert.match(html, /Re-create if deleted/);
-  assert.equal(html.includes("Create calendar now"), false);
 });

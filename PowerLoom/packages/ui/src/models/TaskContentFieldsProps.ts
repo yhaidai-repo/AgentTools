@@ -10,8 +10,6 @@ export interface TaskContentFieldsProps {
   problems?: Record<string, string>;
   /** The repositories to choose from; none given, no Repositories panel. */
   repos?: string[];
-  /** Said under the Repositories heading, e.g. that the rule chose for the person. */
-  repoNote?: string;
   settingsHref?: string;
   /** The file types the task takes; none given, no Files panel. */
   accept?: string;

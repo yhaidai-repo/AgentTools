@@ -4,10 +4,9 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { workHoursViewOf } from "@powerloom/core";
 import { timeZoneChoices } from "@powerloom/ui";
-import { timeZoneLabel } from "./timeZoneLabel";
 import { WorkHoursForm } from "./WorkHoursForm";
 
-const FROM_THIS_PC = /Time zone \(from this PC\)/;
+const BANGKOK_SELECTED = /<option value="Asia\/Bangkok" selected="">/;
 
 function render(stored: Parameters<typeof workHoursViewOf>[0]): string {
   const view = workHoursViewOf(stored, "Asia/Bangkok");
@@ -27,33 +26,24 @@ function render(stored: Parameters<typeof workHoursViewOf>[0]): string {
   }
 }
 
-it("shows this PC's zone, and says so, while the vault chose no work hours", () => {
+it("shows this PC's zone while the vault chose no work hours", () => {
   const html = render(null);
 
-  assert.match(html, FROM_THIS_PC);
-  assert.match(html, /<option value="Asia\/Bangkok" selected="">/);
+  assert.match(html, BANGKOK_SELECTED);
 });
 
-it("says so too while the default hours were saved as they are", () => {
-  assert.match(render({ timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }), FROM_THIS_PC);
+it("shows this PC's zone too while the default hours were saved as they are", () => {
+  assert.match(render({ timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }), BANGKOK_SELECTED);
 });
 
-it("shows the zone the vault chose without the note", () => {
+it("shows the zone the vault chose", () => {
   const html = render({ timeZone: "Europe/Kyiv" });
 
-  assert.doesNotMatch(html, /from this PC/);
   assert.match(html, /<option value="Europe\/Kyiv" selected="">/);
 });
 
-it("shows a saved UTC without the note, whatever the default values", () => {
+it("shows a saved UTC, whatever the default values", () => {
   const html = render({ timeZone: "UTC", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00", chosen: true });
 
-  assert.doesNotMatch(html, FROM_THIS_PC);
   assert.match(html, /<option value="UTC" selected="">/);
-});
-
-it("drops the note once another zone is picked", () => {
-  assert.equal(timeZoneLabel("Asia/Bangkok", "Asia/Bangkok", true), "Time zone (from this PC)");
-  assert.equal(timeZoneLabel("Europe/Kyiv", "Asia/Bangkok", true), "Time zone");
-  assert.equal(timeZoneLabel("Asia/Bangkok", "Asia/Bangkok", false), "Time zone");
 });

@@ -1,10 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { ChangeEvent } from "react";
 import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
-import { adoStatusLine, isAdoConnected } from "@/lib/adoStatusLine";
 import { ADO_DESCRIPTION } from "@/lib/integrationDescriptions";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import { saveAdoIntegration, testConnection } from "./actions";
@@ -15,12 +13,10 @@ export function AdoIntegrationForm({ values }: { values: AdoIntegrationValues })
   const [saveResult, saveAction, isSaving] = useActionState<ActionResult | null, FormData>(saveAdoIntegration, null);
   const [testResult, testAction, isTesting] = useActionState<ActionResult | null, FormData>(testConnection, null);
 
-  const [typedEnabled, setTypedEnabled] = useState(values.enabled);
   const [hiddenResult, setHiddenResult] = useState<ActionResult | null>(null);
   const shownResult = saveResult ?? testResult;
 
-  function onToggle(event: ChangeEvent<HTMLInputElement>) {
-    setTypedEnabled(event.target.checked);
+  function onToggle() {
     setHiddenResult(shownResult);
   }
 
@@ -29,7 +25,6 @@ export function AdoIntegrationForm({ values }: { values: AdoIntegrationValues })
       <SettingsHead title="Azure DevOps" description={ADO_DESCRIPTION} enabled={values.enabled} onToggle={onToggle} />
       <div className="settings-body">
         <input type="hidden" name="hasPat" value={String(values.hasPat)} />
-        <p className={isAdoConnected(values) ? "hint" : "hint text-warn"}>{adoStatusLine(values, typedEnabled)}</p>
         <div className="field-grid">
         <label className="field"><span>Organization URL</span><input name="orgUrl" defaultValue={values.orgUrl} placeholder="https://dev.azure.com/org" /></label>
         <label className="field"><span>Project</span><input name="project" defaultValue={values.project} /></label>

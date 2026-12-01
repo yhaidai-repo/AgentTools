@@ -77,7 +77,7 @@ export function PbiForm({ action: createPbi, accept, cancelHref, vault, repos, s
             <PriorityPills priority={priority} onPriority={setPriority} />
           </KindPanel>
           <ParentPanel search={searchParent} />
-          <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} settingsHref={settingsHref} isPreselected={defaultRepoChoice(repos).length > 0} />
+          <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} settingsHref={settingsHref} />
           <div className="panel new-pbi-side">
             <span className="field-label">Attachments <small>documents useful for the {noun}</small></span>
             <FileInput name="files" accept={accept} restore={outcome?.restore} />

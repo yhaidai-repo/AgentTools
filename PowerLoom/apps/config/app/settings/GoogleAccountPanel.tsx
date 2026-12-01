@@ -18,11 +18,11 @@ export function GoogleAccountPanel({ drive, calendar, mail, message }: { drive: 
     <section id="google-account" className="panel settings-card sectioned-card">
       <SettingsHead title="Google" description="One Google OAuth client for this vault: its client, the account that signs in for Google Drive and Google Calendar, and the Gmail mailboxes." />
       <div className="card-section">
-        <SettingsHead title="Client" description="Set once; the account and the Gmail mailboxes sign in with it." />
+        <SettingsHead title="Client" />
         <GoogleDriveForm values={drive} />
       </div>
       <div className="card-section">
-        <SettingsHead title="Google account" description="One sign-in for Drive and Calendar." />
+        <SettingsHead title="Google account" />
         <GoogleSignInLine values={drive} message={message} />
         <GoogleDriveSwitchForm values={drive} />
         <GoogleDriveFolders values={drive} />

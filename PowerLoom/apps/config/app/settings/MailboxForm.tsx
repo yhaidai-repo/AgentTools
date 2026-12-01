@@ -33,7 +33,7 @@ export function MailboxForm({ kind, mailbox, onSaved }: { kind: string; mailbox?
         {kind === "imap" && <ImapFields mailbox={mailbox} />}
       </div>
       <div className="actions">
-        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save mailbox"}</button>
+        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : mailbox ? "Save mailbox" : "Add mailbox"}</button>
         <ResultLine result={onSaved && result?.ok ? null : result} />
       </div>
     </KeptForm>

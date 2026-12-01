@@ -472,20 +472,17 @@ describe("the task form's Approval and flow", () => {
 
 describe("the Repositories chosen when the form opens", () => {
   const chosenRepos = (nodes: ScreenNode[]) => shown(nodes).filter((node) => node.props.name === "repo").map((node) => node.props.value);
-  const noteIn = (nodes: ScreenNode[]) => shown(nodes).filter((node) => node.props.className === "hint").map(textOf).filter((text) => text.includes("chosen for you"));
 
-  it("chooses the vault's only enabled repository and says why", async () => {
+  it("chooses the vault's only enabled repository", async () => {
     const form = await newPbiForm({ repos: ["repo-one"] });
 
     assert.deepEqual(chosenRepos(form.nodes()), ["repo-one"]);
-    assert.deepEqual(noteIn(form.nodes()), ["Your only enabled repository is chosen for you; switch it off to work without it."]);
   });
 
-  it("chooses none and says nothing when there are several to pick from", async () => {
+  it("chooses none when there are several to pick from", async () => {
     const form = await newPbiForm();
 
     assert.deepEqual(chosenRepos(form.nodes()), []);
-    assert.deepEqual(noteIn(form.nodes()), []);
   });
 
   it("lets the person switch the only repository off", async () => {
@@ -504,7 +501,6 @@ describe("the Repositories chosen when the form opens", () => {
     const box = shown(form.nodes()).find((node) => node.props.name === "repos");
 
     assert.equal(box!.props.defaultChecked, true);
-    assert.equal(noteIn(form.nodes()).length, 1);
   });
 });
 
@@ -516,23 +512,7 @@ describe("the task form's wording", () => {
 
     await form.press("Task");
 
-    assert.equal(labelOf(form.nodes(), "Agent work"), "Agent work what the agent does");
+    assert.equal(labelOf(form.nodes(), "Agent work"), "Agent work");
     assert.equal(labelOf(form.nodes(), "Type"), undefined);
-  });
-
-  it("explains Ask by the plan only for a planning task", async () => {
-    const form = await newPbiForm();
-
-    await form.press("Task");
-
-    assert.match(labelOf(form.nodes(), "Approval")!, /reviews the result/);
-
-    await form.press(actionLabel("planning"));
-
-    assert.match(labelOf(form.nodes(), "Approval")!, /approves the plan before implementation/);
-
-    await form.press(actionLabel("research"));
-
-    assert.doesNotMatch(labelOf(form.nodes(), "Approval")!, /plan/);
   });
 });
