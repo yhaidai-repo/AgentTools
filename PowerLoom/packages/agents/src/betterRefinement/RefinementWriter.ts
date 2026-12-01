@@ -1,4 +1,4 @@
-import { isRecommendableSkill, listSkillsAction, requirePbiId } from "@powerloom/core";
+import { flowMarkersOf, isRecommendableSkill, listSkillsAction, requirePbiId } from "@powerloom/core";
 import { localItem, workItem } from "@powerloom/db";
 import { listSkills, type ToolDefinition } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
@@ -64,7 +64,7 @@ export class RefinementWriter implements RunWriter {
     const { deps } = target;
     const pages = withPagesRead(this.draft.pages, await confluencePagesReadInRun(deps, target.runId), "Read by the refinement agent while refining.");
     const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly, approval: approvalOfTask(target.task.data) };
-    const task = { id: target.task.id, pbiId: requirePbiId(target.task), vault: target.task.vault };
+    const task = { id: target.task.id, pbiId: requirePbiId(target.task), vault: target.task.vault, flow: flowMarkersOf(target.task) };
     const outputs = [...(target.taskStep?.outputs ?? []), ...refinementOutputs(task, target.runId, { refinement: this.draft.refinement, pages }, { tasks: target.tasks, taskIds: target.taskIds }, extra)];
     const committed = await commitRunOutputs(deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "refinement" }, outputs);
 
