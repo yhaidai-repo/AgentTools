@@ -58,7 +58,7 @@ describe("CaseRegistry", () => {
     const registry = new CaseRegistry(testConfig(47_961), fakeMcps().start);
     const opened = await registry.open(REQUEST);
 
-    assert.deepEqual(opened.ok && opened.value.viewport, { width: 1440, height: 900 });
+    assert.deepEqual(opened.ok && opened.value.viewport, { width: 1280, height: 800 });
     await registry.closeAll();
   });
 

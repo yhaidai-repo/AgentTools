@@ -75,9 +75,9 @@ describe("scenario renderer", () => {
 
     assert.deepEqual(result.problems, []);
     assert.ok(result.steps.every((step) => step.ok));
-    assert.deepEqual(names.slice(0, 6), ["browser_open", "browser_navigate", "browser_resize", "browser_emulate_media", "browser_evaluate", "browser_navigate"]);
-    assert.deepEqual(browser.calls[2].input, VIEWPORT);
-    assert.match(browser.calls[4].input.function, /powerloom_vault=demo/);
+    assert.deepEqual(names.slice(0, 5), ["browser_open", "browser_navigate", "browser_emulate_media", "browser_evaluate", "browser_navigate"]);
+    assert.ok(!names.includes("browser_resize"));
+    assert.match(browser.calls[3].input.function, /powerloom_vault=demo/);
     assert.equal(names.at(-1), "browser_close");
     assert.equal(typed.at(-1), "packages.example.test");
     assert.ok(typed.every((text, index) => index === 0 || text.startsWith(typed[index - 1])));

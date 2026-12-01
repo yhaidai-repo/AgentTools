@@ -78,11 +78,10 @@ export class ScenarioRenderer {
     }
   }
 
-  // The page must be on an allowed origin before the policy lets resize, media or cookies through.
+  // The page must be on an allowed origin before the policy lets media or cookies through.
   private async setUp(scenario: Scenario): Promise<string | null> {
     const calls: [string, Record<string, unknown>][] = [
       ["browser_navigate", { url: new URL(scenario.startUrl).origin + "/" }],
-      ["browser_resize", VIEWPORT],
       ["browser_emulate_media", { colorScheme: COLOR_SCHEME, reducedMotion: "reduce" }],
     ];
 

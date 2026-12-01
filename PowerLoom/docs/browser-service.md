@@ -137,7 +137,7 @@ publish a run's app on the browser network and add that origin to the run's case
 
 ## Recordings (KI-030, KI-031; 2026-11-27)
 
-- **Viewport and video size.** Every case's browser has one viewport, 1440×900 (`--viewport-size`, `config.ts`), and
+- **Viewport and video size.** Every case's browser has one viewport, 1280×800 (the Demonstration renderer's frame size) (`--viewport-size`, `config.ts`), and
   `POST /cases` answers it in the case status; `browser_open` starts the video at that size. `browser_resize` is hidden
   from the agents, so the page keeps filling the frame.
 - **Why the old videos showed a small page in a grey frame** (runtime-verified on RUN-7400): Playwright's tracing attaches

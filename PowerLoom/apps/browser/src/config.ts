@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 import type { BrowserConfig } from "./models/BrowserConfig";
 import type { Viewport } from "./models/Viewport";
 
-// One viewport for every case (KI-031): the video is recorded at the same size, so the page fills its frame; 1440×900 shows
+// One viewport for every case (KI-031): the video is recorded at the same size, so the page fills its frame; 1280×800 (the Demonstration renderer's frame, so it never resizes) shows
 // most of a form without scrolling.
-const CASE_VIEWPORT: Viewport = { width: 1440, height: 900 };
+const CASE_VIEWPORT: Viewport = { width: 1280, height: 800 };
 
 export function configFromEnv(): BrowserConfig {
   return {
