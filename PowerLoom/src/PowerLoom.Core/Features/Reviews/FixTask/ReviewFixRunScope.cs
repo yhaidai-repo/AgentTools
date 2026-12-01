@@ -6,7 +6,6 @@ using PowerLoom.Features.Flows.Coordinator;
 using PowerLoom.Features.Flows.Coordinator.Models;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Reviews.FixTask.Models;
-using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Items;
 using System.Text.Json;
@@ -17,23 +16,38 @@ namespace PowerLoom.Features.Reviews.FixTask;
 // execution, and only for a review of that execution's vault and PBI (the pull request links it) or work branch (the pull request's source
 // branch). In an Ask flow also only once a person approved the fix agent for the execution, as the runner asks before it calls (the same gate
 // here, so a call that skips the runner meets it too). Read from stored data, never from what the run says. A refusal says why.
-public sealed class ReviewFixRunScope(PowerLoomDbContext db, AgentConfigReader agents)
+public sealed class ReviewFixRunScope(PowerLoomDbContext db)
 {
-    public async Task<Outcome<CoordinatedExecution>> OfRunAsync(long runId, ReviewFixPullRequest pr, CancellationToken cancellation)
+    public async Task<Outcome<ReviewFixRunTarget>> OfRunAsync(long runId, ReviewFixPullRequest pr, CancellationToken cancellation)
     {
         var scope = await CoordinatorScope.OfOrchestratedRunAsync(db, runId, cancellation);
 
         if (!scope.Ok)
-            return scope;
+            return Outcome<ReviewFixRunTarget>.Failure(scope.Problem!);
 
         var execution = scope.Value!;
 
         if (pr.Vault != execution.Vault || !await BelongsAsync(execution, pr, cancellation))
-            return Outcome<CoordinatedExecution>.Failure(Problem.Forbidden($"Pull request {pr.Id} is no review of this flow execution's PBI or work branch: a Coordinator starts a fix task only for those."));
+            return Outcome<ReviewFixRunTarget>.Failure(Problem.Forbidden($"Pull request {pr.Id} is no review of this flow execution's PBI or work branch: a Coordinator starts a fix task only for those."));
 
-        var unapproved = await UnapprovedProblemAsync(execution, cancellation);
+        var definition = await db.FlowExecutions.AsNoTracking().Where(row => row.Id == execution.ExecutionId).Select(row => row.Definition).SingleAsync(cancellation);
+        var graph = FlowGraph.Of(FlowJson.Parse(definition));
+        var agentId = FixAgentOf(graph);
 
-        return unapproved is null ? scope : Outcome<CoordinatedExecution>.Failure(unapproved);
+        if (agentId is null)
+            return Outcome<ReviewFixRunTarget>.Failure(Problem.Conflict("No agent node of this flow takes fix tasks, so the Coordinator has no worker to give the review's fix task to: add a fix node that the entry calls."));
+
+        var unapproved = await UnapprovedProblemAsync(execution, graph, agentId, cancellation);
+
+        return unapproved is null ? Outcome<ReviewFixRunTarget>.Success(new ReviewFixRunTarget(execution, runId, agentId)) : Outcome<ReviewFixRunTarget>.Failure(unapproved);
+    }
+
+    // The nearest node of the flow that handles fix tasks and the entry may call: the fix task is its worker task, never one for any agent.
+    private static string? FixAgentOf(FlowGraph graph)
+    {
+        var entry = graph.StartNodes.FirstOrDefault();
+
+        return entry is null ? null : graph.PermissionsFrom(entry.Id).Select(permission => permission.Node).FirstOrDefault(node => node.Kind == ItemKinds.Fix)?.Agent;
     }
 
     // One read: the execution's PBI (its entry task's) and that PBI's work branch.
@@ -53,28 +67,25 @@ public sealed class ReviewFixRunScope(PowerLoomDbContext db, AgentConfigReader a
     }
 
     // An Ask flow's person approves each worker once per execution (the worker approval question the runner asks); an Auto flow asks nobody.
-    private async Task<Problem?> UnapprovedProblemAsync(CoordinatedExecution execution, CancellationToken cancellation)
+    private async Task<Problem?> UnapprovedProblemAsync(CoordinatedExecution execution, FlowGraph graph, string fixAgent, CancellationToken cancellation)
     {
-        var definition = await db.FlowExecutions.AsNoTracking().Where(row => row.Id == execution.ExecutionId).Select(row => row.Definition).SingleAsync(cancellation);
-        var graph = FlowGraph.Of(FlowJson.Parse(definition));
         var entry = graph.StartNodes.FirstOrDefault();
 
         if (graph.Approval == RunConfigs.Auto || entry is null)
             return null;
 
-        var fixAgents = (await agents.ListAsync(cancellation)).Where(agent => agent.Enabled && agent.Handles.Contains(ItemKinds.Fix)).Select(agent => agent.Id).ToArray();
-        var approved = await ApprovedAsync(execution.ExecutionId, entry.Id, fixAgents, cancellation);
+        var approved = await ApprovedAsync(execution.ExecutionId, entry.Id, fixAgent, cancellation);
 
         return approved ? null : Problem.Conflict("This flow asks a person before its Coordinator calls an agent: the person has not approved the agent that takes fix tasks for this execution yet.");
     }
 
-    private async Task<bool> ApprovedAsync(string executionId, string entryNodeId, string[] fixAgents, CancellationToken cancellation)
+    private async Task<bool> ApprovedAsync(string executionId, string entryNodeId, string fixAgent, CancellationToken cancellation)
     {
         var found = await db.Database.SqlQuery<int>($"""
             select 1 as "Value" from local_item
             where flow_execution_id = {executionId} and kind = 'question' and assignee = 'human' and status = 'answered'
               and data->'workerApproval'->>'executionId' = {executionId} and data->'workerApproval'->>'nodeId' = {entryNodeId}
-              and data->'workerApproval'->>'workerId' = any({fixAgents})
+              and data->'workerApproval'->>'workerId' = {fixAgent}
               and data->'answer'->>'by' = 'human' and data->'answer'->'values'->>'decision' = 'Approve'
             limit 1
             """).ToListAsync(cancellation);

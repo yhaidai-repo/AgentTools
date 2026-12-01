@@ -145,7 +145,7 @@ describe("the Coordinator's review tools", () => {
     const refused = sourcesOf({ fixFails: "Every open comment of pull request 12 is in an open fix task already (XT-12-008)." });
 
     assert.match((await toolNamed(outOfScope.tools, REVIEW_FIX_TOOL).handler({ prId: 12, why: WHY })).text, /is no review of this flow execution's PBI/);
-    assert.match((await toolNamed(noAgent.tools, REVIEW_FIX_TOOL).handler({ prId: 12, why: WHY })).text, /No enabled agent takes fix tasks/);
+    assert.match((await toolNamed(noAgent.tools, REVIEW_FIX_TOOL).handler({ prId: 12, why: WHY })).text, /No agent node of this flow takes fix tasks/);
     assert.match((await toolNamed(refused.tools, REVIEW_FIX_TOOL).handler({ prId: 12, why: WHY })).text, /already \(XT-12-008\)/);
     assert.deepEqual([outOfScope.calls.fixes, noAgent.calls.fixes, refused.calls.decisions], [[], [], []]);
   });

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { zoneOf } from "../config";
 import { mcpArguments, mcpConfigOf, secretsFileText } from "./mcpLaunch";
 
 const LAUNCH = { cli: "/mcp/cli.js", port: 8931, folder: "/recordings/powerloom-run-7/login", configFile: "/tmp/c.json", secretsFile: null, viewport: { width: 1440, height: 900 } };
@@ -18,8 +21,20 @@ test("the MCP runs headless on loopback with the case's config, recording into t
   assert.equal(mcpArguments({ ...LAUNCH, secretsFile: "/tmp/s.env" }).at(-1), "/tmp/s.env");
 });
 
-test("the config carries the proxy and the case's pass", () => {
-  assert.deepEqual(mcpConfigOf("http://browser-egress:3129", "v1.x.y"), { browser: { launchOptions: { proxy: { server: "http://browser-egress:3129", username: "case", password: "v1.x.y" } } } });
+test("the config carries the proxy, the case's pass and the PC's time zone, so recordings show local times", () => {
+  assert.deepEqual(mcpConfigOf("http://browser-egress:3129", "v1.x.y", "Asia/Bangkok"), { browser: { launchOptions: { proxy: { server: "http://browser-egress:3129", username: "case", password: "v1.x.y" } }, contextOptions: { timezoneId: "Asia/Bangkok" } } });
+});
+
+test("the service's zone is the PC's POWERLOOM_TIME_ZONE, UTC when none or unknown", () => {
+  assert.equal(zoneOf(" Asia/Bangkok "), "Asia/Bangkok");
+  assert.deepEqual([zoneOf(undefined), zoneOf(""), zoneOf("Mars/Base")], ["UTC", "UTC", "UTC"]);
+});
+
+test("compose passes this PC's zone to the browser service", () => {
+  const compose = readFileSync(fileURLToPath(new URL("../../../../docker-compose.yml", import.meta.url)), "utf8");
+  const service = compose.slice(compose.indexOf("  browser:"), compose.indexOf("  browser-egress:"));
+
+  assert.match(service, /POWERLOOM_TIME_ZONE: \$\{POWERLOOM_TIME_ZONE:-\}/);
 });
 
 test("each secret gets a name of its own; a value with a line break is left out", () => {

@@ -2,6 +2,7 @@ using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Flows;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Reviews.FixTask;
 using PowerLoom.Features.Reviews.FixTask.Models;
 using PowerLoom.Persistence;
@@ -19,7 +20,11 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
     private const int Pbi = 73001;
     private const int Pr = 73002;
 
-    public Task InitializeAsync() => OrchestratedTestExecution.SeedAgentsAsync(host);
+    public async Task InitializeAsync()
+    {
+        await OrchestratedTestExecution.SeedAgentsAsync(host);
+        await OrchestratedTestExecution.SeedFixAgentAsync(host);
+    }
 
     public Task DisposeAsync() => OrchestratedTestExecution.CleanUpAsync(host);
 
@@ -177,7 +182,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SeedReviewAsync(Pr + 90, [Pbi]);
 
-        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi, withFixNode: true);
         var made = await CreateForRunAsync(Pr + 90, started.RunId);
 
         Assert.True(made.Ok, made.Problem?.Detail);
@@ -196,7 +201,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         await SeedReviewAsync(Pr + 92, [Pbi + 5], sourceRef: "refs/heads/feature/elsewhere");
         await SetWorkBranchAsync(Pbi, "feature/work-branch");
 
-        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi, withFixNode: true);
         var onBranch = await CreateForRunAsync(Pr + 91, started.RunId);
         var other = await CreateForRunAsync(Pr + 92, started.RunId);
 
@@ -213,7 +218,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         await SeedReviewAsync(Pr + 94, [Pbi]);
         await OrchestratedTestExecution.SeedFixAgentAsync(host);
 
-        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi, withFixNode: true);
         var before = await CreateForRunAsync(Pr + 94, started.RunId);
 
         await SeedApprovalAsync(started, "Approve");
@@ -232,7 +237,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         await SeedReviewAsync(Pr + 95, [Pbi]);
         await OrchestratedTestExecution.SeedFixAgentAsync(host);
 
-        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi);
+        var started = await OrchestratedTestExecution.StartAsync(host, "ask", Pbi, withFixNode: true);
 
         await SeedApprovalAsync(started, "Reject");
         await SeedApprovalAsync(started, "Approve", OrchestratedTestExecution.Builder);
@@ -248,7 +253,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SeedReviewAsync(Pr + 93, [Pbi]);
 
-        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi, withFixNode: true);
         var refused = await CreateForRunAsync(Pr + 93, started.RunId + 100_000);
         var person = await CreateAsync(Pr + 93);
         var task = await LoadAsync(person.TaskId);
@@ -256,6 +261,44 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(403, refused.Problem!.Status);
         Assert.Contains("is no running Coordinator of an orchestrated flow execution", refused.Problem.Detail);
         Assert.Equal((null, null), (task.ParentId, task.FlowExecutionId));
+    }
+
+    [Fact]
+    public async Task A_Coordinators_fix_task_is_pinned_to_the_flows_fix_agent_and_made_by_its_run_not_by_the_user()
+    {
+        await SeedReviewAsync(Pr + 96, [Pbi]);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi, withFixNode: true);
+        var made = await CreateForRunAsync(Pr + 96, started.RunId);
+        var task = await LoadAsync(made.Value!.TaskId);
+
+        Assert.Equal($"agent:{OrchestratedTestExecution.FixAgent}", task.Assignee);
+        Assert.Equal(started.RunId, task.CreatedByRun);
+        Assert.Equal("agent", ItemData.StringOf(task.Data, ItemData.CreatedBy));
+    }
+
+    [Fact]
+    public async Task A_Coordinators_fix_task_is_refused_when_no_node_of_its_flow_takes_fix_tasks_and_makes_no_task()
+    {
+        await SeedReviewAsync(Pr + 97, [Pbi]);
+
+        var started = await OrchestratedTestExecution.StartAsync(host, "auto", Pbi);
+        var refused = await CreateForRunAsync(Pr + 97, started.RunId);
+
+        Assert.Equal(409, refused.Problem!.Status);
+        Assert.Contains("No agent node of this flow takes fix tasks", refused.Problem.Detail);
+        Assert.Empty(await FixTasksOfAsync(Pr + 97));
+    }
+
+    [Fact]
+    public async Task A_person_s_fix_task_stays_for_any_agent_and_made_by_the_user()
+    {
+        await SeedReviewAsync(Pr + 98, [Pbi]);
+
+        var task = await LoadAsync((await CreateAsync(Pr + 98)).TaskId);
+
+        Assert.Equal("agent:*", task.Assignee);
+        Assert.Equal("user", ItemData.StringOf(task.Data, ItemData.CreatedBy));
     }
 
     [Fact]

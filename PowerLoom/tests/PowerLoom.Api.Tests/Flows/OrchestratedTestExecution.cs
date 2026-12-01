@@ -49,14 +49,20 @@ internal static class OrchestratedTestExecution
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Lead}, {Planner}, {Builder}, {FixAgent})");
     }
 
-    /// <summary>Starts the execution; the entry's target task belongs to the PBI when one is given.</summary>
-    public static async Task<StartedExecution> StartAsync(PowerLoomHost host, string approval, int? pbiId = null)
+    /// <summary>Starts the execution; the entry's target task belongs to the PBI when one is given. `withFixNode` adds a fix worker the entry calls.</summary>
+    public static async Task<StartedExecution> StartAsync(PowerLoomHost host, string approval, int? pbiId = null, bool withFixNode = false)
     {
         var target = NewId("FT");
-        var definition = new FlowDefinitionInput(
-            [new FlowNodeInput("lead", "agent", Lead, ItemKinds.Planning, "Coordinate {target}", 1, new FlowPosition(0, 0), Entry: true), new FlowNodeInput("plan", "agent", Planner, ItemKinds.Research, "Plan", 1, new FlowPosition(200, 0)), new FlowNodeInput("build", "agent", Builder, ItemKinds.Test, "Build", 1, new FlowPosition(400, 0))],
-            [new FlowEdgeInput("e1", "lead", "plan", "optional"), new FlowEdgeInput("e2", "plan", "build", "optional")],
-            Kind: FlowKinds.Orchestrated);
+        var nodes = new List<FlowNodeInput> { new("lead", "agent", Lead, ItemKinds.Planning, "Coordinate {target}", 1, new FlowPosition(0, 0), Entry: true), new("plan", "agent", Planner, ItemKinds.Research, "Plan", 1, new FlowPosition(200, 0)), new("build", "agent", Builder, ItemKinds.Test, "Build", 1, new FlowPosition(400, 0)) };
+        var edges = new List<FlowEdgeInput> { new("e1", "lead", "plan", "optional"), new("e2", "plan", "build", "optional") };
+
+        if (withFixNode)
+        {
+            nodes.Add(new FlowNodeInput("fix", "agent", FixAgent, ItemKinds.Fix, "Fix", 1, new FlowPosition(200, 200)));
+            edges.Add(new FlowEdgeInput("e3", "lead", "fix", "optional"));
+        }
+
+        var definition = new FlowDefinitionInput(nodes, edges, Kind: FlowKinds.Orchestrated);
 
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();

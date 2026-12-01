@@ -439,6 +439,7 @@ services:
       BROWSER_PROXY_URL: http://browser-egress:3129
       BROWSER_MAX_CASES: ${BROWSER_MAX_CASES:-4}
       BROWSER_IDLE_MINUTES: ${BROWSER_IDLE_MINUTES:-30}
+      POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone: the browser's timezoneId, so recordings show the user's local times; empty = UTC
     volumes:
       - browser-recordings:/recordings
     networks: [browser-egress]

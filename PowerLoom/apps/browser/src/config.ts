@@ -21,12 +21,30 @@ export function configFromEnv(): BrowserConfig {
     proxyUrl: process.env.BROWSER_PROXY_URL || "http://browser-egress:3129",
     proxySecret: required("BROWSER_PROXY_SECRET"),
     viewport: CASE_VIEWPORT,
+    timeZone: zoneOf(process.env.POWERLOOM_TIME_ZONE),
   };
 }
 
 // The MCP this package pins (package.json), started per case.
 function pinnedMcpCli(): string {
   return join(dirname(createRequire(import.meta.url).resolve("@playwright/mcp/package.json")), "cli.js");
+}
+
+// The zone of the PC PowerLoom runs on (same rule as hostTimeZone in @powerloom/core, which this image doesn't carry): UTC when none or unknown.
+export function zoneOf(configured: string | undefined): string {
+  const zone = configured?.trim();
+
+  return zone && isKnownZone(zone) ? zone : "UTC";
+}
+
+function isKnownZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function required(name: string): string {

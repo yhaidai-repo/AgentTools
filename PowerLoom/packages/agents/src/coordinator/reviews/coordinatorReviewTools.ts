@@ -134,7 +134,7 @@ async function approvalRefusalFor(sources: CoordinatorReviewSources, prId: numbe
   const workerId = await sources.fixAgentId();
 
   if (workerId === null) {
-    return "No enabled agent takes fix tasks, so there is nothing to start one for.";
+    return "No agent node of this flow takes fix tasks, so there is no worker to start one for: add a fix node the Coordinator calls.";
   }
 
   return sources.flowWorkers!.callRefusalOf(workerId, `A fix task for the open comments of PR ${prId}.`);
