@@ -63,19 +63,20 @@ Describe 'The offered choices of an .env from before the record' {
         $searxng.Installed | Should -BeTrue
     }
 
-    It 'offers every choice, ticked where the install has it' {
+    It 'offers every option and host choice, ticked where the install has it, and no core app' {
         $text = New-LegacyText 'management,flow,config,mcp,sandbox'
         $new = @(Get-NewChoices (Get-InstallChoices) $text)
 
-        ($new | ForEach-Object Name) | Should -Be (Get-ChoiceNames)
-        ($new | Where-Object Installed | ForEach-Object Name) | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox', 'searxng')
+        ($new | ForEach-Object Name) | Should -Be @('sandbox', 'browser', 'observability', 'searxng', 'devhub')
+        ($new | Where-Object Installed | ForEach-Object Name) | Should -Be @('sandbox', 'searxng')
     }
 
-    It 'offers every app ticked when the .env names no app' {
-        $new = @(Get-NewChoices (Get-InstallChoices) "POSTGRES_USER=adoa`n")
+    It 'never offers a core app, even when the .env names no app' {
+        $new = @(Get-NewChoices (Get-InstallChoices) "POSTGRES_USER=adoa`
+")
 
-        ($new | Where-Object { $_.Kind -eq 'app' } | ForEach-Object Installed) | Should -Be @($true, $true, $true, $true)
-        ($new | Where-Object { $_.Kind -eq 'option' -and $_.Name -ne 'searxng' } | ForEach-Object Installed) | Should -Be @($false, $false, $false)
+        ($new | ForEach-Object Kind | Select-Object -Unique) | Should -Not -Contain 'app'
+        ($new | Where-Object Name -eq 'searxng').Installed | Should -BeTrue
     }
 
     It 'offers DevHub ticked when the install already has it' {
@@ -348,6 +349,6 @@ Describe 'Adding and removing an app later with install.ps1' {
         $names = Select-Apps
 
         $names | Should -Be @('management', 'flow', 'config', 'mcp', 'searxng')
-        Should -Invoke Read-AppChecklist -Times 1 -Exactly -ParameterFilter { ($New -join ',') -eq ((Get-ChoiceNames) -join ',') -and ($Current -join ',') -eq 'management,flow,config,mcp,searxng' }
+        Should -Invoke Read-AppChecklist -Times 1 -Exactly -ParameterFilter { ($New -join ',') -eq 'sandbox,browser,observability,searxng,devhub' -and ($Current -join ',') -eq 'management,flow,config,mcp,searxng' }
     }
 }

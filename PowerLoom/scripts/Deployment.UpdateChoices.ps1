@@ -73,11 +73,7 @@ function Invoke-ApplyChoicesScript([string[]]$chosen, [string[]]$removed = @()) 
 # Every choice the update offered, ticked or not, is recorded as offered, so no later update asks about it again. The update is
 # over by now: a file that can't be written is a warning, not a failed update.
 function Save-OfferedNewChoices([hashtable]$check) {
-    $offered = @($check.newChoices | ForEach-Object { $_.name } | Where-Object { $_ })
-
-    if ($offered.Count -eq 0) {
-        return
-    }
+    $offered = @(Get-ChoiceNames 'app') + @($check.newChoices | ForEach-Object { $_.name } | Where-Object { $_ })
 
     try {
         Save-OfferedChoices $EnvFile $offered

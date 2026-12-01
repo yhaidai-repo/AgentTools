@@ -194,13 +194,15 @@ function Add-OfferedChoices([string]$Text, [string[]]$Names) {
     return Set-OfferedChoices $Text (@(Get-EnvList $Text $OfferedVariable) + $Names)
 }
 
-# The choices of a list (a release's) that the install was never asked about: what an update offers. One the install already
-# has (a profile this checkout does not know yet counts as had) is offered with Installed set, so its box starts ticked.
+# The choices of a list (a release's) that the install was never asked about: what an update offers. A core app (kind app) is
+# always installed and never a choice here (user decision 2026-12-01); Save-OfferedNewChoices records them as offered. One the
+# install already has (a profile this checkout does not know yet counts as had) is offered with Installed set, so its box starts
+# ticked.
 function Get-NewChoices($Choices, [string]$Text) {
     $offered = Get-OfferedChoices $Text
     $installed = @(Get-InstalledChoices $Text) + @(Get-ProfileList $Text)
 
-    $new = @($Choices | Where-Object { $_.Name -notin $offered })
+    $new = @($Choices | Where-Object { $_.Kind -ne 'app' -and $_.Name -notin $offered })
 
     return @($new | ForEach-Object { $_ | Select-Object *, @{ Name = 'Installed'; Expression = { $_.Name -in $installed } } })
 }
