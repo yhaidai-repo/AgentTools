@@ -80,7 +80,7 @@ html {
 }
 
 .bar-nav a {
-  padding: 6px 10px;
+  padding: 6px 13px;
   border-radius: 999px;
   color: var(--muted);
   white-space: nowrap;
@@ -127,6 +127,13 @@ html {
 
 .bar-vault {
   display: flex;
+}
+
+/* A narrow window keeps the menu on one line (the vault shows as its tile only: vault-switch.css). */
+@media (max-width: 1160px) {
+  .bar-nav a {
+    padding: 6px 10px;
+  }
 }
 
 /* Too narrow for one line: the brand and the vault share the first row and the page links wrap onto a row of their own

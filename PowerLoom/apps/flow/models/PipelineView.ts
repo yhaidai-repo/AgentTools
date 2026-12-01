@@ -14,8 +14,6 @@ export interface PipelineView {
   dirty: boolean;
   /** Why the schedule cannot be saved yet (its cron is not one the server takes); null while it can. */
   scheduleProblem: string | null;
-  /** The trigger (its filter or schedule too) differs from what is saved: the chip says so, since the flow still runs by the saved one. */
-  triggerUnsaved: boolean;
   busy: boolean;
   problems: string[];
   collapsed: boolean;

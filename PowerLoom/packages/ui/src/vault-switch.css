@@ -172,17 +172,12 @@ dialog.confirm-dialog .actions {
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
-/* A long vault name is cut short so it can't take the room of the top bar's links. */
 .vault-name {
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A narrow window keeps the menu on one line: the vault shows as its tile only (Configuration, the longest menu, fits
-   one row from about 1230px with the name). */
-@media (max-width: 1260px) {
+/* A narrow window keeps the menu on one line: the vault shows as its tile only. */
+@media (max-width: 1160px) {
   .vault-name {
     display: none;
   }

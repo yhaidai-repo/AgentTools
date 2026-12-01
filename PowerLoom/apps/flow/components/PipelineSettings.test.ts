@@ -13,7 +13,7 @@ Object.assign(globalThis, { React });
 const actions = {} as PipelineActions;
 
 function view(changes: Partial<PipelineView>): PipelineView {
-  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask", triggerFilter: null, schedule: null }, kind: "fixed", sharedTrigger: 0, saved: true, dirty: false, scheduleProblem: null, triggerUnsaved: false, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
+  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask", triggerFilter: null, schedule: null }, kind: "fixed", sharedTrigger: 0, saved: true, dirty: false, scheduleProblem: null, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
 }
 
 const render = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(PipelineSettings, { view: view(changes), actions }));
@@ -24,7 +24,7 @@ describe("a pipeline header's trigger and approval", () => {
 
     assert.match(html, /title="Trigger: Manual"/);
     assert.match(html, /class="trigger-icon"/);
-    assert.match(html, /class="auto-toggle nodrag" aria-pressed="false" title="Ask: a person approves/);
+    assert.match(html, /class="auto-toggle nodrag" aria-pressed="false" title="Auto is off: a person approves/);
   });
 
   it("lights the trigger icon and names the trigger while one is set, and the Auto toggle while on", () => {
@@ -32,7 +32,7 @@ describe("a pipeline header's trigger and approval", () => {
 
     assert.match(html, /title="Trigger: New bug"/);
     assert.match(html, /class="trigger-icon on"/);
-    assert.match(html, /class="auto-toggle nodrag on" aria-pressed="true" title="Auto: suggested defaults are taken/);
+    assert.match(html, /class="auto-toggle nodrag on" aria-pressed="true" title="Auto is on: suggested defaults are taken/);
   });
 
   it("is one Auto switch: off for an Ask flow, on for an Auto one", () => {

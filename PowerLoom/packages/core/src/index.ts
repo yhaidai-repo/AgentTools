@@ -415,7 +415,7 @@ export type { PbiPatch } from "./models/PbiPatch";
 export type { UpdatedPbi } from "./models/UpdatedPbi";
 export type { SavedWorkBranch } from "./models/SavedWorkBranch";
 export type { WorkBranchType } from "./models/WorkBranchType";
-// Chat with an agent (model agnostic).
+// Continue with an agent (model agnostic).
 export type { Action } from "./models/Action";
 export type { ActionContext } from "./models/ActionContext";
 export type { ActionAgentRun } from "./models/ActionAgentRun";

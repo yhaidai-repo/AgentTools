@@ -44,7 +44,7 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   const integrations = useIntegrations();
   const named = cron === null ? summary : `${summary} (${cron})`;
   const marked = needsPullRequestSource(trigger, integrations) ? `${named} · ${NEEDS_PULL_REQUEST_SOURCE}` : named;
-  const title = triggerTitle(marked, note, view.triggerUnsaved, nextRunNote(view.settings, scheduleZone, browserZone, new Date()));
+  const title = triggerTitle(marked, note, nextRunNote(view.settings, scheduleZone, browserZone, new Date()));
   const changeFilter = (triggerFilter: MailTriggerFilter) => actions.setSettings(view.id, { triggerFilter });
   const changeSchedule = (schedule: FlowSchedule) => actions.setSettings(view.id, { schedule });
 

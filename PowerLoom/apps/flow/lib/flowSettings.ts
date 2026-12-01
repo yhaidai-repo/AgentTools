@@ -25,13 +25,13 @@ const SUMMARY_MAX_LENGTH = 28;
 export const NEXT_RUNS_SHOWN = 3;
 
 const APPROVAL_TOGGLE_TITLES: Record<ApprovalMode, string> = {
-  ask: "Ask: a person approves plans and calls to agents, and answers questions. Click to switch to Auto",
-  auto: "Auto: suggested defaults are taken; only a question without one waits. Click to switch to Ask",
+  ask: "Auto is off: a person approves plans and calls to agents, and answers questions",
+  auto: "Auto is on: suggested defaults are taken; only a question without one waits",
 };
 
 export { FLOW_TRIGGERS };
 
-/** What hovering the header's approval chip says: the mode the flow is in, what that means for every execution and what a click does. */
+/** What hovering the header's Auto toggle says: whether it is on and what that means for every execution. */
 export function approvalToggleTitle(approval: ApprovalMode): string {
   return APPROVAL_TOGGLE_TITLES[approval];
 }
@@ -60,20 +60,11 @@ export function nextRunNote(settings: FlowSettings, scheduleZone: string, browse
   return scheduleNextText(settings.schedule.cron, scheduleZone, NEXT_RUNS_SHOWN, browserZone, now);
 }
 
-/** The chip's tooltip: the trigger as named, the flows that share it, that it is not saved yet, and when it runs next. */
-export function triggerTitle(named: string, sharedNote: string | null, isUnsaved: boolean, nextNote: string): string {
-  const parts = [`Trigger: ${named}`, sharedNote, isUnsaved ? "Not saved yet: it applies when you save" : null, nextNote === "" ? null : nextNote];
+/** The chip's tooltip: the trigger as named, the flows that share it, and when it runs next. */
+export function triggerTitle(named: string, sharedNote: string | null, nextNote: string): string {
+  const parts = [`Trigger: ${named}`, sharedNote, nextNote === "" ? null : nextNote];
 
   return parts.filter((part) => part !== null).join(". ");
-}
-
-/** The trigger (its mail filter or schedule included) differs from the saved one; a flow never saved has a changed trigger once it has one. */
-export function isTriggerUnsaved(settings: FlowSettings, saved: FlowSettings | null): boolean {
-  if (saved === null) {
-    return settings.trigger !== null;
-  }
-
-  return settings.trigger !== saved.trigger || triggerFilterKey(settings) !== triggerFilterKey(saved) || scheduleKey(settings) !== scheduleKey(saved);
 }
 
 /** A trigger's name in the header's menu and tooltip: "Manual" while the flow runs by hand only (the stored value stays null). */

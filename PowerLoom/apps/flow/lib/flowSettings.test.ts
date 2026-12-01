@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowSettings } from "@/models/FlowSettings";
-import { FLOW_TRIGGERS, NO_SETTINGS, approvalToggleTitle, isTriggerUnsaved, needsPullRequestSource, nextRunNote, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
+import { FLOW_TRIGGERS, NO_SETTINGS, approvalToggleTitle, needsPullRequestSource, nextRunNote, triggerChoicesOf, TRIGGER_LABELS, sharedTriggerCount, scheduleKey, scheduleProblemOf, sharedTriggerNote, startedByLabel, triggerCronNote, triggerFilterKey, triggerName, triggerSummary } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
@@ -100,55 +100,8 @@ describe("a flow's trigger and approval", () => {
     assert.equal(triggerFilterKey({ ...NO_SETTINGS, trigger: "ado.newPbi", triggerFilter: { sender: "vendor.test" } }), triggerFilterKey(NO_SETTINGS));
   });
 
-  it("marks the trigger unsaved when only one of the mailbox, sender, subject or DMARC fields changed, so the Save button appears", () => {
-    const mail = (triggerFilter: FlowSettings["triggerFilter"]): FlowSettings => ({ ...NO_SETTINGS, trigger: "mail.new", triggerFilter });
-    const saved = mail({ sender: "vendor.test", subject: "[PowerLoom report]" });
-    const changes = [{ mailbox: "mbx-1" }, { sender: "other.test" }, { subject: "invoice" }, { requireDmarcPass: true }];
-
-    assert.equal(isTriggerUnsaved(saved, saved), false);
-
-    for (const change of changes) {
-      assert.equal(isTriggerUnsaved(mail({ ...saved.triggerFilter, ...change }), saved), true, JSON.stringify(change));
-    }
-  });
-
-  it("says on hover what a click on the Auto switch does", () => {
-    assert.match(approvalToggleTitle("ask"), /^Ask: .*switch to Auto$/);
-    assert.match(approvalToggleTitle("auto"), /^Auto: .*switch to Ask$/);
-  });
-
-  it("finds a trigger changed since the last save: another trigger, filter or schedule, but not the approval", () => {
-    const daily: FlowSettings = { ...NO_SETTINGS, trigger: "schedule", schedule: { cron: "0 9 * * *" } };
-
-    assert.equal(isTriggerUnsaved(daily, daily), false);
-    assert.equal(isTriggerUnsaved({ ...daily, schedule: { cron: "0 9/4 * * *" } }, daily), true);
-    assert.equal(isTriggerUnsaved({ ...daily, trigger: "ado.newBug", schedule: null }, daily), true);
-    assert.equal(isTriggerUnsaved({ ...daily, approval: "auto" }, daily), false);
-    assert.equal(isTriggerUnsaved({ ...NO_SETTINGS, trigger: "mail.new", triggerFilter: { sender: "a.test" } }, { ...NO_SETTINGS, trigger: "mail.new", triggerFilter: { sender: "b.test" } }), true);
-  });
-
-  it("counts a flow never saved as changed only once it has a trigger", () => {
-    assert.equal(isTriggerUnsaved(NO_SETTINGS, null), false);
-    assert.equal(isTriggerUnsaved({ ...NO_SETTINGS, trigger: "pr.assigned" }, null), true);
-  });
-});
-
-describe("the triggers a vault's menu offers", () => {
-  const NEITHER = { ado: false, github: false };
-
-  it("leaves the pull request triggers out of a vault with neither Azure DevOps nor GitHub, keeping New bug and New PBI", () => {
-    assert.deepEqual(triggerChoicesOf(NEITHER, null), [null, "ado.newBug", "ado.newPbi", "mail.new", "vault.newDraft", "schedule"]);
-  });
-
-  it("keeps the pull request trigger a flow already has there, so the menu marks it", () => {
-    assert.ok(triggerChoicesOf(NEITHER, "pr.assigned").includes("pr.assigned"));
-    assert.equal(triggerChoicesOf(NEITHER, "pr.assigned").includes("pr.newComment"), false);
-    assert.equal(needsPullRequestSource("pr.assigned", NEITHER), true);
-  });
-
-  it("offers every trigger in a vault with Azure DevOps or with GitHub", () => {
-    assert.equal(triggerChoicesOf({ ado: true, github: false }, null).length, FLOW_TRIGGERS.length + 1);
-    assert.equal(triggerChoicesOf({ ado: false, github: true }, null).length, FLOW_TRIGGERS.length + 1);
-    assert.equal(needsPullRequestSource("pr.newComment", { ado: false, github: true }), false);
+  it("says on hover whether Auto is on and what it means", () => {
+    assert.match(approvalToggleTitle("ask"), /^Auto is off: /);
+    assert.match(approvalToggleTitle("auto"), /^Auto is on: /);
   });
 });

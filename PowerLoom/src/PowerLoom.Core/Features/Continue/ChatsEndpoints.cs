@@ -16,7 +16,7 @@ public static class ChatsEndpoints
         return choices.Ok ? TypedResults.Ok(choices.Value) : choices.Problem.ToProblemResult();
     }
 
-    // "Chat with <agent>": the note is written, the link comes back, the browser opens it in the agent app.
+    // "Continue with <agent>": the note is written, the link comes back, the browser opens it in the agent app.
     [WolverinePost("/api/chats")]
     public static async Task<Results<Ok<ChatLink>, ProblemHttpResult>> Post(OpenChatRequest request, ChatOpener opener, CancellationToken cancellation)
     {

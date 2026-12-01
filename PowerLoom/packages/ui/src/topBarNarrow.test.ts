@@ -60,16 +60,6 @@ describe("the top bar when its links don't fit", () => {
     assert.match(css, /\.bar-nav\s*\{[^}]*overflow-x:\s*auto/);
   });
 
-  it("keeps the links close together, so the longest menu fits one row at 1280px", () => {
-    assert.match(css, /\.bar-nav a\s*\{[^}]*padding:\s*6px 10px/);
-  });
-
-  it("cuts a long vault name short", () => {
-    const names = readFileSync(new URL("./vault-switch.css", import.meta.url), "utf8");
-
-    assert.match(names, /\.vault-name\s*\{[^}]*max-width:\s*140px[^}]*text-overflow:\s*ellipsis/);
-  });
-
   it("fades scrolled content out behind the bar and scrolls anchored content to just under it", () => {
     assert.match(css, /\.bar-wrap::before\s*\{[^}]*linear-gradient\(var\(--bg\)/);
     assert.match(css, /html\s*\{[^}]*scroll-padding-top:\s*var\(--bar-bottom/);

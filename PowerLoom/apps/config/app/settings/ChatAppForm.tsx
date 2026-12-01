@@ -7,13 +7,13 @@ import type { ChatApps } from "@/lib/aiProviders";
 import { choosableApps } from "@/lib/chatApps";
 import { saveChatAppAction } from "./actions";
 
-// The app "Chat with …" and "Configure with …" open chats in, for every vault.
+// The app "Continue with …" and "Configure with …" open chats in, for every vault.
 export function ChatAppForm({ apps }: { apps: ChatApps | null }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveChatAppAction, null);
 
   return (
     <KeptForm action={action} className="panel settings-card">
-      <SettingsHead title="Chat app" description="The app on this PC that Chat with … and Configure with … open chats in. Only connected apps can be chosen." />
+      <SettingsHead title="Chat app" description="The app on this PC that Continue with … and Configure with … open chats in. Only connected apps can be chosen." />
       <div className="settings-body">
         {apps ? (
           <label className="field"><span>App</span>

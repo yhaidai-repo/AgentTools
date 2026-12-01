@@ -32,7 +32,7 @@ public static class ChatNote
         {
             Frontmatter(name, brief.Title, kind, id, today),
             $"# {brief.Title}",
-            $"Handoff for the {launcherLabel} chat PowerLoom opened (\"Chat with {launcherLabel}\"). Paths are on the PC.",
+            $"Handoff for the {launcherLabel} chat PowerLoom opened (\"Continue with {launcherLabel}\"). Paths are on the PC.",
             "## Start",
             StartSteps(brief),
             "## Read first",

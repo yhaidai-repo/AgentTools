@@ -4,7 +4,7 @@ import { problemDetail } from "./powerloomFailure";
 import type { components } from "./schema";
 
 // The existing chats a PBI, item or review can continue in, matching `search`; a vault chat is always new.
-// Shared by Management's and Flow's "Chat with <agent>".
+// Shared by Management's and Flow's "Continue with <agent>".
 export async function chatConversations(powerloom: PowerLoomClient, target: ChatTarget, search: string): Promise<{ data?: components["schemas"]["ChatConversationChoices"]; error?: string }> {
   if (target.kind === "vault") {
     return { error: "This action starts a new chat." };

@@ -50,7 +50,7 @@ describe("handoffContextMarkdown", () => {
     assert.doesNotMatch(context, /Step 1|Done when/);
   });
 
-  it("is the text of the agent chat's hand-off section, so a person and an agent read one package", () => {
+  it("is the text of the Continue chat's hand-off section, so a person and an agent read one package", () => {
     const section = handoffChatSection({ incoming: [view()], dependencies: [], previous: null });
 
     assert.equal(section, handoffContextMarkdown(REVIEW));
@@ -58,7 +58,7 @@ describe("handoffContextMarkdown", () => {
 });
 
 describe("handoffChatSection", () => {
-  it("shows the agent chat where the item came from and how what it waits for closed", () => {
+  it("shows the Continue chat where the item came from and how what it waits for closed", () => {
     const section = handoffChatSection({ incoming: [CONTINUE], dependencies: [APPROVED], previous: null });
 
     assert.match(section ?? "", /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): carry the work on from here\.\n\nImplement the approved plan\./);

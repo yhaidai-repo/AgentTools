@@ -1,4 +1,4 @@
-// What a "chat with agent" chat is opened on.
+// What a "continue with agent" chat is opened on.
 export type ChatTarget =
   | { kind: "pbi"; adoId: number }
   | { kind: "item"; itemId: string }
