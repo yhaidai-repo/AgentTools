@@ -1,55 +1,56 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { createElement } from "react";
+import React, { Children, createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ItemParts } from "../models/ItemParts";
 import type { TaskButtonProps } from "../models/TaskButtonProps";
-import type { TaskHrefs } from "../models/TaskHrefs";
 import { TaskActions } from "./ItemHeader";
 
 // The components are JSX; tsx compiles it to React.createElement, so React is in scope when they render.
 Object.assign(globalThis, { React });
 
-const named = (name: string) => (props: TaskButtonProps) => createElement("button", { "data-in-header": props.inHeader ? "yes" : "no", "data-primary": props.isPrimary ? "yes" : "no" }, name);
+const named = (name: string) => (props: TaskButtonProps) => createElement("button", { "data-in-menu": props.inMenu ? "yes" : "no" }, name);
 
 const parts = { RerunButton: named("RERUN BUTTONS"), StopButton: named("Stop"), CancelButton: named("Cancel task"), DeleteButton: named("Delete"), continueAction: createElement("button", null, "Chat with Claude") } as unknown as ItemParts;
-const hrefs = { execution: (id: string) => `/executions/${id}` } as unknown as TaskHrefs;
 
 function task(fields: Record<string, unknown>) {
   return { id: "XT-012", pbiId: null, assignee: "agent:*", kind: "research", status: "blocked", attempts: 0, heldBy: [], data: null, flowExecutionId: null, inFinishedExecution: false, ...fields };
 }
 
-const render = (item: Record<string, unknown>, noHrefs = false) => renderToStaticMarkup(createElement(TaskActions, { item: item as never, hrefs: noHrefs ? ({ execution: () => "" } as unknown as TaskHrefs) : hrefs, parts }));
+// The ⋯ menu is closed when rendered on the server, so its entries are drawn in place of it.
+function withOpenMenu(node: ReactNode): ReactNode {
+  return Children.map(node, (child) => {
+    const element = child as ReactElement<{ label?: string; children?: ReactNode }> | null;
+
+    if (element?.props?.label === "More actions") {
+      return createElement("div", { role: "menu" }, element.props.children);
+    }
+
+    return element?.type === React.Fragment ? withOpenMenu(element.props.children) : child;
+  });
+}
+
+const render = (item: Record<string, unknown>) => renderToStaticMarkup(createElement("div", null, withOpenMenu(TaskActions({ item: item as never, parts }).props.children)));
 
 describe("a task's header actions", () => {
-  it("offers Continue and Re-run beside Chat with <agent> on a blocked task, with Continue filled", () => {
+  it("puts Continue and Re-run in the actions menu, above Cancel task and Delete, on a blocked task", () => {
     const html = render(task({ status: "blocked" }));
 
-    assert.match(html, /data-in-header="yes" data-primary="yes">RERUN BUTTONS<\/button><button>Chat with Claude<\/button>/);
-    assert.doesNotMatch(html, /Continue in the flow/);
+    assert.match(html, /<button>Chat with Claude<\/button>/);
+    assert.match(html, /data-in-menu="yes">RERUN BUTTONS<\/button>/);
+    assert.ok(html.indexOf("RERUN BUTTONS") < html.indexOf("Delete"));
   });
 
-  it("offers them on a done, a cancelled and a failed-and-waiting task, with Continue outlined", () => {
+  it("offers them on a done, a cancelled and a failed-and-waiting task", () => {
     for (const fields of [{ status: "done" }, { status: "cancelled" }, { status: "open", attempts: 1 }]) {
-      assert.match(render(task(fields)), /data-in-header="yes" data-primary="no">RERUN BUTTONS/, JSON.stringify(fields));
+      assert.match(render(task(fields)), /data-in-menu="yes">RERUN BUTTONS/, JSON.stringify(fields));
     }
   });
 
   it("offers neither on a fresh open task, a running one, a human task or a task waiting for a flow", () => {
     for (const fields of [{ status: "open" }, { status: "in-progress" }, { assignee: "human", status: "done" }, { status: "blocked", data: { forFlow: "FL-003" } }]) {
-      assert.doesNotMatch(render(task(fields)), /RERUN BUTTONS|Continue in the flow/, JSON.stringify(fields));
+      assert.doesNotMatch(render(task(fields)), /RERUN BUTTONS/, JSON.stringify(fields));
     }
-  });
-
-  it("sends a blocked step of a finished execution to that execution, where Continue is not refused", () => {
-    const html = render(task({ status: "blocked", flowExecutionId: "FX-209", inFinishedExecution: true }));
-
-    assert.match(html, /<a class="button secondary"[^>]* href="\/executions\/FX-209">Continue in the flow<\/a>/);
-    assert.doesNotMatch(html, /RERUN BUTTONS/);
-  });
-
-  it("shows no link where the Flow app is not installed", () => {
-    assert.doesNotMatch(render(task({ status: "blocked", flowExecutionId: "FX-209", inFinishedExecution: true }), true), /Continue in the flow/);
   });
 
   it("has no Close the task control in the header of a human task waiting for you: the section below is the one", () => {
