@@ -12,6 +12,7 @@ namespace PowerLoom.ConfluenceIntegration.Client;
 public sealed class ConfluenceClient(HttpClient http, string email, string apiToken, string site) : IConfluenceClient
 {
     private const int FilesPageSize = 100;
+    private const string MediaHostSuffix = ".media.atlassian.com";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -63,7 +64,7 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
 
     public async Task<DownloadedFile> DownloadAsync(ConfluenceFile file, CancellationToken cancellation)
     {
-        using var response = await RequestAsync(file.DownloadUrl, "*/*", cancellation);
+        using var response = await RequestAsync(file.DownloadUrl, "*/*", followsMediaRedirect: true, cancellation);
 
         if (!response.IsSuccessStatusCode)
             throw Failure((int)response.StatusCode, $"download of {file.FileName}");
@@ -73,7 +74,7 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
 
     private async Task<T> GetJsonAsync<T>(string url, CancellationToken cancellation)
     {
-        using var response = await RequestAsync(url, "application/json", cancellation);
+        using var response = await RequestAsync(url, "application/json", followsMediaRedirect: false, cancellation);
 
         if (!response.IsSuccessStatusCode)
             throw Failure((int)response.StatusCode, url);
@@ -95,20 +96,52 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
         return target;
     }
 
-    private async Task<HttpResponseMessage> RequestAsync(string url, string accept, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> RequestAsync(string url, string accept, bool followsMediaRedirect, CancellationToken cancellation)
     {
         var target = RequireTrusted(url);
         for (var hop = 0; hop <= 5; hop++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, target) { Headers = { Authorization = _authorization, Accept = { new MediaTypeWithQualityHeaderValue(accept) } } };
             var response = await http.SendAsync(request, cancellation);
-            if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;
+            if (!IsRedirect(response)) return response;
             var location = response.Headers.Location;
             response.Dispose();
             if (location is null) throw new ConfluenceRequestException(502, "Confluence redirect has no location");
-            target = RequireTrusted(new Uri(target, location).AbsoluteUri);
+            var next = new Uri(target, location);
+
+            if (followsMediaRedirect && IsAtlassianMedia(next))
+            {
+                return await RequestMediaAsync(next, accept, cancellation);
+            }
+
+            target = RequireTrusted(next.AbsoluteUri);
         }
         throw new ConfluenceRequestException(502, "Confluence redirected too many times");
+    }
+
+    // The media link carries its own access token: the Confluence credentials never leave the site, and it gets one hop only.
+    private async Task<HttpResponseMessage> RequestMediaAsync(Uri target, string accept, CancellationToken cancellation)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, target) { Headers = { Accept = { new MediaTypeWithQualityHeaderValue(accept) } } };
+        var response = await http.SendAsync(request, cancellation);
+
+        if (!IsRedirect(response))
+        {
+            return response;
+        }
+
+        response.Dispose();
+
+        throw new ConfluenceRequestException(502, "Atlassian's media host redirected the download again");
+    }
+
+    private static bool IsRedirect(HttpResponseMessage response) => (int)response.StatusCode is 301 or 302 or 303 or 307 or 308;
+
+    private static bool IsAtlassianMedia(Uri target)
+    {
+        var isPlainHttps = target.Scheme == "https" && target.IsDefaultPort && target.UserInfo.Length == 0;
+
+        return isPlainHttps && target.IdnHost.EndsWith(MediaHostSuffix, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string DownloadUrl(string site, string link)

@@ -8,6 +8,8 @@ import { confluencePageId, confluenceSite } from "./pageLinks";
 
 const FILES_PAGE_SIZE = 100;
 const MAX_SEARCH_HITS = 25;
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+const MEDIA_HOST_SUFFIX = ".media.atlassian.com";
 
 // The answers Confluence gives for the usual problems, in words the user can act on.
 const STATUS_REASONS: Record<number, string> = {
@@ -103,7 +105,7 @@ export class ConfluenceClient {
   }
 
   async download(file: ConfluenceFile): Promise<DownloadedFile> {
-    const response = await this.request(file.downloadUrl, "*/*");
+    const response = await this.request(file.downloadUrl, "*/*", true);
     const contentType = response.headers.get("content-type") ?? file.mediaType;
 
     if (!response.ok) {
@@ -131,18 +133,47 @@ export class ConfluenceClient {
     return target;
   }
 
-  private async request(url: string, accept: string): Promise<Response> {
+  private async request(url: string, accept: string, followsMediaRedirect = false): Promise<Response> {
     let target = this.requireTrusted(url);
     for (let hop = 0; hop <= 5; hop++) {
       const response = await fetch(target, { headers: { Authorization: this.authorization, Accept: accept }, redirect: "manual" });
-      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      if (!isRedirect(response)) return response;
       await response.body?.cancel();
       const location = response.headers.get("location");
       if (!location) throw new ConfluenceRequestError(502, "Confluence redirect has no location");
-      target = this.requireTrusted(new URL(location, target).href);
+      const next = new URL(location, target);
+
+      if (followsMediaRedirect && isAtlassianMedia(next)) {
+        return requestMedia(next, accept);
+      }
+
+      target = this.requireTrusted(next.href);
     }
     throw new ConfluenceRequestError(502, "Confluence redirected too many times");
   }
+}
+
+function isRedirect(response: Response): boolean {
+  return REDIRECT_STATUSES.includes(response.status);
+}
+
+function isAtlassianMedia(target: URL): boolean {
+  const isPlainHttps = target.protocol === "https:" && !target.port && !target.username && !target.password;
+
+  return isPlainHttps && target.hostname.endsWith(MEDIA_HOST_SUFFIX);
+}
+
+// The media link carries its own access token: the Confluence credentials never leave the site, and it gets one hop only.
+async function requestMedia(target: URL, accept: string): Promise<Response> {
+  const response = await fetch(target, { headers: { Accept: accept }, credentials: "omit", redirect: "manual" });
+
+  if (!isRedirect(response)) {
+    return response;
+  }
+
+  await response.body?.cancel();
+
+  throw new ConfluenceRequestError(502, "Atlassian's media host redirected the download again");
 }
 
 function requirePageId(url: string): string {

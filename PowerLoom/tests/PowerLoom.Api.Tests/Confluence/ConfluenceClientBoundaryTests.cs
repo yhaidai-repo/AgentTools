@@ -63,6 +63,74 @@ public sealed class ConfluenceClientBoundaryTests
         Assert.Equal(4, handler.Calls);
     }
 
+    [Theory]
+    [InlineData("https://api.media.atlassian.com/file/1/binary?token=synthetic")]
+    [InlineData("https://files.media.atlassian.com/file/1/binary")]
+    public async Task Downloads_follow_a_media_host_redirect_without_credentials(string media)
+    {
+        using var handler = new FakeHandler(call => call switch
+        {
+            1 => Redirect("/wiki/moved"),
+            2 => Redirect(media),
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("demo") }
+        });
+        using var http = new HttpClient(handler);
+        var client = new ConfluenceClient(http, "synthetic", "synthetic", Site);
+
+        var downloaded = await client.DownloadAsync(FileOf(Site + "/wiki/file"), CancellationToken.None);
+
+        Assert.Equal("demo", System.Text.Encoding.UTF8.GetString(downloaded.Bytes));
+        Assert.Equal(3, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData("http://api.media.atlassian.com/file")]
+    [InlineData("https://api.media.atlassian.com:8443/file")]
+    [InlineData("https://user@api.media.atlassian.com/file")]
+    [InlineData("https://media.atlassian.com/file")]
+    [InlineData("https://evilmedia.atlassian.com/file")]
+    [InlineData("https://api.media.atlassian.com.example.invalid/file")]
+    [InlineData("https://foreign.example.invalid/file")]
+    public async Task Downloads_refuse_redirects_to_any_other_target(string target)
+    {
+        using var handler = new FakeHandler(_ => Redirect(target));
+        using var http = new HttpClient(handler);
+        var client = new ConfluenceClient(http, "synthetic", "synthetic", Site);
+
+        await Assert.ThrowsAsync<ConfluenceRequestException>(() => client.DownloadAsync(FileOf(Site + "/wiki/file"), CancellationToken.None));
+
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData("https://api.media.atlassian.com/again")]
+    [InlineData("/again")]
+    [InlineData(Site + "/wiki/file")]
+    public async Task Downloads_refuse_a_second_redirect_from_the_media_host(string second)
+    {
+        using var handler = new FakeHandler(call => Redirect(call == 1 ? "https://api.media.atlassian.com/file" : second));
+        using var http = new HttpClient(handler);
+        var client = new ConfluenceClient(http, "synthetic", "synthetic", Site);
+
+        await Assert.ThrowsAsync<ConfluenceRequestException>(() => client.DownloadAsync(FileOf(Site + "/wiki/file"), CancellationToken.None));
+
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Requests_other_than_downloads_refuse_a_media_host_redirect()
+    {
+        using var handler = new FakeHandler(_ => Redirect("https://api.media.atlassian.com/file"));
+        using var http = new HttpClient(handler);
+        var client = new ConfluenceClient(http, "synthetic", "synthetic", Site);
+
+        await Assert.ThrowsAsync<ConfluenceRequestException>(() => client.PageAsync(Page, CancellationToken.None));
+        await Assert.ThrowsAsync<ConfluenceRequestException>(() => client.FilesAsync(Page, CancellationToken.None));
+        await Assert.ThrowsAsync<ConfluenceRequestException>(() => client.CheckAccessAsync(CancellationToken.None));
+
+        Assert.Equal(3, handler.Calls);
+    }
+
     private static HttpResponseMessage Json(string value) => new(HttpStatusCode.OK) { Content = new StringContent(value, System.Text.Encoding.UTF8, "application/json") };
     private static HttpResponseMessage Redirect(string location) => new(HttpStatusCode.Found) { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } };
     private sealed class FakeHandler(Func<int, HttpResponseMessage> answer) : HttpMessageHandler
@@ -71,9 +139,21 @@ public sealed class ConfluenceClientBoundaryTests
         public int Calls { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Assert.Equal(Site, request.RequestUri!.GetLeftPart(UriPartial.Authority));
-            Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
+            AssertCredentialsStayOnSite(request);
             return Task.FromResult(Answer(++Calls));
+        }
+
+        private static void AssertCredentialsStayOnSite(HttpRequestMessage request)
+        {
+            if (request.RequestUri!.GetLeftPart(UriPartial.Authority) == Site)
+            {
+                Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
+                return;
+            }
+
+            Assert.EndsWith(".media.atlassian.com", request.RequestUri.Authority);
+            Assert.Null(request.Headers.Authorization);
+            Assert.False(request.Headers.Contains("Cookie"));
         }
     }
 }

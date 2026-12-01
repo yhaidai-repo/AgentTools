@@ -50,6 +50,75 @@ it("validates every redirect and continuation before forwarding credentials", as
   assert.equal(requests, 3);
 });
 
+const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+// Redirects to each location in turn, then answers the file; records every request as it was sent.
+function mockRedirects(...locations: string[]) {
+  const sent: { url: URL; options: RequestInit }[] = [];
+  mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    sent.push({ url, options });
+    const location = locations[sent.length - 1];
+
+    return location ? redirect(location) : new Response("demo");
+  });
+
+  return sent;
+}
+
+for (const media of ["https://api.media.atlassian.com/file/1/binary?token=synthetic", "https://files.media.atlassian.com/file/1/binary"]) {
+  it(`follows a download redirect to ${new URL(media).host} without credentials`, async () => {
+    const sent = mockRedirects("/wiki/moved", media);
+
+    const downloaded = await client.download(file(`${site}/wiki/file`));
+
+    assert.equal(downloaded.bytes.toString(), "demo");
+    assert.equal(sent.length, 3);
+    assert.equal(sent[2].url.href, media);
+    assert.deepEqual(sent[2].options.headers, { Accept: "*/*" });
+    assert.equal(sent[2].options.credentials, "omit");
+    assert.equal(sent[2].options.redirect, "manual");
+  });
+}
+
+for (const target of [
+  "http://api.media.atlassian.com/file",
+  "https://api.media.atlassian.com:8443/file",
+  "https://user@api.media.atlassian.com/file",
+  "https://media.atlassian.com/file",
+  "https://evilmedia.atlassian.com/file",
+  "https://api.media.atlassian.com.example.invalid/file",
+  "https://foreign.example.invalid/file",
+]) {
+  it(`refuses a download redirect to ${target}`, async () => {
+    const sent = mockRedirects(target);
+
+    await assert.rejects(client.download(file(`${site}/wiki/file`)), /trusted HTTPS/);
+
+    assert.equal(sent.length, 1);
+  });
+}
+
+for (const second of ["https://api.media.atlassian.com/again", "/again", `${site}/wiki/file`]) {
+  it(`refuses a second redirect from the media host to ${second}`, async () => {
+    const sent = mockRedirects("https://api.media.atlassian.com/file", second);
+
+    await assert.rejects(client.download(file(`${site}/wiki/file`)), /redirected the download again/);
+
+    assert.equal(sent.length, 2);
+  });
+}
+
+it("refuses a media host redirect for requests other than downloads", async () => {
+  let requests = 0;
+  mock.method(globalThis, "fetch", async () => { requests++; return redirect("https://api.media.atlassian.com/file"); });
+
+  await assert.rejects(client.page(page), /trusted HTTPS/);
+  await assert.rejects(client.files(page), /trusted HTTPS/);
+  await assert.rejects(client.search(site, "test", null), /trusted HTTPS/);
+
+  assert.equal(requests, 3);
+});
+
 it("follows trusted redirects and propagates later-page failures", async () => {
   let calls = 0;
   const method = mock.method(globalThis, "fetch", async () => ++calls === 1 ? new Response(null, { status: 307, headers: { location: "/wiki/final" } }) : new Response("demo"));
