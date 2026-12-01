@@ -446,6 +446,8 @@ export type { InstallChoice } from "./models/InstallChoice";
 export type { UpdatePhase } from "./models/UpdatePhase";
 export type { UpdateRequestAnswer } from "./models/UpdateRequestAnswer";
 export type { UpdateStatus } from "./models/UpdateStatus";
+export type { AdminMailNotice } from "./models/AdminMailNotice";
+export type { AdminMailNotices } from "./models/AdminMailNotices";
 export type { NewWwwRecord } from "./models/NewWwwRecord";
 export type { PowerLoomPort } from "./models/PowerLoomPort";
 export type { DiagnosticsPort, PerformanceHistory, TelemetryPage, TelemetryLog, TelemetrySpan, TelemetryTrace, TelemetryLogsInput, TelemetryTracesInput } from "./models/DiagnosticsPort";

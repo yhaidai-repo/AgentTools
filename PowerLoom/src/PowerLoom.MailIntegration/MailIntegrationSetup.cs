@@ -8,6 +8,7 @@ using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Imap;
 using PowerLoom.MailIntegration.Features.Connection;
 using PowerLoom.MailIntegration.Features.LinkJobs;
+using PowerLoom.MailIntegration.Features.Notifications;
 using PowerLoom.MailIntegration.Features.Replies;
 using PowerLoom.MailIntegration.Features.Reports;
 using PowerLoom.MailIntegration.Features.Senders;
@@ -59,6 +60,8 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<MailReplies>();
         builder.Services.AddScoped<MailReplyProposals>();
         builder.Services.AddScoped<IProposalAnswer, MailReplyProposalAnswer>();
+        builder.Services.AddScoped<AdminMailNotifications>();
+        builder.Services.AddScoped<AdminMailNotifier>();
         builder.Services.AddScoped<MailHandling>();
         builder.Services.AddScoped<MailboxSync>();
         builder.Services.AddScoped<MailSync>();

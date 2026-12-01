@@ -25,6 +25,8 @@ Each mail is handled once and does two separate things:
    so the flow's first agent must handle a task kind that needs none. The one-active-execution rule holds: the start goes through
    the same guard as every other run, and a mail's task is new and has no PBI, so no other execution holds it.
 
+In addition, a mail from the admin address (the report address, `PROBLEM_REPORT_ADDRESS`) that passes the inbound trust check (`TrustedAddresses.CheckInboundAsync`) stores a notification with no body (`admin_mail_notification`), which every app shows under the Update popup with Open inbox and Dismiss (`GET /api/notifications?vault=`, `POST /api/notifications/{id}/dismiss`); the mail itself is not moved or changed.
+
 ## What a run does
 - The schedule, the switch and the cap per mailbox and run are the vault's import settings (Configuration → Sync → Mail sync).
   The `pbi_importNow` tool also reads the mailboxes. The mail sync runs on **its own sequential queue** (`mail`),

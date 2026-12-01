@@ -61,6 +61,8 @@ export { SprintField } from "./components/SprintField";
 export { SwitchField } from "./components/SwitchField";
 export { TimeAgo } from "./components/TimeAgo";
 export { ReplacedEditsList } from "./components/ReplacedEditsList";
+export { AdminMailPopup } from "./components/AdminMailPopup";
+export { NoticeStack } from "./components/NoticeStack";
 export { UpdatePopup } from "./components/UpdatePopup";
 export { VaultsDialog } from "./components/VaultsDialog";
 export { otherVaultOf } from "./lib/otherVaultOf";

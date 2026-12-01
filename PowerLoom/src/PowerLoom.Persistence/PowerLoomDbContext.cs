@@ -10,6 +10,8 @@ public partial class PowerLoomDbContext : DbContext
     {
     }
 
+    public virtual DbSet<AdminMailNotification> AdminMailNotifications { get; set; }
+
     public virtual DbSet<AdoStateChange> AdoStateChanges { get; set; }
 
     public virtual DbSet<AgentRun> AgentRuns { get; set; }

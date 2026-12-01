@@ -4,6 +4,7 @@ using PowerLoom.Contracts.Imports;
 using PowerLoom.Features.Flows;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Models;
+using PowerLoom.MailIntegration.Features.Notifications;
 using PowerLoom.MailIntegration.Features.Sync.Models;
 using PowerLoom.MailIntegration.Features.Trusted;
 using PowerLoom.MailIntegration.Settings;
@@ -15,14 +16,15 @@ namespace PowerLoom.MailIntegration.Features.Sync;
 // What one new mail starts (plan AD). An attempt is counted first (MailLedger.BeginAttemptAsync), then, in this order, so a retry of a
 // half-handled mail repeats nothing:
 //   1. the mail is fetched (up to the size cap; a mail over it is set aside, not failed);
-//   2. the New mail events: one per matching flow, de-duplicated by mailbox, message id and flow (the event's subject key), with the mail
+//   2. a mail from the admin address that the mailbox's provider verified is stored as a notification the apps show (AdminMailNotifier);
+//   3. the New mail events: one per matching flow, de-duplicated by mailbox, message id and flow (the event's subject key), with the mail
 //      kept for the flow's task (`mail_message.eml`) before the event goes out; only for a trusted sender the mailbox's provider verified
 //      (TrustedAddresses.CheckInboundAsync), else the mail is handled like one no flow matched;
-//   3. the link job, only for a mail of the vault's link job (LinkJob: its mailbox and subjects) that may name a work item: ADO work item
+//   4. the link job, only for a mail of the vault's link job (LinkJob: its mailbox and subjects) that may name a work item: ADO work item
 //      links in the mail sync those PBIs and raise New PBI (IMailLinkJob). The New mail filters of the flows are separate from it.
 // The expected failures (the mailbox refusing the fetch, the link job failing in a way a retry can fix) come back as a problem; ADO not
 // being configured is not a failure. Unexpected exceptions are the caller's to record.
-public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher triggers, IMailLinkJob linkJob, TrustedAddresses trusted, ILogger<MailHandling> logger)
+public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher triggers, IMailLinkJob linkJob, TrustedAddresses trusted, AdminMailNotifier adminNotifier, ILogger<MailHandling> logger)
 {
     private const string ImportSource = "mail";
 
@@ -53,6 +55,7 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
         var parsed = ParsedMail.Of(message, mailbox);
 
         await ledger.DescribeAsync(row, parsed, cancellation);
+        await adminNotifier.NotifyAsync(vault, mailbox, mail, message, parsed, cancellation);
         await RaiseEventsAsync(vault, mailbox, mail, message, parsed, row, eml, rules.Flows, cancellation);
 
         var linked = await RunLinkJobAsync(vault, mailbox, mail, parsed, rules.LinkJob, cancellation);

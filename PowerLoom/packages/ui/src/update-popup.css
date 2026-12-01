@@ -1,12 +1,27 @@
-/* The self-update popup: a card in the top-right corner under the floating menu (user, 2026-11-29), above the page and
-   below dialogs. It dresses like PowerLoom's own popups: the menus' opaque glass plane, and the menu bar's edge that glows
-   from cyan to violet. */
-.update-popup {
+/* The corner under the floating menu (user, 2026-11-29), above the page and below dialogs: the notices stack here, the update
+   popup first and a mail from the admin address under it (user, 2026-12-01). The stack lets clicks through between its cards. */
+.notice-stack {
   position: fixed;
   top: 84px;
   right: 20px;
   z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
   width: min(340px, calc(100vw - 40px));
+  pointer-events: none;
+}
+
+.notice-stack > * {
+  pointer-events: auto;
+}
+
+/* The self-update popup: a card in that corner. It dresses like PowerLoom's own popups: the menus' opaque glass plane, and the
+   menu bar's edge that glows from cyan to violet. The mail card from the admin address wears the same look. */
+.update-popup {
+  position: relative;
+  width: 100%;
   color: var(--text);
   background: rgb(14 16 21 / 0.97);
   backdrop-filter: blur(16px);
@@ -49,6 +64,7 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .update-dot {
@@ -133,6 +149,17 @@
 .update-popup .update-foot .update-error {
   margin-right: auto;
   color: var(--error);
+}
+
+.update-popup .update-foot .update-more {
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.update-popup .update-mail-subject {
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 /* Minimised: a pill in the same corner with the dot or spinner and the title; a click opens the notice again. */

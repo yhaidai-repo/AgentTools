@@ -5,6 +5,7 @@ using PowerLoom.Contracts;
 using PowerLoom.MailIntegration;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Features.Connection;
+using PowerLoom.MailIntegration.Features.Notifications;
 using PowerLoom.MailIntegration.Features.Sync;
 using PowerLoom.MailIntegration.Features.Sync.Models;
 using PowerLoom.MailIntegration.Features.Trusted;
@@ -349,7 +350,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
 
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, services.GetRequiredService<TrustedAddresses>(), NullLogger<MailHandling>.Instance);
+        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, services.GetRequiredService<TrustedAddresses>(), services.GetRequiredService<AdminMailNotifier>(), NullLogger<MailHandling>.Instance);
         var boxSync = new MailboxSync(services.GetRequiredService<IMailboxReaders>(), services.GetRequiredService<MailLedger>(), handling, Options.Create(new MailOptions()), NullLogger<MailboxSync>.Instance);
         var sync = new MailSync(services.GetRequiredService<MailSettingsStore>(), services.GetRequiredService<MailStateStore>(), services.GetRequiredService<PowerLoom.Features.ImportSources.ImportSettingsStore>(), services.GetRequiredService<MailTriggerFlows>(), boxSync, services.GetRequiredService<MailLedger>(), counting, Options.Create(new MailOptions()), TimeProvider.System, NullLogger<MailSync>.Instance);
 
@@ -381,7 +382,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
 
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, services.GetRequiredService<TrustedAddresses>(), NullLogger<MailHandling>.Instance);
+        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, services.GetRequiredService<TrustedAddresses>(), services.GetRequiredService<AdminMailNotifier>(), NullLogger<MailHandling>.Instance);
         var sync = new MailboxSync(services.GetRequiredService<IMailboxReaders>(), services.GetRequiredService<MailLedger>(), handling, Options.Create(new MailOptions { RunDeadlineSeconds = 1, MailTimeoutSeconds = 60 }), NullLogger<MailboxSync>.Instance);
         var state = (await _kit.StateAsync(connection.Id))!;
 

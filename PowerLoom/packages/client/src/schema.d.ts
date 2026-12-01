@@ -3436,6 +3436,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_notifications
+         * @description GET_api_notifications
+         */
+        get: operations["GET_api_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_notifications_id_dismiss
+         * @description POST_api_notifications_id_dismiss
+         */
+        post: operations["POST_api_notifications_id_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/mail/link-job": {
         parameters: {
             query?: never;
@@ -3754,6 +3794,21 @@ export interface components {
         AddedVault: {
             vault: string;
             created: string[];
+        };
+        AdminMailNotice: {
+            /** Format: int64 */
+            id: number;
+            sender: string;
+            subject: string;
+            /** Format: date-time */
+            receivedAt: string;
+            inboxKind: string;
+            internetMessageId: string;
+        };
+        AdminMailNotices: {
+            items: components["schemas"]["AdminMailNotice"][];
+            /** Format: int32 */
+            total: number;
         };
         AgentBudget: {
             agentId: string;
@@ -11012,6 +11067,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProposedMailReply"];
                 };
+            };
+        };
+    };
+    GET_api_notifications: {
+        parameters: {
+            query?: {
+                vault?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMailNotices"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    POST_api_notifications_id_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

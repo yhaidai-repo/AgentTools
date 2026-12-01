@@ -88,7 +88,7 @@ public sealed class TrustedAddresses(PowerLoomDbContext db, IOptions<ReportAddre
         return IsReportAddress(address) || listed.Contains(address.Trim().ToLowerInvariant());
     }
 
-    private bool IsReportAddress(string address)
+    public bool IsReportAddress(string address)
     {
         return ReportAddress is not null && string.Equals(address.Trim(), ReportAddress, StringComparison.OrdinalIgnoreCase);
     }

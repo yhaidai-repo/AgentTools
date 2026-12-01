@@ -7899,6 +7899,66 @@
         }
       }
     },
+    "/api/notifications": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Notifications.NotificationEndpoints"
+        ],
+        "summary": "GET_api_notifications",
+        "description": "GET_api_notifications",
+        "operationId": "GET_api_notifications",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMailNotices"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/notifications/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Notifications.NotificationEndpoints"
+        ],
+        "summary": "POST_api_notifications_id_dismiss",
+        "description": "POST_api_notifications_id_dismiss",
+        "operationId": "POST_api_notifications_id_dismiss",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/mail/link-job": {
       "get": {
         "tags": [
@@ -8902,6 +8962,58 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "AdminMailNotice": {
+        "required": [
+          "id",
+          "sender",
+          "subject",
+          "receivedAt",
+          "inboxKind",
+          "internetMessageId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "inboxKind": {
+            "type": "string"
+          },
+          "internetMessageId": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminMailNotices": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminMailNotice"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -16705,6 +16817,9 @@
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Replies.MailReplyEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Notifications.NotificationEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.LinkJobs.LinkJobEndpoints"

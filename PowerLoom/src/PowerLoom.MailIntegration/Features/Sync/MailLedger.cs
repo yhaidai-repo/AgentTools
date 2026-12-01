@@ -114,15 +114,17 @@ public sealed class MailLedger(PowerLoomDbContext db)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, MailStatuses.Failed).SetProperty(row => row.Error, reason), cancellation);
     }
 
-    public Task ForgetMailboxAsync(string vault, string mailboxId, CancellationToken cancellation)
+    public async Task ForgetMailboxAsync(string vault, string mailboxId, CancellationToken cancellation)
     {
-        return db.MailMessages.Where(row => row.Vault == vault && row.MailboxId == mailboxId).ExecuteDeleteAsync(cancellation);
+        await db.MailMessages.Where(row => row.Vault == vault && row.MailboxId == mailboxId).ExecuteDeleteAsync(cancellation);
+        await db.AdminMailNotifications.Where(row => row.Vault == vault && row.MailboxId == mailboxId).ExecuteDeleteAsync(cancellation);
     }
 
-    // Mails past the retention are forgotten with their stored copies.
-    public Task ForgetOldAsync(string vault, DateTime before, CancellationToken cancellation)
+    // Mails past the retention are forgotten with their stored copies, and so are the notifications dismissed by then (an unseen one stays).
+    public async Task ForgetOldAsync(string vault, DateTime before, CancellationToken cancellation)
     {
-        return db.MailMessages.Where(row => row.Vault == vault && row.CreatedAt < before).ExecuteDeleteAsync(cancellation);
+        await db.MailMessages.Where(row => row.Vault == vault && row.CreatedAt < before).ExecuteDeleteAsync(cancellation);
+        await db.AdminMailNotifications.Where(row => row.Vault == vault && row.Seen && row.CreatedAt < before).ExecuteDeleteAsync(cancellation);
     }
 
     // The mails given up, per mailbox, in one query.

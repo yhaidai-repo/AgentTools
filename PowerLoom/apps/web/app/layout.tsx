@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ActivityBar, AppHeader, ConfirmHost, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { ActivityBar, AdminMailPopup, AppHeader, ConfirmHost, NoticeStack, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
+import { dismissNotificationAction } from "@/app/notificationActions";
 import { dismissReplacedEditsAction, requestUpdateAction } from "@/app/updateActions";
 import { addVaultServerAction, removeVaultServerAction } from "@/app/vaults/actions";
 import { NavLinks } from "@/components/NavLinks";
@@ -68,7 +69,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         <main>{children}</main>
         <ConfirmHost />
-        <UpdatePopup requestUpdate={requestUpdateAction} dismissReplacedEdits={dismissReplacedEditsAction} />
+        <NoticeStack>
+          <UpdatePopup requestUpdate={requestUpdateAction} dismissReplacedEdits={dismissReplacedEditsAction} />
+          <AdminMailPopup vault={current} dismissNotification={dismissNotificationAction} />
+        </NoticeStack>
       </body>
     </html>
   );

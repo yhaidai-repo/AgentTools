@@ -43,6 +43,78 @@ namespace PowerLoom.Persistence.Migrations
             modelBuilder.HasSequence("local_pr_id")
                 .StartsAt(9000001L);
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.AdminMailNotification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("InboxKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("inbox_kind");
+
+                    b.Property<string>("InternetMessageId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("internet_message_id");
+
+                    b.Property<string>("MailboxId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mailbox_id");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<bool>("Seen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("seen");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sender");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("admin_mail_notification_pkey");
+
+                    b.HasIndex("Vault", "ReceivedAt")
+                        .HasDatabaseName("admin_mail_notification_unseen_idx")
+                        .HasFilter("seen = false");
+
+                    b.HasIndex("Vault", "MailboxId", "MessageId")
+                        .IsUnique()
+                        .HasDatabaseName("admin_mail_notification_vault_mailbox_message_key");
+
+                    b.ToTable("admin_mail_notification", (string)null);
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.AdoStateChange", b =>
                 {
                     b.Property<int>("AdoId")
@@ -3104,6 +3176,16 @@ namespace PowerLoom.Persistence.Migrations
                         .HasName("www_record_pkey");
 
                     b.ToTable("www_record", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.AdminMailNotification", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("admin_mail_notification_vault_fk");
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.AgentRun", b =>
