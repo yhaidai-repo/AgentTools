@@ -45,7 +45,7 @@ public static class ItemClosing
     // Why the item can't be closed so, or null: the checks of FindClosableAsync for an item its caller found itself (the Coordinator, CoordinatorResolution).
     public static Task<Problem?> CloseProblemAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)
     {
-        return AgentStages.IsAgentTask(item.Assignee) ? Task.FromResult(AgentTaskProblemOf(item, request)) : ProblemOfAsync(db, item, request, cancellation);
+        return AgentStages.IsAgentTask(item.Assignee) ? AgentTaskProblemAsync(db, item, request, cancellation) : ProblemOfAsync(db, item, request, cancellation);
     }
 
     // A person's close of an item found by FindClosableAsync: under the row's lock it is checked again, so of two who close it at once (the
@@ -89,12 +89,19 @@ public static class ItemClosing
 
     private static bool IsClosableByPerson(LocalItem item) => item.Assignee == HumanTasks.Assignee || AgentStages.IsAgentTask(item.Assignee);
 
-    private static Problem? AgentTaskProblemOf(LocalItem item, CloseItemRequest request)
+    private static async Task<Problem?> AgentTaskProblemAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)
     {
-        if (!WaitingAgentTask.Contains(item.Status))
+        if (!WaitingAgentTask.Contains(item.Status) && !await IsClaimedWithoutRunAsync(db, item, cancellation))
             return Problem.Conflict($"{item.Id} is {Label(item.Status)}; only an open or blocked agent task can be cancelled.");
 
         return request.Decision == CloseDecision.Cancel ? null : Problem.Invalid($"\"{Label(request.Decision)}\" doesn't apply to an agent task; cancel it.");
+    }
+
+    // A task waiting for the daily budget goes between open and in progress as the dispatch claims it and the runner hands it back,
+    // so while no run of it has started it waits as an open one does and is cancelled the same (bug 9000020).
+    private static async Task<bool> IsClaimedWithoutRunAsync(PowerLoomDbContext db, LocalItem item, CancellationToken cancellation)
+    {
+        return item.Status == ItemStatus.InProgress && !await ActiveRuns.AnyAsync(db, item.Id, cancellation);
     }
 
     private static async Task<Problem?> ProblemOfAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)

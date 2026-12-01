@@ -122,7 +122,7 @@ export async function failAfterError(deps: Pick<AgentDeps, "db" | "powerloomUrl"
   }
 }
 
-async function statusOf(db: PowerLoomDb, taskId: string): Promise<ItemRow["status"] | undefined> {
+export async function statusOf(db: PowerLoomDb, taskId: string): Promise<ItemRow["status"] | undefined> {
   const [current] = await db.select({ status: localItem.status }).from(localItem).where(eq(localItem.id, taskId));
 
   return current?.status;

@@ -10,7 +10,7 @@ import { runGenericTask } from "../generic/runGenericTask";
 import { loadAgentPrompt } from "../prompts";
 import { dailyGuard, loadStageSkills } from "../stage";
 import type { BudgetReservation } from "@agenttools/usage";
-import { blockTask, endTask, failAfterError, releaseTask } from "./endTask";
+import { blockTask, endTask, failAfterError, releaseTask, statusOf } from "./endTask";
 import { maxFailuresFor } from "./maxFailuresFor";
 import { modelProblemOf } from "./modelProblemOf";
 import { taskInputProblem } from "./taskInputProblem";
@@ -20,6 +20,9 @@ type ItemRow = typeof localItem.$inferSelect;
 // Agents with code of their own; any other agent (created in the UI) runs the generic executor (user decision 2026-10-22).
 const EXECUTORS: Record<string, TaskExecutor> = {
 };
+
+// The reason PowerLoom's own Stop gives a task whose run the runner hadn't started (OrphanedTaskStop.QueuedStartReason).
+const STOPPED_BEFORE_START = "stopped before the runner started it";
 
 // One task the dispatcher validated and claimed. Rechecked here (the dispatcher's view can be a minute old), run, ended.
 // Returns null when the task was handed back without a run. An unexpected error still ends the task, then fails the job.
@@ -50,7 +53,7 @@ async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Prom
   const start = await startDecision(context, agentId, task);
 
   if (!start.allowed) {
-    await releaseTask(deps.powerloomUrl, task, start.reason);
+    await handBack(deps, task, start.reason);
 
     return null;
   }
@@ -58,10 +61,46 @@ async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Prom
   // The run's share of the daily budgets is held until its cost is in the store (the session saves it before the
   // executor returns), so runs starting beside it see it.
   try {
-    return await runReserved(deps, context, agentId, task);
+    return await isStillToRun(deps, agentId, task) ? await runReserved(deps, context, agentId, task) : null;
   } finally {
     start.reservation?.release();
   }
+}
+
+// A task stopped in PowerLoom while the runner checked it is blocked, not handed back: the dispatcher would claim it again.
+async function handBack(deps: AgentDeps, task: ItemRow, reason: string): Promise<void> {
+  if (await blockedByStop(deps, task)) {
+    return;
+  }
+
+  await releaseTask(deps.powerloomUrl, task, reason);
+}
+
+// Rechecked once its budget is reserved: a task stopped or cancelled in PowerLoom while the runner checked it starts no run.
+async function isStillToRun(deps: AgentDeps, agentId: string, task: ItemRow): Promise<boolean> {
+  if (await blockedByStop(deps, task)) {
+    return false;
+  }
+
+  const status = await statusOf(deps.db, task.id);
+
+  if (status === "in-progress") {
+    return true;
+  }
+
+  console.log(`${agentId} ${task.id}: not in progress any more (${status ?? "gone"}), skipped`);
+
+  return false;
+}
+
+async function blockedByStop(deps: AgentDeps, task: ItemRow): Promise<boolean> {
+  if (!deps.stop?.aborted) {
+    return false;
+  }
+
+  await blockTask(deps.powerloomUrl, task, STOPPED_BEFORE_START, undefined);
+
+  return true;
 }
 
 // A model the run can't use blocks the task with the reason before anything is reserved or started, as a provider that isn't connected does.

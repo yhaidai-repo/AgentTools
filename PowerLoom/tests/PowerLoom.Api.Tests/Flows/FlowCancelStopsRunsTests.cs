@@ -135,12 +135,30 @@ public sealed class FlowCancelStopsRunsTests(PowerLoomHost host) : IAsyncLifetim
         Assert.Equal(ItemStatus.Cancelled, (await LoadTaskAsync(orphan.Id)).Status);
     }
 
+    // Bug 9000020: steps waiting for the daily budget are in progress with no run while the runner checks them, and the runner's
+    // stop ends nothing there. The stops free them at once, so the cancel ends them cancelled and reports no run that doesn't exist.
+    [Fact]
+    public async Task Steps_the_runner_holds_before_their_runs_start_are_freed_and_no_run_is_reported()
+    {
+        var execution = await RunFixedAsync();
+        var (first, second) = await StartBothStepsAsync(execution);
+
+        Runner.OnStopped = null;
+
+        var cancelled = await CancelAsync(execution.Id);
+
+        Assert.Empty(cancelled.Warnings ?? []);
+        Assert.Equal([first.Id, second.Id], Runner.Stops.Order());
+        Assert.Equal([ItemStatus.Cancelled, ItemStatus.Cancelled], [(await LoadTaskAsync(first.Id)).Status, (await LoadTaskAsync(second.Id)).Status]);
+    }
+
     [Fact]
     public async Task A_run_that_does_not_end_in_time_is_reported_and_the_execution_is_cancelled_all_the_same()
     {
         var execution = await RunFixedAsync();
         var (stubborn, _) = await StartBothStepsAsync(execution);
 
+        await SeedOpenRunAsync(stubborn.Id);
         Runner.OnStopped = null;
 
         var cancelled = await CancelAsync(execution.Id);
@@ -352,6 +370,16 @@ public sealed class FlowCancelStopsRunsTests(PowerLoomHost host) : IAsyncLifetim
     }
 
     private Task<FlowExecutionView> CancelAsync(string executionId) => PostAsync<FlowExecutionView>($"/api/flow-executions/{executionId}/cancel", new { });
+
+    // A run that works on the task: its stop ends it later, by the run's own end.
+    private async Task SeedOpenRunAsync(string taskId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.AgentRuns.Add(new AgentRun { PbiId = AdoId, ItemId = taskId, Stage = Builder, Outcome = RunOutcome.Running, StartedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+    }
 
     private async Task BlockTaskAsync(string taskId)
     {
