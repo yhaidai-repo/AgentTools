@@ -40,18 +40,13 @@ function Install-DevHubWhenUsed([string]$EnvFile, [string]$RepoRoot) {
     Install-DevHub $EnvFile $store $false
 }
 
-# DevHub ticked in an update's popup (user decision 2026-12-01). An update has nobody to answer, so it never asks: it installs
-# only where the dev-secrets store is already known, and a restart that would stop running stacks isn't done. Returns the
-# sentence that tells the user what is left for install.ps1, or $null when DevHub is installed.
+# DevHub ticked in an update's popup (user decision 2026-12-01). An update has nobody to answer, so it never asks: it uses the
+# store that exists, else creates the default one (outside the repos folder: Select-DevSecretsStore refuses one inside it), and
+# a restart that would stop running stacks isn't done. Returns the sentence that tells the user what is left, or $null when
+# DevHub is installed.
 function Install-DevHubWhenChosen([string]$EnvFile, [string]$RepoRoot) {
-    $store = Find-KnownDevSecretsStore $EnvFile $RepoRoot
-
-    if (-not $store) {
-        return "DevHub wasn't installed: it needs a dev-secrets store, which only install.ps1 can ask you for. Run pwsh scripts/install.ps1 -ChooseApps once and tick devhub."
-    }
-
     try {
-        Install-DevHub $EnvFile (Select-DevSecretsStore $EnvFile $store $RepoRoot $false $false) $false $false
+        Install-DevHub $EnvFile (Select-DevSecretsStore $EnvFile '' $RepoRoot $false $false) $false $false
     }
     catch {
         return Get-DevHubFailureMessage $_.Exception.Message $EnvFile $RepoRoot

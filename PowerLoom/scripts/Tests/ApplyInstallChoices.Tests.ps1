@@ -97,6 +97,14 @@ Describe 'Applying the choices ticked in an update' {
         Get-EnvLineValue (Get-Content -Raw $file) 'COMPOSE_PROFILES' | Should -Be 'management'
     }
 
+    It 'never removes a core app, whatever the update lists as unticked' {
+        $file = New-TestEnv "COMPOSE_PROFILES=management,flow,config,mcp,searxng`n$AllOffered"
+
+        Invoke-ApplyChoices $file @() @('flow', 'mcp', 'searxng')
+
+        Get-EnvLineValue (Get-Content -Raw $file) 'COMPOSE_PROFILES' | Should -Be 'management,flow,config,mcp'
+    }
+
     It 'says what is left for the user as a NOTICE line, and does not fail' {
         $file = New-TestEnv "COMPOSE_PROFILES=management`n$AllOffered"
         Mock Install-DevHubWhenChosen { 'DevHub was not installed: it needs a dev-secrets store.' }

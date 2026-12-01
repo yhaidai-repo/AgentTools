@@ -356,14 +356,18 @@ Describe 'DevHub ticked in the update popup' {
         Should -Invoke Read-Host -Times 0 -Exactly
     }
 
-    It 'does not create a store on its own: it says that install.ps1 has to ask once' {
-        Use-TestEnv "COMPOSE_PROFILES=management`n"
+    It 'creates the default store outside the repos folder when none is set, without asking' {
+        $repos = New-TestFolder
+        $script:RepoRoot = "$(New-TestFolder)/work/AgentTools"
+        Use-TestEnv "COMPOSE_PROFILES=management`nREPOS_ROOT=$repos`n"
+        $default = Get-DefaultDevSecretsStore $script:RepoRoot $repos $HOME
 
         $notice = Install-DevHubWhenChosen $script:EnvFile $script:RepoRoot
 
-        $notice | Should -BeLike "*needs a dev-secrets store*pwsh scripts/install.ps1 -ChooseApps*devhub*"
-        $steps.Count | Should -Be 0
-        Read-TestValue 'DEVHUB_INSTALLED' | Should -BeNullOrEmpty
+        $notice | Should -BeNullOrEmpty
+        Test-PathInside $default $repos | Should -BeFalse
+        Test-DevSecretsStore $default | Should -BeTrue
+        Read-TestValue 'DEVHUB_INSTALLED' | Should -Be 'true'
         Should -Invoke Read-Host -Times 0 -Exactly
     }
 

@@ -47,28 +47,35 @@ Describe 'The choices data file' {
 }
 
 Describe 'The offered choices of an .env from before the record' {
-    It 'counts every choice but the two this release introduced as offered' {
+    It 'counts nothing as offered: the install was never asked' {
         $text = New-LegacyText 'management,flow,sandbox'
 
-        (Get-OfferedChoices $text) | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox', 'browser', 'observability')
+        Get-OfferedChoices $text | Should -BeNullOrEmpty
     }
 
     It 'keeps SearXNG on, which ran before it was a choice, and offers it as new and installed' {
         $text = New-LegacyText 'management,flow,config,mcp'
 
         Get-InstalledChoices $text | Should -Contain 'searxng'
-        (Add-LegacyChoices $text) | Should -Match '(?m)^COMPOSE_PROFILES=management,flow,config,mcp,searxng\r?$'
+        (Add-LegacyChoices $text) | Should -Match '(?m)^COMPOSE_PROFILES=management,flow,config,mcp,searxng?$'
         $searxng = Get-NewChoices (Get-InstallChoices) $text | Where-Object Name -eq 'searxng'
 
         $searxng.Installed | Should -BeTrue
     }
 
-    It 'offers SearXNG and DevHub as the new choices, DevHub not installed' {
-        $text = New-LegacyText 'management,flow,config,mcp'
+    It 'offers every choice, ticked where the install has it' {
+        $text = New-LegacyText 'management,flow,config,mcp,sandbox'
         $new = @(Get-NewChoices (Get-InstallChoices) $text)
 
-        ($new | ForEach-Object Name) | Should -Be @('searxng', 'devhub')
-        ($new | ForEach-Object Installed) | Should -Be @($true, $false)
+        ($new | ForEach-Object Name) | Should -Be (Get-ChoiceNames)
+        ($new | Where-Object Installed | ForEach-Object Name) | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox', 'searxng')
+    }
+
+    It 'offers every app ticked when the .env names no app' {
+        $new = @(Get-NewChoices (Get-InstallChoices) "POSTGRES_USER=adoa`n")
+
+        ($new | Where-Object { $_.Kind -eq 'app' } | ForEach-Object Installed) | Should -Be @($true, $true, $true, $true)
+        ($new | Where-Object { $_.Kind -eq 'option' -and $_.Name -ne 'searxng' } | ForEach-Object Installed) | Should -Be @($false, $false, $false)
     }
 
     It 'offers DevHub ticked when the install already has it' {
@@ -88,7 +95,8 @@ Describe 'The offered choices of an .env from before the record' {
         Update-LegacyChoices $file
 
         Get-Content -Raw $file | Should -BeExactly $first
-        Get-EnvLineValue $first 'INSTALL_CHOICES_OFFERED' | Should -Be 'management,flow,config,mcp,sandbox,browser,observability'
+        Test-OfferedRecorded $first | Should -BeTrue
+        Get-OfferedChoices $first | Should -BeNullOrEmpty
         Get-EnvLineValue $first 'COMPOSE_PROFILES' | Should -Be 'management,flow,searxng'
         Should -Invoke Write-Host -Times 1 -Exactly
     }
@@ -340,6 +348,6 @@ Describe 'Adding and removing an app later with install.ps1' {
         $names = Select-Apps
 
         $names | Should -Be @('management', 'flow', 'config', 'mcp', 'searxng')
-        Should -Invoke Read-AppChecklist -Times 1 -Exactly -ParameterFilter { ($New -join ',') -eq 'searxng,devhub' -and ($Current -join ',') -eq 'management,flow,config,mcp,searxng' }
+        Should -Invoke Read-AppChecklist -Times 1 -Exactly -ParameterFilter { ($New -join ',') -eq ((Get-ChoiceNames) -join ',') -and ($Current -join ',') -eq 'management,flow,config,mcp,searxng' }
     }
 }

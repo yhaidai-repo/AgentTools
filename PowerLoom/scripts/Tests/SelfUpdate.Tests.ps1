@@ -1434,6 +1434,12 @@ Describe 'The choices an update offers' {
         $removed | Should -Be @('newtool')
     }
 
+    It 'never lists a core app as unticked: only the options and host choices can be removed' {
+        $check = @{ newChoices = @(@{ name = 'flow'; kind = 'app'; installed = $true }, @{ name = 'searxng'; kind = 'option'; installed = $true }) }
+
+        Get-UntickedInstalled $check @() | Should -Be @('searxng')
+    }
+
     It 'reads them from the fetched release commit, not from this checkout' {
         Publish-ReleaseChoices
 

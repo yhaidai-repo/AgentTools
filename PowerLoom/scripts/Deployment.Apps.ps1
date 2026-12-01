@@ -15,7 +15,7 @@ $OfferedVariable = 'INSTALL_CHOICES_OFFERED'
 # runner, in that order, Build the one built from its own Dockerfile: Deployment.OptionServices.ps1; Service the one container
 # an option has that nothing recreates, removed when it is off). Kind host: installed on this PC (Deployment.DevHub.ps1);
 # MarkerVariable is true while it is.
-# IntroducedWithRecord: added with the offered record, so an .env from before it was never asked about the choice.
+# IntroducedWithRecord: added with the offered record (informational: an .env without the record is offered every choice).
 # RanBeforeChoice: ran in every install before it became a choice, so an .env from before the record keeps it on.
 function Get-InstallChoices {
     return ConvertFrom-ChoicesJson (Get-Content -Raw -LiteralPath $InstallChoicesFile)
@@ -146,19 +146,16 @@ function Test-OfferedRecorded([string]$Text) {
     return $Text -match "(?m)^$OfferedVariable="
 }
 
-# The one rule for an .env that has no INSTALL_CHOICES_OFFERED (installed before the record): what it installs was chosen, and
-# so was every choice but the ones introduced with the record, and those are new (user decision 2026-12-01): SearXNG and DevHub.
-# SearXNG, which ran before it was a choice, is switched on in COMPOSE_PROFILES so it keeps running until the user decides; an
-# update or the install offers it with its box ticked, and DevHub with its box ticked only when the install has it.
+# The one rule for an .env that has no INSTALL_CHOICES_OFFERED (an install from before the record, one that updates from main
+# had no app selection at all): it was never asked about anything, so nothing counts as offered (user decision 2026-12-01) and
+# an update or the install offers every choice once, ticked where the install has it. SearXNG, which ran before it was a choice,
+# is switched on in COMPOSE_PROFILES so it keeps running until the user decides.
 function Add-LegacyChoices([string]$Text) {
     if (Test-OfferedRecorded $Text) {
         return $Text
     }
 
-    $Text = Add-RanBeforeProfiles $Text
-    $asked = @(Get-InstallChoices | Where-Object { -not $_.IntroducedWithRecord } | ForEach-Object { $_.Name })
-
-    return Set-OfferedChoices $Text $asked
+    return Set-OfferedChoices (Add-RanBeforeProfiles $Text) @()
 }
 
 function Add-RanBeforeProfiles([string]$Text) {
@@ -339,7 +336,7 @@ function Update-LegacyChoices([string]$EnvFile) {
     }
 
     Set-Content -Path $EnvFile -Value $updated -NoNewline
-    Write-Host ".env had no record of the choices offered ($OfferedVariable now lists $((Get-OfferedChoices $updated) -join ', ')); $((Get-RanBeforeNames) -join ', ') keeps running."
+    Write-Host ".env had no record of the choices offered: every choice is offered once; $((Get-RanBeforeNames) -join ', ') keeps running."
 }
 
 function Get-RanBeforeNames {

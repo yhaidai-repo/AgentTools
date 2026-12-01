@@ -48,9 +48,10 @@ function Install-ChosenChoices([hashtable]$check) {
     $check.notices = @($output | Where-Object { $_ -like "NOTICE: *" } | ForEach-Object { $_ -replace "^NOTICE: ", "" })
 }
 
-# The offered choices the install has that the user unticked.
+# The offered choices the install has that the user unticked. A core app (management, flow, config, mcp) is never removed
+# headless: the update itself runs through them, so unticking one changes nothing (user decision 2026-12-01).
 function Get-UntickedInstalled([hashtable]$check, [string[]]$chosen) {
-    $installed = @($check.newChoices | Where-Object { $_.installed } | ForEach-Object { $_.name })
+    $installed = @($check.newChoices | Where-Object { $_.installed -and $_.kind -ne 'app' } | ForEach-Object { $_.name })
 
     return @($installed | Where-Object { $_ -notin $chosen })
 }
