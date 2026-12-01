@@ -22,12 +22,23 @@ const KIND_TAGS: Record<string, { label: string; tone: string }> = {
   "test-report": { label: "Test report", tone: "kind-review" },
   "demonstration": { label: "Demonstration", tone: "kind-review" },
   "demonstration-result": { label: "Demonstration guide", tone: "kind-review" },
+  coordination: { label: "Coordination", tone: "kind-design" },
+  inspection: { label: "Inspection", tone: "kind-review" },
+  fix: { label: "Fix", tone: "kind-design" },
+  "problem-report": { label: "Problem report", tone: "kind-human" },
 };
+
+// A custom task type an agent handles ("data-fix") reads as words ("Data fix"), never as a raw id.
+function readableKind(kind: string): string {
+  const words = kind.replace(/[-_]+/g, " ").trim();
+
+  return words.length === 0 ? kind : words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 const CLOSED_LABELS: Record<string, string> = { done: "Done", answered: "Answered", final: "Done", cancelled: "Cancelled", dismissed: "Dismissed", superseded: "Superseded", deleted: "Deleted" };
 
 export function kindTag(kind: string): { label: string; tone: string } {
-  return KIND_TAGS[kind] ?? { label: kind, tone: "kind-docs" };
+  return KIND_TAGS[kind] ?? { label: readableKind(kind), tone: "kind-docs" };
 }
 
 // The status pill: "Waits for you" pulses amber, a running agent task pulses cyan, held is dashed, closed is quiet.
