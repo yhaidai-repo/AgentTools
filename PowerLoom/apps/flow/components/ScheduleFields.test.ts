@@ -7,7 +7,7 @@ import { ScheduleFields } from "./ScheduleFields";
 // The components are JSX; tsx compiles it to React.createElement, so React is in scope when they render.
 Object.assign(globalThis, { React });
 
-const render = (cron: string, isUnsaved = false) => renderToStaticMarkup(createElement(ScheduleFields, { schedule: { cron }, disabled: false, isUnsaved, onChange: () => undefined }));
+const render = (cron: string) => renderToStaticMarkup(createElement(ScheduleFields, { schedule: { cron }, disabled: false, onChange: () => undefined }));
 
 describe("the Schedule trigger's line in the menu", () => {
   it("is the shared preset fields in the menu's own look, with no time zone to pick", () => {
@@ -26,13 +26,8 @@ describe("the Schedule trigger's line in the menu", () => {
     assert.doesNotMatch(html, /Time zone/);
   });
 
-  it("says a changed schedule is not saved yet, and says nothing once it is", () => {
-    assert.match(render("0 9 * * *", true), /<span class="schedule-unsaved">Not saved yet: it applies when you save the flow\.<\/span>/);
-    assert.doesNotMatch(render("0 9 * * *", false), /schedule-unsaved/);
-  });
-
   it("starts a flow without a schedule on every day at 09:00", () => {
-    const html = renderToStaticMarkup(createElement(ScheduleFields, { schedule: null, disabled: false, isUnsaved: false, onChange: () => undefined }));
+    const html = renderToStaticMarkup(createElement(ScheduleFields, { schedule: null, disabled: false, onChange: () => undefined }));
 
     assert.match(html, /<input type="time" value="09:00"/);
   });

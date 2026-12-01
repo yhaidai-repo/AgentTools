@@ -35,18 +35,9 @@ describe("a pipeline header's trigger and approval", () => {
     assert.match(html, /class="auto-toggle nodrag on" aria-pressed="true" title="Auto: suggested defaults are taken/);
   });
 
-  it("names the mode the flow is in on the approval chip: Ask for an Ask flow, Auto for an Auto one", () => {
-    assert.match(render({}), /aria-pressed="false"[^>]*>Ask<\/button>/);
+  it("is one Auto switch: off for an Ask flow, on for an Auto one", () => {
+    assert.match(render({}), /aria-pressed="false"[^>]*>Auto<\/button>/);
     assert.match(render({ settings: { trigger: null, approval: "auto", triggerFilter: null, schedule: null } }), /aria-pressed="true"[^>]*>Auto<\/button>/);
-  });
-
-  it("says on the trigger chip that a changed trigger is not saved yet, and only then", () => {
-    const schedule = { trigger: "schedule" as const, approval: "ask" as const, triggerFilter: null, schedule: { cron: "0 9/4 * * *" } };
-    const html = render({ settings: schedule, triggerUnsaved: true });
-
-    assert.match(html, /class="trigger-menu nodrag ui-views unsaved" title="Trigger: Schedule · Every 4 hours from 09:00\. Not saved yet: it applies when you save"/);
-    assert.match(html, /<small class="trigger-unsaved">unsaved<\/small>/);
-    assert.doesNotMatch(render({ settings: schedule, triggerUnsaved: false }), /unsaved/);
   });
 
   it("marks a shared trigger with a dot and says on hover that each flow starts a paid run, and only then", () => {

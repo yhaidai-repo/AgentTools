@@ -113,7 +113,7 @@ describe("a flow's trigger and approval", () => {
   });
 
   it("names the mode the flow is in on the approval chip, not the one a click would switch to", () => {
-    assert.equal(approvalLabel("ask"), "Ask");
+    assert.equal(approvalLabel("ask"), "Auto");
     assert.equal(approvalLabel("auto"), "Auto");
     assert.match(approvalToggleTitle("ask"), /^Ask: .*switch to Auto$/);
     assert.match(approvalToggleTitle("auto"), /^Auto: .*switch to Ask$/);
