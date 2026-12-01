@@ -5,9 +5,9 @@ import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
 import { PipelineSettings } from "./PipelineSettings";
 
-// The header of a pipeline's group: its name, while folded how many agents it holds, Collapse, Save and Run right after the name
-// (user request 2026-11-30: a long trigger pill had pushed them off the screen), then the trigger and the approval chip; no
-// execution status pill (user, 2026-12-01: executions show on the Executions and Tasks pages). The trigger and the approval chip (user, 2026-11-29), Collapse (a chevron: down when open, right when
+// The header of a pipeline's group: its name, while folded how many agents it holds, the trigger and the Auto toggle, then
+// Collapse, Save, Revert and Run (user, 2026-12-01: in this order, so Save and Revert appearing shift nothing before them; a long
+// trigger ends in an ellipsis instead); no execution status pill (user, 2026-12-01). The trigger and the Auto toggle (user, 2026-11-29), Collapse (a chevron: down when open, right when
 // folded), Run (a play icon opening the Run popover under it) and delete show on hover, on focus or while one of its nodes
 // is selected; Save shows whenever the flow has changes, as its unsaved mark, and the chevron of a folded pipeline always
 // shows, as the way to unfold it. The bar moves the group like the rest of the frame; its controls are `nodrag`.
@@ -16,13 +16,13 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
       {view.collapsed && <AgentSummary count={view.agentCount} />}
+      {!view.collapsed && <div className="pipeline-settings reveal"><PipelineSettings view={view} actions={actions} /></div>}
       <div className="pipeline-controls reveal">
         <CollapseButton view={view} actions={actions} />
         {view.dirty && <SaveButton view={view} actions={actions} />}
         {view.dirty && view.saved && <RevertButton view={view} actions={actions} />}
         <RunButton view={view} actions={actions} />
       </div>
-      {!view.collapsed && <div className="pipeline-settings reveal"><PipelineSettings view={view} actions={actions} /></div>}
       <span className="spacer" />
       <DeleteButton view={view} actions={actions} />
     </div>
