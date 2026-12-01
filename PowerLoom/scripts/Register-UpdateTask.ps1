@@ -1,15 +1,15 @@
-# Registers the "PowerLoom Updater" Windows scheduled task (user decision 2026-11-27): every -IntervalMinutes it runs
-# Update-PowerLoom.ps1 as the signed-in user (Docker Desktop and git's credentials are that user's), which checks the
-# release branch and updates PowerLoom after Update was clicked in the web. Safe to run again: the task is replaced.
+# Registers the "PowerLoom Updater" Windows scheduled task (user decision 2026-11-27): every -IntervalMinutes (1: an Update click
+# starts within a minute) it runs Update-PowerLoom.ps1 as the signed-in user (Docker Desktop and git's credentials are
+# that user's), which updates PowerLoom after Update was clicked in the web and checks the release branch every 15 minutes. Safe to run again: the task is replaced.
 # It also gives .env an UPDATER_TOKEN when it has none: the updater's key, which the API reads when it is recreated.
 # -RotateToken replaces it (a leaked key); the API refuses the updater's reports until it is recreated with the new one.
 #
-#   pwsh scripts/Register-UpdateTask.ps1 [-Branch release] [-MainBranch main] [-IntervalMinutes 15] [-VerifySignatures] [-RotateToken]
+#   pwsh scripts/Register-UpdateTask.ps1 [-Branch release] [-MainBranch main] [-IntervalMinutes 1] [-VerifySignatures] [-RotateToken]
 #   pwsh scripts/Register-UpdateTask.ps1 -Remove
 param(
     [string]$Branch = "release",
     [string]$MainBranch = "main",
-    [ValidateRange(5, 1440)][int]$IntervalMinutes = 15,
+    [ValidateRange(1, 1440)][int]$IntervalMinutes = 1,
     [switch]$VerifySignatures,
     [switch]$RotateToken,
     [switch]$Remove
@@ -67,7 +67,7 @@ function Get-UpdateAction {
         $arguments += " -VerifySignatures"
     }
 
-    return New-ScheduledTaskAction -Execute "conhost.exe" -Argument $arguments -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
+    return New-ScheduledTaskAction -Execute "conhost.exe" -Argument $arguments -WorkingDirectory $PowerLoomRoot
 }
 
 function Get-UpdateTrigger {
@@ -83,10 +83,10 @@ function Get-UpdateSettings {
 
 function Register-UpdateTask {
     $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive
-    $description = "Checks PowerLoom's $Branch branch every $IntervalMinutes minutes and updates PowerLoom when Update is clicked in its web UI."
+    $description = "Every $IntervalMinutes minutes: checks PowerLoom's $Branch branch (at most every 15 minutes) and updates PowerLoom when Update is clicked in its web UI."
 
     Register-ScheduledTask -TaskName $TaskName -Description $description -Action (Get-UpdateAction) -Trigger (Get-UpdateTrigger) -Settings (Get-UpdateSettings) -Principal $principal -Force | Out-Null
-    Write-Host "$TaskName registered: checks $Branch every $IntervalMinutes minutes."
+    Write-Host "$TaskName registered: ticks every $IntervalMinutes minutes, checks $Branch every 15."
 }
 
 function Set-UpdaterToken {

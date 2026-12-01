@@ -1,5 +1,6 @@
-# PowerLoom's self-update (user decision 2026-11-27), run every few minutes by the "PowerLoom Updater" scheduled task
-# (Register-UpdateTask.ps1). It fetches the release branch and tells PowerLoom whether this checkout is behind it; once
+# PowerLoom's self-update (user decision 2026-11-27), run every minute by the "PowerLoom Updater" scheduled task
+# (Register-UpdateTask.ps1). A tick only asks the API whether an update was requested (user decision 2026-12-01: a click
+# starts within a minute) and does the release check at most every 15 minutes. That check fetches the release branch and tells PowerLoom whether this checkout is behind it; once
 # someone has clicked Update in the web's popup, it fast-forwards the checkout and redeploys every app container with
 # deploy-web.ps1, which first lets the agent runs in progress finish (no new run starts meanwhile).
 # A checkout on the release branch or on main is checked against the release branch (user decision 2026-11-29: a PC
@@ -34,6 +35,10 @@ $MigrationsFolder = "src/PowerLoom.Persistence/Migrations"
 # The release's own script (the checkout is the release's once it has moved) that applies the choices ticked in the popup.
 $ApplyChoicesScript = Join-Path $PSScriptRoot "Apply-InstallChoices.ps1"
 $DefaultApiPort = "5180"
+# When the last release check ran and when an unreachable API was last logged, so the ticks in between stay silent.
+$CheckStateFile = Join-Path $LogFolder "update-check-state.json"
+$RequestProbeSeconds = 10
+$RegisterScript = Join-Path $PSScriptRoot "Register-UpdateTask.ps1"
 # After a failed update the API may still be starting (or going back to its previous image): a report is tried for two
 # minutes before the updater gives up, and the API then settles the update at the next check.
 $ReportAttempts = 12
@@ -47,6 +52,7 @@ $ReportRetrySeconds = 10
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
 . "$PSScriptRoot/Deployment.ReleaseNotes.ps1"
 . "$PSScriptRoot/Deployment.UpdateChoices.ps1"
+. "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
 
 function Get-ApiUrl {
     $port = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_PORT"
@@ -742,7 +748,93 @@ function Invoke-UpdateCheck {
     }
 }
 
+# What the tick's cheap question to the API found: "requested", "idle", or "unreachable".
+function Get-RequestState {
+    try {
+        $headers = Get-ServiceTokenHeaders $EnvFile
+        $status = Invoke-RestMethod -Method Get -Uri "$Api/api/update" -Headers $headers -TimeoutSec $RequestProbeSeconds
+
+        return $status.phase -eq "requested" ? "requested" : "idle"
+    }
+    catch {
+        return "unreachable"
+    }
+}
+
+function Get-CheckState {
+    if (-not (Test-Path -LiteralPath $CheckStateFile)) {
+        return @{}
+    }
+
+    try {
+        return Get-Content -Raw $CheckStateFile | ConvertFrom-Json -AsHashtable
+    }
+    catch {
+        return @{}
+    }
+}
+
+function Save-CheckState([hashtable]$state) {
+    New-Item -ItemType Directory -Force $LogFolder | Out-Null
+    Set-Content -LiteralPath $CheckStateFile -Value (ConvertTo-Json $state -Compress)
+}
+
+function Test-StampDue([hashtable]$state, [string]$name) {
+    if (-not $state.ContainsKey($name)) {
+        return $true
+    }
+
+    $age = [TimeSpan]::FromTicks([DateTime]::UtcNow.Ticks - [long]$state[$name])
+
+    return $age -ge (New-TimeSpan -Minutes $ReleaseCheckMinutes) -or $age -lt [TimeSpan]::Zero
+}
+
+function Write-UnreachableOnce([hashtable]$state) {
+    if (-not (Test-StampDue $state "unreachableLogged")) {
+        return
+    }
+
+    Write-Warning "PowerLoom's API at $Api isn't answering; the release check goes on every $ReleaseCheckMinutes minutes."
+    $state["unreachableLogged"] = [DateTime]::UtcNow.Ticks
+    Save-CheckState $state
+}
+
+# The task of an install from before the one-minute schedule is registered again by this checkout's script, with the
+# settings this run has; idempotent, and the first check after an update does it.
+function Sync-UpdateSchedule {
+    if (-not (Test-UpdateScheduleStale)) {
+        return
+    }
+
+    try {
+        & $RegisterScript -Branch $Branch -MainBranch $MainBranch -VerifySignatures:$VerifySignatures *>&1 | Out-Null
+    }
+    catch {
+        Write-Warning "The updater task's one-minute schedule wasn't set: $($_.Exception.Message)"
+    }
+}
+
+# One tick: a requested update starts now; otherwise nothing runs (no git, no Docker, no log) until 15 minutes have passed
+# since the last release check. The stamp is written before the check, so a check that fails isn't retried every minute.
+function Invoke-UpdateTick {
+    $state = Get-CheckState
+    $request = Get-RequestState
+
+    if ($request -eq "unreachable") {
+        Write-UnreachableOnce $state
+    }
+
+    if ($request -ne "requested" -and -not (Test-StampDue $state "lastCheck")) {
+        return
+    }
+
+    $state["lastCheck"] = [DateTime]::UtcNow.Ticks
+    Save-CheckState $state
+    Invoke-UpdateCheck
+    Sync-UpdateSchedule
+}
+
 Set-Location $PowerLoomRoot
 $Api = Get-ApiUrl
 $UpdaterToken = Get-EnvLineValue (Get-Content -Raw $EnvFile) "UPDATER_TOKEN"
-Invoke-UpdateCheck
+Invoke-UpdateTick

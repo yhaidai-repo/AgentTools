@@ -90,6 +90,7 @@ $ClaudeSkills = Join-Path $HOME ".claude/skills"
 $ReleaseBranch = "release"
 
 . "$PSScriptRoot/Deployment.Release.ps1"
+. "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
 . "$PSScriptRoot/Install.Updater.ps1"
 . "$PSScriptRoot/Install.Existing.ps1"
 . "$PSScriptRoot/Install.NextSteps.ps1"

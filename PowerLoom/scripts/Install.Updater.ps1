@@ -62,8 +62,9 @@ function Test-UpdaterGitClone {
     return $false
 }
 
-# A task that runs this checkout's Update-PowerLoom.ps1 keeps its settings (interval, signature check); a missing one is
-# registered, and one that runs another checkout's script is replaced.
+# A task that runs this checkout's Update-PowerLoom.ps1 keeps its settings (signature check), except a tick interval from
+# before the one-minute schedule, which is re-registered; a missing task is registered, and one that runs another
+# checkout's script is replaced. needs Deployment.UpdateSchedule.ps1.
 function Register-Updater {
     if ($SkipUpdateTask) {
         return
@@ -71,13 +72,13 @@ function Register-Updater {
 
     $script = Get-UpdaterTaskScript
 
-    if ($script -and (Test-SamePath $script (Join-Path $PSScriptRoot "Update-PowerLoom.ps1"))) {
+    if ($script -and (Test-SamePath $script (Join-Path $PSScriptRoot "Update-PowerLoom.ps1")) -and -not (Test-UpdateScheduleStale)) {
         Write-Host "PowerLoom Updater task exists: kept."
 
         return
     }
 
-    if ($script) {
+    if ($script -and -not (Test-SamePath $script (Join-Path $PSScriptRoot "Update-PowerLoom.ps1"))) {
         Write-Host "PowerLoom Updater task ran ${script}: replaced with this checkout's."
     }
 

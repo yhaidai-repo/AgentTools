@@ -378,8 +378,10 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
 - **Trust:** whoever can push `release` runs code on every PowerLoom that follows it. Limit who can push it; with
   `Register-UpdateTask.ps1 -VerifySignatures` the updater takes only commits signed with a key the PC's git trusts.
 - The "PowerLoom Updater" Windows scheduled task (`scripts/Register-UpdateTask.ps1`, added by `install.ps1` unless
-  `-SkipUpdateTask`; `-IntervalMinutes`, default 15; `-Remove`) runs `scripts/Update-PowerLoom.ps1` as the signed-in
-  user, without a window (`conhost --headless`). It fetches `release` and reports to PowerLoom
+  `-SkipUpdateTask`; `-IntervalMinutes`, default 1; `-Remove`) ticks every minute (an Update click starts within about a minute; an install from before
+  that is re-registered by `install.ps1` and by the updater's next release check) and runs `scripts/Update-PowerLoom.ps1` as the signed-in
+  user, without a window (`conhost --headless`). A tick only asks the API (`GET /api/update`) whether an update was requested; the
+  release check runs at most every 15 minutes (stamp in `logs/update-check-state.json`). It fetches `release` and reports to PowerLoom
   (`PUT /api/update/check`) how many commits the checkout is behind, the release notes it doesn't have yet, or why the
   check failed. The notes come from `RELEASE-NOTES.md` (newest section first; each `## <date>`, optionally with a
   title, then `- ` points): the sections `origin/release` has and this checkout doesn't, at most 3 sections and 20 points

@@ -14,6 +14,7 @@ BeforeAll {
     . (Join-Path $scripts 'Deployment.Release.ps1')
     . (Join-Path $scripts 'Deployment.ShippedSkills.ps1')
     . (Join-Path $scripts 'Deployment.SkillEdits.ps1')
+    . (Join-Path $scripts 'Deployment.UpdateSchedule.ps1')
     . (Join-Path $scripts 'Install.Updater.ps1')
     . (Join-Path $scripts 'Deployment.Maintenance.ps1')
     . (Join-Path $scripts 'Deployment.OptionServices.ps1')
@@ -1210,6 +1211,7 @@ Describe 'Installing on the release branch' {
         $ours = (Join-Path $scripts 'Update-PowerLoom.ps1').Replace('\', '/')
         Mock Get-UpdaterTaskScript { $ours }
         Mock Add-UpdaterTask {}
+        Mock Test-UpdateScheduleStale { $false }
 
         Register-Updater
 
