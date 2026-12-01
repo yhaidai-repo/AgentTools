@@ -19,6 +19,15 @@ export function flowExecutionIdOf(context: TaskCommitContext): string | null {
   return context.flow?.flowExecutionId ?? null;
 }
 
+// The node and round a task carries on from a flow task without being the node's own task (no key), e.g. a refinement's follow-up.
+export function inheritedFlowMarkers(flow: FlowMarkers | null | undefined): Partial<Pick<FlowMarkers, "flowNodeId" | "flowRound">> {
+  if (!flow) {
+    return {};
+  }
+
+  return flow.flowRound ? { flowNodeId: flow.flowNodeId, flowRound: flow.flowRound } : { flowNodeId: flow.flowNodeId };
+}
+
 // A task created for something other than a node of the flow (a plain task, a human task or a question under a loop's node) stays in the round of the task that made it.
 export function inheritedRound(context: TaskCommitContext): { flowRound?: number } {
   return context.flow?.flowRound ? { flowRound: context.flow.flowRound } : {};

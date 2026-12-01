@@ -193,6 +193,25 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         Assert.Contains(created[0], joined.Lines);
     }
 
+    // Bug 9000019: a refinement follow-up's hand-off to planning met the flow's planning task in progress and must join it, not make a second one.
+    [Theory]
+    [InlineData(780018, ItemStatus.InProgress)]
+    [InlineData(780019, ItemStatus.Blocked)]
+    public async Task A_hand_off_to_a_node_whose_task_is_in_progress_or_blocked_joins_it_instead_of_making_another(int adoId, ItemStatus status)
+    {
+        var (runId, parent) = await SeedAsync(adoId, "RT");
+        var nodeKey = $"busy-node-{adoId}";
+
+        await SeedItemAsync($"DT-{adoId}-001", adoId, $"{{\"key\":\"{nodeKey}\"}}", status, ItemKinds.Planning);
+
+        var handOff = Agent(null, adoId, parent, "planning", "DT", []) with { Waits = [parent], Flow = FlowOf(nodeKey, [], null) };
+        var joined = await PostAsync(runId, Step(runId, "join", Items(handOff)));
+
+        Assert.Equal([$"DT-{adoId}-001"], IdsOf(joined));
+        Assert.Equal([parent], DependsOn(await LoadAsync($"DT-{adoId}-001")));
+        Assert.Equal(1, await CountAsync($"select count(*) from local_item where pbi_id = {adoId} and kind = 'planning'"));
+    }
+
     // A call that joins the node's task may name that task by alias, as one it depends on or one that asked: waiting for itself, it
     // would never start.
     [Fact]

@@ -88,6 +88,14 @@ describe("a refinement's outputs", () => {
     assert.match(followUp.handoff.body, /Refinement v@item\.refinementVersion handed/);
   });
 
+  it("send the follow-up with the run's flow execution, for PowerLoom to skip when it was cancelled, and with none outside a flow (bug 9000019)", () => {
+    const executionOf = (outputs: ReturnType<typeof refinementOutputs>) => (outputs[2].payload as { executionId: string | null }).executionId;
+    const inFlow = { ...target, flow: { flowExecutionId: "FX-007", flowNodeId: "refine" } };
+
+    assert.equal(executionOf(refinementOutputs(inFlow, 41, { refinement: refinement as never, pages: [] }, created, extra)), "FX-007");
+    assert.equal(executionOf(refinementOutputs(target, 41, { refinement: refinement as never, pages: [] }, created, extra)), null);
+  });
+
   it("have no follow-up after a budget stop, or when the run handed nothing to the user", () => {
     assert.deepEqual(refinementOutputs(target, 41, { refinement: refinement as never, pages: [] }, created, { ...extra, stoppedEarly: true }).map((output) => output.kind), ["refinement", "repo-confirmation", "pbi-skills", "pbi-pages"]);
     assert.equal(refinementOutputs(target, 41, { refinement: refinement as never, pages: [] }, { tasks: [task({})], taskIds: ["new:1"] }, extra).some((output) => output.kind === "items"), false);
