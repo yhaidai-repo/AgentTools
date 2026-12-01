@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { StatusRow } from "@/components/StatusRow";
 import { TimeAgo } from "@/components/TimeAgo";
-import { tickResultText } from "@/lib/scheduleTickText";
 import { ScheduleActions } from "./ScheduleActions";
 
 // The task schedules (user decision 2026-10-03): each tick creates its task unless the last one still waits. Below
@@ -26,7 +25,7 @@ export function ScheduleTable({ schedules, zone }: { schedules: TaskSchedule[]; 
               {schedule.enabled && <NextRuns cron={schedule.cron} timeZone={zone} />}
               <span className="file-meta" title={paramsText(schedule.params)}>{paramsText(schedule.params)}</span>
             </span>
-            <span className="item-state" title={lastRunTitle(schedule.lastRunAt, schedule.lastResult)}>{schedule.lastRunAt ? <>Last run <TimeAgo date={schedule.lastRunAt} />{tickText(schedule.lastResult)}</> : "Not run yet"}</span>
+            <span className="item-state" title={lastRunTitle(schedule.lastRunAt, schedule.lastResult)}>{schedule.lastRunAt ? <>last tick <TimeAgo date={schedule.lastRunAt} />{schedule.lastResult ? `: ${schedule.lastResult}` : ""}</> : "no tick yet"}</span>
             <ScheduleActions id={schedule.id} name={schedule.name} />
           </div>
         ))}
@@ -35,16 +34,9 @@ export function ScheduleTable({ schedules, zone }: { schedules: TaskSchedule[]; 
   );
 }
 
-// " · waiting for VR-006": what the last tick did, after its time.
-function tickText(result: string | null): string {
-  const text = tickResultText(result);
-
-  return text === "" ? "" : ` · ${text}`;
-}
-
 // The cell's full text, for when it is cut short.
 function lastRunTitle(lastRunAt: Date | null, result: string | null): string {
-  return lastRunAt ? `Last run${tickText(result)}` : "Not run yet";
+  return lastRunAt ? `last tick${result ? `: ${result}` : ""}` : "no tick yet";
 }
 
 // The task's description (first line, whole: the cell ends it in an ellipsis and shows all of it as its title) and what it works on.

@@ -20,7 +20,7 @@ export function WorkHoursForm({ view, timeZones }: { view: WorkHoursView; timeZo
       <SettingsHead title="Work hours" description="When you work in this vault: your own stages of a task are planned inside these hours." />
       <div className="settings-body">
         <div className="field-grid">
-          <TimeZoneField saved={settings.timeZone} fromThisPc={view.zoneFromThisPc} choices={timeZones} />
+          <TimeZoneField saved={settings.timeZone} choices={timeZones} />
           <label className="field"><span>Day starts</span><input name="start" type="time" defaultValue={settings.start} required /></label>
           <label className="field"><span>Day ends</span><input name="end" type="time" defaultValue={settings.end} required /></label>
         </div>

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { adoStatusLine } from "@/lib/adoStatusLine";
 import { missingAdoFields } from "@/lib/adoConnectionFields";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import { AdoIntegrationForm } from "./AdoIntegrationForm";
@@ -41,24 +40,13 @@ it("shows the switch, every field and no required field, no pill and no Connect 
 
   assert.match(html, /class="head-switch"/);
   assert.match(html, /name="orgUrl"/);
-  assert.match(html, /Not connected: switch on/);
   assert.doesNotMatch(html, /required/);
   assert.doesNotMatch(html, /connection-badge/);
   assert.doesNotMatch(html, />Connect</);
 });
 
-it("says connected to the project when on and complete", () => {
-  const html = render(FILLED);
-
-  assert.match(html, /Connected to Proj\./);
-  assert.match(html, /checked=""/);
-});
-
-it("says not connected when switched off, even with every field saved", () => {
-  const html = render({ ...FILLED, enabled: false });
-
-  assert.match(html, /Not connected/);
-  assert.doesNotMatch(html, /Connected to/);
+it("shows the switch on when the integration is on", () => {
+  assert.match(render(FILLED), /checked=""/);
 });
 
 it("needs the fields only while on: off with empty fields passes, on names the missing ones", () => {
@@ -71,10 +59,4 @@ it("names the token too when none is saved and none is typed", () => {
 
   assert.deepEqual(missingAdoFields(formOf({ ...fields, hasPat: "false" })), ["Personal access token"]);
   assert.deepEqual(missingAdoFields(formOf({ ...fields, hasPat: "false", pat: "secret" })), []);
-});
-
-it("follows the switch as typed in the status line", () => {
-  assert.equal(adoStatusLine(EMPTY, true), "Fill in the fields and save to connect.");
-  assert.equal(adoStatusLine(FILLED, false), "Save to switch the integration off.");
-  assert.equal(adoStatusLine(EMPTY), "Not connected: switch on, fill in the fields and save.");
 });
