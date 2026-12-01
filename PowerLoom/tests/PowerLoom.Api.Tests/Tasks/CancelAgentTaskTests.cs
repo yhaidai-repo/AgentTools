@@ -36,6 +36,26 @@ public sealed class CancelAgentTaskTests(PowerLoomHost host)
         Assert.Equal(ItemStatus.Open, items["AT-9102"]);
     }
 
+    // Bug 9000020: a task waiting for the daily budget goes between open and in progress as the dispatch claims it and the runner
+    // hands it back; while no run of it has started (an earlier run ended) it is cancelled as a waiting one is.
+    [Fact]
+    public async Task An_agent_task_in_progress_with_no_run_started_is_cancelled()
+    {
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.LocalItems.Add(AgentTask("DT-9103", ItemKinds.Planning, ItemStatus.InProgress));
+            db.AgentRuns.Add(new AgentRun { ItemId = "DT-9103", Stage = "planning", Outcome = RunOutcome.RateLimited, StartedAt = DateTime.UtcNow, EndedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var cancelled = await Tracked(() => host.Host.PostJson(new CloseRequest(null, CloseDecision.Cancel, null, false), "/api/items/DT-9103/close").Receive<ClosedItem>());
+
+        Assert.Equal("cancelled", cancelled.Status);
+        Assert.Equal(ItemStatus.Cancelled, await StatusOfAsync("DT-9103"));
+    }
+
     private async Task<string> CloseRefusedAsync(string itemId, CloseDecision decision, int statusCode)
     {
         var refused = await host.Host.Scenario(scenario =>
@@ -65,8 +85,16 @@ public sealed class CancelAgentTaskTests(PowerLoomHost host)
         db.LocalItems.Add(AgentTask("WT-9101", ItemKinds.Docs, ItemStatus.Blocked));
         db.LocalItems.Add(AgentTask("AT-9101", ItemKinds.Research, ItemStatus.InProgress));
         db.LocalItems.Add(AgentTask("AT-9102", ItemKinds.Research, ItemStatus.Open));
+        db.AgentRuns.Add(new AgentRun { ItemId = "AT-9101", Stage = "research", Outcome = RunOutcome.Running, StartedAt = DateTime.UtcNow });
 
         await db.SaveChangesAsync();
+    }
+
+    private async Task<ItemStatus> StatusOfAsync(string id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().Where(item => item.Id == id).Select(item => item.Status).SingleAsync();
     }
 
     private static LocalItem AgentTask(string id, string kind, ItemStatus status)

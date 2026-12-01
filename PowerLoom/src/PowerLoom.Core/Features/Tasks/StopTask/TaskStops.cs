@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Tasks.StopTask.Models;
 using PowerLoom.Infrastructure.Runner;
@@ -19,7 +20,9 @@ public sealed class TaskStops(IRunnerClient runner, PowerLoomDbContext db, IMess
     {
         var answer = await AskRunnerAsync(id, cancellation);
 
-        if (answer.IsStopped)
+        // The runner also holds a claimed task through its checks before a run starts: a run ends its task itself, a task with none
+        // is freed here as one the runner doesn't run, or a start the daily budget refuses would hand it back open (bug 9000020).
+        if (answer.IsStopped && await ActiveRuns.AnyAsync(db, id, cancellation))
         {
             return Outcome<StoppedTask>.Success(new StoppedTask(id));
         }
@@ -33,7 +36,7 @@ public sealed class TaskStops(IRunnerClient runner, PowerLoomDbContext db, IMess
 
         if (freed is null)
         {
-            return Outcome<StoppedTask>.Failure(RefusalOf(id, answer));
+            return answer.IsStopped ? Outcome<StoppedTask>.Success(new StoppedTask(id)) : Outcome<StoppedTask>.Failure(RefusalOf(id, answer));
         }
 
         await PbiChanges.PublishItemAsync(db, bus, freed.PbiId, id, OrphanedTaskStop.Actor, cancellation);
