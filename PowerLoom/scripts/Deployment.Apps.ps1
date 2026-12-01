@@ -147,8 +147,9 @@ function Test-OfferedRecorded([string]$Text) {
 }
 
 # The one rule for an .env that has no INSTALL_CHOICES_OFFERED (installed before the record): what it installs was chosen, and
-# so was every choice but the ones introduced with the record. A choice that ran before it was one (SearXNG) is switched on
-# in COMPOSE_PROFILES, so it keeps running; one that is new (DevHub) stays unasked until an update or the install offers it.
+# so was every choice but the ones introduced with the record, and those are new (user decision 2026-12-01): SearXNG and DevHub.
+# SearXNG, which ran before it was a choice, is switched on in COMPOSE_PROFILES so it keeps running until the user decides; an
+# update or the install offers it with its box ticked, and DevHub with its box ticked only when the install has it.
 function Add-LegacyChoices([string]$Text) {
     if (Test-OfferedRecorded $Text) {
         return $Text
@@ -157,7 +158,7 @@ function Add-LegacyChoices([string]$Text) {
     $Text = Add-RanBeforeProfiles $Text
     $asked = @(Get-InstallChoices | Where-Object { -not $_.IntroducedWithRecord } | ForEach-Object { $_.Name })
 
-    return Set-OfferedChoices $Text ($asked + @(Get-InstalledChoiceNames $Text))
+    return Set-OfferedChoices $Text $asked
 }
 
 function Add-RanBeforeProfiles([string]$Text) {
@@ -196,13 +197,15 @@ function Add-OfferedChoices([string]$Text, [string[]]$Names) {
     return Set-OfferedChoices $Text (@(Get-EnvList $Text $OfferedVariable) + $Names)
 }
 
-# The choices of a list (a release's) that the install was never asked about and doesn't have (a profile this checkout doesn't
-# know yet counts as had): what an update offers.
+# The choices of a list (a release's) that the install was never asked about: what an update offers. One the install already
+# has (a profile this checkout does not know yet counts as had) is offered with Installed set, so its box starts ticked.
 function Get-NewChoices($Choices, [string]$Text) {
     $offered = Get-OfferedChoices $Text
     $installed = @(Get-InstalledChoices $Text) + @(Get-ProfileList $Text)
 
-    return @($Choices | Where-Object { $_.Name -notin $offered -and $_.Name -notin $installed })
+    $new = @($Choices | Where-Object { $_.Name -notin $offered })
+
+    return @($new | ForEach-Object { $_ | Select-Object *, @{ Name = 'Installed'; Expression = { $_.Name -in $installed } } })
 }
 
 function Get-InstalledHostChoices([string]$Text) {

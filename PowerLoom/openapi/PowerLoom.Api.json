@@ -11494,7 +11494,8 @@
         "required": [
           "name",
           "title",
-          "kind"
+          "kind",
+          "installed"
         ],
         "type": "object",
         "properties": {
@@ -11506,6 +11507,9 @@
           },
           "kind": {
             "type": "string"
+          },
+          "installed": {
+            "type": "boolean"
           }
         }
       },

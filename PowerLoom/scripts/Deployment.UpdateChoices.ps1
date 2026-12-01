@@ -2,8 +2,9 @@
 # variables ($PowerLoomRoot, $EnvFile, $ApplyChoicesScript) and Invoke-GitIn these functions use; needs Deployment.Apps.ps1 and
 # Deployment.Release.ps1.
 
-# The apps and options the release has that this install was never asked about and doesn't have (user decision 2026-12-01),
-# as the popup lists them: name, title and kind. Only while there is a release to update to.
+# The apps and options the release has that this install was never asked about (user decision 2026-12-01), as the popup lists
+# them: name, title, kind and whether the install has it already (its box starts ticked). Only while there is a release to
+# update to.
 function Get-NewChoiceOffers([hashtable]$check) {
     if ($check.commitsBehind -eq 0) {
         return @()
@@ -19,7 +20,7 @@ function Get-NewChoiceOffers([hashtable]$check) {
         return @()
     }
 
-    return @($new | ForEach-Object { @{ name = $_.Name; title = $_.Title; kind = $_.Kind } })
+    return @($new | ForEach-Object { @{ name = $_.Name; title = $_.Title; kind = $_.Kind; installed = [bool]$_.Installed } })
 }
 
 # The release's own list of choices, read from its commit, not from this checkout.
@@ -30,30 +31,39 @@ function Read-ReleaseChoices([string]$commit) {
 }
 
 # The choices ticked in the popup go in before the build, by the release's own script (its checkout is the one now): the
-# profiles and values in .env, and DevHub on this PC. A line it says as NOTICE is what the user still has to do; it ends
-# the update's message. Whatever else it prints goes to the update's log.
+# profiles and values in .env, and DevHub on this PC. An offered app the install has that was left unticked is removed. A
+# line it says as NOTICE is what the user still has to do; it ends the update's message. Whatever else it prints goes to the
+# update's log.
 function Install-ChosenChoices([hashtable]$check) {
     $chosen = @($check.install | Where-Object { $_ })
+    $removed = @(Get-UntickedInstalled $check $chosen)
 
-    if ($chosen.Count -eq 0) {
+    if ($chosen.Count -eq 0 -and $removed.Count -eq 0) {
         return
     }
 
-    $output = @(Invoke-ApplyChoicesScript $chosen)
+    $output = @(Invoke-ApplyChoicesScript $chosen $removed)
 
     $output | ForEach-Object { Write-Host $_ }
     $check.notices = @($output | Where-Object { $_ -like "NOTICE: *" } | ForEach-Object { $_ -replace "^NOTICE: ", "" })
 }
 
-function Invoke-ApplyChoicesScript([string[]]$chosen) {
+# The offered choices the install has that the user unticked.
+function Get-UntickedInstalled([hashtable]$check, [string[]]$chosen) {
+    $installed = @($check.newChoices | Where-Object { $_.installed } | ForEach-Object { $_.name })
+
+    return @($installed | Where-Object { $_ -notin $chosen })
+}
+
+function Invoke-ApplyChoicesScript([string[]]$chosen, [string[]]$removed = @()) {
     if (-not (Test-Path -LiteralPath $ApplyChoicesScript)) {
-        throw "The release has no Apply-InstallChoices.ps1, so the chosen apps ($($chosen -join ', ')) can't be installed."
+        throw "The release has no Apply-InstallChoices.ps1, so the chosen apps ($(($chosen + $removed) -join ', ')) can't be applied."
     }
 
-    $lines = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $ApplyChoicesScript -Names ($chosen -join ",") -EnvFile $EnvFile 2>&1
+    $lines = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $ApplyChoicesScript -Names ($chosen -join ",") -Remove ($removed -join ",") -EnvFile $EnvFile 2>&1
 
     if ($LASTEXITCODE -ne 0) {
-        throw "Installing the chosen apps ($($chosen -join ', ')) failed: $(($lines | Select-Object -Last 3) -join ' ')"
+        throw "Installing the chosen apps ($(($chosen + $removed) -join ', ')) failed: $(($lines | Select-Object -Last 3) -join ' ')"
     }
 
     return @($lines | ForEach-Object { "$_" })

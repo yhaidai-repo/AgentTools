@@ -6,7 +6,7 @@ interface NewChoicesPickerProps {
   onToggle: (name: string) => void;
 }
 
-// What the release adds that this install was never asked about: one unticked box each, beside Update. Shown only when the
+// What the release adds that this install was never asked about: one box each, beside Update: ticked for an app the install already has, unticked for one it lacks. Shown only when the
 // release has such choices, so an update with none looks as it always did.
 export function NewChoicesPicker({ choices, selected, onToggle }: NewChoicesPickerProps) {
   if (choices.length === 0) {

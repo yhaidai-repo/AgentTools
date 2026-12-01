@@ -4385,6 +4385,7 @@ export interface components {
             name: string;
             title: string;
             kind: string;
+            installed: boolean;
         };
         ItemChange: {
             /** Format: int32 */

@@ -41,6 +41,16 @@ Describe 'Applying the choices ticked in an update' {
         Should -Invoke Install-DevHubWhenChosen -Times 0 -Exactly
     }
 
+    It 'removes an installed app the user unticked, and keeps the rest' {
+        $file = New-TestEnv "COMPOSE_PROFILES=management,flow,searxng`nSEARXNG_URL=http://searxng:8080`n$AllOffered"
+
+        Invoke-ApplyChoices $file @() @('searxng')
+
+        $text = Get-Content -Raw $file
+        Get-EnvLineValue $text 'COMPOSE_PROFILES' | Should -Be 'management,flow'
+        $text | Should -Match '(?m)^SEARXNG_URL=\r?$'
+    }
+
     It 'adds SearXNG to an .env that switched it off' {
         $file = New-TestEnv "COMPOSE_PROFILES=management`nSEARXNG_URL=`n$AllOffered"
 

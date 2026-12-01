@@ -22,7 +22,7 @@ public sealed class UpdateNewChoicesTests(PowerLoomHost host) : IAsyncLifetime
     private const string Latest = "2222222";
 
     private static readonly InstallChoice DevHub = new("devhub", "DevHub: agents run local app stacks, on this PC", "host");
-    private static readonly InstallChoice Searxng = new("searxng", "SearXNG: web search for agents", "option");
+    private static readonly InstallChoice Searxng = new("searxng", "SearXNG: web search for agents", "option", Installed: true);
 
     public Task InitializeAsync() => ResetAsync();
 
@@ -36,6 +36,17 @@ public sealed class UpdateNewChoicesTests(PowerLoomHost host) : IAsyncLifetime
         var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
 
         Assert.Equal([DevHub, Searxng], status!.NewChoices);
+    }
+
+    [Fact]
+    public async Task A_choice_the_install_already_has_keeps_its_installed_flag_and_one_without_it_is_not_installed()
+    {
+        await ReportCheckAsync(2, [DevHub, Searxng]);
+
+        var status = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.False(status!.NewChoices[0].Installed);
+        Assert.True(status.NewChoices[1].Installed);
     }
 
     [Fact]

@@ -1362,8 +1362,9 @@ Describe 'The choices an update offers' {
         Mock Invoke-Recreate { $script:events.Add('recreate') }
         Mock Restore-PreviousDeploymentSafely { $script:events.Add('images restored') }
         Mock Invoke-ApplyChoicesScript {
-            param($chosen)
+            param($chosen, $removed)
             $script:events.Add('apply')
+            $script:removed = $removed
             $script:applied = @{ Names = $chosen; Head = (git -C $PowerLoomRoot rev-parse HEAD) }
             return @('Chosen in the update.')
         }
@@ -1393,6 +1394,39 @@ Describe 'The choices an update offers' {
         @($check.newChoices | ForEach-Object { $_.name }) | Should -Be @('devhub', 'newtool')
         $check.newChoices[0].title | Should -Be 'DevHub: agents run local app stacks'
         $check.newChoices[1].kind | Should -Be 'option'
+    }
+
+    It 'says which ones the install already has, so their boxes start ticked' {
+        Publish-ReleaseChoices '[
+            { "Name": "management", "Kind": "app", "Title": "Management" },
+            { "Name": "newtool", "Kind": "option", "Title": "A tool the release adds" }
+        ]'
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=management,flow,newtool`nINSTALL_CHOICES_OFFERED=$Offered`n" -NoNewline
+
+        $check = Get-ReleaseCheck
+
+        $check.newChoices.Count | Should -Be 1
+        $check.newChoices[0].installed | Should -BeTrue
+    }
+
+    It 'says a choice the install lacks is not installed' {
+        Publish-ReleaseChoices
+
+        $check = Get-ReleaseCheck
+
+        $check.newChoices[0].installed | Should -BeFalse
+    }
+
+    It 'applies the removal of an installed choice left unticked, even when nothing is ticked' {
+        Publish-ReleaseChoices
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=management,flow,newtool`nINSTALL_CHOICES_OFFERED=$Offered`n" -NoNewline
+        $check = Get-ReleaseCheck
+        $check.install = @()
+
+        Invoke-Update $check
+
+        $events | Should -Be @('apply', 'build', 'recreate')
+        $removed | Should -Be @('newtool')
     }
 
     It 'reads them from the fetched release commit, not from this checkout' {

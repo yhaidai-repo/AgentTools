@@ -47,31 +47,35 @@ Describe 'The choices data file' {
 }
 
 Describe 'The offered choices of an .env from before the record' {
-    It 'counts every choice but the two this release introduced as offered, and what it installs' {
+    It 'counts every choice but the two this release introduced as offered' {
         $text = New-LegacyText 'management,flow,sandbox'
 
-        (Get-OfferedChoices $text) | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox', 'browser', 'observability', 'searxng')
+        (Get-OfferedChoices $text) | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox', 'browser', 'observability')
     }
 
-    It 'keeps SearXNG on, which ran before it was a choice, and does not ask about it' {
+    It 'keeps SearXNG on, which ran before it was a choice, and offers it as new and installed' {
         $text = New-LegacyText 'management,flow,config,mcp'
 
         Get-InstalledChoices $text | Should -Contain 'searxng'
         (Add-LegacyChoices $text) | Should -Match '(?m)^COMPOSE_PROFILES=management,flow,config,mcp,searxng\r?$'
-        (Get-NewChoices (Get-InstallChoices) $text | ForEach-Object Name) | Should -Not -Contain 'searxng'
+        $searxng = Get-NewChoices (Get-InstallChoices) $text | Where-Object Name -eq 'searxng'
+
+        $searxng.Installed | Should -BeTrue
     }
 
-    It 'leaves DevHub as the one new choice' {
+    It 'offers SearXNG and DevHub as the new choices, DevHub not installed' {
         $text = New-LegacyText 'management,flow,config,mcp'
+        $new = @(Get-NewChoices (Get-InstallChoices) $text)
 
-        (Get-NewChoices (Get-InstallChoices) $text | ForEach-Object Name) | Should -Be @('devhub')
+        ($new | ForEach-Object Name) | Should -Be @('searxng', 'devhub')
+        ($new | ForEach-Object Installed) | Should -Be @($true, $false)
     }
 
-    It 'counts DevHub as offered when the install already has it' {
+    It 'offers DevHub ticked when the install already has it' {
         $text = (New-LegacyText 'management') + "DEVHUB_INSTALLED=true`n"
 
-        Get-OfferedChoices $text | Should -Contain 'devhub'
-        (Get-NewChoices (Get-InstallChoices) $text) | Should -BeNullOrEmpty
+        Get-OfferedChoices $text | Should -Not -Contain 'devhub'
+        (Get-NewChoices (Get-InstallChoices) $text | Where-Object Name -eq 'devhub').Installed | Should -BeTrue
     }
 
     It 'is migrated once, and a second run changes nothing' {
@@ -84,7 +88,7 @@ Describe 'The offered choices of an .env from before the record' {
         Update-LegacyChoices $file
 
         Get-Content -Raw $file | Should -BeExactly $first
-        Get-EnvLineValue $first 'INSTALL_CHOICES_OFFERED' | Should -Be 'management,flow,config,mcp,sandbox,browser,observability,searxng'
+        Get-EnvLineValue $first 'INSTALL_CHOICES_OFFERED' | Should -Be 'management,flow,config,mcp,sandbox,browser,observability'
         Get-EnvLineValue $first 'COMPOSE_PROFILES' | Should -Be 'management,flow,searxng'
         Should -Invoke Write-Host -Times 1 -Exactly
     }
@@ -167,10 +171,12 @@ Describe 'The choices an update would ask about' {
         ]'
     }
 
-    It 'are the release''s choices the install was never asked about and does not have' {
+    It 'are the release''s choices the install was never asked about, not installed' {
         $text = "COMPOSE_PROFILES=management`nINSTALL_CHOICES_OFFERED=management,devhub`n"
+        $new = @(Get-NewChoices $release $text)
 
-        (Get-NewChoices $release $text | ForEach-Object Name) | Should -Be @('newtool')
+        ($new | ForEach-Object Name) | Should -Be @('newtool')
+        $new[0].Installed | Should -BeFalse
     }
 
     It 'never include a choice that was offered and declined' {
@@ -179,10 +185,12 @@ Describe 'The choices an update would ask about' {
         Get-NewChoices $release $text | Should -BeNullOrEmpty
     }
 
-    It 'never include a choice the install has, offered or not' {
+    It 'include a choice the install has, not yet offered, marked installed' {
         $text = "COMPOSE_PROFILES=management,newtool`nINSTALL_CHOICES_OFFERED=management`n"
+        $new = @(Get-NewChoices $release $text)
 
-        (Get-NewChoices $release $text | ForEach-Object Name) | Should -Be @('devhub')
+        ($new | ForEach-Object Name) | Should -Be @('devhub', 'newtool')
+        ($new | ForEach-Object Installed) | Should -Be @($false, $true)
     }
 }
 
@@ -332,6 +340,6 @@ Describe 'Adding and removing an app later with install.ps1' {
         $names = Select-Apps
 
         $names | Should -Be @('management', 'flow', 'config', 'mcp', 'searxng')
-        Should -Invoke Read-AppChecklist -Times 1 -Exactly -ParameterFilter { ($New -join ',') -eq 'devhub' -and ($Current -join ',') -eq 'management,flow,config,mcp,searxng' }
+        Should -Invoke Read-AppChecklist -Times 1 -Exactly -ParameterFilter { ($New -join ',') -eq 'searxng,devhub' -and ($Current -join ',') -eq 'management,flow,config,mcp,searxng' }
     }
 }

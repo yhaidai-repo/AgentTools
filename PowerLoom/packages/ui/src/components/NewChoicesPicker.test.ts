@@ -6,7 +6,7 @@ import { NewChoicesPicker } from "./NewChoicesPicker";
 
 const CHOICES = [
   { name: "devhub", title: "DevHub: agents run local app stacks, on this PC", kind: "host" },
-  { name: "searxng", title: "SearXNG: web search for agents", kind: "option" },
+  { name: "searxng", title: "SearXNG: web search for agents", kind: "option", installed: true },
 ];
 
 function render(choices = CHOICES, selected: string[] = []): string {
@@ -27,7 +27,7 @@ describe("the new choices beside Update", () => {
     assert.equal(html.match(/type="checkbox"/g)?.length, 2);
   });
 
-  it("leaves every box unticked by default", () => {
+  it("leaves every box unticked when nothing is selected", () => {
     assert.doesNotMatch(render(), /checked/);
   });
 

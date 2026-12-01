@@ -2,7 +2,7 @@
 
 import type { UpdateRequestAnswer, UpdateStatus } from "@powerloom/core";
 import { useEffect, useState } from "react";
-import { installFor, toggleChoice } from "../lib/newChoices";
+import { choicesOf, chosenNames, installFor, toggleChoice } from "../lib/newChoices";
 import { isUpdateActive, updateNotice } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
 
@@ -16,7 +16,7 @@ export interface UpdateWatch {
   notice: UpdateNotice;
   error: string | null;
   isRequesting: boolean;
-  /** The names of the new choices ticked beside Update; none until the user ticks one. */
+  /** The names of the new choices ticked beside Update: the installed ones, until the user unticks them, and the ones the user ticks. */
   selected: string[];
   toggle: (name: string) => void;
   request: () => Promise<void>;
@@ -38,7 +38,7 @@ export function useUpdateWatch(requestUpdate: (install: string[]) => Promise<Upd
   const [laterProblem, setLaterProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [toggled, setToggled] = useState<string[]>([]);
   const notice = updateNotice({ status, unreachableSinceMs, sawUpdate, laterCommit, laterProblem, nowMs });
   const isActive = isUpdateActive(notice);
 
@@ -69,7 +69,7 @@ export function useUpdateWatch(requestUpdate: (install: string[]) => Promise<Upd
 
   const request = async () => {
     setIsRequesting(true);
-    const answer = await sendUpdateRequest(requestUpdate, installFor(notice, selected));
+    const answer = await sendUpdateRequest(requestUpdate, installFor(notice, toggled));
 
     setIsRequesting(false);
     setError(answer.ok ? null : answer.message);
@@ -101,7 +101,7 @@ export function useUpdateWatch(requestUpdate: (install: string[]) => Promise<Upd
     }
   };
 
-  return { notice, error, isRequesting, selected, toggle: (name) => setSelected((current) => toggleChoice(current, name)), request, later, close: () => setSawUpdate(false), gotIt };
+  return { notice, error, isRequesting, selected: chosenNames(choicesOf(notice), toggled), toggle: (name) => setToggled((current) => toggleChoice(current, name)), request, later, close: () => setSawUpdate(false), gotIt };
 }
 
 function isInProgress(status: UpdateStatus): boolean {

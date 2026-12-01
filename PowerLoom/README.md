@@ -96,12 +96,12 @@ docker compose up -d --build
   (`docker-compose.flowdev.yml`, `.env.flowdev.example`) keeps every app.
 - **What the install was asked** (`INSTALL_CHOICES_OFFERED` in `.env`, user decision 2026-12-01): the install records every choice it
   has put to the user, written by `install.ps1` (when it asked or took `-Apps`) and by the updater once an update that offered
-  choices worked; so an update asks only about a choice that is not listed and not installed, and a choice answered, ticked or
+  choices worked; so an update asks only about a choice that is not listed (one the install has is offered ticked), and a choice answered, ticked or
   not, is never asked again. The choices are data, `scripts/install-choices.json` (name, kind, title, address, secrets), read
   by `Deployment.Apps.ps1`; the updater reads the release's copy with `git show`, so nothing parses a script. An `.env` from
   before the record gets it once, from the next `deploy-web.ps1` or `install.ps1` (`Update-LegacyChoices`): every choice but
   `searxng` and `devhub` counts as offered, `searxng` (which ran in every install before it was a choice) is switched on and
-  counts as offered, and `devhub` is offered at the next update unless the install already has it.
+  stays running until the user decides; both are new (user decision 2026-12-01), offered at the next update or install, ticked when installed.
 - SearXNG (`searxng`, user decision 2026-12-01) is the compose profile `searxng`; its address is `SEARXNG_URL` (the
   agent-runner and the MCP server read it): set but empty means it is not installed, unset (an `.env` from before the choice)
   means it runs. With it off, Configuration → Agents → Web search can still be switched on, but `search_web` then answers "SearXNG
@@ -388,10 +388,10 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   `Register-UpdateTask.ps1 -RotateToken` replaces a leaked one (then recreate the API: `deploy-web.ps1 -WithApi -WithRunner`).
 - **New apps and options** (user decision 2026-12-01: an update asks only about what is new): when a newer release is found, the
   check also reports the choices the release's `scripts/install-choices.json` lists that this install was never asked about
-  (`INSTALL_CHOICES_OFFERED`) and does not have (`newChoices`: name, title, kind). The popup shows them only when there are some,
-  as a list of unticked checkboxes under the notes ("New in this release: choose what to install"; the same in Management, Flow
+  (`INSTALL_CHOICES_OFFERED`), installed or not (`newChoices`: name, title, kind, installed). The popup shows them only when there are some,
+  as a list of checkboxes, ticked for an app the install has and unticked for one it lacks, under the notes ("New in this release: choose what to install"; the same in Management, Flow
   and Configuration, since `UpdatePopup` is shared); **Update** sends the ticked names (`POST /api/update/request`
-  with `install`; the API refuses a name that was not offered) and the next check hands them back to the updater. With none new
+  with `install`; the API refuses a name that was not offered) and the next check hands them back to the updater; an installed app left unticked is removed (its profile goes from `.env`). With none new
   the popup is as it always was. After the checkout has moved to the release, the updater runs the release's own
   `scripts/Apply-InstallChoices.ps1` for the ticked names: the profiles and the `.env` values an option needs (address,
   generated tokens) go in before the build, and DevHub, which is not in Docker, is installed with the installer's own step.

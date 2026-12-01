@@ -3,9 +3,12 @@
 # .env before the images are built, and DevHub, which is not in Docker, is installed on this PC. It asks nothing (the updater
 # has nobody to answer) and never fails the update over DevHub: a line that starts with NOTICE says what is left for the user.
 #
-#   pwsh scripts/Apply-InstallChoices.ps1 -Names searxng,devhub [-EnvFile <file>]
+# -Remove lists installed apps the user unticked: their profiles go from .env (the deploy then removes their containers).
+#
+#   pwsh scripts/Apply-InstallChoices.ps1 -Names searxng,devhub [-Remove searxng] [-EnvFile <file>]
 param(
-    [Parameter(Mandatory)][string[]]$Names,
+    [string[]]$Names = @(),
+    [string[]]$Remove = @(),
     [string]$EnvFile
 )
 
@@ -19,8 +22,9 @@ $ErrorActionPreference = "Stop"
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
 
 # The installed choices and the chosen ones, as the checklist's names. Unknown or missing apps are a failed update, not a guess.
-function Get-AppliedNames([string]$Text, [string[]]$Chosen) {
-    $selection = Resolve-AppNames (@(Get-InstalledChoices $Text) + $Chosen)
+function Get-AppliedNames([string]$Text, [string[]]$Chosen, [string[]]$Removed = @()) {
+    $kept = @(Get-InstalledChoices $Text | Where-Object { $_ -notin $Removed })
+    $selection = Resolve-AppNames ($kept + $Chosen)
 
     if ($selection.Problem) {
         throw "The chosen apps can't be applied: $($selection.Problem)"
@@ -29,12 +33,16 @@ function Get-AppliedNames([string]$Text, [string[]]$Chosen) {
     return $selection.Names
 }
 
-function Save-AppliedChoices([string]$File, [string[]]$Chosen) {
+function Save-AppliedChoices([string]$File, [string[]]$Chosen, [string[]]$Removed) {
     $text = Get-Content -Raw $File
-    $names = Get-AppliedNames $text $Chosen
+    $names = Get-AppliedNames $text $Chosen $Removed
 
     Set-Content -Path $File -Value (Set-ChosenSettings $text $names) -NoNewline
     Write-Host "Chosen in the update: $($Chosen -join ', ')."
+
+    if ($Removed.Count -gt 0) {
+        Write-Host "Removed in the update: $($Removed -join ', ')."
+    }
 }
 
 # Null when nothing was left over; the sentence for the user otherwise.
@@ -46,8 +54,8 @@ function Install-ChosenHostChoices([string]$File, [string[]]$Chosen) {
     return Install-DevHubWhenChosen $File (Split-Path -Parent $PowerLoomRoot)
 }
 
-function Invoke-ApplyChoices([string]$File, [string[]]$Chosen) {
-    Save-AppliedChoices $File $Chosen
+function Invoke-ApplyChoices([string]$File, [string[]]$Chosen, [string[]]$Removed = @()) {
+    Save-AppliedChoices $File $Chosen $Removed
     $notice = Install-ChosenHostChoices $File $Chosen
 
     if ($notice) {
@@ -59,4 +67,4 @@ if (-not $EnvFile) {
     $EnvFile = Join-Path $PowerLoomRoot ".env"
 }
 
-Invoke-ApplyChoices $EnvFile (Split-ChoiceTokens $Names)
+Invoke-ApplyChoices $EnvFile (Split-ChoiceTokens $Names) (Split-ChoiceTokens $Remove)
