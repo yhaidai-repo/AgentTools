@@ -135,7 +135,7 @@ export class CaseRegistry {
 
   private async launch(request: OpenCaseRequest, port: number, folder: string): Promise<OpenCase> {
     const pass = proxyTokenOf(this.config.proxySecret, request.allowedOrigins, new Date(this.now().getTime() + PASS_LIFETIME_MS));
-    const settings = await writeCaseSettings(this.config.settingsRoot, request.owner, this.config.proxyUrl, pass, request.redact);
+    const settings = await writeCaseSettings(this.config.settingsRoot, request.owner, this.config.proxyUrl, pass, this.config.timeZone, request.redact);
 
     await mkdir(folder, { recursive: true });
 

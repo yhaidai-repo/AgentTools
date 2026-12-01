@@ -16,9 +16,9 @@ export function mcpArguments(launch: McpLaunch): string[] {
   return [launch.cli, "--browser", "chromium", "--headless", "--host", "127.0.0.1", "--port", String(launch.port), "--allowed-hosts", address, "--output-dir", launch.folder, "--isolated", "--viewport-size", viewport, "--caps", CAPABILITIES, "--ignore-https-errors", "--config", launch.configFile, ...secrets];
 }
 
-// The part of the MCP's config the CLI can't carry: the proxy with the case's signed pass.
-export function mcpConfigOf(proxyServer: string, pass: string): Record<string, unknown> {
-  return { browser: { launchOptions: { proxy: { server: proxyServer, username: PROXY_USER, password: pass } } } };
+// The part of the MCP's config the CLI can't carry: the proxy with the case's signed pass, and the zone the page runs in.
+export function mcpConfigOf(proxyServer: string, pass: string, timeZone: string): Record<string, unknown> {
+  return { browser: { launchOptions: { proxy: { server: proxyServer, username: PROXY_USER, password: pass } }, contextOptions: { timezoneId: timeZone } } };
 }
 
 // The MCP's --secrets file: each value under a name of its own, so the MCP replaces it in every answer. A value with a

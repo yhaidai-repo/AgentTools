@@ -47,6 +47,13 @@ export class FlowWorkers implements WorkerCallGuard {
     return this.caller.markers.flowExecutionId;
   }
 
+  /** The agent of the node the Coordinator calls for tasks of `kind` (callNodeFor), null when its flow has none or the run is not a Coordinator's. */
+  workerAgentFor(kind: string): string | null {
+    const { definition, markers } = this.caller;
+
+    return definition && this.isCoordinator ? callNodeFor(definition, markers.flowNodeId, kind)?.agent ?? null : null;
+  }
+
   /** The worker tasks the run's task made in its execution that are not settled yet, earlier runs' included. */
   openCalls(): Promise<string[]> {
     return this.readOpenCalls();

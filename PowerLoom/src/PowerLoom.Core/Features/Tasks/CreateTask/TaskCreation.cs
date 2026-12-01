@@ -82,7 +82,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     // starts pinned tasks too, but only open ones.
     private static ItemStatus StatusOf(NewTask task) => task.HeldFor is null ? ItemStatus.Open : ItemStatus.Blocked;
 
-    private static string AssigneeOf(NewTask task) => task.HeldFor is null ? AgentStages.AnyAgent : AgentStages.AssigneeOf(task.HeldFor.AgentId);
+    private static string AssigneeOf(NewTask task) => AgentStages.AssigneeOf(task.HeldFor?.AgentId ?? task.PinnedAgent ?? AgentStages.AnyAgentId);
 
     private static string HeldByOf(NewTask task) => task.HeldFor is null ? "[]" : JsonSerializer.Serialize(new[] { task.HeldFor.Reason }, Json);
 

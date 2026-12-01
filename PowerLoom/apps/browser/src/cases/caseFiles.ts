@@ -15,15 +15,15 @@ export interface CaseSettings {
   secretsFile: string | null;
 }
 
-// The case's MCP config (its proxy pass) and secrets file live outside the recordings, in a folder removed at close.
-export async function writeCaseSettings(root: string, owner: string, proxyServer: string, pass: string, redact: string[]): Promise<CaseSettings> {
+// The case's MCP config (its proxy pass and time zone) and secrets file live outside the recordings, in a folder removed at close.
+export async function writeCaseSettings(root: string, owner: string, proxyServer: string, pass: string, timeZone: string, redact: string[]): Promise<CaseSettings> {
   const dir = join(root, owner);
   const configFile = join(dir, "mcp-config.json");
   const secretsFile = redact.length > 0 ? join(dir, "mcp-secrets.env") : null;
 
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  await writeFile(configFile, JSON.stringify(mcpConfigOf(proxyServer, pass)), { mode: 0o600 });
+  await writeFile(configFile, JSON.stringify(mcpConfigOf(proxyServer, pass, timeZone)), { mode: 0o600 });
 
   if (secretsFile) {
     await writeFile(secretsFile, secretsFileText(redact), { mode: 0o600 });

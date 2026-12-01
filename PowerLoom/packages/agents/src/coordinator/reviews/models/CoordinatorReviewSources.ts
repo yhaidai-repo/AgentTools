@@ -15,6 +15,6 @@ export interface CoordinatorReviewSources {
   records: CoordinationRecordTarget;
   /** The run's workers when its task is the entry of an orchestrated flow; null for any other run, which these tools refuse. */
   flowWorkers: FlowWorkers | null;
-  /** The enabled agent that takes the fix tasks, null when none does. */
+  /** The agent of the flow's node that takes the fix tasks (the Coordinator's worker), null when no node of the flow does. */
   fixAgentId: () => Promise<string | null>;
 }

@@ -14,6 +14,6 @@ export function coordinatorReviewSourcesOf(deps: AgentDeps, run: ActionAgentRun,
     actionContext: { ...runActionContext(deps, run, task.vault), usage: deps.usageStore },
     records: { powerloomUrl: deps.powerloomUrl, runId },
     flowWorkers,
-    fixAgentId: async () => (await deps.config.list()).find((agent) => agent.enabled && agent.handles.includes(FIX_TASK_TYPE))?.id ?? null,
+    fixAgentId: async () => flowWorkers?.workerAgentFor(FIX_TASK_TYPE) ?? null,
   };
 }
