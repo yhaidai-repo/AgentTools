@@ -174,7 +174,82 @@ function Format-MigrationWarning([string[]]$names) {
         return ""
     }
 
-    return " This release's database migrations remove, rename or change existing data ($($names -join ', ')): if the previous version doesn't start on the migrated database, restore the latest backup (README, Backups)."
+    return " This release's database migrations remove, rename or change existing data ($($names -join ', ')): if the previous version doesn't start on the migrated database, restore the backup taken before the update (README, Backups)."
+}
+
+# Taken before the update changes anything (user decision 2026-12-01: an update needs no manual step): a release's
+# migrations may leave the database in a state the previous version can't run on. It is the backup service's own dump
+# (scripts/backup.sh, same folder, same name pattern), so the pruning that keeps 14 days handles it too.
+function Invoke-DatabaseBackup {
+    return Resolve-BackupFile @(Invoke-OnLiveStack { Invoke-BackupContainer })
+}
+
+# The file on this PC that backup.sh's output names.
+function Resolve-BackupFile([string[]]$lines) {
+    $name = Get-BackupFileName $lines
+
+    if (-not $name) {
+        throw "the database backup did not report a file ($($lines -join ' '))"
+    }
+
+    return Join-Path (Get-BackupFolder) $name
+}
+
+# Runs scripts/backup.sh in a one-off container of the backup service (its image, credentials and BACKUP_PATH mount); the
+# database service is started first when it isn't running.
+function Invoke-BackupContainer {
+    $lines = docker compose run --rm -T --entrypoint sh backup /scripts/backup.sh 2>&1
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "docker compose run backup failed: $((@($lines) | Select-Object -Last 3) -join ' ')"
+    }
+
+    return $lines
+}
+
+# backup.sh's last line: "backup written: /backups/powerloom-YYYYMMDD-HHMM.dump".
+function Get-BackupFileName([string[]]$lines) {
+    $written = @($lines | ForEach-Object { "$_" } | Where-Object { $_ -match '^backup written: /backups/(?<name>[^/\s]+\.dump)\s*$' })
+
+    if ($written.Count -eq 0) {
+        return $null
+    }
+
+    return ([regex]::Match($written[-1], '/backups/(?<name>[^/\s]+\.dump)')).Groups["name"].Value
+}
+
+# BACKUP_PATH of .env as the backup service mounts it: relative to the PowerLoom folder, ./backups unless set.
+function Get-BackupFolder {
+    $path = Get-EnvLineValue (Get-Content -Raw $EnvFile) "BACKUP_PATH"
+
+    if (-not $path) {
+        $path = "./backups"
+    }
+
+    return [IO.Path]::GetFullPath($path, $PowerLoomRoot)
+}
+
+# A failed backup stops the update before the marker is written or anything moves: the reason is the update's status.
+function Save-UpdateBackup {
+    try {
+        $file = Invoke-DatabaseBackup
+    }
+    catch {
+        throw "The update stopped before changing anything: the database backup it takes first failed ($($_.Exception.Message)). Fix that, then update again."
+    }
+
+    Write-Host "Database backup before the update: $file"
+
+    return $file
+}
+
+# What a failed update tells about the backup: the images are put back by itself, the database only by hand.
+function Format-BackupHint([string]$file) {
+    if (-not $file) {
+        return ""
+    }
+
+    return " The database backup taken before the update is $file (for a manual restore, README, Backups)."
 }
 
 function Merge-Release([string]$commit) {
@@ -430,7 +505,9 @@ function Start-Update([hashtable]$check) {
     Assert-NoLocalChanges
     Assert-NoSkillCollisions $check.latestCommit
     Assert-LocalReleaseFollowsOrigin
+    $backup = Save-UpdateBackup
     Save-PendingUpdate $check
+    Set-PendingField "backup" $backup
     Move-ToRelease $check.latestCommit
     Install-ChosenChoices $check
     Invoke-Build
@@ -448,15 +525,16 @@ function Stop-Update([hashtable]$check, [string]$reason, [string]$migrationWarni
     }
 
     $problem = Undo-Update $pending.previous $pending.previousBranch
+    $backupHint = Format-BackupHint $pending.backup
 
     if ($problem) {
         Set-PendingField "failure" $reason
-        Send-Progress "failed" "$reason $problem"
+        Send-Progress "failed" "$reason $problem$backupHint"
 
         return
     }
 
-    Send-Progress "failed" "$reason$migrationWarning"
+    Send-Progress "failed" "$reason$migrationWarning$backupHint"
 }
 
 function Invoke-Update([hashtable]$check) {

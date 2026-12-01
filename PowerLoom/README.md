@@ -347,6 +347,8 @@ same folder. The optional `metadata:` → `category:` groups it in the Agents pa
   Docker's volumes: copy the dumps elsewhere). It names its dumps `powerloom-YYYYMMDD-HHMM.dump` and deletes only those older than
   `BACKUP_KEEP_DAYS` (14); a dump you take by hand (for example `pre-release-<date>.dump`) is never deleted, so name it anything
   that doesn't match that pattern.
+- An update (`scripts/Update-PowerLoom.ps1`) takes its own dump first, with `backup.sh` into the same folder, and stops before changing anything if that fails.
+  The update log and a failed update's status name the file; the rollback puts the images back, the database only by the restore below.
 - Restore (offline; the profiles name every app, so none is left running against the database):
   ```
   docker compose --profile '*' stop

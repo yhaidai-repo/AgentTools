@@ -26,6 +26,9 @@ BeforeAll {
         }
     }
 
+    # The database backup runs in a container; the tests of an update take it as made (the Describe below tests it).
+    Mock Invoke-DatabaseBackup { Join-Path $TestDrive 'backups/powerloom-20261201-1200.dump' }
+
     $env:GIT_AUTHOR_NAME = 'test'; $env:GIT_AUTHOR_EMAIL = 'test@example.com'
     $env:GIT_COMMITTER_NAME = 'test'; $env:GIT_COMMITTER_EMAIL = 'test@example.com'
     # A skill folder named in another language: git quotes such names unless told not to.
@@ -1629,5 +1632,78 @@ Describe 'The script that applies the chosen apps' {
         $script:ApplyChoicesScript = Join-Path $TestDrive 'missing.ps1'
 
         { Invoke-ApplyChoicesScript @('searxng') } | Should -Throw '*has no Apply-InstallChoices.ps1*'
+    }
+}
+
+Describe 'The database backup before an update' {
+    BeforeEach {
+        $repos = New-ReleaseRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
+        $script:PowerLoomRoot = $repos.Root
+        $script:Branch = 'release'; $script:VerifySignatures = $false
+        $script:LogFolder = Join-Path $repos.Root 'logs'
+        $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
+        $script:MaxPendingAge = New-TimeSpan -Hours 7
+        $script:WaitMinutes = 240
+        $PreviousImagesFile = Join-Path $LogFolder 'previous-images.json'
+        $script:ReportAttempts = 3; $script:ReportRetrySeconds = 0; $script:UpdaterToken = 'token'
+        $script:reports = [Collections.Generic.List[string]]::new()
+        $script:log = [Collections.Generic.List[string]]::new()
+        Mock Send-Report { param($path, $body) $script:reports.Add("$path $($body.phase) $($body.message)") }
+        Mock Invoke-Build {}
+        Mock Invoke-Recreate {}
+        Mock Restore-PreviousDeploymentSafely {}
+        Mock Write-Host { param($Object) $script:log.Add("$Object") }
+    }
+    It 'stops with nothing changed, and says why, when the backup fails' {
+        Mock Invoke-DatabaseBackup { throw 'the database is not running' }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        Should -Invoke Invoke-Build -Times 0
+        Should -Invoke Invoke-Recreate -Times 0
+        Should -Invoke Restore-PreviousDeploymentSafely -Times 0
+        Test-Path $PendingFile | Should -BeFalse
+        $reports[-1] | Should -BeLike '*failed*stopped before changing anything*database backup*the database is not running*'
+    }
+    It 'takes the backup before the checkout moves and logs its path' {
+        Mock Invoke-DatabaseBackup { $script:headAtBackup = git -C $PowerLoomRoot rev-parse HEAD; 'D:/backups/powerloom-20261201-1200.dump' }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        $headAtBackup | Should -Be $repos.Previous
+        Should -Invoke Invoke-DatabaseBackup -Times 1 -Exactly
+        $log | Should -Contain 'Database backup before the update: D:/backups/powerloom-20261201-1200.dump'
+    }
+    It 'names the backup in the failure of an update that went on to fail, for a manual database restore' {
+        Mock Invoke-DatabaseBackup { 'D:/backups/powerloom-20261201-1200.dump' }
+        Mock Invoke-Recreate { throw 'up failed' }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        $reports[-1] | Should -BeLike '*up failed*D:/backups/powerloom-20261201-1200.dump*manual restore*'
+    }
+    It 'reads the file name backup.sh reports' -ForEach @(
+        @{ Lines = @('Dumping...', 'backup written: /backups/powerloom-20261201-1200.dump'); Name = 'powerloom-20261201-1200.dump' },
+        @{ Lines = @('backup written: /backups/powerloom-20261201-1200.dump  '); Name = 'powerloom-20261201-1200.dump' },
+        @{ Lines = @('pg_dump: error: connection refused'); Name = $null },
+        @{ Lines = @(); Name = $null }
+    ) {
+        Get-BackupFileName $Lines | Should -Be $Name
+    }
+    It 'puts the dump in BACKUP_PATH of .env, ./backups of the PowerLoom folder when it is not set' -ForEach @(
+        @{ Env = "BACKUP_PATH=D:/pl-backups`n"; Folder = 'D:/pl-backups' },
+        @{ Env = "POSTGRES_USER=x`n"; Folder = $null }
+    ) {
+        $script:EnvFile = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).env"
+        [IO.File]::WriteAllText($EnvFile, $Env)
+
+        $expected = if ($Folder) { $Folder } else { Join-Path $PowerLoomRoot 'backups' }
+        $file = Resolve-BackupFile @('backup written: /backups/powerloom-20261201-1200.dump')
+
+        [IO.Path]::GetFullPath($file) | Should -Be ([IO.Path]::GetFullPath((Join-Path $expected 'powerloom-20261201-1200.dump')))
+    }
+    It 'fails when the backup container reports no file' {
+        { Resolve-BackupFile @('nothing useful') } | Should -Throw '*did not report a file*'
     }
 }

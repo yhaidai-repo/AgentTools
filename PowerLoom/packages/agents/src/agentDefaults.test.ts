@@ -118,6 +118,17 @@ describe("the Coordinator tools switch", () => {
     assert.equal(validateAgent(coordinator).ok, true);
   });
 
+  // An install from before the Reviews grant stored the Coordinator with the Coordinator tools only: the refresh at start gives it
+  // the switch the code ships (on), and a stored off, which only a person's save writes, stays off.
+  it("switches the Reviews grant on for a stored Coordinator that never had it, and leaves a stored off alone", () => {
+    const shipped = AGENT_DEFAULTS.find((agent) => agent.id === "coordinator")!;
+    const stored = (integrations: Record<string, boolean>) => ({ ...shipped, capabilities: { ...shipped.capabilities, integrations } });
+    const reviewsAfter = (integrations: Record<string, boolean>) => refreshSystemAgent(stored(integrations), shipped, new Set()).agent.capabilities.integrations.coordinatorReviews;
+
+    assert.equal(reviewsAfter({ [COORDINATOR_TOOLS_INTEGRATION]: true }), true);
+    assert.equal(reviewsAfter({ [COORDINATOR_TOOLS_INTEGRATION]: true, coordinatorReviews: false }), false);
+  });
+
   it("keeps the value a stored config saved for a shipped agent, which then still saves", () => {
     const shipped = AGENT_DEFAULTS.find((agent) => agent.integrationSpecs.some(({ key }) => key === COORDINATOR_TOOLS_INTEGRATION))!;
     const refreshed = [true, false].map((on) => refreshSystemAgent({ ...shipped, capabilities: { ...shipped.capabilities, integrations: { ...shipped.capabilities.integrations, [COORDINATOR_TOOLS_INTEGRATION]: on } } }, shipped, new Set()).agent);
