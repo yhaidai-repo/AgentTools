@@ -6,6 +6,13 @@ long point may continue on the indented lines under it. No commit subjects, no i
 release a new heading. At most 3 sections and 20 points are sent.
 -->
 
-## 2026-11-30
+## 2026-12-01 - Flows, Coordinator and Configuration
 
-- Placeholder: the release notes text is written before the first release that carries this file.
+- Flow app: build agent workflows on a canvas, run them on a PBI or a task, and follow every execution step by step. Flows can also start by themselves on a new PBI, bug, pull request, mail or draft, or on a schedule.
+- Coordinator flows: one Coordinator agent runs the whole flow. It calls planning and implementation, answers technical questions and approves hand-offs when the flow is on Auto.
+- Configuration app: integrations, mail, sync, data access and agent settings in one place, each integration with its own on/off switch.
+- Connected mail: Gmail, Microsoft 365 or IMAP per vault. Mail from trusted senders starts New mail flows, and you can send a problem report to the author.
+- Agents: pick the model and effort per task, see the sub-agents of a run with their cost, add your own tools as custom actions, and let the Inspector look inside suspicious files safely.
+- Management: Tools and Skills tabs, a work schedule with estimates and a PowerLoom calendar in Google Calendar, and reviews where only blocker and major comments block.
+- Updates from the app: this popup offers each new release, with rollback if the update fails. A release that adds an optional app (DevHub, web search) asks once whether to install it.
+- Times show in your time zone. The daily cleanup and the vault review run at 21:00, and a job missed while the PC was off runs once when it's back.
