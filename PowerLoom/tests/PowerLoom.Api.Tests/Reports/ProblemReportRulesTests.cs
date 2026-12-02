@@ -177,11 +177,11 @@ public sealed class ProblemReportRulesTests
     }
 
     [Fact]
-    public void Diagnostics_larger_than_64_KB_are_refused()
+    public void Diagnostics_larger_than_512_KB_are_refused()
     {
-        var content = ProblemReportRules.ContentOf(SampleReport.Text(report => report["diagnostics"] = new JsonObject { ["log"] = new string('a', 64 * 1024) }));
+        var content = ProblemReportRules.ContentOf(SampleReport.Text(report => report["diagnostics"] = new JsonObject { ["log"] = new string('a', 512 * 1024) }));
 
-        Assert.Equal("diagnostics is larger than 64 KB.", content.Problem?.Detail);
+        Assert.Equal("diagnostics is larger than 512 KB.", content.Problem?.Detail);
     }
 
     [Theory]

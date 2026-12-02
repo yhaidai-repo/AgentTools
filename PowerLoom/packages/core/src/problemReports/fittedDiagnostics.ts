@@ -1,7 +1,7 @@
 import type { ProblemDiagnostics } from "../models/ProblemDiagnostics";
 
-// The lists that give way first when the diagnostics are too big: the error log is the longest and the least specific.
-const TRIMMED_FIRST = ["errors", "failureReports", "runs"] as const;
+// The lists that give way first when the diagnostics are too big: the least specific first, the reported runs last.
+const TRIMMED_FIRST = ["errors", "failureReports", "tasks", "runs"] as const;
 
 /** The diagnostics within `maxBytes` of JSON, dropping the oldest entries of its lists and saying how many. */
 export function fittedDiagnostics(diagnostics: ProblemDiagnostics, maxBytes: number): ProblemDiagnostics {

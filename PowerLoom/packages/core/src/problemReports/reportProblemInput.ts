@@ -24,8 +24,8 @@ export const reportProblemInput = z.object({
   steps: z.array(text(REPORT_LIMITS.step)).max(REPORT_LIMITS.steps).default([]).describe("The steps that reproduce it, in order"),
   frequency: z.enum(FREQUENCIES).describe("always, sometimes or once"),
   workaround: text(REPORT_LIMITS.workaround).optional().describe("How the user gets around it, when they do"),
-  runIds: numbers(DIAGNOSTIC_LIMITS.runs).describe("The runs it is about, e.g. [2716] for RUN-2716: their outcome and error go with the report"),
+  runIds: numbers(DIAGNOSTIC_LIMITS.runs).describe("The runs it is about, e.g. [2716] for RUN-2716: their trace, tool calls, logs, outcome and error go with the report"),
   failureReportIds: numbers(DIAGNOSTIC_LIMITS.failureReports).describe("Reported failures it is about, e.g. [12] for FR-12; the vault's last 24 hours of them when left out"),
-  taskIds: z.array(line(DIAGNOSTIC_LIMITS.taskIdChars)).max(DIAGNOSTIC_LIMITS.tasks).default([]).describe("The tasks it is about, e.g. ['AT-38519-002']"),
+  taskIds: z.array(line(DIAGNOSTIC_LIMITS.taskIdChars)).max(DIAGNOSTIC_LIMITS.tasks).default([]).describe("The tasks it is about, e.g. ['AT-38519-002']: their latest runs (with traces, tool calls and logs) and what was logged about them go with the report"),
   attachments: z.array(z.string().trim().min(1)).max(REPORT_LIMITS.files).default([]).describe("Files to attach, by their path on this PC (under the vaults folder or the repos folder): png, jpg, txt, log or json, at most 20 MB in all. They are sent as they are, nothing in them hidden"),
 });
