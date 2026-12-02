@@ -2,7 +2,7 @@
 
 import type { UpdateRequestAnswer, UpdateStatus } from "@powerloom/core";
 import type { ReactNode } from "react";
-import { releaseNotesView } from "../lib/releaseNotes";
+import { offeredUpdateTitle } from "../lib/releaseNotes";
 import { noticeKey } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
 import { NewChoicesPicker } from "./NewChoicesPicker";
@@ -73,11 +73,11 @@ export function UpdatePopup({ requestUpdate, dismissReplacedEdits, managementUrl
   );
 }
 
-// An offered update with release notes is titled by the newest notes' date; the pill keeps the short title.
+// An offered update is titled by its newest notes' date and short commit; the pill keeps the short title.
 function noticeTitle(notice: UpdateNotice & { kind: ShownKind }): string {
-  const view = notice.kind === "available" ? releaseNotesView(notice.releaseNotes) : null;
+  const offered = notice.kind === "available" ? offeredUpdateTitle(notice.releaseNotes, notice.latestCommit) : null;
 
-  return view?.title ?? TITLES[notice.kind];
+  return offered ?? TITLES[notice.kind];
 }
 
 function FoldedNotice({ kind, onOpen }: { kind: ShownKind; onOpen: () => void }) {
