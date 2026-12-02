@@ -1,6 +1,6 @@
 import { latestPlanOf } from "@powerloom/core";
-import type { BuildContent, localItem } from "@powerloom/db";
-import type { ToolDefinition } from "@agenttools/runtime";
+import { planModeLevelOf, type BuildContent, type localItem } from "@powerloom/db";
+import type { ToolDefinition, ToolPolicy, ToolPolicyCall, ToolPolicyDecision } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
@@ -24,6 +24,7 @@ import { handOverRefusal } from "./handOverRefusal";
 import { PLANNING_TASK_TYPE } from "./planningTaskType";
 import { reviewWithoutPbiProblem } from "./reviewStep";
 import { createImplementationTools } from "./implementationTools";
+import { implementationModePolicy } from "./implementationModePolicy";
 import { implementationPolicy } from "./implementationPolicy";
 import { IMPLEMENTATION_STOP } from "./implementationStop";
 import type { BuildDraft } from "./models/BuildDraft";
@@ -103,9 +104,15 @@ export class ImplementationWriter implements RunWriter {
 
   // Only an approved plan gets the worktree, so a run that hands back or stops can't touch the code.
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
-    const { workspace } = await this.prepare(task);
+    const { workspace, mode } = await this.prepare(task);
 
-    return workspace ? { workspace, toolPolicy: (call) => workStopRefusal(call, this.tasks, IMPLEMENTATION_STOP) ?? implementationPolicy(call) } : null;
+    if (!workspace) {
+      return null;
+    }
+
+    const modePolicy = implementationModePolicy(planModeLevelOf(mode));
+
+    return { workspace, toolPolicy: async (call) => workStopRefusal(call, this.tasks, IMPLEMENTATION_STOP) ?? await chained(implementationPolicy, modePolicy, call) };
   }
 
   handOffProblem(task: CreatedTask, earlier: readonly CreatedTask[]): string | null {
@@ -257,6 +264,13 @@ export class ImplementationWriter implements RunWriter {
       return content;
     }
   }
+}
+
+// The shared policy first; the mode's only for a call it allowed.
+async function chained(first: ToolPolicy, second: ToolPolicy, call: ToolPolicyCall): Promise<ToolPolicyDecision> {
+  const decision = await first(call);
+
+  return decision.allow ? second(call) : decision;
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {

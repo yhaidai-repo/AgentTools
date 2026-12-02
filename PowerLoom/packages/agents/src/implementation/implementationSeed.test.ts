@@ -118,6 +118,20 @@ describe("implementationBlock", () => {
     assert.ok(block.includes(WORKTREE_SHELL_CONTRACT));
   });
 
+  it("names the stored mode and its steps, and reads a plan without one as large", () => {
+    const prepared = { handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "PBI" as const, outcome: { kind: "approved" as const, reviewId: "HT-7-002", planVersion: 2 }, workspace, commands: { build: "dotnet build", test: null } };
+    const trivial = implementationBlock({ ...prepared, mode: { level: "trivial", reason: "one file, named symbol" } });
+    const medium = implementationBlock({ ...prepared, mode: { level: "medium", reason: "four files", quickTask: ".planning/quick/1-header" } });
+    const large = implementationBlock({ ...prepared, mode: { level: "large", reason: "a migration" } });
+    const unstored = implementationBlock(prepared);
+
+    assert.match(trivial, /\nMode: trivial — one file, named symbol\nTrivial: edit the files the plan names directly.*gsd-fast is allowed, not required.*write_implementation\./);
+    assert.match(medium, /\nMode: medium — four files\nMedium: run the plan's quick task \(\.planning\/quick\/1-header\) with one gsd-executor.*one gsd-verifier.*one round/);
+    assert.match(large, /\nMode: large — a migration\nLarge: build the plan with GSD's full path/);
+    assert.match(unstored, /\nMode: large — the plan was saved before modes existed/);
+    assert.doesNotMatch(trivial, /Medium:|Large:/);
+  });
+
   it("names a task's plan by its stored version, not by a PBI reference", () => {
     const approved = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "task", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: { ...workspace, branch: "powerloom/task-TT-001" }, commands: { build: null, test: null } });
     const replan = implementationBlock({ handOver: { toPerson: true, nextSteps: [], personWaitsFor: null, refusedSteps: [], handedOn: new Map() }, subject: "task", outcome: { kind: "replan", reviewId: null as never, reason: "the task changed", corrections: "plan again" }, workspace: null, commands: { build: null, test: null } });
