@@ -41,7 +41,12 @@ describe("loadPrompt", () => {
   it("gives the planning prompt the framework, GSD's steps and the gated review hand-off", async () => {
     const prompt = await loadPrompt("planning", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v11\+framework\./);
+    assert.match(prompt.version, /^v12\+framework\./);
+    assert.match(prompt.text, /call `plan_mode\(\{mode, reason\}\)` before any GSD step/);
+    assert.match(prompt.text, /Trivial or medium: follow that mode's steps in the checklist/);
+    assert.match(prompt.text, /for trivial and medium also `quick_task`/);
+    assert.match(prompt.text, /Large: a plan-phase takes long/);
+    assert.match(prompt.text, /Never run GSD's build commands \(`gsd-quick`, `gsd-fast`, `gsd-execute-phase`\)/);
     assert.match(prompt.text, /"GSD roles on Codex" section, start GSD's sub-agents as it says/);
     assert.match(prompt.text, /How you work/);
     assert.match(prompt.text, /gsd-discuss-phase` with `<phase> --auto`/);
@@ -62,7 +67,10 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v16\+framework\./);
+    assert.match(prompt.version, /^v17\+framework\./);
+    assert.match(prompt.text, /Follow the `Mode:` line of `<implementation>`: it is planning's choice, never choose another/);
+    assert.match(prompt.text, /the sandbox build and test `write_implementation` requires are the proof/);
+    assert.match(prompt.text, /in medium and large, never skip GSD's execute and verify to edit by hand/);
     assert.match(prompt.text, /"GSD roles on Codex" section, start GSD's sub-agents as it says/);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
     assert.match(prompt.text, /A hand-back to planning or a blocking question ends the build/);
