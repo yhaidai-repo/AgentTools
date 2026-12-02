@@ -165,6 +165,19 @@ describe("ImplementationWriter", () => {
     assert.equal((await unstored!.toolPolicy(ship)).allow, false);
   });
 
+  it("saves a medium plan's build from its quick task, though GSD's planning inspect lists no phase", async () => {
+    const recorded = recordingDb();
+    const mode = { level: "medium" as const, reason: "4 files", quickTask: ".planning/quick/261202-cgb-csv-delimiter" };
+    const plans = [{ id: "261202-cgb", objective: "Delimiter and CLI", tasks: [{ name: "a", files: ["csv.js"] }] }] as never;
+    const summary = "---\nstatus: complete\n---\n# Summary\n";
+    const quick: BuildSource = { ...SOURCE, planning: { inspect: async () => ({ schema_version: 1, phases: [] }), read: async (path) => path.endsWith("261202-cgb-SUMMARY.md") ? summary : null } };
+    const writer = writerWith(recorded.db, { ...APPROVED, mode, plans }, restoredLog(TESTED), quick);
+
+    await writer.contextBlocks(TASK);
+
+    assert.match((await writeImplementation(writer)).text, /Implementation saved: 1 of 1 plans done/);
+  });
+
   it("stores the build with its hand-over task, notes the branch on that task and holds the worktree until it closes", async () => {
     const recorded = recordingDb();
     const writer = writerWith(recorded.db, APPROVED);

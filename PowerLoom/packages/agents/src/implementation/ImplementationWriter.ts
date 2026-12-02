@@ -233,8 +233,8 @@ export class ImplementationWriter implements RunWriter {
       return null;
     }
 
-    const { workspace, commands, outcome, handOver, rulesProblem } = prepared;
-    const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands, rulesProblem };
+    const { workspace, commands, outcome, handOver, rulesProblem, mode, plans } = prepared;
+    const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands, rulesProblem, plan: { mode: mode ?? undefined, plans: plans ?? [] } };
     const askedQuestions = () => askedQuestionsOf(this.context.deps.db, task.id, this.tasks);
 
     return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] }, handOver, askedQuestions };
