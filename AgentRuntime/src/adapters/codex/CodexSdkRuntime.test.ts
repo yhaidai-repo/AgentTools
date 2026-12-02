@@ -421,3 +421,32 @@ test("caps tool calls at 1500 when the request sets no cap", async () => {
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("shows the sub-agents a run spawned as sessions: each opens before its own usage and ends before the run's result", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+  const total = (input: number, output: number) => JSON.stringify({ type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, cached_input_tokens: 0, output_tokens: output } } } });
+  const spawnMeta = JSON.stringify({ type: "session_meta", payload: { id: "thread-child", parent_thread_id: "thread-spawner", source: { subagent: { thread_spawn: { parent_thread_id: "thread-spawner", depth: 1, agent_path: "/root/reviewer", agent_role: null } } } } });
+  const wait = { type: "item.completed", item: { id: "wait", type: "collab_tool_call", tool: "wait", sender_thread_id: "thread-spawner", receiver_thread_ids: [], prompt: null, agents_states: {}, status: "completed" } } as unknown as ThreadEvent;
+  const events: ThreadEvent[] = [{ type: "thread.started", thread_id: "thread-spawner" }, wait, ...success.slice(1)];
+
+  try {
+    await mkdir(join(home, "sessions"), { recursive: true });
+    await writeFile(join(home, "sessions", "rollout-date-thread-spawner.jsonl"), [JSON.stringify({ type: "session_meta", payload: { id: "thread-spawner", source: "exec" } }), total(1_000, 100)].join("\n") + "\n");
+    await writeFile(join(home, "sessions", "rollout-date-thread-child.jsonl"), [
+      spawnMeta,
+      JSON.stringify({ type: "turn_context", payload: { model: "model-child" } }),
+      JSON.stringify({ type: "event_msg", payload: { type: "user_message", message: "Review the plan." } }),
+      total(300, 30),
+      JSON.stringify({ type: "event_msg", payload: { type: "task_complete", last_agent_message: "No issues." } }),
+    ].join("\n") + "\n");
+
+    const output = await collect(new CodexSdkRuntime({ codexHome: home }, fake(events)).run(request()));
+    const child = output.filter((event) => event.sessionId === "thread-child").map((event) => [event.type, event.type === "usage" ? event.model : null]);
+
+    assert.deepEqual(child, [["session_start", null], ["session_end", null], ["usage", "model-child"]]);
+    assert.deepEqual(output.filter((event) => event.type === "usage" && !event.sessionId).map((event) => event.type === "usage" ? [event.inputTokens, event.outputTokens] : null), [[1_000, 100]]);
+    assert.equal(output.at(-1)?.type, "result");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

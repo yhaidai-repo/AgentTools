@@ -171,6 +171,28 @@ describe("runSessionsOf", () => {
     assert.deepEqual(read.sessions.map((session) => session.model), [null, null, null]);
   });
 
+  it("gives a Codex sub-agent the ask its start carried and the model its own usage named, leaving the main session's model alone", () => {
+    const prompt = "Load .codex/agents/gsd-planner.toml.\n\n<task>Plan   phase 2.</task>";
+    const trace = [
+      started("thread-child", { name: "gsd_planner_01", prompt, background: true }),
+      event("usage", { sessionId: "thread-child", model: "gpt-test-codex", inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+      event("usage", { model: "gpt-main", inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+    ];
+
+    const [main, sub] = runSessionsOf(trace, false).sessions;
+
+    assert.equal(sub.ask, "Load .codex/agents/gsd-planner.toml. Plan phase 2.");
+    assert.equal(sub.fullAsk, prompt);
+    assert.equal(sub.model, "gpt-test-codex");
+    assert.equal(main.model, null);
+  });
+
+  it("keeps the Agent call's ask over a prompt its session's start carries", () => {
+    const trace = [event("tool_call", { name: "Agent", callId: "call-6", input: { prompt: "From the call" } }, 1), started("call-6", { prompt: "From the start" })];
+
+    assert.equal(runSessionsOf(trace, false).sessions[1].ask, "From the call");
+  });
+
   it("marks the main session failed when the run failed before any result", () => {
     const read = runSessionsOf([event("phase", { name: "prepare" }), event("error", { message: "no repo" })], true);
 

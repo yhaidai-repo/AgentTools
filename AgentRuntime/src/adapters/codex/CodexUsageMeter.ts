@@ -1,5 +1,7 @@
 import type { EventBody } from "../../EventSequence";
 import type { CodexRollouts } from "./CodexRollouts";
+import type { CodexThreadReport } from "./models/CodexThreadReport";
+import type { CodexThreadTotals } from "./models/CodexThreadTotals";
 import type { CodexTokenTotals } from "./models/CodexTokenTotals";
 import { addTotals, equalTotals, validTotals } from "./settledUsage";
 
@@ -10,9 +12,11 @@ const NONE: CodexTokenTotals = { input: 0, cachedInput: 0, output: 0 };
 // thread's rollout keeps running totals (token_count), so the meter reports what was used since its last report, after
 // each tool call or message and once more at the end. A resumed thread's earlier runs are the baseline, not this run's.
 // Usage is optional: a rollout that is missing or unreadable reports nothing, and the turn's own usage counts instead.
+// Each thread's tokens are reported apart: a sub-agent's under its session (CodexSubSessions), at its own model.
 export class CodexUsageMeter {
   private path: string | null = null;
   private reported: CodexTokenTotals = NONE;
+  private readonly reportedOfThread = new Map<string, CodexTokenTotals>();
   private hasReported = false;
   private isOff = false;
   private baselineKnown = true;
@@ -22,16 +26,20 @@ export class CodexUsageMeter {
 
   /** A resumed thread: what it had used before this run isn't this run's. */
   async begin(resumedThread: string | null): Promise<void> {
-    const baseline = resumedThread ? await this.totals(resumedThread) : NONE;
+    const threads = resumedThread ? await this.threads(resumedThread) : [];
+    const baseline = threads ? sumOf(threads) : null;
     this.baselineKnown = baseline !== null && validTotals(baseline);
     this.reported = this.baselineKnown ? baseline! : NONE;
+    this.remember(this.baselineKnown ? threads! : []);
   }
 
-  /** What the thread used since the last report, as a usage event; none when nothing new is in the rollout. */
+  /** What the thread and its sub-agents used since the last report, as usage events (one per thread that used any); none
+   *  when nothing new is in the rollouts. */
   async usage(threadId: string | null): Promise<EventBody[]> {
-    const totals = this.isOff || !threadId ? null : await this.totals(threadId);
+    const threads = this.isOff || !threadId ? null : await this.threads(threadId);
+    const totals = threads ? sumOf(threads) : null;
 
-    if (totals && (!validTotals(totals) || totals.input < this.reported.input || totals.cachedInput < this.reported.cachedInput || totals.output < this.reported.output || totals.cachedInput - this.reported.cachedInput > totals.input - this.reported.input)) {
+    if (totals && (!validTotals(totals) || isBehind(totals, this.reported) || threads!.some((thread) => isBehind(thread.totals, this.reportedOf(thread))))) {
       this.monotonic = false;
       return [];
     }
@@ -40,12 +48,13 @@ export class CodexUsageMeter {
       return [];
     }
 
-    const used = { input: totals.input - this.reported.input, cachedInput: Math.max(0, totals.cachedInput - this.reported.cachedInput), output: Math.max(0, totals.output - this.reported.output) };
+    const used = threads!.map((thread) => this.usedSince(thread)).filter((event): event is EventBody => event !== null);
 
     this.reported = totals;
+    this.remember(threads!);
     this.hasReported = true;
 
-    return [{ type: "usage", model: this.model, inputTokens: Math.max(0, used.input - used.cachedInput), outputTokens: used.output, cacheReadTokens: used.cachedInput, cacheWriteTokens: 0 }];
+    return used;
   }
 
   /** At a completed turn: the rollout's remainder once the meter reports, otherwise the turn's own usage (and the meter
@@ -68,19 +77,54 @@ export class CodexUsageMeter {
     return totals !== null && equalTotals(totals, this.reported);
   }
 
-  // The thread's own totals plus those of the sub-agents it spawned: each sub-agent is a thread of its own, and a run's
-  // budget has to see what they spend too.
-  private async totals(threadId: string): Promise<CodexTokenTotals | null> {
+  private usedSince(thread: CodexThreadTotals): EventBody | null {
+    const last = this.reportedOf(thread);
+    const used = { input: thread.totals.input - last.input, cachedInput: Math.max(0, thread.totals.cachedInput - last.cachedInput), output: Math.max(0, thread.totals.output - last.output) };
+
+    if (used.input <= 0 && used.output <= 0) {
+      return null;
+    }
+
+    const usage: EventBody = { type: "usage", model: thread.model, inputTokens: Math.max(0, used.input - used.cachedInput), outputTokens: used.output, cacheReadTokens: used.cachedInput, cacheWriteTokens: 0 };
+
+    return thread.sessionId ? { ...usage, sessionId: thread.sessionId } : usage;
+  }
+
+  private reportedOf(thread: CodexThreadTotals): CodexTokenTotals {
+    return this.reportedOfThread.get(thread.threadId) ?? NONE;
+  }
+
+  private remember(threads: CodexThreadTotals[]): void {
+    threads.forEach((thread) => this.reportedOfThread.set(thread.threadId, thread.totals));
+  }
+
+  // The thread's own totals and those of the sub-agents it spawned: each sub-agent is a thread of its own, and a run's
+  // budget has to see what they spend too. Null when the thread's own rollout has none.
+  private async threads(threadId: string): Promise<CodexThreadTotals[] | null> {
     this.path = this.path ?? (await this.rollouts.findThread(threadId));
 
     const own = this.path ? await this.rollouts.latestTotals(this.path) : null;
 
-    return own && this.path ? addTotals(own, await this.spawnedTotals(threadId, this.path)) : null;
+    return own && this.path ? [{ threadId, sessionId: null, model: this.model, totals: own }, ...await this.spawnedThreads(threadId, this.path)] : null;
   }
 
-  private async spawnedTotals(threadId: string, rollout: string): Promise<CodexTokenTotals[]> {
-    const totals = await Promise.all((await this.rollouts.findSpawned(threadId, rollout)).map((path) => this.rollouts.latestTotals(path)));
+  private async spawnedThreads(threadId: string, rollout: string): Promise<CodexThreadTotals[]> {
+    const spawned = await this.rollouts.findSpawnedThreads(threadId, rollout);
+    const reports = await Promise.all(spawned.map((thread) => this.rollouts.threadReport(thread.path)));
 
-    return totals.filter((entry): entry is CodexTokenTotals => entry !== null);
+    return spawned.flatMap((thread, index) => this.spawnedTotals(thread.link.id, reports[index]));
   }
+
+  private spawnedTotals(threadId: string, report: CodexThreadReport | null): CodexThreadTotals[] {
+    return report?.totals ? [{ threadId, sessionId: threadId, model: report.model ?? this.model, totals: report.totals }] : [];
+  }
+}
+
+function sumOf(threads: CodexThreadTotals[]): CodexTokenTotals {
+  return addTotals(NONE, threads.map((thread) => thread.totals));
+}
+
+// Totals that went back since the last report, or whose new cached tokens exceed the new input: not a running count.
+function isBehind(totals: CodexTokenTotals, reported: CodexTokenTotals): boolean {
+  return totals.input < reported.input || totals.cachedInput < reported.cachedInput || totals.output < reported.output || totals.cachedInput - reported.cachedInput > totals.input - reported.input;
 }
