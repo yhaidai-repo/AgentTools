@@ -43,8 +43,8 @@ public sealed class MailReplyProposalAnswer(PowerLoomDbContext db, MailReplies r
         if (reply is null)
             return null;
 
-        var taskId = MailReplyProposalItem.ProposalOf(item.Data)!.TaskId;
-        var sent = await replies.SendAsync(taskId, reply, FactProposalGuard.Person, null, cancellation);
+        var proposal = MailReplyProposalItem.ProposalOf(item.Data)!;
+        var sent = await replies.SendAsync(proposal.TaskId, MailReplyProposalItem.AlsoAnsweredOf(proposal), reply, FactProposalGuard.Person, null, cancellation);
 
         if (!sent.Ok)
             return Problem.Conflict(sent.Problem.Detail);

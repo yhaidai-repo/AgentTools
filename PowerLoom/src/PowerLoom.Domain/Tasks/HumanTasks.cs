@@ -32,6 +32,8 @@ public static class HumanTasks
             Id = id,
             Kind = ItemKinds.Human,
             PbiId = task.AdoId,
+            ParentId = task.ParentId,
+            FlowExecutionId = task.FlowExecutionId,
             Vault = vault,
             Title = task.Title[..Math.Min(task.Title.Length, TitleMax)],
             Status = ItemStatus.Open,

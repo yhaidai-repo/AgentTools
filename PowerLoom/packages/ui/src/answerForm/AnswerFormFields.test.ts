@@ -51,6 +51,14 @@ describe("AnswerFormFields", () => {
     assert.match(html, /<input type="number" step="any" name="answer:count" value="3"\/>/);
   });
 
+  it("gives a prefilled text field the rows its whole text needs, up to a cap", () => {
+    const draft = ["Thank you for the detailed report.", "", "x".repeat(150)].join("\n");
+    const html = htmlOf(field({ id: "reply", kind: "text", default: draft }), field({ id: "long", kind: "text", default: "y\n".repeat(60) }));
+
+    assert.match(html, /<textarea name="answer:reply" rows="5">/);
+    assert.match(html, /<textarea name="answer:long" rows="24">/);
+  });
+
   it("keeps the optional comment, and leaves the buttons field to the form's own button row", () => {
     const html = htmlOf(field({ id: "pick", kind: "buttons", options: ["Approve", "Reject"] }));
 

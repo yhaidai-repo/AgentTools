@@ -1,7 +1,7 @@
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Agents.RunOutputs;
 using PowerLoom.Features.Docs.Facts.Models;
 using PowerLoom.Features.Docs.Records;
 using PowerLoom.Infrastructure.Vaults;
@@ -9,6 +9,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.RegularExpressions;
 
 namespace PowerLoom.Features.Docs.Facts;
 
@@ -80,18 +81,21 @@ public sealed partial class FactProposals(PowerLoomDbContext db, VaultRoots root
     {
         var pbiId = request.Context?.PbiId;
         var id = pbiId is { } pbi ? await ItemIds.NextAsync(db, Prefix, pbi, cancellation) : await ItemIds.NextGlobalAsync(db, Prefix, cancellation);
+        var place = await ItemRunLink.PlaceOfAsync(db, request.RunId, cancellation);
 
         db.LocalItems.Add(new LocalItem
         {
             Id = id,
             Kind = ItemKinds.Question,
             PbiId = pbiId,
+            ParentId = place.ParentId,
+            FlowExecutionId = place.FlowExecutionId,
             Vault = vault,
             Title = FactProposalItem.TitleOf(request),
             Status = ItemStatus.Open,
             Assignee = HumanTasks.Assignee,
             Body = FactProposalItem.BodyOf(request),
-            Data = FactProposalItem.DataOf(request),
+            Data = ItemRunLink.WithFlowMarkers(FactProposalItem.DataOf(request), place),
             CreatedByRun = request.RunId,
             HeldBy = "[]",
         });

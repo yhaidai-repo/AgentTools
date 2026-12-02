@@ -4,6 +4,7 @@ import { SwitchField } from "../components/SwitchField";
 import { AnswerChips } from "./AnswerChips";
 import { hintOf } from "./hintOf";
 import { optionText } from "./optionText";
+import { textRowsOf } from "./textRowsOf";
 
 // The control of one field in the design system's own parts: a select in a labelled field, toggle chips for several
 // choices, a switch or a checkbox, a line of text or a number. Its name is `answer:<fieldId>`; a `required` field says so
@@ -24,7 +25,7 @@ export function AnswerFieldControl({ field, problem, recommended = null }: { fie
     case "number":
       return <Field label={field.label} hint={hintOf(field)} problem={problem}><input type="number" step="any" name={name} required={field.required} aria-invalid={invalid} defaultValue={typeof field.default === "number" ? field.default : undefined} /></Field>;
     default:
-      return <Field label={field.label} hint={hintOf(field)} problem={problem}><textarea name={name} rows={2} required={field.required} aria-invalid={invalid} defaultValue={typeof field.default === "string" ? field.default : undefined} /></Field>;
+      return <Field label={field.label} hint={hintOf(field)} problem={problem}><textarea name={name} rows={textRowsOf(field.default)} required={field.required} aria-invalid={invalid} defaultValue={typeof field.default === "string" ? field.default : undefined} /></Field>;
   }
 }
 

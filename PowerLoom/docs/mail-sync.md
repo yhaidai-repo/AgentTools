@@ -133,7 +133,12 @@ agents granted **Reply to mail** and the chats use `mail_reply` (`mail.reply`; a
   (`POST /api/mail/replies/proposals`): you get a task to edit the reply and choose **Send** or **Don't send**, in place of an earlier
   one still open for that task, and the run carries on without waiting. Only a person closes it, on its page; a Send that fails, or one
   with the reply box emptied, leaves it open with the reason. A chat sends after your yes, which PowerLoom asks for itself (in the chat
-  where the client can show the question, else as a task in PowerLoom).
+  where the client can show the question, else as a task in PowerLoom). A run's task is the proposal's parent, and while the run's flow
+  execution runs the proposal is in it (at the task's node), so the execution waits for it; so does a `fact_propose` question.
+- **One problem report, one reply.** Mails whose subject ends with the same report reference (`[PowerLoom report] … (PR-xxxxxxxx)`), from
+  the same sender to the same mailbox, are one report: a run of another of its mails adds its draft to the report's open proposal (in
+  place of that mail's earlier draft), and Send mails one reply, to the first mail's thread, that also answers the others (each claimed
+  and settled with it). The proposal stays in the execution of the run that made it. A run with approval **auto** still sends per mail.
 - Both endpoints take `{ taskId, text, runId? }` and say who asks in `X-PowerLoom-Actor`. A send is refused without that header, from an
   `agent:` actor without a run, and for a run whose task's approval isn't auto. A task without a mail, or whose stored mail is gone
   (`Mail:RetentionDays`), is refused.

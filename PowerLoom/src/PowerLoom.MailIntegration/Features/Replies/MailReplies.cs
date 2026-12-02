@@ -24,7 +24,15 @@ public sealed class MailReplies(MailReplyTargets targets, MailReplyClaims claims
         return Outcome<string>.Success(reply);
     }
 
-    public async Task<Outcome<SentMailReply>> SendAsync(string taskId, string text, string actor, long? runId, CancellationToken cancellation)
+    public Task<Outcome<SentMailReply>> SendAsync(string taskId, string text, string actor, long? runId, CancellationToken cancellation)
+    {
+        return SendAsync(taskId, [], text, actor, runId, cancellation);
+    }
+
+    // The reply to the task's mail also answers the mails of `alsoAnswered` (the other mails of one problem report): each is claimed with
+    // it and keeps or gives back its claim the same way, so none of them gets a reply of its own. One that can't be claimed (answered, or
+    // its copy gone) is left as it is.
+    public async Task<Outcome<SentMailReply>> SendAsync(string taskId, IReadOnlyList<string> alsoAnswered, string text, string actor, long? runId, CancellationToken cancellation)
     {
         var reply = TextOf(text);
 
@@ -41,13 +49,46 @@ public sealed class MailReplies(MailReplyTargets targets, MailReplyClaims claims
         if (taken is not null)
             return Refused(taken);
 
+        var answered = await ClaimAlsoAnsweredAsync(alsoAnswered, cancellation);
+
         // Not the request's token from here on: a caller who leaves mid-send must not leave a sent reply unrecorded.
         var check = await DeliverAsync(target.Value, reply.Value);
 
         await SettleClaimAsync(target.Value.MailId, taskId, actor, check);
+
+        foreach (var mail in answered)
+        {
+            await SettleClaimAsync(mail.MailId, mail.TaskId, actor, check);
+        }
+
         logger.LogInformation("reply to the mail of task {TaskId} by {Actor} (run {RunId}): sent {Sent}, may have been sent {MayHaveBeenSent}", taskId, actor, runId, check.Ok, check.MayHaveBeenSent);
 
         return Outcome<SentMailReply>.Success(AnswerOf(check));
+    }
+
+    private async Task<List<AnsweredMail>> ClaimAlsoAnsweredAsync(IReadOnlyList<string> taskIds, CancellationToken cancellation)
+    {
+        var claimed = new List<AnsweredMail>();
+
+        foreach (var taskId in taskIds)
+        {
+            claimed.AddRange(await ClaimMailOfAsync(taskId, cancellation));
+        }
+
+        return claimed;
+    }
+
+    // The task's mail once claimed; nothing when it can't be.
+    private async Task<AnsweredMail[]> ClaimMailOfAsync(string taskId, CancellationToken cancellation)
+    {
+        var target = await targets.TargetAsync(taskId, cancellation);
+
+        if (!target.Ok)
+            return [];
+
+        var taken = await claims.ClaimAsync(target.Value.MailId, cancellation);
+
+        return taken is null ? [new AnsweredMail(target.Value.MailId, taskId)] : [];
     }
 
     private async Task<MailServerCheck> DeliverAsync(MailReplyTarget target, string text)
