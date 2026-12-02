@@ -1,3 +1,4 @@
+import { planTaskName } from "@powerloom/core/src/plans/planTaskName";
 import type { PhasePlan, PlanContent } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
 import { MarkdownInline } from "../components/MarkdownInline";
@@ -63,5 +64,5 @@ function WaveTable({ wave, plans }: { wave: number; plans: PhasePlan[] }) {
 }
 
 function TaskList({ plan }: { plan: PhasePlan }) {
-  return <ul>{plan.tasks.map((task, index) => <li key={index}><MarkdownInline text={task.name} /> <small>({task.type}, {task.status})</small></li>)}</ul>;
+  return <ul>{plan.tasks.map((task, index) => <li key={index}><MarkdownInline text={planTaskName(task, index)} /> <small>({task.type}, {task.status})</small></li>)}</ul>;
 }

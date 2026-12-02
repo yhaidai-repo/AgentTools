@@ -51,6 +51,16 @@ describe("a plan version", () => {
   });
 });
 
+describe("a plan version stored with a nameless task", () => {
+  it("shows a label instead of failing", () => {
+    const stored = { ...plan, plans: [{ ...plan.plans[0], tasks: [{ name: null, type: "checkpoint:human-verify", status: "pending" }, { name: null, type: "auto", status: "pending" }] }] } as unknown as PlanContent;
+    const html = renderToStaticMarkup(createElement(PlanSection, { plan: stored }));
+
+    assert.match(html, /<li>Checkpoint: human verify /);
+    assert.match(html, /<li>Task 2 /);
+  });
+});
+
 describe("the mode line", () => {
   const mode = { level: "medium", reason: "two files, one `slugify` change" };
 

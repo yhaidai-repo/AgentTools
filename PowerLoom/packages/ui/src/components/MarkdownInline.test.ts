@@ -12,6 +12,11 @@ describe("MarkdownInline", () => {
     assert.equal(html, "<strong>A-1 gap</strong> in <code>loadTaskList</code>");
   });
 
+  it("shows nothing, and does not throw, for a missing text", () => {
+    assert.equal(renderToStaticMarkup(createElement(MarkdownInline, { text: null })), "");
+    assert.equal(renderToStaticMarkup(createElement(MarkdownInline, {})), "");
+  });
+
   it("shows raw HTML as text, never as markup", () => {
     const html = renderToStaticMarkup(createElement(MarkdownInline, { text: "<script>alert(1)</script>" }));
 
