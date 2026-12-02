@@ -62,9 +62,9 @@ function Test-UpdaterGitClone {
     return $false
 }
 
-# A task that runs this checkout's Update-PowerLoom.ps1 keeps its settings (signature check), except a tick interval from
-# before the one-minute schedule, which is re-registered; a missing task is registered, and one that runs another
-# checkout's script is replaced. needs Deployment.UpdateSchedule.ps1.
+# A task that runs this checkout's Update-PowerLoom.ps1 is kept; one an older Register-UpdateTask.ps1 registered (a 15-minute
+# tick, no logon trigger) is registered again with the values it was registered with (signature check included); a missing
+# task is registered, and one that runs another checkout's script is replaced. needs Deployment.UpdateSchedule.ps1.
 function Register-Updater {
     if ($SkipUpdateTask) {
         return
@@ -72,36 +72,32 @@ function Register-Updater {
 
     $script = Get-UpdaterTaskScript
 
-    if ($script -and (Test-SamePath $script (Join-Path $PSScriptRoot "Update-PowerLoom.ps1")) -and -not (Test-UpdateScheduleStale)) {
-        Write-Host "PowerLoom Updater task exists: kept."
+    if (-not $script) {
+        Add-UpdaterTask
 
         return
     }
 
-    if ($script -and -not (Test-SamePath $script (Join-Path $PSScriptRoot "Update-PowerLoom.ps1"))) {
+    if (-not (Test-SamePath $script $UpdaterScript)) {
         Write-Host "PowerLoom Updater task ran ${script}: replaced with this checkout's."
+        Add-UpdaterTask
+
+        return
     }
 
-    Add-UpdaterTask
+    Update-OwnUpdaterTask
+}
+
+function Update-OwnUpdaterTask {
+    if (Test-UpdateScheduleStale) {
+        Update-UpdateTaskRegistration
+
+        return
+    }
+
+    Write-Host "PowerLoom Updater task exists: kept."
 }
 
 function Add-UpdaterTask {
-    & (Join-Path $PSScriptRoot "Register-UpdateTask.ps1") -Branch $ReleaseBranch
-}
-
-# The script the task runs ("" without a task): its action is conhost --headless pwsh ... -File "<script>" ...
-function Get-UpdaterTaskScript {
-    $task = Get-ScheduledTask -TaskName "PowerLoom Updater" -ErrorAction SilentlyContinue
-
-    if (-not $task) {
-        return ""
-    }
-
-    $arguments = "$($task.Actions[0].Arguments)"
-
-    return $arguments -match '-File "([^"]+)"' ? $Matches[1] : $arguments
-}
-
-function Test-SamePath([string]$Path, [string]$Other) {
-    return [IO.Path]::GetFullPath($Path) -ieq [IO.Path]::GetFullPath($Other)
+    & $RegisterTaskScript -Branch $ReleaseBranch
 }

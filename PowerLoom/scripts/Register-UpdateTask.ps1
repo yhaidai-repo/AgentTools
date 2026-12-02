@@ -1,6 +1,9 @@
 # Registers the "PowerLoom Updater" Windows scheduled task (user decision 2026-11-27): every -IntervalMinutes (1: an Update click
 # starts within a minute) it runs Update-PowerLoom.ps1 as the signed-in user (Docker Desktop and git's credentials are
 # that user's), which updates PowerLoom after Update was clicked in the web and checks the release branch every 15 minutes. Safe to run again: the task is replaced.
+# It starts at every sign-in as well and repeats indefinitely (user requirement 2026-12-02: the updater task autostarts);
+# what it was registered with is kept in logs/update-task.json, so the updater registers it again with the same values after
+# an update and whenever the task differs from this definition (Deployment.UpdateSchedule.ps1, Repair-UpdateTask.ps1).
 # It also gives .env an UPDATER_TOKEN when it has none: the updater's key, which the API reads when it is recreated.
 # -RotateToken replaces it (a leaked key); the API refuses the updater's reports until it is recreated with the new one.
 #
@@ -17,25 +20,23 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$TaskName = "PowerLoom Updater"
-$UpdateScript = Join-Path $PSScriptRoot "Update-PowerLoom.ps1"
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
 $EnvFile = Join-Path $PowerLoomRoot ".env"
-# An update waits up to four hours for agent runs, then builds and recreates the containers.
-$ExecutionLimit = New-TimeSpan -Hours 6
 
 . "$PSScriptRoot/Deployment.Apps.ps1"
 . "$PSScriptRoot/Deployment.Release.ps1"
 . "$PSScriptRoot/Deployment.AppContainers.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
+. "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
 
 function Remove-UpdateTask {
-    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+    if (Get-ScheduledTask -TaskName $UpdateTaskName -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $UpdateTaskName -Confirm:$false
     }
 
+    Remove-UpdateTaskState
     Clear-RecordedLease
-    Write-Host "$TaskName removed."
+    Write-Host "$UpdateTaskName removed."
 }
 
 # A rollback that waits for the runner keeps its lease until the updater's next check; with the task gone, no check
@@ -58,35 +59,45 @@ function Clear-RecordedLease {
     }
 }
 
-# conhost --headless runs pwsh without a console window, which -WindowStyle Hidden still flashes at every run.
 function Get-UpdateAction {
-    $pwsh = (Get-Command pwsh).Source
-    $arguments = "--headless `"$pwsh`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$UpdateScript`" -Branch $Branch -MainBranch $MainBranch"
-
-    if ($VerifySignatures) {
-        $arguments += " -VerifySignatures"
-    }
+    $arguments = Get-UpdaterArguments (Get-Command pwsh).Source $Branch $MainBranch $VerifySignatures
 
     return New-ScheduledTaskAction -Execute "conhost.exe" -Argument $arguments -WorkingDirectory $PowerLoomRoot
 }
 
-function Get-UpdateTrigger {
-    $start = (Get-Date).AddMinutes(1)
-
-    return New-ScheduledTaskTrigger -Once -At $start -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
+# At sign-in, and from a minute after registering every -IntervalMinutes for good. The task runs only while its user is
+# signed in (Docker Desktop and git's credentials are that user's), so the sign-in starts it again after a restart.
+function Get-UpdateTriggers {
+    return @((Get-RepeatingTrigger), (New-ScheduledTaskTrigger -AtLogOn -User (Get-TaskUser)))
 }
 
-# One instance at a time: a check while an update runs is skipped, which the API relies on (UpdateCoordinator).
+# An empty duration repeats indefinitely; [TimeSpan]::MaxValue, the other way to say it, is refused by Windows 10 and later.
+function Get-RepeatingTrigger {
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
+
+    $trigger.Repetition.Duration = ""
+    $trigger.Repetition.StopAtDurationEnd = $false
+
+    return $trigger
+}
+
+# One tick at a time (the lock of Deployment.UpdateWorker.ps1 keeps the checks and updates one at a time); a tick missed
+# while the PC slept runs when it wakes.
 function Get-UpdateSettings {
-    return New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit $ExecutionLimit -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    return New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit $UpdateTickTimeLimit -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+}
+
+function Get-TaskUser {
+    return [Security.Principal.WindowsIdentity]::GetCurrent().Name
 }
 
 function Register-UpdateTask {
-    $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive
-    $description = "Every $IntervalMinutes minutes: checks PowerLoom's $Branch branch (at most every 15 minutes) and updates PowerLoom when Update is clicked in its web UI."
+    $principal = New-ScheduledTaskPrincipal -UserId (Get-TaskUser) -LogonType Interactive
+    $description = "At sign-in and every $IntervalMinutes minutes: checks PowerLoom's $Branch branch (at most every 15 minutes) and updates PowerLoom when Update is clicked in its web UI."
 
-    Register-ScheduledTask -TaskName $TaskName -Description $description -Action (Get-UpdateAction) -Trigger (Get-UpdateTrigger) -Settings (Get-UpdateSettings) -Principal $principal -Force | Out-Null
-    Write-Host "$TaskName registered: ticks every $IntervalMinutes minutes, checks $Branch every 15."
+    Register-ScheduledTask -TaskName $UpdateTaskName -Description $description -Action (Get-UpdateAction) -Trigger (Get-UpdateTriggers) -Settings (Get-UpdateSettings) -Principal $principal -Force | Out-Null
+    Save-UpdateTaskState $Branch $MainBranch $IntervalMinutes $VerifySignatures
+    Write-Host "$UpdateTaskName registered: starts at sign-in, ticks every $IntervalMinutes minutes, checks $Branch every 15."
 }
 
 function Set-UpdaterToken {

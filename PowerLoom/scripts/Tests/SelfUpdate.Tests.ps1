@@ -29,6 +29,8 @@ BeforeAll {
 
     # The database backup runs in a container; the tests of an update take it as made (the Describe below tests it).
     Mock Invoke-DatabaseBackup { Join-Path $TestDrive 'backups/powerloom-20261201-1200.dump' }
+    # A worked update registers the scheduled task again; the tests of an update leave the PC's scheduler alone.
+    Mock Update-UpdateTaskRegistration {}
 
     $env:GIT_AUTHOR_NAME = 'test'; $env:GIT_AUTHOR_EMAIL = 'test@example.com'
     $env:GIT_COMMITTER_NAME = 'test'; $env:GIT_COMMITTER_EMAIL = 'test@example.com'
