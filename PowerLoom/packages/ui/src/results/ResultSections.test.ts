@@ -50,3 +50,29 @@ describe("a plan version", () => {
     assert.doesNotMatch(html, /`/);
   });
 });
+
+describe("the mode line", () => {
+  const mode = { level: "medium", reason: "two files, one `slugify` change" };
+
+  it("shows the level and reason of a plan and of a build", () => {
+    const planHtml = renderToStaticMarkup(createElement(PlanSection, { plan: { ...plan, mode } as unknown as PlanContent }));
+    const buildHtml = renderToStaticMarkup(createElement(BuildSection, { build: { ...build, mode } as unknown as BuildContent }));
+
+    assert.match(planHtml, /<strong>Mode:<\/strong> medium, two files, one <code>slugify<\/code> change<\/p>/);
+    assert.match(buildHtml, /<strong>Mode:<\/strong> medium, two files, one <code>slugify<\/code> change<\/p>/);
+  });
+
+  it("appends the level it was raised from", () => {
+    const html = renderToStaticMarkup(createElement(PlanSection, { plan: { ...plan, mode: { ...mode, level: "large", raisedFrom: "medium" } } as unknown as PlanContent }));
+
+    assert.match(html, /<strong>Mode:<\/strong> large, two files, one <code>slugify<\/code> change \(raised from medium\)<\/p>/);
+  });
+
+  it("shows nothing for a plan or a build saved before modes", () => {
+    const planHtml = renderToStaticMarkup(createElement(PlanSection, { plan }));
+    const buildHtml = renderToStaticMarkup(createElement(BuildSection, { build }));
+
+    assert.doesNotMatch(planHtml, /Mode:/);
+    assert.doesNotMatch(buildHtml, /Mode:/);
+  });
+});
