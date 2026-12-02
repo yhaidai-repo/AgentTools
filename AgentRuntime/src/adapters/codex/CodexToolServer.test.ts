@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { z } from "zod";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { ToolDefinition } from "../../models/ToolDefinition";
 import { CodexToolServer } from "./CodexToolServer";
+import { codexTextRewriter } from "./codexToolNames";
 
 test("requires its bearer token, lists only request tools and handles parallel calls", async () => {
   const server = await CodexToolServer.start([{
@@ -21,8 +23,8 @@ test("requires its bearer token, lists only request tools and handles parallel c
 
     assert.deepEqual(tools.tools.map((tool) => tool.name), ["read_note"]);
     assert.equal(tools.tools[0].annotations?.readOnlyHint, true);
-    assert.deepEqual(results[0].content, [{ type: "text", text: "mcp__agent__read_note a" }]);
-    assert.deepEqual(results[1].content, [{ type: "text", text: "mcp__agent__read_note b" }]);
+    assert.deepEqual(results[0].content, [{ type: "text", text: "read_note a" }]);
+    assert.deepEqual(results[1].content, [{ type: "text", text: "read_note b" }]);
     assert.equal((await client.callTool({ name: "read_note", arguments: {} })).isError, true);
   } finally {
     await client.close();
@@ -47,24 +49,26 @@ test("returns handler failures as MCP tool errors", async () => {
   }
 });
 
-test("puts the run's vocabulary into tool descriptions and results, but never into a verbatim tool's result", async () => {
-  const rewrite = (text: string) => text.replace("/gsd-plan-phase", "$gsd-plan-phase");
-  const server = await CodexToolServer.start([
-    { name: "plan_note", description: "Run /gsd-plan-phase first", input: {}, handler: async () => ({ text: "next: /gsd-plan-phase" }) },
-    { name: "Read", description: "Reads", input: {}, verbatim: true, handler: async () => ({ text: "next: /gsd-plan-phase" }) },
-  ], new AbortController().signal, rewrite);
+// Problem report PR-01a236c5: a stored result read back through the bridge came with `read_doc` turned into its alias.
+test("puts the run's vocabulary into tool descriptions only: results and errors reach the model as the tool returned them", async () => {
+  const evidence = JSON.stringify({ source: "vault://synthetic/source/read_doc", claim: "read_doc returned the note", support: "/gsd-plan-phase ran after ref_read", custody: "read_doc@2026-12-02" });
+  const tools: ToolDefinition<any>[] = [
+    { name: "read_doc", description: "Run /gsd-plan-phase, then read_doc or ref_read", input: {}, handler: async () => ({ text: evidence }) },
+    { name: "ref_read", description: "Reads a ref", input: {}, handler: async () => { throw new Error("read_doc refused vault://synthetic/source/read_doc"); } },
+  ];
+  const server = await CodexToolServer.start(tools, new AbortController().signal, codexTextRewriter(tools, true));
   const client = new Client({ name: "test", version: "1" });
 
   try {
     await client.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: { Authorization: "Bearer " + server.token } } }));
 
-    const tools = await client.listTools();
-    const reworded = await client.callTool({ name: "plan_note", arguments: {} });
-    const verbatim = await client.callTool({ name: "Read", arguments: {} });
+    const listed = await client.listTools();
+    const result = await client.callTool({ name: "read_doc", arguments: {} });
+    const failure = await client.callTool({ name: "ref_read", arguments: {} });
 
-    assert.equal(tools.tools.find((tool) => tool.name === "plan_note")?.description, "Run $gsd-plan-phase first");
-    assert.deepEqual(reworded.content, [{ type: "text", text: "next: $gsd-plan-phase" }]);
-    assert.deepEqual(verbatim.content, [{ type: "text", text: "next: /gsd-plan-phase" }]);
+    assert.equal(listed.tools.find((tool) => tool.name === "read_doc")?.description, "Run $gsd-plan-phase, then mcp__agent__read_doc or mcp__agent__ref_read");
+    assert.deepEqual(result.content, [{ type: "text", text: evidence }]);
+    assert.deepEqual(failure.content, [{ type: "text", text: "Error: read_doc refused vault://synthetic/source/read_doc" }]);
   } finally {
     await client.close();
     await server.close();

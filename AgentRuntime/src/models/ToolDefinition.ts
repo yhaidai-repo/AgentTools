@@ -19,8 +19,6 @@ export interface ToolDefinition<Shape extends z.ZodRawShape = z.ZodRawShape> {
   /** Rebuilds in-memory state from an earlier call's input and result without running the tool again (e.g. a read's
    *  source id for evidence checks); a host continuing a conversation calls it for each earlier successful call. */
   restore?: (input: unknown, output: string) => void;
-  /** The result is the content itself (a file, a command's output), so an adapter must not rewrite words in it. */
-  verbatim?: boolean;
   /** What a client may gate on (an MCP client's permission mode); left out = a plain write. */
   annotations?: ToolAnnotations;
 }
