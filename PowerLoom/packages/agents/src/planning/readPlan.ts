@@ -1,4 +1,4 @@
-import type { PhasePlan, PlanContent, PlanRequirement } from "@powerloom/db";
+import { planModeLevelOf, type PhasePlan, type PlanContent, type PlanRequirement } from "@powerloom/db";
 import { autoChoices, contextDecisions } from "./discussFiles";
 import type { InspectPhase } from "./models/InspectPhase";
 import type { InspectPlan } from "./models/InspectPlan";
@@ -7,6 +7,7 @@ import type { PlanningFolder } from "./models/PlanningFolder";
 import type { PlanningInspect } from "./models/PlanningInspect";
 import type { ReportedPlan } from "./models/ReportedPlan";
 import { bullets, flaggedAssumptions, frontmatterRequirements, taggedSection, threatRegister } from "./planFileSections";
+import { readQuickPlan } from "./readQuickPlan";
 
 // The only `planning inspect` layout this reader knows (GSD Core 1.19.0); another one is refused, never guessed at.
 export const INSPECT_SCHEMA_VERSION = 1;
@@ -21,8 +22,13 @@ interface PhaseFiles {
 
 // The plan as GSD left it in .planning/: inspect gives the phases, plans, waves, tasks and requirements; CONTEXT.md the
 // decisions; DISCUSSION-LOG.md what --auto chose alone; each PLAN.md its requirements, checks, risks and flagged
-// assumptions. The agent adds only what no file holds (ReportedPlan).
+// assumptions. The agent adds only what no file holds (ReportedPlan). A trivial or medium plan has no phases: its quick
+// task's PLAN.md is read instead (readQuickPlan).
 export async function readPlan(folder: PlanningFolder, reported: ReportedPlan): Promise<PlanReading> {
+  if (planModeLevelOf(reported.mode) !== "large") {
+    return readQuickPlan(folder, reported);
+  }
+
   const inspect = await folder.inspect();
   const problem = inspectProblem(inspect);
 
@@ -65,6 +71,7 @@ function contentOf(phases: PhaseFiles[], plans: PhasePlan[], snapshot: PlanningI
   const planTexts = phases.flatMap((phase) => phase.plans);
 
   return {
+    ...(reported.mode ? { mode: reported.mode } : {}),
     summary: reported.summary,
     decisions: phases.flatMap((phase) => contextDecisions(phase.context, phase.phase.phase_id)),
     autoChoices: phases.flatMap((phase) => autoChoices(phase.discussionLog, phase.phase.phase_id)),

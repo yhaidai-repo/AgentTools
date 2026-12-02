@@ -2,6 +2,7 @@ import type { PhasePlan } from "./PhasePlan";
 import type { PlanAutoChoice } from "./PlanAutoChoice";
 import type { PlanCheck } from "./PlanCheck";
 import type { PlanDecision } from "./PlanDecision";
+import type { PlanMode } from "./PlanMode";
 import type { PlanRequirement } from "./PlanRequirement";
 import type { PlanRisk } from "./PlanRisk";
 
@@ -16,4 +17,6 @@ export interface PlanContent {
   checker: PlanCheck;
   risks: PlanRisk[];
   assumptions: string[];
+  /** Missing on plans saved before modes (KI-039): planModeLevelOf reads that as large. */
+  mode?: PlanMode;
 }

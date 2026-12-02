@@ -27,6 +27,12 @@ export class WorktreeBuildSource implements BuildSource {
     return agentFilesOnBranch(this.worktree, `origin/${base}`);
   }
 
+  async filesChanged(base: string): Promise<string[]> {
+    const names = await this.git(["-c", "core.quotepath=off", "log", "--format=", "--name-only", `origin/${base}..HEAD`]);
+
+    return [...new Set(names.split(/\r?\n/).filter(Boolean))];
+  }
+
   async head(): Promise<string | null> {
     return (await this.git(["rev-parse", "HEAD"])).trim() || null;
   }

@@ -7,6 +7,7 @@ import type { BuildHandOver } from "./BuildHandOver";
 import type { BuildPlan } from "./BuildPlan";
 import type { OpenUatItem } from "./OpenUatItem";
 import type { PhaseVerification } from "./PhaseVerification";
+import type { PlanMode } from "./PlanMode";
 
 // A PBI's implementation as write_implementation read it from the worktree's .planning/ folder and git: where the branch
 // is, how far each plan got, its commits, deviations and checkpoints, the verification matrix, the open UAT items and the
@@ -29,4 +30,6 @@ export interface BuildContent {
   verification: PhaseVerification[];
   uat: OpenUatItem[];
   handOver: BuildHandOver;
+  /** The plan's mode the build followed; missing on builds saved before modes (KI-039). */
+  mode?: PlanMode;
 }

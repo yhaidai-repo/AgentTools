@@ -1,8 +1,8 @@
 import { branchFilesRefusal, defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import { z } from "zod";
-import type { BuildContent } from "@powerloom/db";
+import { planModeLevelOf, type BuildContent } from "@powerloom/db";
 import { buildChecksOf } from "./buildChecks";
-import { BUILD_FIRST, EXECUTE_FIRST, checksText, donePlans, restoreFirst, unbuiltProblem, withChecks } from "./buildGate";
+import { BUILD_FIRST, checksText, donePlans, executeFirst, restoreFirst, unbuiltProblem, withChecks } from "./buildGate";
 import { uatLine } from "./handOverPackage";
 import { handOverInstructions } from "./handOverInstructions";
 import type { BuildDraft } from "./models/BuildDraft";
@@ -87,7 +87,7 @@ async function saveBuild(draft: BuildDraft, run: BuildTarget, reported: Reported
   const content = withChecks(reading.content, checks);
 
   if (donePlans(content) === 0) {
-    return { text: `Not saved: 0 of ${content.plans.length} plans are done.\n${EXECUTE_FIRST}`, isError: true };
+    return { text: `Not saved: 0 of ${content.plans.length} plans are done.\n${executeFirst(planModeLevelOf(content.mode))}`, isError: true };
   }
 
   draft.build = { content, inspect: reading.inspect };

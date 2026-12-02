@@ -60,7 +60,7 @@ describe("the prompts that use code rules", () => {
     assert.match(review.text, /`suggested_reply` in `assess_reviewer_comment`.*Disagree needs one/s);
     assert.match(review.text, /Nothing is posted to Azure DevOps/);
     assert.match(planning.text, /then call `codeRules_read`/);
-    assert.match(implementation.text, /then call `codeRules_read` before GSD writes any code/);
+    assert.match(implementation.text, /then call `codeRules_read` before any code is written/);
     assert.match(implementation.text, /A task of type `fix` is a review's fix task: follow `<fix-task>` in the first message/);
     assert.match(implementation.text, /call `codeRules_read` with its `path` and follow the rules/);
     assert.match(implementation.text, /Don't `hand_off` and don't create tasks: `write_fix_result` is the hand-over/);

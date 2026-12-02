@@ -1,12 +1,43 @@
 ---
 name: powerloom-planning-checklist
-description: "How the PowerLoom planning agent plans a PBI or a task with GSD: answering GSD's questions from evidence, telling assumptions from blockers, checking the plan, write_plan, the review hand-off and estimates (record_estimate). Use when starting a planning task, before the first GSD command."
+description: "How the PowerLoom planning agent plans a PBI or a task with GSD: choosing the mode by complexity (plan_mode: trivial, medium, large) and its recipe, answering GSD's questions from evidence, telling assumptions from blockers, checking the plan, write_plan, the review hand-off and estimates (record_estimate). Use when starting a planning task, before the first GSD command."
 metadata:
   audience: agent
   category: planning
 ---
 
 # Planning checklist
+
+## Choose the mode (first, before any GSD step)
+Decide after the first two points of "Before GSD runs", from the PBI or task, its answers and the code you read:
+- **trivial** = all of: ≤2 source files (tests not counted), ≤3 ACs, no new module, no public/API contract, schema, migration, config shape, auth or permission change, one repo, every change named as file + symbol.
+- **medium** = ≤6 files, ≤6 ACs, ≤1 new module, internal contract change only with all consumers in the repo, no migration/backfill/cross-repo/security impact.
+- **large** = the rest.
+- When unsure, the larger mode. A PBI's bug (child item) takes at least medium.
+- On the complexity scale under Estimates: trivial is 1–2, medium 2–3, large 3–5. When the score and the rubric disagree, the rubric decides; the estimate's complexity names the mode's range.
+- Call `plan_mode({mode, reason})` before any GSD step (Skill, `gsd-tools`, sub-agent); the reason names the rubric facts (files, ACs, contracts). Call it again only to raise (trivial → medium → large), with the new reason; never lower.
+- Never call `gsd-quick`, `gsd-fast` or `gsd-execute-phase` in planning: they build code. Codex reaches a GSD workflow by its file (`.codex/gsd-core/workflows/<name>.md`), and starts each `Agent(subagent_type=…)` as the "GSD roles on Codex" section says.
+
+### trivial — no sub-agents, no GSD Skills (about 40 turns / 3 USD)
+1. `node .claude/gsd-core/bin/gsd-tools.cjs query init.quick "<one-line goal>"`: take `quick_id` and `task_dir`, then `mkdir -p` the `task_dir` (init creates nothing). A re-run with a `.planning/quick/<id>-<slug>/` folder reuses it, with no new init.
+2. Write `<task_dir>/<quick_id>-PLAN.md` yourself in GSD's quick format: frontmatter with `files_modified`, `requirements` (the ACs) and `must_haves.truths` (one per AC); `<objective>`; 1–2 `<task type="auto">` with `<files>`, `<action>` (file + symbol), `<verify>` (the test command or check), `<done>`.
+3. `write_plan` with checker `not-run` and `quick_task` = that folder.
+
+### medium — the quick planner alone (about 100 turns / 10 USD)
+Steps 2–5 of GSD's `workflows/quick.md` (`.claude/gsd-core/workflows/quick.md`, or `.codex/…`), changed as follows; skip everything else in it (branching, worktree isolation, the ROADMAP check, executor, STATE.md, its commits):
+1. `init.quick` as in trivial (a re-run reuses its `.planning/quick/*` folder), then `node .claude/gsd-core/bin/gsd-tools.cjs query agent-skills gsd-planner`.
+2. `Agent(subagent_type="gsd-planner")` with quick.md's Step 5 prompt: `**Mode:** quick-full`, `.planning/PBI.md` in `<required_reading>` instead of STATE.md, the `agent-skills` output pasted where the prompt has it (so the code rules reach the planner), the quick-full constraints (`must_haves`; each task `files`, `action`, `verify`, `done`) and output `<task_dir>/<quick_id>-PLAN.md`. Tell it: no STATE.md, PROJECT.md or ROADMAP.md exist, create none and don't offer to; `requirements` are the PBI's ACs.
+3. The plan-checker loop of `workflows/quick/steps/plan-checker-loop.md`, 2 rounds at most (with `query agent-skills gsd-plan-checker`). Issues left after round 2: `write_plan` with verdict `issues` and list them; GSD's "Force proceed / Abort" offer is not asked. A `## REVISION_CONFLICT` is a question for the person, not another round.
+4. `write_plan` with the checker's last verdict and `quick_task`.
+
+### large — today's path
+The prompt's GSD steps (new-project, discuss-phase, plan-phase) and every section below, with today's limits.
+
+### Limits and raising the mode
+- Near the turn or USD hint: `write_plan` with what you have (open items in the review package), or raise the mode if the work has outgrown it.
+- Raise when planning finds what the mode excludes. To at least medium: a third source file, a fourth AC, a new module, any change trivial excludes, a change you can't name as file + symbol. To large: a seventh file or AC, a second new module, a public/API contract, a contract with a consumer outside the repo, a migration or backfill, cross-repo or security impact (auth, permissions), or a planner that needs more than one plan or 3 tasks.
+- After a raise, follow the new mode's recipe from its first step; keep the PLAN.md drafts only as notes.
+- "Answering GSD" applies to large only. "Checking the plan" holds for every mode; in trivial and medium, check the plan against the PBI's ACs instead of REQUIREMENTS.md and waves.
 
 ## Before GSD runs
 - Restate the goal of the PBI or task and its acceptance criteria in a few lines; the plan must cover each criterion as a requirement. A task without criteria: say so and list the ones you assume.

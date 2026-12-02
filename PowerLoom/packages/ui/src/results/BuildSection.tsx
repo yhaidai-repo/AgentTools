@@ -1,6 +1,7 @@
 import type { BuildContent, BuildPlan, PhaseVerification } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
 import { MarkdownInline } from "../components/MarkdownInline";
+import { ModeLine } from "../components/ModeLine";
 import { TitledList } from "../components/TitledList";
 
 const STATES: Record<BuildContent["handOver"]["state"], string> = { ready: "ready", "needs-person": "needs a person's tests", gaps: "has gaps" };
@@ -11,6 +12,7 @@ export function BuildSection({ build }: { build: BuildContent }) {
   return (
     <>
       <MarkdownBlock text={build.summary} />
+      <ModeLine mode={build.mode} />
       <p><strong>Hand-over:</strong> {STATES[build.handOver.state]}{build.handOver.itemId ? ` (${build.handOver.itemId})` : ""}: <MarkdownInline text={build.handOver.verdict} /></p>
       <p><strong>Branch:</strong> <code>{build.branch}</code> in {build.repo} from <code>{build.baseBranch}</code>, head <code>{build.headSha ?? "-"}</code>, not pushed</p>
       <p><strong>Worktree:</strong> <code>{build.worktree}</code></p>

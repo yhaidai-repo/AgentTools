@@ -1,6 +1,7 @@
 import type { PhasePlan, PlanContent } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
 import { MarkdownInline } from "../components/MarkdownInline";
+import { ModeLine } from "../components/ModeLine";
 import { TitledList } from "../components/TitledList";
 
 const VERDICTS: Record<PlanContent["checker"]["verdict"], string> = { passed: "passed", issues: "issues found", "not-run": "not run" };
@@ -11,6 +12,7 @@ export function PlanSection({ plan }: { plan: PlanContent }) {
   return (
     <>
       <MarkdownBlock text={plan.summary} />
+      <ModeLine mode={plan.mode} />
       <p><strong>Plan checker:</strong> {VERDICTS[plan.checker.verdict]}</p>
       <TitledList title="Checker issues" items={plan.checker.issues} />
       {waves(plan.plans).map(([wave, plans]) => <WaveTable key={wave} wave={wave} plans={plans} />)}

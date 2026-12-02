@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { PhasePlan, PlanMode } from "@powerloom/db";
 import type { BuildSource } from "./models/BuildSource";
 import { readBuild } from "./readBuild";
 
@@ -104,5 +105,72 @@ describe("readBuild", () => {
 
     assert.deepEqual(other, { ok: false, problem: "planning inspect schema_version 2 is not supported (only 1)" });
     assert.deepEqual(empty, { ok: false, problem: "planning inspect lists no plan: there is nothing built to record" });
+  });
+
+  it("reads a plan without a mode and a large one through planning inspect, and records only a plan's mode", async () => {
+    const mode: PlanMode = { level: "large", reason: "a migration" };
+    const plain = await readBuild(source(), PLACE, REPORTED);
+    const large = await readBuild(source(), { ...PLACE, plan: { mode, plans: [] } }, REPORTED);
+
+    assert.deepEqual(plain.ok ? plain.content.plans.map((plan) => plan.id) : [], ["01-01", "01-02"]);
+    assert.equal(plain.ok && "mode" in plain.content, false);
+    assert.deepEqual(large.ok ? large.content.plans.map((plan) => plan.id) : [], ["01-01", "01-02"]);
+    assert.deepEqual(large.ok ? large.content.mode : null, mode);
+  });
+});
+
+const TRIVIAL: PlanMode = { level: "trivial", reason: "one file, one symbol" };
+const TRIVIAL_TASKS = [
+  { name: "Write the header", type: "auto", files: ["src/toCsv.ts"], done: "header written", status: "pending" },
+  { name: "Cover it", type: "auto", files: ["./src/toCsv.test.ts", "src\\format.ts"], done: "test passes", status: "pending" },
+];
+const TRIVIAL_PLAN: PhasePlan = { id: "quick-1", phase: "quick", wave: 1, objective: "Header row.", dependsOn: [], autonomous: true, requirements: [], tasks: TRIVIAL_TASKS, tests: [] };
+const OTHER_PLAN: PhasePlan = { ...TRIVIAL_PLAN, id: "quick-2", tasks: [{ ...TRIVIAL_TASKS[0], files: ["src/other.ts"] }] };
+
+function trivialSource(changed: string[] | null): BuildSource {
+  const built = source({}, {});
+
+  return changed ? { ...built, filesChanged: async (base) => (base === "main" ? changed : []) } : built;
+}
+
+async function trivialBuild(changed: string[] | null, plans: PhasePlan[] = [TRIVIAL_PLAN]) {
+  return readBuild(trivialSource(changed), { ...PLACE, plan: { mode: TRIVIAL, plans } }, REPORTED);
+}
+
+describe("readBuild of a trivial plan", () => {
+  it("counts a plan done when a commit since the base touches its files, and never asks planning inspect", async () => {
+    const reading = await trivialBuild(["src/toCsv.ts", "README.md"]);
+    const content = reading.ok ? reading.content : assert.fail("not read");
+
+    assert.deepEqual(content.plans, [{ id: "quick-1", phase: "quick", wave: 1, objective: "Header row.", status: "done", tasksDone: 1, tasksTotal: 2, changedFiles: ["src/toCsv.ts"], oneLiner: "" }]);
+    assert.deepEqual(content.verification, []);
+    assert.deepEqual(content.mode, TRIVIAL);
+    assert.deepEqual(content.commits.map((commit) => commit.sha), ["a1", "b2"]);
+    assert.equal(content.handOver.state, "ready");
+    assert.deepEqual(reading.ok ? reading.inspect : null, { schema_version: 1, phases: [] });
+  });
+
+  it("matches the plan's files whatever their slashes and ./ prefix", async () => {
+    const reading = await trivialBuild(["src/toCsv.test.ts", "src/format.ts"]);
+    const plan = reading.ok ? reading.content.plans[0] : assert.fail("not read");
+
+    assert.deepEqual([plan.status, plan.tasksDone, plan.changedFiles], ["done", 1, ["src/toCsv.test.ts", "src/format.ts"]]);
+  });
+
+  it("leaves a plan pending, and the hand-over with gaps, while no commit touches its files", async () => {
+    const reading = await trivialBuild(["src/toCsv.ts"], [TRIVIAL_PLAN, OTHER_PLAN]);
+    const none = await trivialBuild([]);
+
+    assert.deepEqual(reading.ok ? reading.content.plans.map((plan) => [plan.id, plan.status]) : [], [["quick-1", "done"], ["quick-2", "pending"]]);
+    assert.equal(reading.ok ? reading.content.handOver.state : "", "gaps");
+    assert.deepEqual(none.ok ? [none.content.plans[0].status, none.content.plans[0].tasksDone] : [], ["pending", 0]);
+  });
+
+  it("refuses a plan without plans and a source that can't list the changed files", async () => {
+    const empty = await trivialBuild([], []);
+    const blind = await trivialBuild(null);
+
+    assert.deepEqual(empty, { ok: false, problem: "the approved plan lists no plan: there is nothing built to record" });
+    assert.match(blind.ok ? "" : blind.problem, /can't list the files the branch changed/);
   });
 });
