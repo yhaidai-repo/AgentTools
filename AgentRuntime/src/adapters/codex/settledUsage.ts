@@ -53,3 +53,15 @@ function totals(value: unknown): CodexTokenTotals | null {
 export function addTotals(own: CodexTokenTotals, others: CodexTokenTotals[]): CodexTokenTotals {
   return others.reduce((sum, entry) => ({ input: sum.input + entry.input, cachedInput: sum.cachedInput + entry.cachedInput, output: sum.output + entry.output }), own);
 }
+
+/** A token_count entry's running totals; null for any other entry and for one without token totals. */
+export function tokenTotalsOf(entry: Record<string, unknown>): CodexTokenTotals | null {
+  const payload = objectOf(entry.payload);
+  const totals = objectOf(objectOf(payload.info).total_token_usage);
+
+  if (entry.type !== "event_msg" || payload.type !== "token_count" || typeof totals.input_tokens !== "number" || typeof totals.output_tokens !== "number") {
+    return null;
+  }
+
+  return { input: totals.input_tokens, cachedInput: typeof totals.cached_input_tokens === "number" ? totals.cached_input_tokens : 0, output: totals.output_tokens };
+}

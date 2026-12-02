@@ -27,8 +27,20 @@ function shareOf(weight: number | null, total: number, runCostUsd: number | null
   return { usd: (runCostUsd * weight) / total, ofRunUsd: runCostUsd };
 }
 
+// A sub-agent whose own usage the trace holds (Codex books each sub-agent's tokens in its session) weighs that usage; any
+// other weighs the estimate from its progress.
 function weightOf(session: RunSession, events: StoredTraceEvent[], prices: PriceBook): number | null {
-  if (session.kind !== "subagent" || !session.model) {
+  const booked = events.filter((event) => event.type === "usage");
+
+  if (session.kind !== "subagent") {
+    return null;
+  }
+
+  if (booked.length > 0) {
+    return costOf(booked, prices);
+  }
+
+  if (!session.model) {
     return null;
   }
 
@@ -43,7 +55,11 @@ function weightOf(session: RunSession, events: StoredTraceEvent[], prices: Price
 function mainWeight(trace: RunSessionTrace, prices: PriceBook): number {
   const turns = (trace.events[MAIN_SESSION_ID] ?? []).filter((event) => event.type === "usage" && event.payload.correction !== true);
 
-  return turns.reduce((sum, event) => sum + prices.cost(String(event.payload.model), tokensOf(event), event.at).costUsd, 0);
+  return costOf(turns, prices);
+}
+
+function costOf(usage: StoredTraceEvent[], prices: PriceBook): number {
+  return usage.reduce((sum, event) => sum + prices.cost(String(event.payload.model), tokensOf(event), event.at).costUsd, 0);
 }
 
 function tokensOf(event: StoredTraceEvent): { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number } {

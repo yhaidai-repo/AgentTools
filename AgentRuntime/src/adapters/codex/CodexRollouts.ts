@@ -2,11 +2,14 @@ import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+import type { CodexThreadReport } from "./models/CodexThreadReport";
 import type { CodexTokenCount } from "./models/CodexTokenCount";
 import type { CodexTokenTotals } from "./models/CodexTokenTotals";
+import type { SpawnedRollout } from "./models/SpawnedRollout";
 import type { SpawnLink } from "./models/SpawnLink";
+import { CodexThreadReader } from "./CodexThreadReader";
 import { objectOf } from "./codexWindows";
-import { SettledUsage, addTotals } from "./settledUsage";
+import { SettledUsage, addTotals, tokenTotalsOf } from "./settledUsage";
 
 const MAX_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,7 +41,12 @@ export class CodexRollouts {
    *  spawning thread's totals do not include. A sub-agent's rollout is written beside its parent's (or, past midnight, in the
    *  next day's folder), so only those folders are read, and each file's first line only once. */
   async findSpawned(threadId: string, rollout: string): Promise<string[]> {
-    const links = new Map<string, { path: string; link: SpawnLink }>();
+    return (await this.findSpawnedThreads(threadId, rollout)).map((spawned) => spawned.path);
+  }
+
+  /** The same sub-agents as findSpawned, each with the link its rollout's first line makes (its thread and its parent's). */
+  async findSpawnedThreads(threadId: string, rollout: string): Promise<SpawnedRollout[]> {
+    const links = new Map<string, SpawnedRollout>();
 
     for (const path of await this.nearbyRollouts(rollout)) {
       const link = await this.spawnLink(path);
@@ -120,6 +128,21 @@ export class CodexRollouts {
       // Usage is optional: a rotating, partially written or unfamiliar rollout never fails a run.
       return null;
     }
+  }
+
+  /** What a spawned thread's rollout tells of it so far; null when it can't be read. */
+  async threadReport(path: string): Promise<CodexThreadReport | null> {
+    const reader = new CodexThreadReader();
+
+    try {
+      for await (const entry of this.entries(path)) {
+        reader.add(entry);
+      }
+    } catch {
+      return null;
+    }
+
+    return reader.result();
   }
 
   /** The thread's latest running token totals in one rollout; null when it has none (yet) or can't be read. */
@@ -215,9 +238,9 @@ function spawnLinkOf(entry: Record<string, unknown>): SpawnLink | null {
 }
 
 // The rollouts of every thread that descends from a thread, however deep.
-function descendantsOf(threadId: string, links: Map<string, { path: string; link: SpawnLink }>): string[] {
+function descendantsOf(threadId: string, links: Map<string, SpawnedRollout>): SpawnedRollout[] {
   const known = [threadId];
-  const paths: string[] = [];
+  const descendants: SpawnedRollout[] = [];
   let added = true;
 
   while (added) {
@@ -225,10 +248,10 @@ function descendantsOf(threadId: string, links: Map<string, { path: string; link
 
     added = next.length > 0;
     known.push(...next.map((entry) => entry.link.id));
-    paths.push(...next.map((entry) => entry.path));
+    descendants.push(...next);
   }
 
-  return paths;
+  return descendants;
 }
 
 // Codex keeps rollouts in sessions/YYYY/MM/DD: the folders of the days from a thread's first one through tomorrow (a run that
@@ -272,15 +295,4 @@ function tokenCountOf(entry: Record<string, unknown>): CodexTokenCount | null {
   const at = typeof entry.timestamp === "string" ? new Date(entry.timestamp) : new Date(0);
 
   return { rateLimits: payload.rate_limits, at: Number.isFinite(at.getTime()) ? at : new Date(0) };
-}
-
-function tokenTotalsOf(entry: Record<string, unknown>): CodexTokenTotals | null {
-  const payload = objectOf(entry.payload);
-  const totals = objectOf(objectOf(payload.info).total_token_usage);
-
-  if (entry.type !== "event_msg" || payload.type !== "token_count" || typeof totals.input_tokens !== "number" || typeof totals.output_tokens !== "number") {
-    return null;
-  }
-
-  return { input: totals.input_tokens, cachedInput: typeof totals.cached_input_tokens === "number" ? totals.cached_input_tokens : 0, output: totals.output_tokens };
 }

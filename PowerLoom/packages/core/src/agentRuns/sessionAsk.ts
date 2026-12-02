@@ -6,8 +6,11 @@ const MARKUP_TAG = /<\/?[A-Za-z][\w:.-]*(?:\s[^<>]*)?\/?>/g;
 
 /** What a sub-agent was asked, from the prompt of the Agent call that started it: a short readable text for the run page and the prompt itself, cut at a limit; null when the call carried none. */
 export function sessionAskOf(callPayload: Record<string, unknown>): SessionAsk | null {
-  const prompt = (callPayload.input as { prompt?: unknown } | undefined)?.prompt;
+  return sessionAskOfPrompt((callPayload.input as { prompt?: unknown } | undefined)?.prompt);
+}
 
+/** The same from the prompt itself, when the session's start carries it (a Codex sub-agent has no Agent call in the trace). */
+export function sessionAskOfPrompt(prompt: unknown): SessionAsk | null {
   if (typeof prompt !== "string" || prompt.trim() === "") {
     return null;
   }

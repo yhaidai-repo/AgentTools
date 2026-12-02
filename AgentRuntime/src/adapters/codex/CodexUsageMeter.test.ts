@@ -10,6 +10,11 @@ function tokenCount(input: number, cached: number, output: number): string {
   return JSON.stringify({ type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output, total_tokens: input + output } } } });
 }
 
+// Each thread's part of a report: the main thread's, then each sub-agent's under its session.
+function perThread(events: Array<{ sessionId?: string; inputTokens?: number; outputTokens?: number }>): Array<[string, number | undefined, number | undefined]> {
+  return events.map((event) => [event.sessionId ?? "main", event.inputTokens, event.outputTokens]);
+}
+
 async function rollout(home: string, thread: string, lines: string[]): Promise<string> {
   const path = join(home, "sessions", `rollout-date-${thread}.jsonl`);
 
@@ -131,8 +136,12 @@ test("counts the tokens of the sub-agents a thread spawned, at any depth, and no
 
     const second = await meter.usage("main");
 
-    assert.deepEqual(first, [{ type: "usage", model: "model-test", inputTokens: 1_230, outputTokens: 123, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
-    assert.deepEqual(second, [{ type: "usage", model: "model-test", inputTokens: 50, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+    assert.deepEqual(first, [
+      { type: "usage", model: "model-test", inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      { type: "usage", model: "model-test", inputTokens: 200, outputTokens: 20, cacheReadTokens: 0, cacheWriteTokens: 0, sessionId: "child" },
+      { type: "usage", model: "model-test", inputTokens: 30, outputTokens: 3, cacheReadTokens: 0, cacheWriteTokens: 0, sessionId: "grandchild" },
+    ]);
+    assert.deepEqual(second, [{ type: "usage", model: "model-test", inputTokens: 50, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0, sessionId: "child" }]);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
@@ -172,7 +181,7 @@ test("finds sub-agents beside the thread's rollout and in the next day's folder,
 
     await meter.begin(null);
 
-    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-test", inputTokens: 1_230, outputTokens: 123, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+    assert.deepEqual(perThread(await meter.usage("main")), [["main", 1_000, 100], ["child", 200, 20], ["late-child", 30, 3]]);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
@@ -211,7 +220,7 @@ test("finds the sub-agents of a thread resumed days later, in the folders from i
 
     await meter.begin(null);
 
-    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-test", inputTokens: 1_230, outputTokens: 123, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+    assert.deepEqual(perThread(await meter.usage("main")), [["main", 1_000, 100], ["early-child", 200, 20], ["resumed-child", 30, 3]]);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
@@ -228,7 +237,44 @@ test("reads at most the last 60 days of folders when the thread is older", async
 
     await meter.begin(null);
 
-    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-test", inputTokens: 1_030, outputTokens: 103, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+    assert.deepEqual(perThread(await meter.usage("main")), [["main", 1_000, 100], ["new-child", 30, 3]]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("books a sub-agent's tokens at the model of its turns, and a resumed thread's earlier sub-agents only for what they add", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    await rollout(home, "main", [JSON.stringify({ type: "session_meta", payload: { id: "main", source: "exec" } }), tokenCount(1_000, 0, 100)]);
+    const earlier = await spawnedRollout(home, "earlier", "main", [JSON.stringify({ type: "turn_context", payload: { model: "model-mini" } }), tokenCount(400, 100, 40)]);
+    const meter = new CodexUsageMeter(new CodexRollouts(home), "model-test");
+
+    await meter.begin("main");
+    await appendFile(earlier, tokenCount(500, 150, 45) + "\n");
+
+    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-mini", inputTokens: 50, outputTokens: 5, cacheReadTokens: 50, cacheWriteTokens: 0, sessionId: "earlier" }]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("reports nothing and stops counting as settled when a sub-agent's totals go back, though the sum still grows", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    const main = await rollout(home, "main", [JSON.stringify({ type: "session_meta", payload: { id: "main", source: "exec" } }), tokenCount(1_000, 0, 100)]);
+    const child = await spawnedRollout(home, "child", "main", [tokenCount(200, 0, 20)]);
+    const meter = new CodexUsageMeter(new CodexRollouts(home), "model-test");
+
+    await meter.begin(null);
+    await meter.usage("main");
+    await appendFile(main, tokenCount(2_000, 0, 200) + "\n");
+    await appendFile(child, tokenCount(100, 0, 10) + "\n");
+
+    assert.deepEqual(await meter.usage("main"), []);
+    assert.equal(await meter.settledAtTurnLimit("main"), false);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

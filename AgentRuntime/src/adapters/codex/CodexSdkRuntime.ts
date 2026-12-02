@@ -15,6 +15,7 @@ import { isAuthRefusal } from "../../limits/isAuthRefusal";
 import { CodexEventMapper } from "./CodexEventMapper";
 import { CodexRollouts } from "./CodexRollouts";
 import { CodexSubAgentCap } from "./CodexSubAgentCap";
+import { CodexSubSessions } from "./CodexSubSessions";
 import { CodexUsageMeter } from "./CodexUsageMeter";
 import { threadFolder } from "./threadFolder";
 import { codexOptions, codexThreadOptions } from "./codexOptions";
@@ -24,6 +25,10 @@ import { codexTools } from "./codexTools";
 import { CodexToolServer } from "./CodexToolServer";
 import type { CodexClientFactory } from "./models/CodexClientFactory";
 import type { CodexRuntimeOptions } from "./models/CodexRuntimeOptions";
+
+// The completed items after which the rollouts are read again. `collab_tool_call` (not in the SDK's types) is the main
+// thread starting or waiting for a sub-agent: a run that waits on its sub-agents makes no other item for minutes.
+const METERED_ITEMS: string[] = ["agent_message", "mcp_tool_call", "collab_tool_call"];
 
 export class CodexSdkRuntime implements AgentRuntime {
   readonly provider = "openai-codex";
@@ -46,6 +51,7 @@ export class CodexSdkRuntime implements AgentRuntime {
     const mapper = new CodexEventMapper(request.model.model);
     const meter = new CodexUsageMeter(this.rollouts, request.model.model);
     const subAgents = new CodexSubAgentCap(request.limits.subAgentMaxTurns ?? DEFAULT_SUB_AGENT_MAX_TURNS);
+    const spawned = new CodexSubSessions(this.rollouts);
     const started = Date.now();
     let directory: string | null = null;
     let server: CodexToolServer | null = null;
@@ -60,8 +66,8 @@ export class CodexSdkRuntime implements AgentRuntime {
 
       server = await CodexToolServer.start(tools, abort.controller.signal, codexTextRewriter(tools, request.workspace?.gsd === true), subAgents);
 
-      for await (const event of this.stream(request, tools, directory, server, abort.controller.signal, meter, () => { requested = true; })) {
-        yield* [...subAgents.drain(), ...(await this.metered(event, mapper.map(event), mapper, meter))].map((body) => sequence.next(body));
+      for await (const event of this.stream(request, tools, directory, server, abort.controller.signal, meter, spawned, () => { requested = true; })) {
+        yield* [...subAgents.drain(), ...(await this.metered(event, mapper.map(event), mapper, meter, spawned))].map((body) => sequence.next(body));
         await this.remember(request, event);
 
         if (this.exceeded(request, mapper, abort)) {
@@ -82,8 +88,11 @@ export class CodexSdkRuntime implements AgentRuntime {
     // Sub-agent turns counted after the stream's last event.
     yield* subAgents.drain().map((body) => sequence.next(body));
 
-    // A run cut off before its turn completed: what the rollout counted since the last report.
+    // A run cut off before its turn completed: what the rollouts counted since the last report, after the sessions of the
+    // sub-agents they count for; sub-agents still working end unfinished.
+    yield* (await spawned.update(mapper.threadId)).map((body) => sequence.next(body));
     yield* (await meter.usage(mapper.threadId)).map((body) => sequence.next(body));
+    yield* spawned.closeOpen().map((body) => sequence.next(body));
     yield sequence.next({
       type: "result",
       reason: abort.stopReason ?? mapper.reason,
@@ -109,12 +118,12 @@ export class CodexSdkRuntime implements AgentRuntime {
     return this.subscription.usage();
   }
 
-  private async *stream(request: AgentRequest, tools: ToolDefinition<any>[], directory: string, server: CodexToolServer, signal: AbortSignal, meter: CodexUsageMeter, onRequest: () => void): AsyncIterable<ThreadEvent> {
+  private async *stream(request: AgentRequest, tools: ToolDefinition<any>[], directory: string, server: CodexToolServer, signal: AbortSignal, meter: CodexUsageMeter, spawned: CodexSubSessions, onRequest: () => void): AsyncIterable<ThreadEvent> {
     const client = this.createClient(codexOptions(request, this.codexHome, server, tools));
     const options = codexThreadOptions(request, directory);
     const resume = await this.resumedThread(request);
 
-    await meter.begin(resume);
+    await Promise.all([meter.begin(resume), spawned.begin(resume)]);
     const thread = resume ? client.resumeThread(resume, options) : client.startThread(options);
 
     signal.throwIfAborted();
@@ -129,15 +138,16 @@ export class CodexSdkRuntime implements AgentRuntime {
     }
   }
 
-  // Tokens as the run goes (the budget sees them), not only when its turn completes: after each tool call or message from
-  // the rollout, and at the turn's end the rollout's remainder (or the turn's own usage when the rollout has none).
-  private async metered(event: ThreadEvent, bodies: EventBody[], mapper: CodexEventMapper, meter: CodexUsageMeter): Promise<EventBody[]> {
+  // Tokens as the run goes (the budget sees them), not only when its turn completes: after each tool call, message or
+  // sub-agent call from the rollouts, and at the turn's end the rollouts' remainder (or the turn's own usage when the
+  // rollout has none). The sessions of the sub-agents come first, so their usage names a session the trace has seen.
+  private async metered(event: ThreadEvent, bodies: EventBody[], mapper: CodexEventMapper, meter: CodexUsageMeter, spawned: CodexSubSessions): Promise<EventBody[]> {
     if (event.type === "turn.completed") {
-      return [...bodies.filter((body) => body.type !== "usage"), ...(await meter.atTurnEnd(mapper.threadId, bodies.filter((body) => body.type === "usage")))];
+      return [...bodies.filter((body) => body.type !== "usage"), ...(await spawned.update(mapper.threadId)), ...(await meter.atTurnEnd(mapper.threadId, bodies.filter((body) => body.type === "usage")))];
     }
 
-    if (event.type === "item.completed" && (event.item.type === "agent_message" || event.item.type === "mcp_tool_call")) {
-      return [...bodies, ...(await meter.usage(mapper.threadId))];
+    if (event.type === "item.completed" && METERED_ITEMS.includes(event.item.type)) {
+      return [...bodies, ...(await spawned.update(mapper.threadId)), ...(await meter.usage(mapper.threadId))];
     }
 
     return bodies;

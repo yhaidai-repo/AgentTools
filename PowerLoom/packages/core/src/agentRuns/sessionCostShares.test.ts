@@ -75,6 +75,16 @@ describe("splitRunCostBySession", () => {
     assert.deepEqual(split.sessions.map((session) => [session.id, session.costShare]), [["main", null], ["a", null], ["b", null]]);
   });
 
+  it("weighs a sub-agent that holds its own usage (a Codex run's) by that usage, and keeps it out of the main session's weight", () => {
+    const codexSubAgent = event("usage", { sessionId: "c", model: "test-model", inputTokens: 0, outputTokens: 3_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 });
+    const trace = runSessionsOf([started("c", "subagent"), codexSubAgent, mainTurn()], false);
+
+    const split = splitRunCostBySession(trace, 40, PRICES);
+
+    assert.equal(trace.sessions.find((session) => session.id === "c")?.model, "test-model");
+    assert.deepEqual(split.sessions.find((session) => session.id === "c")?.costShare, { usd: 30, ofRunUsd: 40 });
+  });
+
   it("keeps the events as they were", () => {
     const trace = runSessionsOf([started("a", "subagent")], false);
 

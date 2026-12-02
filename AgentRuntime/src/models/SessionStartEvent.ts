@@ -13,6 +13,9 @@ export interface SessionStartEvent extends EventBase {
   /** The sub-agent's type (`gsd-planner`); null for a background task. */
   name: string | null;
   description: string;
+  /** What the sub-agent was asked, when no tool call of the trace carries it: a Codex sub-agent's spawn message, read from
+   *  its rollout. Absent for a Claude sub-agent, whose Agent call holds its prompt. */
+  prompt?: string | null;
   /** The provider's id of the task, as tool policies see it (`ToolPolicyCall.taskId`); null while inferred. */
   taskId: string | null;
   /** True when the starting call returned at once and the session works on beside the main session; null while inferred. */

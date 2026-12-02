@@ -4,7 +4,7 @@ import type { RunSessionKind } from "../models/RunSessionKind";
 import type { RunSessionStatus } from "../models/RunSessionStatus";
 import type { RunSessionTrace } from "../models/RunSessionTrace";
 import type { SessionAsk } from "../models/SessionAsk";
-import { sessionAskOf } from "./sessionAsk";
+import { sessionAskOf, sessionAskOfPrompt } from "./sessionAsk";
 import { MAIN_SESSION_ID, sessionIdOf } from "./sessionIds";
 
 type Payload = Record<string, any>;
@@ -63,6 +63,9 @@ export class RunSessionReader {
       case "result":
         this.endMain(session, event.at, payload);
         return;
+      case "usage":
+        this.noteModel(session, payload);
+        return;
       case "tool_call":
         this.toolCalls.set(session.id, (this.toolCalls.get(session.id) ?? 0) + 1);
         this.calls.set(String(event.payload.callId), { sessionId: session.id, name: String(event.payload.name) });
@@ -104,6 +107,23 @@ export class RunSessionReader {
     session.name = payload.name ?? session.name;
     session.description = payload.description || session.description;
     session.background = payload.background ?? session.background;
+    this.noteStartAsk(session, payload);
+  }
+
+  // A Codex sub-agent's start carries what it was asked; a Claude one's Agent call does, and that ask is kept.
+  private noteStartAsk(session: RunSession, payload: Payload): void {
+    const ask = sessionAskOfPrompt(payload.prompt);
+
+    if (ask && !this.asks.has(session.id)) {
+      this.asks.set(session.id, ask);
+    }
+  }
+
+  // A Codex sub-agent's tokens are booked in its own session, at its model; a Claude one's only into the main session's.
+  private noteModel(session: RunSession, payload: Payload): void {
+    if (session.id !== MAIN_SESSION_ID && typeof payload.model === "string") {
+      session.model ??= payload.model;
+    }
   }
 
   private noteAsk(call: Payload): void {
