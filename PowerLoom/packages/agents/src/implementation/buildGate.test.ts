@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { BuildContent, BuildPlan } from "@powerloom/db";
+import { PLAN_MODE_LEVELS, type BuildContent, type BuildPlan, type PlanModeLevel } from "@powerloom/db";
 import { decideSettlement } from "../generic/settleTask";
 import { buildChecksOf } from "./buildChecks";
-import { settlementBlocker } from "./buildGate";
+import { EXECUTE_FIRST, executeFirst, settlementBlocker } from "./buildGate";
 
 const AT = "2026-10-29T10:00:00.000Z";
 const COMMANDS = { build: "dotnet build Shop.sln", test: "dotnet test Shop.sln" };
@@ -51,5 +51,29 @@ describe("buildGate", () => {
     assert.equal(settlementBlocker(build([plan("01-01", "done")], 0)), null);
     assert.equal(settlementBlocker({ ...build([plan("01-01", "done")], null), commands: { build: null, test: null } }), null);
     assert.deepEqual(settled, { kind: "block", reason: noPlanDone });
+  });
+
+  it("names what finishes a plan in the build's mode when none is done, and keeps the build and test gate the same", () => {
+    const unbuilt = (level: PlanModeLevel) => ({ ...build([plan("01-01", "pending")], 0), mode: { level, reason: "r" } });
+    const medium = settlementBlocker(unbuilt("medium"));
+    const trivial = settlementBlocker(unbuilt("trivial"));
+    const red = (level: PlanModeLevel) => settlementBlocker({ ...build([plan("01-01", "done")], 1), mode: { level, reason: "r" } });
+
+    assert.match(medium ?? "", /^The implementation was saved with 0 of 1 plans done: the quick executor wrote no SUMMARY\.md with status complete, so the branch is not handed over as built\./);
+    assert.match(trivial ?? "", /^The implementation was saved with 0 of 1 plans done: no commit on the branch touches the plan's files, so/);
+    assert.match(settlementBlocker(unbuilt("large")) ?? "", /GSD's execute-phase finished no plan/);
+    assert.match(red("trivial") ?? "", /^The implementation was saved without a passing build of `dotnet build Shop\.sln`/);
+    assert.equal(red("medium"), red("large"));
+  });
+
+  it("tells the agent what to run for the build's mode: GSD's execute for large, the quick executor for medium, none for trivial", () => {
+    assert.equal(executeFirst("large"), EXECUTE_FIRST);
+    assert.match(executeFirst("large"), /^Run Skill gsd-execute-phase/);
+    assert.match(executeFirst("medium"), /^Run the plan's quick task with one gsd-executor sub-agent .*<id>-SUMMARY\.md.*status: complete.*gsd-verifier/);
+    assert.match(executeFirst("trivial"), /^This plan is trivial, so no GSD execute is expected/);
+
+    for (const level of PLAN_MODE_LEVELS) {
+      assert.match(executeFirst(level), /is a blocker: don't hand the branch over/);
+    }
   });
 });
