@@ -1,4 +1,5 @@
 import { planModeLevelOf, type PhasePlan, type PlanContent, type PlanRequirement } from "@powerloom/db";
+import { planTaskName } from "@powerloom/core/src/plans/planTaskName";
 import { autoChoices, contextDecisions } from "./discussFiles";
 import type { InspectPhase } from "./models/InspectPhase";
 import type { InspectPlan } from "./models/InspectPlan";
@@ -92,7 +93,7 @@ function phasePlans(phase: PhaseFiles): PhasePlan[] {
     dependsOn: plan.dependsOn ?? [],
     autonomous: plan.autonomous ?? true,
     requirements: frontmatterRequirements(text),
-    tasks: (plan.tasks ?? []).map((task) => ({ name: task.name, type: task.type ?? "auto", files: task.plannedFiles ?? [], done: task.done ?? "", status: task.status ?? "pending" })),
+    tasks: (plan.tasks ?? []).map((task, index) => ({ name: planTaskName(task, index), type: task.type ?? "auto", files: task.plannedFiles ?? [], done: task.done ?? "", status: task.status ?? "pending" })),
     tests: bullets(taggedSection(text, "verification")),
   }));
 }

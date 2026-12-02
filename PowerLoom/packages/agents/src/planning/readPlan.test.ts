@@ -126,6 +126,14 @@ describe("readPlan", () => {
     assert.deepEqual(plan.plans[1].dependsOn, ["01-01"]);
   });
 
+  it("stores a label for a task GSD gave no name", async () => {
+    const nameless = { ...INSPECT, phases: [{ ...INSPECT.phases[0], plans: [{ ...INSPECT.phases[0].plans[0], tasks: [{ name: null, type: "checkpoint:human-verify" }, { type: "auto" }, { name: "Named", type: "auto" }] }] }] };
+    const reading = await readPlan(folderOf(nameless, FILES), REPORTED);
+
+    const plan = reading.ok ? reading.content : assert.fail();
+    assert.deepEqual(plan.plans[0].tasks.map((task) => task.name), ["Checkpoint: human verify", "Task 2", "Named"]);
+  });
+
   it("covers each requirement with the plans that name it and shows the one none names", async () => {
     const reading = await readPlan(folderOf(INSPECT, FILES), REPORTED);
     const plan = reading.ok ? reading.content : assert.fail();
