@@ -31,6 +31,7 @@ export { createDocTools } from "./tools/docTools";
 export { isGitMetadata, resolveInside } from "./tools/safePath";
 export { loadSkills } from "./skills/loadSkills";
 export { listSkills } from "./skills/listSkills";
+export type { GitHistoryReader } from "./models/GitHistoryReader";
 export type { AgentRuntime } from "./models/AgentRuntime";
 export type { AgentRequest } from "./models/AgentRequest";
 export type { AgentEvent } from "./models/AgentEvent";
