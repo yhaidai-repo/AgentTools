@@ -7,6 +7,7 @@ import type { ActionContext } from "../models/ActionContext";
 import type { AttachmentOwner } from "../models/AttachmentOwner";
 import type { Outcome } from "../models/Outcome";
 import type { ReadAttachmentInput } from "../models/ReadAttachmentInput";
+import { refInVault } from "../pbiContext/refOwnership";
 import { vaultOfTask } from "../results/resultVault";
 import { PAGE_CHARS } from "../textPages";
 import { pbiIdInput } from "./inputs";
@@ -31,7 +32,17 @@ export const readAttachmentAction: Action<ReadAttachmentInput, { text: string }>
 };
 
 async function ownerOf(context: ActionContext, { pbiId, taskId }: ReadAttachmentInput): Promise<Outcome<AttachmentOwner>> {
-  return pbiId === undefined ? taskOwner(context, taskId!) : { ok: true, value: { condition: eq(attachment.pbiId, pbiId), name: `PBI-${pbiId}` } };
+  return pbiId === undefined ? taskOwner(context, taskId!) : pbiOwner(context, pbiId);
+}
+
+// A chat reads the files of its own vault's PBIs only (report PR-01a236c5): another vault's PBI answers as a missing one.
+// A run's tool has no session vault: its PBI is fixed.
+async function pbiOwner({ db, sessionVault }: ActionContext, pbiId: number): Promise<Outcome<AttachmentOwner>> {
+  if (sessionVault !== undefined && !(await refInVault(db, { family: "PBI", id: String(pbiId) }, sessionVault))) {
+    return { ok: false, error: `No PBI-${pbiId} in vault ${sessionVault}.` };
+  }
+
+  return { ok: true, value: { condition: eq(attachment.pbiId, pbiId), name: `PBI-${pbiId}` } };
 }
 
 // A chat reads the files of its own vault's tasks only. A run's tool has no session vault: its task is fixed.
