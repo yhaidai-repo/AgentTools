@@ -378,10 +378,23 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
 - **Trust:** whoever can push `release` runs code on every PowerLoom that follows it. Limit who can push it; with
   `Register-UpdateTask.ps1 -VerifySignatures` the updater takes only commits signed with a key the PC's git trusts.
 - The "PowerLoom Updater" Windows scheduled task (`scripts/Register-UpdateTask.ps1`, added by `install.ps1` unless
-  `-SkipUpdateTask`; `-IntervalMinutes`, default 1; `-Remove`) ticks every minute (an Update click starts within about a minute; an install from before
-  that is re-registered by `install.ps1` and by the updater's next release check) and runs `scripts/Update-PowerLoom.ps1` as the signed-in
-  user, without a window (`conhost --headless`). A tick only asks the API (`GET /api/update`) whether an update was requested; the
-  release check runs at most every 15 minutes (stamp in `logs/update-check-state.json`). It fetches `release` and reports to PowerLoom
+  `-SkipUpdateTask`; `-IntervalMinutes`, default 1; `-Remove`) starts at every sign-in and ticks every minute for good (user requirement
+  2026-12-02: it autostarts; an Update click starts within about a minute) and runs `scripts/Update-PowerLoom.ps1` as the signed-in
+  user, without a window (`conhost --headless`). A tick only asks the API (`GET /api/update`) whether an update was requested and
+  ends within seconds (time limit 5 minutes): the release check, at most every 15 minutes (stamp in `logs/update-check-state.json`),
+  and the update run in a worker process of their own (`Update-PowerLoom.ps1 -Worker`) that holds `logs/update-lock.json`
+  (one check or update at a time; a tick that finds a live worker starts nothing, a lock whose process is gone is cleared, a
+  worker alive after 6 hours is stopped). What the task was registered with is kept in `logs/update-task.json`: after a
+  successful update the updater registers the task again with the same values by the release's own `Register-UpdateTask.ps1`.
+  A task that differs from that definition (registered by an older script, no logon trigger, a repetition that ends, another
+  time limit) is registered again with its own values: every tick compares it and starts the worker to do it (never the tick
+  itself, which runs under the task), `install.ps1` does it, and the recreation that ends an update (`deploy-web.ps1
+  -RollbackOnFailure`, which every updater runs from the release, even one from before this) starts `Repair-UpdateTask.ps1`,
+  which waits for that updater to exit and then registers it, so the first update to a release with a new registration
+  applies it (user requirement 2026-12-02). A PC whose task doesn't run at all (disabled, deleted) can't do this itself:
+  `pwsh scripts/Repair-UpdateTask.ps1` registers its task again with its own values, `pwsh scripts/Register-UpdateTask.ps1`
+  registers a missing one.
+  The check fetches `release` and reports to PowerLoom
   (`PUT /api/update/check`) how many commits the checkout is behind, the release notes it doesn't have yet, or why the
   check failed. The notes come from `RELEASE-NOTES.md` (newest section first; each `## <date>`, optionally with a
   title, then `- ` points): the sections `origin/release` has and this checkout doesn't, at most 3 sections and 20 points
@@ -454,7 +467,7 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   release's migrations that drop, rename or alter (restore the latest backup if the old version doesn't start). The
   Skills page's edits survive the rollback too: the release touched none of them, so the old API finds every shipped
   skill as it left it. Each update writes `logs/update-<time>.log`.
-- An update cut off by a restart, a logoff or the task's 6-hour limit: `logs/update-pending.json`, written before
+- An update cut off by a restart, a logoff or the worker's 6-hour limit: `logs/update-pending.json`, written before
   anything changes, tells the next check to move the checkout back, put back the saved images (recreating only the
   containers that already ran the new ones), report the update as failed, and offer it again.
 - A deployment killed while it held the runner's lease would leave the runner refusing jobs: once the lease is held,

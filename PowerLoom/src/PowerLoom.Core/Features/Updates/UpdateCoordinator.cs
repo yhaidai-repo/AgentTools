@@ -235,9 +235,9 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
 
     private static string ShortCommit(string commit) => commit[..Math.Min(7, commit.Length)];
 
-    // The scheduled task runs one instance at a time and reports no check while it updates, so a check that still finds
-    // Updating means the last update was cut off (the PC restarted, the task was stopped). A request or a failure with
-    // nothing left to pull (someone deployed by hand) is over.
+    // The updater runs one check or update at a time (its lock, scripts/Deployment.UpdateWorker.ps1) and reports no check
+    // while it updates, so a check that still finds Updating means the last update was cut off (the PC restarted, the
+    // updater was stopped). A request or a failure with nothing left to pull (someone deployed by hand) is over.
     private void SettleStalePhase(UpdateRecord record, bool installsOffer)
     {
         if (installsOffer)

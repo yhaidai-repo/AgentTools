@@ -1,6 +1,7 @@
 # PowerLoom's self-update (user decision 2026-11-27), run every minute by the "PowerLoom Updater" scheduled task
 # (Register-UpdateTask.ps1). A tick only asks the API whether an update was requested (user decision 2026-12-01: a click
-# starts within a minute) and does the release check at most every 15 minutes. That check fetches the release branch and tells PowerLoom whether this checkout is behind it; once
+# starts within a minute) and starts the release check at most every 15 minutes, as a worker process of its own (-Worker,
+# Deployment.UpdateWorker.ps1), so a long update never holds up the ticks. That check fetches the release branch and tells PowerLoom whether this checkout is behind it; once
 # someone has clicked Update in the web's popup, it fast-forwards the checkout and redeploys every app container with
 # deploy-web.ps1, which first lets the agent runs in progress finish (no new run starts meanwhile).
 # A checkout on the release branch or on main is checked against the release branch (user decision 2026-11-29: a PC
@@ -14,12 +15,14 @@
 # popup asks, the API answers the check with the names ticked, Apply-InstallChoices.ps1 of the release applies them before the
 # build, and once the update worked every choice it offered is recorded as offered, ticked or not.
 #
-#   pwsh scripts/Update-PowerLoom.ps1 [-Branch release] [-MainBranch main] [-WaitMinutes 240] [-VerifySignatures]
+#   pwsh scripts/Update-PowerLoom.ps1 [-Branch release] [-MainBranch main] [-WaitMinutes 240] [-VerifySignatures] [-Worker]
 param(
     [string]$Branch = "release",
     [string]$MainBranch = "main",
     [int]$WaitMinutes = 240,
-    [switch]$VerifySignatures
+    [switch]$VerifySignatures,
+    # The check (and the update) a tick starts; without it the run is a tick.
+    [switch]$Worker
 )
 
 $ErrorActionPreference = "Stop"
@@ -29,7 +32,7 @@ $EnvFile = Join-Path $PowerLoomRoot ".env"
 $LogFolder = Join-Path $PowerLoomRoot "logs"
 # Written before an update changes anything and removed when it is over: one still there at a check was cut off.
 $PendingFile = Join-Path $LogFolder "update-pending.json"
-# Longer than the scheduled task's 6-hour limit: an updater still alive after this is hung, not updating.
+# Longer than the worker's 6-hour limit (Deployment.UpdateWorker.ps1): an updater still alive after this is hung, not updating.
 $MaxPendingAge = New-TimeSpan -Hours 7
 $MigrationsFolder = "src/PowerLoom.Persistence/Migrations"
 # The release's own script (the checkout is the release's once it has moved) that applies the choices ticked in the popup.
@@ -38,7 +41,6 @@ $DefaultApiPort = "5180"
 # When the last release check ran and when an unreachable API was last logged, so the ticks in between stay silent.
 $CheckStateFile = Join-Path $LogFolder "update-check-state.json"
 $RequestProbeSeconds = 10
-$RegisterScript = Join-Path $PSScriptRoot "Register-UpdateTask.ps1"
 # After a failed update the API may still be starting (or going back to its previous image): a report is tried for two
 # minutes before the updater gives up, and the API then settles the update at the next check.
 $ReportAttempts = 12
@@ -53,6 +55,7 @@ $ReportRetrySeconds = 10
 . "$PSScriptRoot/Deployment.ReleaseNotes.ps1"
 . "$PSScriptRoot/Deployment.UpdateChoices.ps1"
 . "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
+. "$PSScriptRoot/Deployment.UpdateWorker.ps1"
 
 function Get-ApiUrl {
     $port = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_PORT"
@@ -565,6 +568,7 @@ function Invoke-Update([hashtable]$check) {
     Send-Progress "idle" (Format-UpdatedMessage $target $check)
     Send-FinalCheck
     Write-ReplacedEdits
+    Update-UpdateTaskRegistration
 }
 
 # The check after an update, so the popup stops offering what was just installed; the log says what it found and whether
@@ -659,7 +663,7 @@ function Test-UpdaterReady {
     return $true
 }
 
-# An update cut off (a restart, a logoff, the task's time limit) is undone before anything else, while the dead
+# An update cut off (a restart, a logoff, the worker's time limit) is undone before anything else, while the dead
 # deployment's runner lease still keeps new jobs away. False while the updater that wrote the marker still runs, and
 # while going back needs a hand.
 function Resume-CutOffUpdate {
@@ -799,24 +803,15 @@ function Write-UnreachableOnce([hashtable]$state) {
     Save-CheckState $state
 }
 
-# The task of an install from before the one-minute schedule is registered again by this checkout's script, with the
-# settings this run has; idempotent, and the first check after an update does it.
-function Sync-UpdateSchedule {
-    if (-not (Test-UpdateScheduleStale)) {
+# One tick: a requested update starts now; otherwise nothing runs (no git, no Docker, no log) until 15 minutes have passed
+# since the last release check. The stamp is written before the check, so a check that fails isn't retried every minute.
+# A task that differs from Register-UpdateTask.ps1's definition starts the worker too, which registers it again: the tick
+# never registers the task it runs under itself.
+function Invoke-UpdateTick {
+    if (Test-WorkerRunning) {
         return
     }
 
-    try {
-        & $RegisterScript -Branch $Branch -MainBranch $MainBranch -VerifySignatures:$VerifySignatures *>&1 | Out-Null
-    }
-    catch {
-        Write-Warning "The updater task's one-minute schedule wasn't set: $($_.Exception.Message)"
-    }
-}
-
-# One tick: a requested update starts now; otherwise nothing runs (no git, no Docker, no log) until 15 minutes have passed
-# since the last release check. The stamp is written before the check, so a check that fails isn't retried every minute.
-function Invoke-UpdateTick {
     $state = Get-CheckState
     $request = Get-RequestState
 
@@ -824,17 +819,41 @@ function Invoke-UpdateTick {
         Write-UnreachableOnce $state
     }
 
-    if ($request -ne "requested" -and -not (Test-StampDue $state "lastCheck")) {
+    $repair = Test-TaskRepairDue $state
+
+    if ($request -ne "requested" -and -not $repair -and -not (Test-StampDue $state "lastCheck")) {
         return
     }
 
-    $state["lastCheck"] = [DateTime]::UtcNow.Ticks
+    Save-WorkerStamps $state $repair
+    Start-UpdateWorker
+}
+
+# The scheduler is asked every tick, except within 15 minutes of a repair the worker was started for: a registration that
+# fails isn't retried every minute.
+function Test-TaskRepairDue([hashtable]$state) {
+    return (Test-StampDue $state "taskRepair") -and (Test-UpdateScheduleStale)
+}
+
+function Save-WorkerStamps([hashtable]$state, [bool]$repair) {
+    $now = [DateTime]::UtcNow.Ticks
+
+    $state["lastCheck"] = $now
+
+    if ($repair) {
+        $state["taskRepair"] = $now
+    }
+
     Save-CheckState $state
-    Invoke-UpdateCheck
-    Sync-UpdateSchedule
 }
 
 Set-Location $PowerLoomRoot
 $Api = Get-ApiUrl
 $UpdaterToken = Get-EnvLineValue (Get-Content -Raw $EnvFile) "UPDATER_TOKEN"
-Invoke-UpdateTick
+
+if ($Worker) {
+    Invoke-UpdateWorker
+}
+else {
+    Invoke-UpdateTick
+}

@@ -51,6 +51,7 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/Deployment.Host.ps1"
 . "$PSScriptRoot/Deployment.DevHub.ps1"
 . "$PSScriptRoot/Deployment.DevHubUpdate.ps1"
+. "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
 # Chat sessions (the MCP server's runs, stage chat) don't hold the guard: they report their end later and survive a restart.
 $RunningRunsSql = "select id || ' ' || stage || ' ' || coalesce(item_id, '-') || ' since ' || to_char(started_at, 'HH24:MI') from agent_run where outcome = 'running' and stage <> 'chat' order by id"
 
@@ -97,6 +98,17 @@ function Invoke-DevHubUpdate {
     Update-DevHubInstallation (Join-Path (Get-Location) ".env") (Split-Path -Parent (Get-Location))
 }
 
+# The recreation that ends an update (-RollbackOnFailure is the updater's; -BuildOnly is the update's build step), never a
+# deployment by hand or of another stack. Every updater runs this release's deploy-web.ps1 after moving the checkout, even
+# one from before the task's new registration, so the first update to this release registers the task again here.
+function Request-UpdateTaskRepair {
+    if (-not $RollbackOnFailure -or $BuildOnly -or $ComposeArgs.Count -gt 0) {
+        return
+    }
+
+    Start-UpdateTaskRepair
+}
+
 Set-Location (Join-Path $PSScriptRoot "..")
 # The compose options and the image tag are in the environment only while the deployment runs; without -ComposeArgs the
 # project, files and env file of the caller's shell are cleared, so the live `powerloom` project is always the target.
@@ -114,3 +126,5 @@ Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
     Invoke-DevHubUpdate
     Invoke-PowerLoomDeployment
 }
+
+Request-UpdateTaskRepair
