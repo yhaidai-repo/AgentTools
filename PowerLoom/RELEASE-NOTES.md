@@ -6,6 +6,12 @@ long point may continue on the indented lines under it. No commit subjects, no i
 release a new heading. At most 3 sections and 20 points are sent.
 -->
 
+## 2026-12-02 - Updates that keep running
+
+- The updater starts when you sign in to Windows and keeps checking, even when an update takes long or gets stuck.
+- Each update brings the updater's own settings on your PC up to date, so you never need to set it up again.
+- The update popup shows the release date and version of the update it offers.
+
 ## 2026-12-02 - Faster planning and fixes
 
 - Planning fits the size of the work: a small change is planned and built in minutes without the full GSD workflow, a medium one gets a short plan with one check, and large work keeps the full path. The plan and build pages show which was used and why.
