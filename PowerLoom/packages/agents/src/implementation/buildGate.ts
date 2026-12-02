@@ -1,4 +1,4 @@
-import type { BuildChecks, BuildCommands, BuildContent } from "@powerloom/db";
+import { planModeLevelOf, type BuildChecks, type BuildCommands, type BuildContent, type PlanModeLevel } from "@powerloom/db";
 import type { RunBuildLog } from "../sandbox/models/RunBuildLog";
 import { checkLine, hasPassed } from "./buildChecks";
 
@@ -10,6 +10,24 @@ const BLOCKER_RULE = "A restore or sandbox failure the code can't fix (a feed, t
 export const BUILD_FIRST = `Run the build command in Bash (it runs in the run's sandbox on a fresh copy of the worktree) or with run_command after sandbox_sync; fix what fails in the worktree, commit, and call write_implementation again. ${BLOCKER_RULE}`;
 
 export const EXECUTE_FIRST = `Run Skill gsd-execute-phase for each phase with plans not done (its executors write each plan's SUMMARY.md); files edited by hand don't make a plan done. ${BLOCKER_RULE}`;
+
+const EXECUTE_FIRST_BY_MODE: Record<PlanModeLevel, string> = {
+  large: EXECUTE_FIRST,
+  medium: `Run the plan's quick task with one gsd-executor sub-agent (it writes the task's <id>-SUMMARY.md with \`status: complete\`), then one gsd-verifier (<id>-VERIFICATION.md); files edited by hand don't make the plan done. ${BLOCKER_RULE}`,
+  trivial: `This plan is trivial, so no GSD execute is expected: edit the files the plan names and commit them in the worktree; the plan counts as done once a commit on the branch touches one of them. ${BLOCKER_RULE}`,
+};
+
+// Why no plan is done, by what finishes a plan in each mode.
+const NO_PLAN_DONE_CAUSE: Record<PlanModeLevel, string> = {
+  large: "GSD's execute-phase finished no plan",
+  medium: "the quick executor wrote no SUMMARY.md with status complete",
+  trivial: "no commit on the branch touches the plan's files",
+};
+
+/** What the agent does when no plan is done, for the mode its build follows. */
+export function executeFirst(level: PlanModeLevel): string {
+  return EXECUTE_FIRST_BY_MODE[level];
+}
 
 /** The restore the run skipped (run 4491 built with --no-restore once and called the repo unbuildable). */
 export function restoreFirst(log: RunBuildLog, repo: string): string[] {
@@ -50,7 +68,7 @@ export function withChecks(build: BuildContent, checks: BuildChecks): BuildConte
 /** Why a saved build can't close its task: no plan done, or no passing build while the repo has a build command. */
 export function settlementBlocker(build: BuildContent): string | null {
   if (donePlans(build) === 0) {
-    return `The implementation was saved with 0 of ${build.plans.length} plans done: GSD's execute-phase finished no plan, so the branch is not handed over as built. Check the run's events, then Continue.`;
+    return `The implementation was saved with 0 of ${build.plans.length} plans done: ${NO_PLAN_DONE_CAUSE[planModeLevelOf(build.mode)]}, so the branch is not handed over as built. Check the run's events, then Continue.`;
   }
 
   if (build.commands.build && !hasPassed(build.checks?.build)) {
