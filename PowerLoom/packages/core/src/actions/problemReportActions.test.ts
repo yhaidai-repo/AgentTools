@@ -71,10 +71,41 @@ describe("problem.report", () => {
 
     assert.ok(result.ok);
 
-    const shown = `Attached report.json also carries these diagnostics, exactly as sent:\n${JSON.stringify(posted[0].report.diagnostics, null, 2)}`;
+    const shown = `Attached report.json also carries these diagnostics, as sent; each run's trace events and tool calls are counted here and go in report.json redacted like the rest:\n${JSON.stringify(posted[0].report.diagnostics, null, 2)}`;
 
-    assert.ok(result.value.text.includes(`${draft.text.trimEnd()}\n\n${shown}\n\nTo send exactly this mail`));
+    assert.ok(result.value.text.includes(`${draft.text.trimEnd()}\n\n${shown}\n\nFor you, the agent`));
     assert.match(result.value.text.split("\n").at(-1)!, /^To send exactly this mail, call problem_send /);
+  });
+
+  it("tells the agent, not the mail, that a bug report without runs or tasks carries no trace, and that it can still be sent", async () => {
+    const posted: { report: ProblemReportContent; files: AttachmentFile[] }[] = [];
+
+    const result = await runAction(reportProblemAction, contextWith(await folderWith({}), posted), report);
+
+    assert.ok(result.ok);
+    assert.match(result.value.text, /For you, the agent, not part of the mail: it names no run or task, so it carries no trace, tool calls or logs/);
+    assert.match(result.value.text, /call problem_report again with runIds or taskIds/);
+    assert.match(result.value.text, /It can also be sent as it is\./);
+    assert.ok(!JSON.stringify(posted[0].report).includes("For you, the agent"));
+  });
+
+  it("tells the agent when none of the runs and tasks it names is in the vault", async () => {
+    const result = await runAction(reportProblemAction, contextWith(await folderWith({}), []), { ...report, runIds: [5], taskIds: ["AT-1-001"] });
+
+    assert.ok(result.ok);
+    assert.match(result.value.text, /none of the runs and tasks it names is in vault work \(see notFound\)/);
+  });
+
+  it("asks no evidence of a question or an idea", async () => {
+    const result = await runAction(reportProblemAction, contextWith(await folderWith({}), []), { ...report, kind: "idea" });
+
+    assert.ok(result.ok);
+    assert.ok(!result.value.text.includes("For you, the agent"));
+  });
+
+  it("names the runs and tasks to pass in its description", () => {
+    assert.match(reportProblemAction.description, /Always pass runIds and taskIds/);
+    assert.match(reportProblemAction.description, /trace \(tool calls with their trimmed results/);
   });
 
   it("reads the error log of its own vault and of no vault only", async () => {
@@ -85,6 +116,7 @@ describe("problem.report", () => {
     const errorLog = conditions.map((condition) => new PgDialect().sqlToQuery(condition)).find((query) => query.sql.includes('"log_entry"'))!;
 
     assert.match(errorLog.sql, /"log_entry"\."vault" = \$\d+ or "log_entry"\."vault" is null/);
+    assert.match(errorLog.sql, /"log_entry"\."first_at" <= \$\d+/);
     assert.ok(errorLog.params.includes("work"));
   });
 

@@ -1,6 +1,8 @@
 /** Which recorded warnings and errors to read, newest first. */
 export interface LogEntryQuery {
   since: Date;
+  /** Only entries that started by then; up to now when left out. */
+  until?: Date | null;
   service?: string | null;
   level?: "warn" | "error" | null;
   runId?: number | null;

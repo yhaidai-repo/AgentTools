@@ -10,7 +10,7 @@ export function logEntryView(row: LogEntryRow): LogEntryView {
     firstAt: row.firstAt,
     lastAt: row.lastAt,
     message: row.message,
-    run: row.runId === null ? null : runRef(row.runId),
+    run: row.runId ? runRef(row.runId) : null,
     taskId: row.taskId,
     pbiId: row.pbiId,
     vault: row.vault,
