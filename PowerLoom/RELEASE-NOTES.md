@@ -6,6 +6,17 @@ long point may continue on the indented lines under it. No commit subjects, no i
 release a new heading. At most 3 sections and 20 points are sent.
 -->
 
+## 2026-12-02 - Faster planning and fixes
+
+- Planning fits the size of the work: a small change is planned and built in minutes without the full GSD workflow, a medium one gets a short plan with one check, and large work keeps the full path. The plan and build pages show which was used and why.
+- Flows keep going after you answer a question, with no second planning task, and Stop and Cancel work on a task that waits for its agent's daily budget.
+- Codex runs show their sub-agents on the run page, with what each was asked and its share of the cost.
+- Chats and agents read tasks, runs, results and attachments only from their own vault.
+- Agents get tool results exactly as written: names inside evidence and results are no longer changed.
+- Problem reports carry the runs, tool calls and logs they are about, and their replies and proposals show in the report's flow execution, one reply per report.
+- Mail from the author's address shows as a notification in every app, with a button to open the inbox.
+- Confluence attachments download even when Confluence hands them to Atlassian's media service.
+
 ## 2026-12-01 - Flows, Coordinator and Configuration
 
 - Flow app: build agent workflows on a canvas, run them on a PBI or a task, and follow every execution step by step. Flows can also start by themselves on a new PBI, bug, pull request, mail or draft, or on a schedule.
