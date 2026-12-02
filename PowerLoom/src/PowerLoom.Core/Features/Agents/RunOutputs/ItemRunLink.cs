@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.RunOutputs.Models;
+using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Persistence;
 using PowerLoom.Persistence.Items;
+using System.Text.Json.Nodes;
 
 namespace PowerLoom.Features.Agents.RunOutputs;
 
@@ -16,9 +19,50 @@ public static class ItemRunLink
             return spec;
 
         var link = await LinkOfAsync(context, cancellation);
-        var execution = spec.FlowExecutionId ?? await ActiveExecutionAsync(context, link.FlowExecutionId, cancellation);
+        var execution = spec.FlowExecutionId ?? await ActiveExecutionAsync(context.Db, link.FlowExecutionId, cancellation);
 
         return spec with { ParentId = spec.ParentId ?? link.TaskId, FlowExecutionId = execution };
+    }
+
+    // An item a run asks a person outside its outputs (a fact proposal, a reply to approve) goes where the items output puts one, with the
+    // node and round of the run's task as a question the run creates carries them, so its execution shows it and waits for it.
+    public static async Task<RunItemPlace> PlaceOfAsync(PowerLoomDbContext db, long? runId, CancellationToken cancellation)
+    {
+        if (runId is not > 0)
+            return RunItemPlace.None;
+
+        var task = await db.AgentRuns.AsNoTracking()
+            .Where(run => run.Id == runId && run.ItemId != null)
+            .Join(db.LocalItems, run => run.ItemId, item => item.Id, (run, item) => new { item.Id, item.FlowExecutionId, item.Data })
+            .FirstOrDefaultAsync(cancellation);
+
+        if (task is null)
+            return RunItemPlace.None;
+
+        var execution = await ActiveExecutionAsync(db, task.FlowExecutionId, cancellation);
+
+        return execution is null ? new RunItemPlace(task.Id, null, null, null) : new RunItemPlace(task.Id, execution, FlowTaskData.NodeIdOf(task.Data), ItemData.IntOf(task.Data, FlowTaskData.Round));
+    }
+
+    // The item's data with the place's node and round; unchanged outside an execution.
+    public static string WithFlowMarkers(string data, RunItemPlace place)
+    {
+        if (place.FlowExecutionId is null)
+            return data;
+
+        var root = JsonNode.Parse(data)!.AsObject();
+
+        if (place.FlowNodeId is not null)
+        {
+            root[FlowTaskData.NodeId] = place.FlowNodeId;
+        }
+
+        if (place.FlowRound is not null)
+        {
+            root[FlowTaskData.Round] = place.FlowRound;
+        }
+
+        return root.ToJsonString();
     }
 
     private static bool IsForPerson(ItemSpec spec) => spec.Assignee == HumanTasks.Assignee && spec.Kind != ItemKinds.Finding;
@@ -42,12 +86,12 @@ public static class ItemRunLink
     }
 
     // Read with a shared row lock held to the end of the step, like the items output does, so a cancel waits for this commit.
-    private static async Task<string?> ActiveExecutionAsync(OutputContext context, string? executionId, CancellationToken cancellation)
+    private static async Task<string?> ActiveExecutionAsync(PowerLoomDbContext db, string? executionId, CancellationToken cancellation)
     {
         if (executionId is null)
             return null;
 
-        var statuses = await context.Db.Database.SqlQuery<string>($"select status as \"Value\" from flow_execution where id = {executionId} for share").ToListAsync(cancellation);
+        var statuses = await db.Database.SqlQuery<string>($"select status as \"Value\" from flow_execution where id = {executionId} for share").ToListAsync(cancellation);
         var status = statuses.FirstOrDefault();
 
         return status is null || FlowTasks.FinishedExecutions.Contains(status) ? null : executionId;
