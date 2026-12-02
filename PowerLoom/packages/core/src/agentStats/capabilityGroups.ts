@@ -89,7 +89,7 @@ const VAULT_TOOLS_OF_OWNED_GRANTS = words("vault", "vault_registers", "vault_not
 const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("sandbox", "run_command"),
   ...words("work", "request_document"),
-  ...words("work", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "workSchedule", "result", "write_result", "write_plan", "write_implementation", "write_refinement", "write_fix_result", "write_research_result", "write_test_report", "execution_budget", "plan_update", "record_decision", "resolve_item", "start_agent", "send_to_agent", "agent_status", "stop_agent"),
+  ...words("work", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "workSchedule", "result", "write_result", "write_plan", "plan_mode", "write_implementation", "write_refinement", "write_fix_result", "write_research_result", "write_test_report", "execution_budget", "plan_update", "record_decision", "resolve_item", "start_agent", "send_to_agent", "agent_status", "stop_agent"),
   ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "list_docs", "search_docs", "read_code_rules", "write_note", "list_links", "list_backlinks", "list_due_facts", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "request_actualization", "fix_link", "keep_note", "keep_record", "remove_note", "list_register", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www", "codeRules"),
   ...words("confluence", "read_confluence_page", "search_confluence"),
   ...words("drive", "drive"),
