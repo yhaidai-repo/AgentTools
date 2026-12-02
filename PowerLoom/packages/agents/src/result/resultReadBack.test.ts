@@ -36,11 +36,13 @@ async function writtenResult(): Promise<ResultDraft> {
   return result.latest;
 }
 
-// RUN-8 as the backlog stores what write_result recorded; the run has no result note on disk.
+// RUN-8 as the backlog stores what write_result recorded; the run has no result note on disk. The ref ownership check (the
+// query that ends in limit(1)) finds RUN-8 in the run's vault.
 function storedRunDb(draft: ResultDraft): PowerLoomDb {
   const row = { runId: 8, agent: "validator", taskId: "AT-1", pbiId: null, outcome: "success", error: null, startedAt: "2026-12-02T12:00:00.000Z", endedAt: "2026-12-02T12:01:00.000Z", resultStatus: draft.status, resultBody: draft.body, resultData: draft.data, resultEvidence: draft.evidence, resultCreatedAt: "2026-12-02T12:01:00.000Z" };
   const rowsOf = (table: unknown) => (table === agentRun ? [row] : []);
-  const chain = (rows: object[]): object => ({ leftJoin: () => chain(rows), where: async () => rows });
+  const answer = (rows: object[]) => ({ then: (resolve: (value: object[]) => unknown) => resolve(rows), limit: async () => [{ id: 8 }] });
+  const chain = (rows: object[]): object => ({ leftJoin: () => chain(rows), where: () => answer(rows) });
 
   return { select: () => ({ from: (table: unknown) => chain(rowsOf(table)) }) } as unknown as PowerLoomDb;
 }
