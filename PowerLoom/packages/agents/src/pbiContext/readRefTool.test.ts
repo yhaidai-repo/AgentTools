@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { PowerLoomDb } from "@powerloom/db";
+import { ownedTaskDb } from "../testing/ownedTaskDb";
 import { createReadPbiTool, createReadRefTool } from "./readRefTool";
 
 const FACT = "# Facts\n\n## FACT-077 Leads close in 30 days\n> **Current** · Created 2026-10-01 · Updated 2026-10-01 · Re-check after 2027-01-01\n";
@@ -47,4 +48,18 @@ describe("a run's ref_read and its alias pbi_read", () => {
       }
     });
   });
+
+  it("read a task only when the run's vault owns it, the alias as the tool does", async () => {
+    for (const create of [createReadRefTool, createReadPbiTool]) {
+      const own = await create(ownedTaskDb(true), "/backlog/work").handler({ ref: "TASK-RT-1-001" });
+      const foreign = await create(ownedTaskDb(false), "/backlog/work").handler({ ref: "TASK-RT-1-001" });
+
+      assert.match(own.text, /"body": "canary"/, tool(create));
+      assert.deepEqual([foreign.isError, foreign.text], [true, "Nothing found for TASK-RT-1-001. Use a reference exactly as a PBI context lists it."], tool(create));
+    }
+  });
 });
+
+function tool(create: typeof createReadRefTool): string {
+  return create === createReadRefTool ? "ref_read" : "pbi_read";
+}

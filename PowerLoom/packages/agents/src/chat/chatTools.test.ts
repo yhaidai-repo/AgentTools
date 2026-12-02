@@ -13,6 +13,7 @@ import type { AgentDeps } from "../models/AgentDeps";
 import { isOutsideTool } from "../outsideAccess";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
+import { ownedTaskDb } from "../testing/ownedTaskDb";
 import { classifyToolCall } from "../toolKinds";
 import { ACTIONS_SOURCE } from "../toolset/toolSources";
 import { chatSessionTools, chatTools } from "./chatTools";
@@ -242,6 +243,15 @@ describe("a chat session's tools", () => {
     const inputs = ["codeRules_read", "codeRules_check"].map((name) => Object.keys(tools.find((candidate) => candidate.name === name)!.input));
 
     assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
+  });
+
+  it("read a reference only when the session's vault owns it", async () => {
+    const refRead = (owned: boolean) => sessionTools({ db: ownedTaskDb(owned), backlogMount: "" } as unknown as ActionContext).find((candidate) => candidate.name === "ref_read")!;
+    const own = await refRead(true).handler({ ref: "TASK-RT-1-001" });
+    const foreign = await refRead(false).handler({ ref: "TASK-RT-1-001" });
+
+    assert.match(own.text, /"body": "canary"/);
+    assert.deepEqual([foreign.isError, foreign.text], [true, "Nothing found for TASK-RT-1-001. Use a reference exactly as a PBI context lists it."]);
   });
 
   it("offer the problem report, drafted for the session's vault, and its send", () => {

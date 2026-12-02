@@ -1,9 +1,11 @@
 import { attachment, testCase, vaultCapture, type PowerLoomDb } from "@powerloom/db";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { attachmentRef } from "../attachmentIds";
 import { noTextAnswer } from "../attachmentKind";
 import type { ParsedRef } from "../models/ParsedRef";
+import type { RefScope } from "../models/RefScope";
 import { refJson } from "./refJson";
+import { pbisOfVault } from "./refOwnership";
 
 // DRAFT-<n>: a vault draft.
 export async function readDraftRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef): Promise<string | null> {
@@ -24,10 +26,12 @@ export async function readAttachmentRef(db: PowerLoomDb, _backlogMount: string, 
   return file.text ?? noTextAnswer(attachmentRef(id), file.fileName, file.sizeBytes);
 }
 
-// TC-<id>: a case that tests several PBIs has a row per PBI; the latest read is shown, with every PBI it tests.
-export async function readTestCaseRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef): Promise<string | null> {
+// TC-<id>: a case that tests several PBIs has a row per PBI; the latest read is shown, with every PBI it tests. A caller
+// in a vault sees that vault's rows only: another vault reads its own Azure DevOps, where the id can be another case.
+export async function readTestCaseRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef, scope: RefScope): Promise<string | null> {
   const adoId = Number(ref.id);
-  const rows = await db.select().from(testCase).where(eq(testCase.adoId, adoId)).orderBy(desc(testCase.fetchedAt));
+  const ofScope = scope.vault === undefined ? undefined : inArray(testCase.pbiId, pbisOfVault(db, scope.vault));
+  const rows = await db.select().from(testCase).where(and(eq(testCase.adoId, adoId), ofScope)).orderBy(desc(testCase.fetchedAt));
   const [latest] = rows;
 
   if (!latest) {
