@@ -152,6 +152,19 @@ describe("ImplementationWriter", () => {
     assert.match((await replan.contextBlocks(TASK))[0], /outcome="replan"/);
   });
 
+  it("applies the stored plan mode after the shared policy: a trivial run refuses sub-agents, a plan without a mode allows them, both refuse the ship step", async () => {
+    const recorded = recordingDb();
+    const trivial = await writerWith(recorded.db, { ...APPROVED, mode: { level: "trivial", reason: "one file" } }).workspace(TASK);
+    const unstored = await writerWith(recorded.db, { ...APPROVED, mode: null }).workspace(TASK);
+    const subAgent = { callId: "c1", name: "Agent", input: { subagent_type: "gsd-executor" }, taskId: null, agentType: null };
+    const ship = { callId: "c2", name: "Skill", input: { skill: "gsd-ship" }, taskId: null, agentType: null };
+
+    assert.equal((await trivial!.toolPolicy(subAgent)).allow, false);
+    assert.equal((await trivial!.toolPolicy(ship)).allow, false);
+    assert.equal((await unstored!.toolPolicy(subAgent)).allow, true);
+    assert.equal((await unstored!.toolPolicy(ship)).allow, false);
+  });
+
   it("stores the build with its hand-over task, notes the branch on that task and holds the worktree until it closes", async () => {
     const recorded = recordingDb();
     const writer = writerWith(recorded.db, APPROVED);

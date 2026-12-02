@@ -1,4 +1,4 @@
-import type { BuildCommands } from "@powerloom/db";
+import { planModeLevelOf, type BuildCommands, type PlanMode, type PlanModeLevel } from "@powerloom/db";
 import type { WorkSubject } from "../work/models/WorkSubject";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
@@ -58,6 +58,8 @@ function approvedBlock(prepared: PreparedImplementation, reviewId: string | null
   return [
     `<implementation outcome="approved">`,
     reviewId ? `${reviewId} approved plan v${planVersion} (${planRef(prepared.subject)}): build it.` : `No plan approval is required (approval auto): build the latest plan, v${planVersion} (${planRef(prepared.subject)}).`,
+    modeLine(prepared.mode),
+    modeSteps(planModeLevelOf(prepared.mode), prepared.mode?.quickTask),
     `Repo: ${workspace?.repo.name ?? "-"}`,
     `Branch: ${workspace?.branch ?? "-"} (from ${workspace?.baseBranch ?? "-"}); commit locally only, never push.`,
     `Build command: ${commands.build ? `\`${commands.build}\`` : "none configured"}`,
@@ -70,6 +72,23 @@ function approvedBlock(prepared: PreparedImplementation, reviewId: string | null
     WORKTREE_SHELL_CONTRACT,
     "</implementation>",
   ].join("\n");
+}
+
+// The mode planning chose; the run follows it and never decides it again.
+function modeLine(mode: PlanMode | null | undefined): string {
+  return `Mode: ${planModeLevelOf(mode)} — ${mode?.reason ?? "the plan was saved before modes existed, so the full GSD path applies"}`;
+}
+
+function modeSteps(level: PlanModeLevel, quickTask: string | undefined): string {
+  if (level === "trivial") {
+    return "Trivial: edit the files the plan names directly, with no sub-agent and no GSD execute, verify or quick step (gsd-fast is allowed, not required); commit, build and test in the sandbox, then write_implementation.";
+  }
+
+  if (level === "medium") {
+    return `Medium: run the plan's quick task${quickTask ? ` (${quickTask})` : ""} with one gsd-executor sub-agent (no gsd-quick, gsd-execute-phase or gsd-plan-phase); build and test in the sandbox; run one gsd-verifier; fix what it finds in one round, then write_implementation.`;
+  }
+
+  return "Large: build the plan with GSD's full path (execute each phase, then verify), as your instructions say.";
 }
 
 // write_implementation saves nothing until the sandbox ran the configured commands (buildGate); without a build command

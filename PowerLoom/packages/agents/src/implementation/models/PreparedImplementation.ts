@@ -1,5 +1,5 @@
 import type { AgentWorkspace } from "@agenttools/runtime";
-import type { BuildCommands } from "@powerloom/db";
+import type { BuildCommands, PlanMode } from "@powerloom/db";
 import type { WorkHold } from "../../work/models/WorkHold";
 import type { WorkSubject } from "../../work/models/WorkSubject";
 import type { HandOver } from "./HandOver";
@@ -17,4 +17,6 @@ export interface PreparedImplementation {
   hold?: WorkHold | null;
   /** Why GSD's sub-agents got no code rules; the build records it as a deviation. */
   rulesProblem?: string | null;
+  /** The GSD mode the approved plan stored (KI-039); missing or null for a plan saved before modes, which is large. */
+  mode?: PlanMode | null;
 }
