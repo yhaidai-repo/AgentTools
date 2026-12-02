@@ -168,4 +168,32 @@ describe("readPlan", () => {
     assert.deepEqual(await readPlan(folderOf(null, FILES), REPORTED), { ok: false, problem: "planning inspect returned no JSON object" });
     assert.match((await readPlan(folderOf({ schema_version: 1, phases: [], requirements: [] }, {}), REPORTED) as { problem: string }).problem, /lists no plan yet/);
   });
+
+  it("stores the mode of a large plan and reads it as before", async () => {
+    const mode = { level: "large" as const, reason: "A migration." };
+
+    const reading = await readPlan(folderOf(INSPECT, FILES), { ...REPORTED, mode });
+
+    assert.equal(reading.ok && reading.content.mode, mode);
+    assert.deepEqual(reading.ok && reading.content.plans.map((item) => item.id), ["01-01", "01-03"]);
+  });
+
+  it("stores no mode key for a plan without one", async () => {
+    const reading = await readPlan(folderOf(INSPECT, FILES), REPORTED);
+
+    assert.equal(reading.ok && "mode" in reading.content, false);
+  });
+
+  it("reads a trivial or medium plan from its quick task, without planning inspect and its phases", async () => {
+    const quickPlan = ["---", "wave: 1", "---", "<tasks>", "<task type=\"auto\">", "<name>Task 1: Archiver</name>", "<files>src/Orders/OrderArchiver.cs</files>", "<done>Archived.</done>", "</task>", "</tasks>"].join("\n");
+    const folder: PlanningFolder = {
+      inspect: async () => assert.fail("a quick plan is not read through planning inspect"),
+      read: async (path) => (path === "quick/260412-abc-archive/260412-abc-PLAN.md" ? quickPlan : null),
+    };
+
+    const reading = await readPlan(folder, { ...REPORTED, mode: { level: "trivial", reason: "One file.", quickTask: ".planning/quick/260412-abc-archive" } });
+
+    assert.equal(reading.ok, true);
+    assert.deepEqual(reading.ok && reading.content.plans.map((item) => [item.id, item.phase, item.tasks.length]), [["260412-abc", "quick", 1]]);
+  });
 });
