@@ -18,7 +18,8 @@ export class CodexToolServer {
     this.listener = createServer((request, response) => { void this.handle(request, response); });
   }
 
-  /** `rewrite` puts the run's vocabulary into the words the model reads from the tools: their descriptions and results.
+  /** `rewrite` puts the run's vocabulary into the tools' descriptions only: a result is data (a stored result, a file, a
+   *  mail) and reaches the model as the tool returned it, so a literal tool name inside it stays literal.
    *  `subAgents` refuses the calls of a sub-agent over its turn cap. */
   static async start(tools: ToolDefinition<any>[], signal: AbortSignal, rewrite: (text: string) => string = codexToolNamer(tools), subAgents: CodexSubAgentCap | null = null): Promise<CodexToolServer> {
     const server = new CodexToolServer(tools, signal, rewrite, subAgents);
@@ -140,16 +141,15 @@ export class CodexToolServer {
         return this.content(refusal);
       }
 
-      return this.content(await definition.handler(input as never, this.subAgents?.contextOf(meta)), definition);
+      return this.content(await definition.handler(input as never, this.subAgents?.contextOf(meta)));
     } catch (error) {
       return this.content({ text: "Error: " + (error instanceof Error ? error.message : String(error)), isError: true });
     }
   }
 
-  private content(result: ToolResult, definition?: ToolDefinition<any>) {
-    const text = definition?.verbatim ? result.text : this.rewrite(result.text);
+  private content(result: ToolResult) {
     const images = (result.images ?? []).map((image) => ({ type: "image" as const, data: image.data, mimeType: image.mimeType }));
 
-    return { content: [{ type: "text" as const, text }, ...images], isError: result.isError ?? false };
+    return { content: [{ type: "text" as const, text: result.text }, ...images], isError: result.isError ?? false };
   }
 }

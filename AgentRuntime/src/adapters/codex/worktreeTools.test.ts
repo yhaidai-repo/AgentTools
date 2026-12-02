@@ -135,7 +135,6 @@ describe("worktree tools", () => {
     files.files.set(`${ROOT}/a.txt`, "use read_note and /gsd-plan-phase here");
     const tools = worktreeTools(options());
 
-    assert.ok(tools.every((tool) => tool.verbatim === true));
     assert.equal((await call(tools, "Read", { file_path: "a.txt" })).text, "1\tuse read_note and /gsd-plan-phase here");
   });
 

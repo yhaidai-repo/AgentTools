@@ -45,7 +45,6 @@ function toolRunning<I>(action: Action<any, unknown>, name: string, offered: Act
     description: offered.description,
     input: Object.fromEntries(Object.entries(shape).filter(([key]) => !(key in fixed))),
     annotations: annotationsOf(offered),
-    ...(offered.verbatim ? { verbatim: true } : {}),
     ...(offered.restore ? { restore: restoreOf(offered, calling, fixed) } : {}),
     ...(offered.replayOnResume ? { replayOnResume: true } : {}),
     handler: async (input, call) => {

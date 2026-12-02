@@ -11,18 +11,18 @@ const TOOL_PREFIX = `mcp__${TOOL_SERVER_NAME}__`;
 export const SUBAGENT_TOOL = "Agent";
 const LEGACY_SUBAGENT_TOOL = "Task";
 
-// Our tools run in-process as one MCP server; the model sees them as `mcp__agent__<name>`. Their results name tools
-// the way the model can call them (sdkToolNamer).
+// Our tools run in-process as one MCP server; the model sees them as `mcp__agent__<name>`. Their results reach the model
+// as the tools returned them: a result is data (a stored result, a file, a mail), so a literal tool name inside it stays
+// literal (problem report PR-01a236c5); only the prompts name tools the way the model can call them (sdkToolNamer).
 export function createToolServer(tools: ToolDefinition<any>[], reports: ToolReports = new ToolReports()): McpSdkServerConfigWithInstance {
-  const toSdkText = sdkToolNamer(tools);
-
-  return createSdkMcpServer({ name: TOOL_SERVER_NAME, version: "1.0.0", tools: tools.map((definition) => toSdkTool(definition, toSdkText, reports)) });
+  return createSdkMcpServer({ name: TOOL_SERVER_NAME, version: "1.0.0", tools: tools.map((definition) => toSdkTool(definition, reports)) });
 }
 
 // Prompts, task messages and tool results name tools neutrally (`read_pbi`), but this adapter can only call them with
 // the server prefix. The hint line (withSdkToolNaming) alone wasn't enough: run 2542 followed its first message's
-// `read_pbi(...)` and its first calls failed with "No such tool available". So what the model reads names every tool
-// whose name has an underscore by its prefixed name; a name without one could be a plain word and keeps the hint only.
+// `read_pbi(...)` and its first calls failed with "No such tool available". So the system prompt and the first message
+// name every tool whose name has an underscore by its prefixed name; a name without one could be a plain word and keeps
+// the hint only.
 export function sdkToolNamer(tools: ToolDefinition<any>[]): (text: string) => string {
   const pattern = neutralNamePattern(tools);
 
@@ -68,15 +68,15 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function toSdkTool(definition: ToolDefinition<any>, toSdkText: (text: string) => string, reports: ToolReports) {
+function toSdkTool(definition: ToolDefinition<any>, reports: ToolReports) {
   return tool(definition.name, definition.description, definition.input, async (input, extra) => {
     try {
       const result = await definition.handler(input, reports.contextFor(definition.name, extra));
 
-      return { content: [{ type: "text" as const, text: toSdkText(result.text) }, ...imageBlocks(result.images)], isError: result.isError ?? false };
+      return { content: [{ type: "text" as const, text: result.text }, ...imageBlocks(result.images)], isError: result.isError ?? false };
     } catch (error) {
       // A failing tool is reported to the model, not thrown: the run continues and the trace shows it.
-      return { content: [{ type: "text" as const, text: `Error: ${toSdkText(errorText(error))}` }], isError: true };
+      return { content: [{ type: "text" as const, text: `Error: ${errorText(error)}` }], isError: true };
     }
   });
 }

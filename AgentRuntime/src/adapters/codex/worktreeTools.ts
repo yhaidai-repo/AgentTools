@@ -33,7 +33,6 @@ function readTool(options: WorktreeToolOptions): ToolDefinition<any> {
     description: "Reads a file of the worktree, numbered by line. Give a path relative to the worktree.",
     input: { file_path: z.string(), offset: lineOffset, limit: lineLimit },
     annotations: { readOnly: true },
-    verbatim: true,
     handler: (input) => onFile(options, "Read", input, (path) => options.files!.read(path, { offset: input.offset, limit: input.limit })),
   });
 }
@@ -43,7 +42,6 @@ function editTool(options: WorktreeToolOptions): ToolDefinition<any> {
     name: "Edit",
     description: "Replaces text in an existing file of the worktree: old_string must occur exactly once, or set replace_all.",
     input: { file_path: z.string(), old_string: z.string(), new_string: z.string(), replace_all: z.boolean().optional() },
-    verbatim: true,
     handler: (input) => onFile(options, "Edit", input, (path) => options.files!.edit(path, { oldString: input.old_string, newString: input.new_string, replaceAll: input.replace_all === true })),
   });
 }
@@ -53,7 +51,6 @@ function writeTool(options: WorktreeToolOptions): ToolDefinition<any> {
     name: "Write",
     description: "Writes a whole file of the worktree, creating it and its folders, or replacing it.",
     input: { file_path: z.string(), content: z.string() },
-    verbatim: true,
     handler: (input) => onFile(options, "Write", input, (path) => options.files!.write(path, input.content)),
   });
 }
@@ -83,7 +80,6 @@ function bashTool(options: WorktreeToolOptions): ToolDefinition<any> {
     name: "Bash",
     description: "Runs a shell command in the worktree, in your sandbox (no network, no secrets). Any program runs there; git push, fetch, pull, clone and remote are refused (publishing is a person's step). run_in_background starts a process that keeps running; the answer says how to read its output and stop it.",
     input: { command: z.string(), timeout: z.number().int().positive().optional().describe("Milliseconds, at most 600000"), run_in_background: z.boolean().optional() },
-    verbatim: true,
     handler: async (input) => {
       const call = { command: input.command, timeoutMs: Math.min(input.timeout ?? DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS), background: input.run_in_background === true };
 

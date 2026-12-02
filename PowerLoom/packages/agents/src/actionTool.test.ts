@@ -54,13 +54,6 @@ describe("an action's tool", () => {
     assert.deepEqual(await answering("done").handler({}), { text: JSON.stringify("done") });
   });
 
-  it("is verbatim only for an action that says so", () => {
-    const plain = createActionTool("test_picture", PICTURE, chat);
-    const verbatim = createActionTool("test_picture", { ...PICTURE, verbatim: true }, chat);
-
-    assert.deepEqual([plain.verbatim, verbatim.verbatim], [undefined, true]);
-  });
-
   it("restores what an earlier call left, from its input with the fixed ones, without running the action", () => {
     const restored: unknown[] = [];
     const remembering: typeof PICTURE = { ...PICTURE, restore: (context, input, output) => void restored.push([context.run?.runId, input, output]), run: async () => assert.fail("a restore runs nothing") };
