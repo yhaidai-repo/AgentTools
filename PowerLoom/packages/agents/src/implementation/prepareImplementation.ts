@@ -57,7 +57,7 @@ export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRo
   const codeRules = await loadRunCodeRules(deps, agent, repo, plannedFilesOf(latestPlan));
   const seed = implementationSeed(implementationModels(task.data, provider), commands, provider, codeRules);
 
-  return { subject, handOver, outcome, workspace: workWorkspace(repo, target, seed, await workBaseBranch(deps, target, repo)), commands, hold: null, rulesProblem: codeRules.problem, mode: latestPlan?.plan.mode ?? null };
+  return { subject, handOver, outcome, workspace: workWorkspace(repo, target, seed, await workBaseBranch(deps, target, repo)), commands, hold: null, rulesProblem: codeRules.problem, mode: latestPlan?.plan.mode ?? null, plans: latestPlan?.plan.plans ?? [] };
 }
 
 async function loadHandOver(deps: Pick<AgentDeps, "db" | "config">, task: ItemRow, canAssign: readonly string[]): Promise<HandOver> {
