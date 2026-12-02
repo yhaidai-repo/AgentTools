@@ -34,6 +34,7 @@ import type { PreparedPlanning } from "./models/PreparedPlanning";
 import { buildPlanContext } from "./planMessage";
 import { checkoutFacts, coverageNotes } from "./planCoverage";
 import { createPlanTools } from "./planTools";
+import { planModeRefusal } from "./planModePolicy";
 import { planningDocsOnly } from "./planningDocsOnly";
 import { planningShellRefusal } from "./planningShellRefusal";
 import { PLANNING_STOP } from "./planningStop";
@@ -61,6 +62,7 @@ export class PlanWriter implements RunWriter {
   commitDraft(): unknown { return this.draft; }
 
   private readonly draft: PlanDraft = { plan: null };
+  private readonly modeRefusal = planModeRefusal(() => this.draft.mode);
   private prepared: Promise<PreparedPlanning> | null = null;
   private outcome: PlanningOutcome = { hasAsked: false, hasReview: false, hasImplementation: false };
   private config: RunConfig = DEFAULT_RUN_CONFIG;
@@ -203,7 +205,7 @@ export class PlanWriter implements RunWriter {
   }
 
   private policy(call: ToolPolicyCall): ToolPolicyDecision | Promise<ToolPolicyDecision> {
-    return workStopRefusal(call, this.tasks, PLANNING_STOP) ?? planningShellRefusal(call) ?? planningDocsOnly(call);
+    return workStopRefusal(call, this.tasks, PLANNING_STOP) ?? this.modeRefusal(call) ?? planningShellRefusal(call) ?? planningDocsOnly(call);
   }
 
   private runFolder(): PlanningFolder | null {
