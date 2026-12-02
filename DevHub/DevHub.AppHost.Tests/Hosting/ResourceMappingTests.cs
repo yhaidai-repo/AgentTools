@@ -89,6 +89,41 @@ public sealed class ResourceMappingTests
     }
 
     [Fact]
+    public void AddManifest_PublishesEveryUrlOfALaunchProfileWithoutTheProxy()
+    {
+        const string manifest = """
+            {
+              "project": "demo",
+              "repos": { "shop": "." },
+              "resources": {
+                "web": { "type": "dotnet", "repo": "shop", "path": "web/Web.csproj", "launchProfile": "http" }
+              }
+            }
+            """;
+        const string launchSettings = """
+            {
+              "profiles": {
+                "http": { "commandName": "Project", "applicationUrl": "http://localhost:6201;http://localhost:6202" }
+              }
+            }
+            """;
+
+        using var host = HostedManifest.Create(manifest, folder =>
+        {
+            folder.Write("web/Web.csproj", "<Project />");
+            folder.Write("web/Properties/launchSettings.json", launchSettings);
+        });
+
+        var endpoints = host.Resource<ProjectResource>("web").Annotations.OfType<EndpointAnnotation>().ToDictionary(endpoint => endpoint.Name);
+
+        Assert.Equal(["http", "http2"], endpoints.Keys.Order());
+        Assert.Equal(6201, endpoints["http"].Port);
+        Assert.Equal(6202, endpoints["http2"].Port);
+        Assert.All(endpoints.Values, endpoint => Assert.False(endpoint.IsProxied));
+        Assert.All(endpoints.Values, endpoint => Assert.Equal(endpoint.Port, endpoint.TargetPort));
+    }
+
+    [Fact]
     public void AddManifest_MountsTheFilesOfAContainerReadOnly()
     {
         using var host = Host();

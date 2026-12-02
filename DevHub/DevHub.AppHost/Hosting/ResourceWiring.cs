@@ -26,16 +26,14 @@ internal static class ResourceWiring
     }
 
     // Aspire proxies every endpoint by default, so the port other tools expect would not be the bound one.
+    // A launch profile adds one endpoint per applicationUrl (http, http2, https, ...) when the project is added.
     public static IResourceBuilder<T> WithoutProxy<T>(this IResourceBuilder<T> resource)
         where T : IResourceWithEndpoints
     {
-        foreach (var endpointName in new[] { "http", "https" })
+        foreach (var endpoint in resource.Resource.Annotations.OfType<EndpointAnnotation>())
         {
-            resource.WithEndpoint(endpointName, endpoint =>
-            {
-                endpoint.IsProxied = false;
-                endpoint.TargetPort = endpoint.Port;
-            }, createIfNotExists: false);
+            endpoint.IsProxied = false;
+            endpoint.TargetPort = endpoint.Port;
         }
 
         return resource;
