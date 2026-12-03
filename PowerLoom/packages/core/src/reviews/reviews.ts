@@ -8,14 +8,15 @@ import { loadFixableWorkItems } from "./linkedWorkItems";
 
 const STATE_BY_TASK_STATUS: Record<string, ReviewState> = { open: "queued", "in-progress": "reviewing", done: "reviewed", blocked: "failed" };
 
-// Every review of the vault, newest PRs first; the page filters them by status, so its pills can count each one.
+// Every review of the vault, latest activity first: its last review, else the PR's opening (user, 2026-12-03: the list read
+// out of order beside the Reviewed column); the page filters them by status, so its pills can count each one.
 export async function loadReviewRows(db: PowerLoomDb, vault: string): Promise<ReviewRow[]> {
   const rows = await db
     .select({ pr: pullRequest, review: codeReview, ...countColumns(), taskStatus: latestTaskStatus() })
     .from(codeReview)
     .innerJoin(pullRequest, eq(pullRequest.id, codeReview.prId))
     .where(eq(pullRequest.vault, vault))
-    .orderBy(desc(pullRequest.adoCreatedAt), desc(pullRequest.id));
+    .orderBy(sql`coalesce(${codeReview.reviewedAt}, ${pullRequest.adoCreatedAt}) desc nulls last`, desc(pullRequest.id));
 
   return rows.map(toReviewRow);
 }
