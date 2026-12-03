@@ -4,7 +4,7 @@ import type { InstallChoice, ReleaseNoteSection, ReplacedEdit } from "@powerloom
 // `unreachable`: it has stayed away for long. `updated` lists the user's edits the deploy replaced, until "Got it". `check-failing`: the updater's checks have failed for a while.
 export type UpdateNotice =
   | { kind: "hidden" }
-  | { kind: "available"; latestCommit: string | null; releaseNotes: ReleaseNoteSection[]; newChoices: InstallChoice[] }
+  | { kind: "available"; latestCommit: string | null; latestVersion: string | null; releaseNotes: ReleaseNoteSection[]; newChoices: InstallChoice[] }
   | { kind: "requested"; checkedAt: string | null; checkProblem: string | null }
   | { kind: "updating"; runsInProgress: number }
   | { kind: "restarting" }

@@ -11,6 +11,7 @@ BeforeAll {
     . (Join-Path $scripts 'Deployment.Apps.ps1')
     . (Join-Path $scripts 'Deployment.Release.ps1')
     . (Join-Path $scripts 'Deployment.ReleaseNotes.ps1')
+    . (Join-Path $scripts 'Deployment.ReleaseVersion.ps1')
     . (Join-Path $scripts 'Deployment.UpdateChoices.ps1')
 
     foreach ($function in Get-ScriptFunctions (Join-Path $scripts 'Update-PowerLoom.ps1')) {

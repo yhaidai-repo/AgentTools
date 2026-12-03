@@ -1,9 +1,14 @@
 <!--
 What the update popup shows (scripts/Deployment.ReleaseNotes.ps1). Newest section first. A section is
 "## YYYY-MM-DD" (optionally followed by " - a title") and 3 to 8 user-facing points, each a "- " (or "* ") line; a
-long point may continue on the indented lines under it. No commit subjects, no internals. The popup is titled by the newest section's date and folds older new sections under
-"Earlier". A section is offered to a PC whose own copy of this file doesn't have that heading yet, so give every
-release a new heading. At most 3 sections and 20 points are sent.
+long point may continue on the indented lines under it. No commit subjects, no internals. The popup is titled by the
+offered release's version (PowerLoom/VERSION), or without one by the newest section's date and the short commit, and folds
+older new sections under "Earlier". A section is offered to a PC whose own copy of this file doesn't have that heading yet,
+so give every release a new heading. At most 3 sections and 20 points are sent.
+Do not write the version yourself: scripts/Publish-Release.ps1 stamps it in front of the newest heading when it publishes,
+so a published heading reads "## 2026.12.3 - 2026-12-03 - title" (CalVer YYYY.M.N). It never changes a heading the release
+branch already has. Every release also keeps its own branch "releases/<version>"; the branch "release" is the pointer the
+PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Version <version>).
 -->
 
 ## 2026-12-02 - Updates that keep running

@@ -46,7 +46,7 @@ describe("chosenNames", () => {
 });
 
 describe("installFor", () => {
-  const available = (newChoices: InstallChoice[]): UpdateNotice => ({ kind: "available", latestCommit: "2222222", releaseNotes: [], newChoices });
+  const available = (newChoices: InstallChoice[]): UpdateNotice => ({ kind: "available", latestCommit: "2222222", latestVersion: null, releaseNotes: [], newChoices });
 
   it("sends the installed apps left ticked and the new ones the user ticked with Update", () => {
     assert.deepEqual(installFor(available([DEVHUB, SEARXNG]), []), ["searxng"]);

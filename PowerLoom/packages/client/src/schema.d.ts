@@ -5550,6 +5550,7 @@ export interface components {
             problem?: null | string;
             releaseNotes?: null | components["schemas"]["ReleaseNoteSection"][];
             newChoices?: null | components["schemas"]["InstallChoice"][];
+            latestVersion?: null | string;
         };
         UpdateCodeRuleRequest: {
             repo: null | string;
@@ -5594,6 +5595,7 @@ export interface components {
             runsInProgress: number;
             replacedEdits: components["schemas"]["ReplacedEdit"][];
             newChoices: components["schemas"]["InstallChoice"][];
+            latestVersion: null | string;
         };
         UpdatedPbi: {
             /** Format: int32 */

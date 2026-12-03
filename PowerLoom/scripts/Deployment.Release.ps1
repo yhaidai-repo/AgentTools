@@ -1,6 +1,10 @@
 # The checkout's branch and state, which the install, the updater's registration and the updater itself check before
 # following the release branch (Update-PowerLoom.ps1). $Root: a folder of the checkout.
 
+# Every published release is a branch of its own, "releases/<version>" (the plural: git can't hold a branch "release/x" next
+# to the branch "release"); "release" itself is the pointer the updaters follow, and moves to a version's commit.
+$VersionBranchPrefix = "releases/"
+
 # True when $Root is in a git checkout and git is installed (a folder copied without .git is neither).
 function Test-GitCheckout([string]$Root) {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -21,6 +25,12 @@ function Get-UnpushedCommits([string]$Root, [string]$Branch) {
     }
 
     return @(Invoke-GitIn $Root @("rev-list", "origin/$Branch..$Branch"))
+}
+
+# The commits of $Revision that origin/$Branch lacks and no published version branch (origin/releases/*) has: work that was
+# never published. A checkout whose pointer moved back has commits origin/$Branch lacks, all on a version branch.
+function Get-UnpublishedCommits([string]$Root, [string]$Revision, [string]$Branch) {
+    return @(Invoke-GitIn $Root @("rev-list", $Revision, "--not", "origin/$Branch", "--glob=refs/remotes/origin/$($VersionBranchPrefix)*"))
 }
 
 # The checked-out branch; null on a detached commit.

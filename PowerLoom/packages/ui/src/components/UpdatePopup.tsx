@@ -73,9 +73,9 @@ export function UpdatePopup({ requestUpdate, dismissReplacedEdits, managementUrl
   );
 }
 
-// An offered update is titled by its newest notes' date and short commit; the pill keeps the short title.
+// An offered update is titled by its version, or without one by its newest notes' date and short commit; the pill keeps the short title.
 function noticeTitle(notice: UpdateNotice & { kind: ShownKind }): string {
-  const offered = notice.kind === "available" ? offeredUpdateTitle(notice.releaseNotes, notice.latestCommit) : null;
+  const offered = notice.kind === "available" ? offeredUpdateTitle(notice.releaseNotes, notice.latestCommit, notice.latestVersion) : null;
 
   return offered ?? TITLES[notice.kind];
 }

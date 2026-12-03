@@ -8,6 +8,10 @@
 # updated to main gets the release from there); any other checkout (a developer's) is left alone. An update from main
 # switches the checkout to a local release branch at the release's commit, tracking origin/release, so main needn't be
 # its ancestor; main stays where it was, for going back.
+# Releases (user decision 2026-12-03): every published release is a branch "releases/<version>" and "release" is the pointer
+# this script follows (Publish-Release.ps1). The pointer may move back to an earlier release; the update then switches the
+# checkout to it, as long as every commit it leaves is on a published version branch (fetched with the release). A commit
+# on no remote branch still stops the update.
 # Trust: whoever can push the release branch runs code on every PowerLoom that follows it. -VerifySignatures accepts
 # only commits signed with a key this PC's git trusts.
 # New choices (user decision 2026-12-01): a check also reports the apps and options the release lists in
@@ -53,6 +57,7 @@ $ReportRetrySeconds = 10
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
 . "$PSScriptRoot/Deployment.ReleaseNotes.ps1"
+. "$PSScriptRoot/Deployment.ReleaseVersion.ps1"
 . "$PSScriptRoot/Deployment.UpdateChoices.ps1"
 . "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
 . "$PSScriptRoot/Deployment.UpdateWorker.ps1"
@@ -109,19 +114,40 @@ function Send-Progress([string]$phase, [string]$message) {
 }
 
 function Get-ReleaseCheck {
-    Invoke-GitIn $PowerLoomRoot @("fetch", "--quiet", "origin", $Branch) | Out-Null
+    Invoke-GitIn $PowerLoomRoot @("fetch", "--quiet", "origin", $Branch, "+refs/heads/$($VersionBranchPrefix)*:refs/remotes/origin/$($VersionBranchPrefix)*") | Out-Null
 
     $check = @{
         branch = $Branch
         currentCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
         latestCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "origin/$Branch") | Select-Object -First 1
-        commitsBehind = [int](Invoke-GitIn $PowerLoomRoot @("rev-list", "--count", "HEAD..origin/$Branch") | Select-Object -First 1)
+        commitsBehind = Get-CommitsBehind
         releaseNotes = @(Get-NewReleaseNotes $PowerLoomRoot $Branch)
+        latestVersion = Read-ReleaseVersion $PowerLoomRoot "origin/$Branch"
     }
 
     $check.newChoices = @(Get-NewChoiceOffers $check)
 
     return $check
+}
+
+# The commits origin/release has that HEAD lacks. A pointer moved back to an earlier published release has none, yet the
+# checkout differs from it: that is one update (a move back), not "up to date".
+function Get-CommitsBehind {
+    $behind = [int](Invoke-GitIn $PowerLoomRoot @("rev-list", "--count", "HEAD..origin/$Branch") | Select-Object -First 1)
+
+    if ($behind -gt 0 -or -not (Test-MovedBack)) {
+        return $behind
+    }
+
+    return 1
+}
+
+# origin/release is not HEAD, and every commit HEAD has beyond it is on a published version branch.
+function Test-MovedBack {
+    $head = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
+    $pointer = Invoke-GitIn $PowerLoomRoot @("rev-parse", "origin/$Branch") | Select-Object -First 1
+
+    return $head -ne $pointer -and @(Get-UnpublishedCommits $PowerLoomRoot "HEAD" $Branch).Count -eq 0
 }
 
 # A check that fails (no network, a revoked sign-in) is reported too, so the popup can say that checks fail.
@@ -271,10 +297,10 @@ function Merge-Release([string]$commit) {
     Invoke-GitIn $PowerLoomRoot ($arguments + $commit) | Out-Null
 }
 
-# On the release branch the checkout fast-forwards; on main it switches to a local release branch at the release's
-# commit, which needn't contain main's.
+# On the release branch the checkout fast-forwards, or, when the pointer moved back to an earlier release, switches to it;
+# on main it switches to a local release branch at the release's commit, which needn't contain main's.
 function Move-ToRelease([string]$commit) {
-    if ((Get-CheckoutBranch $PowerLoomRoot) -eq $Branch) {
+    if ((Get-CheckoutBranch $PowerLoomRoot) -eq $Branch -and (Test-IsAncestor "HEAD" $commit)) {
         Merge-Release $commit
 
         return
@@ -283,17 +309,28 @@ function Move-ToRelease([string]$commit) {
     Switch-ToRelease $commit
 }
 
-# switch -C would drop commits a local release branch has of its own, so an update from main stops first.
-function Assert-LocalReleaseFollowsOrigin {
-    if ((Get-CheckoutBranch $PowerLoomRoot) -eq $Branch) {
-        return
-    }
+function Test-IsAncestor([string]$ancestor, [string]$commit) {
+    git -C $PowerLoomRoot merge-base --is-ancestor $ancestor $commit
 
-    $own = @(Get-UnpushedCommits $PowerLoomRoot $Branch)
+    return $LASTEXITCODE -eq 0
+}
+
+# The switch would drop commits a local release branch has of its own, and a move back drops the ones beyond the earlier
+# release, so both stop first unless every such commit is on a published version branch (an earlier release).
+function Assert-LocalReleaseFollowsOrigin {
+    $own = @(Get-UnpublishedCommits $PowerLoomRoot (Get-LocalReleaseRevision) $Branch)
 
     if ($own.Count -gt 0) {
         throw "The local $Branch branch has $($own.Count) commit(s) origin/$Branch doesn't ($(Get-ShortCommit $own[0])...): push or remove them, then update again."
     }
+}
+
+# What the update would leave behind: the checkout on the release branch, else the local release branch (none: HEAD, which
+# main's own commits don't count for since an update from main leaves main where it was).
+function Get-LocalReleaseRevision {
+    git -C $PowerLoomRoot show-ref --verify --quiet "refs/heads/$Branch"
+
+    return $(if ($LASTEXITCODE -eq 0) { "refs/heads/$Branch" } else { "origin/$Branch" })
 }
 
 # git switch keeps local edits of files the two commits share; the collision check refused any it would overwrite, and it

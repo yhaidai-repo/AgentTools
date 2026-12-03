@@ -397,8 +397,17 @@ PowerLoom updates itself from the `release` branch (user decision 2026-11-27). P
   The check fetches `release` and reports to PowerLoom
   (`PUT /api/update/check`) how many commits the checkout is behind, the release notes it doesn't have yet, or why the
   check failed. The notes come from `RELEASE-NOTES.md` (newest section first; each `## <date>`, optionally with a
-  title, then `- ` points): the sections `origin/release` has and this checkout doesn't, at most 3 sections and 20 points
+  title and, once published, the release's version before the date, then `- ` points): the sections `origin/release` has and this checkout doesn't, at most 3 sections and 20 points
   (`scripts/Deployment.ReleaseNotes.ps1`). No file or no new section: no notes. Commit subjects are not sent.
+  The check also reads `VERSION` from `origin/release` (CalVer `YYYY.M.N`, `scripts/Deployment.ReleaseVersion.ps1`; none for an
+  older release) and the popup titles the update with it. The developer publishes with `pwsh scripts/Publish-Release.ps1`
+  from the integration checkout on `powerloom-flow` (`-DryRun` shows what it would do): it takes the next version from the
+  remote's `releases/<year>.<month>.*` branches, writes `VERSION`, stamps the newest notes heading when that heading isn't on
+  `release` yet, commits, and pushes HEAD to `releases/<version>` and to `release`. Every release keeps its own branch
+  (`releases/`, plural: git can't hold `release/x` next to `release`); `release` is the one pointer the updaters follow.
+  `Publish-Release.ps1 -Version 2026.12.2` moves the pointer to an existing release, back too (a force push with a lease on
+  the current commit). An updater whose checkout is ahead of a pointer that moved back switches to it, as long as every
+  commit it leaves is on a `releases/*` branch (it fetches them with `release`); a commit on no remote branch stops the update.
 - Only the updater reports checks and progress: it sends `.env`'s `UPDATER_TOKEN`, which only the API container gets
   (`Updates__Token`), next to the service token every PowerLoom caller sends (the API refuses writes without it,
   `docs/service-token.md`). `install.ps1` and `Register-UpdateTask.ps1` generate it; the API reads it when it is recreated.

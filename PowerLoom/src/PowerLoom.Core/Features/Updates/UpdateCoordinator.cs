@@ -122,7 +122,8 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             record.PhaseChangedAt,
             runs,
             replaced,
-            record.NewChoices);
+            record.NewChoices,
+            record.LatestVersion);
     }
 
     private Task<int> CountRunsInProgressAsync(CancellationToken cancellation)
@@ -151,6 +152,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         record.Branch = report.Branch!.Trim();
         record.CurrentCommit = report.CurrentCommit;
         record.LatestCommit = report.LatestCommit;
+        record.LatestVersion = string.IsNullOrWhiteSpace(report.LatestVersion) ? null : report.LatestVersion.Trim();
         record.CommitsBehind = report.CommitsBehind;
         record.ReleaseNotes = LimitNotes(report.ReleaseNotes ?? []);
         record.NewChoices = report.CommitsBehind > 0 ? LimitChoices(report.NewChoices ?? []) : [];

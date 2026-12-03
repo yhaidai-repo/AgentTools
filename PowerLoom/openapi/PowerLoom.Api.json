@@ -16194,6 +16194,12 @@
             "items": {
               "$ref": "#/components/schemas/InstallChoice"
             }
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16327,7 +16333,8 @@
           "phaseChangedAt",
           "runsInProgress",
           "replacedEdits",
-          "newChoices"
+          "newChoices",
+          "latestVersion"
         ],
         "type": "object",
         "properties": {
@@ -16413,6 +16420,12 @@
             "items": {
               "$ref": "#/components/schemas/InstallChoice"
             }
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

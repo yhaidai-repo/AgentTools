@@ -19,6 +19,7 @@ BeforeAll {
     . (Join-Path $scripts 'Deployment.Maintenance.ps1')
     . (Join-Path $scripts 'Deployment.OptionServices.ps1')
     . (Join-Path $scripts 'Deployment.ReleaseNotes.ps1')
+    . (Join-Path $scripts 'Deployment.ReleaseVersion.ps1')
     . (Join-Path $scripts 'Deployment.UpdateChoices.ps1')
 
     foreach ($script in @('deploy-web.ps1', 'Update-PowerLoom.ps1', 'install.ps1', 'Register-UpdateTask.ps1')) {
@@ -1715,5 +1716,65 @@ Describe 'The database backup before an update' {
     }
     It 'fails when the backup container reports no file' {
         { Resolve-BackupFile @('nothing useful') } | Should -Throw '*did not report a file*'
+    }
+}
+
+Describe 'Updating when the release pointer moved back' {
+    BeforeEach {
+        $repos = New-ReleaseRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
+        $script:PowerLoomRoot = $repos.Root
+        $origin = Join-Path (Split-Path -Parent (Split-Path -Parent $repos.Root)) 'origin.git'
+        $script:Branch = 'release'; $script:VerifySignatures = $false
+        $script:LogFolder = Join-Path $repos.Root 'logs'
+        $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
+        $script:MaxPendingAge = New-TimeSpan -Hours 7
+        $script:WaitMinutes = 240
+        $script:ReportAttempts = 3; $script:ReportRetrySeconds = 0; $script:UpdaterToken = 'token'
+        $script:reports = [Collections.Generic.List[string]]::new()
+        Mock Send-Report { param($path, $body) $script:reports.Add("$path $($body.phase) $($body.message)") }
+        Mock Invoke-Build {}
+        Mock Invoke-Recreate {}
+        Mock Restore-PreviousDeploymentSafely { $script:reports.Add('images restored') }
+        Mock Write-Host {}
+        Invoke-TestGit $origin @('branch', 'releases/2026.12.1', $repos.Previous)
+        Invoke-TestGit $origin @('branch', 'releases/2026.12.2', $repos.Latest)
+        Invoke-Update (Get-ReleaseCheck)
+        $reports.Clear()
+        Invoke-TestGit $origin @('branch', '-f', 'release', $repos.Previous)
+    }
+    It 'offers the move back as one update' {
+        $check = Get-ReleaseCheck
+
+        $check.latestCommit | Should -Be $repos.Previous
+        $check.commitsBehind | Should -Be 1
+    }
+    It 'switches the checkout to the earlier release and redeploys' {
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'release'
+        Get-TestFile $PowerLoomRoot 'app.txt' | Should -Be 'v1'
+        Should -Invoke Invoke-Build -Times 2 -Exactly
+        $reports | Should -Contain "/api/update/progress idle Updated to $($repos.Previous.Substring(0, 7))."
+    }
+    It 'refuses a move back that would leave a commit on no remote branch, changing nothing' {
+        Set-TestFile $PowerLoomRoot 'own.txt' 'own'
+        Save-TestCommit $PowerLoomRoot 'own commit'
+        $own = git -C $PowerLoomRoot rev-parse HEAD
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $own
+        Should -Invoke Invoke-Build -Times 1 -Exactly
+        $reports[-1] | Should -BeLike '*failed*local release branch has 1 commit*'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'leaves a checkout that is not on a published release alone when nothing moved back' {
+        Invoke-TestGit $origin @('branch', '-f', 'release', $repos.Latest)
+        Invoke-Update (Get-ReleaseCheck)
+        Set-TestFile $PowerLoomRoot 'own.txt' 'own'
+        Save-TestCommit $PowerLoomRoot 'own commit'
+
+        (Get-ReleaseCheck).commitsBehind | Should -Be 0
     }
 }
