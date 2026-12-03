@@ -133,7 +133,7 @@ describe("updateNotice", () => {
 
 describe("noticeKey", () => {
   it("tells a newer release, a new failure and a new failing check from the one closed", () => {
-    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, releaseNotes: [], newChoices: [] });
+    const release = (latestCommit: string) => noticeKey({ kind: "available", latestCommit, latestVersion: null, releaseNotes: [], newChoices: [] });
 
     assert.notEqual(release("2222222"), release("3333333"));
     assert.equal(release("2222222"), noticeKey({ kind: "available", latestCommit: "2222222", latestVersion: null, releaseNotes: [], newChoices: [] }));
