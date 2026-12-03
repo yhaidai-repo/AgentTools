@@ -34,6 +34,15 @@ describe("parseRef", () => {
     assert.deepEqual(parseRef("RESULT-17"), { family: "RESULT", id: "17" });
   });
 
+  it("classifies a test case by its number, with the repo that qualifies it, before a bare item id", () => {
+    assert.deepEqual(parseRef("CASE-14"), { family: "CASE", id: "14" });
+    assert.deepEqual(parseRef("CASE-014"), { family: "CASE", id: "14" });
+    assert.deepEqual(parseRef("AgentTools/CASE-3"), { family: "CASE", id: "3", repo: "AgentTools" });
+    assert.deepEqual(parseRef("agent-tools.v2/case-3"), { family: "CASE", id: "3", repo: "agent-tools.v2" });
+    assert.equal(parseRef("CASE-"), null);
+    assert.equal(parseRef("a b/CASE-3"), null);
+  });
+
   it("ignores case and surrounding spaces", () => {
     assert.deepEqual(parseRef(" pbi-7:PLAN "), { family: "PBI", id: "7", version: "plan" });
     assert.deepEqual(parseRef("task-dt-1-002:Build"), { family: "TASK", id: "DT-1-002", version: "build" });

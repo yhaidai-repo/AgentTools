@@ -79,6 +79,11 @@ import { addCodeRuleAction } from "./addCodeRuleAction";
 import { updateCodeRuleAction } from "./updateCodeRuleAction";
 import { retireCodeRuleAction } from "./retireCodeRuleAction";
 import { promoteCodeRulesAction } from "./promoteCodeRulesAction";
+import { readTestSuiteAction } from "./readTestSuiteAction";
+import { checkTestSuiteAction } from "./checkTestSuiteAction";
+import { addTestCaseAction } from "./addTestCaseAction";
+import { updateTestCaseAction } from "./updateTestCaseAction";
+import { retireTestCaseAction } from "./retireTestCaseAction";
 import { createReviewFixTaskAction } from "./createReviewFixTaskAction";
 import { listVaultTrashAction } from "./listVaultTrashAction";
 import { listSkillsAction } from "./listSkillsAction";
@@ -242,6 +247,9 @@ export const ACTIONS: readonly Action<any, any>[] = [
   updateCodeRuleAction,
   retireCodeRuleAction,
   promoteCodeRulesAction,
+  addTestCaseAction,
+  updateTestCaseAction,
+  retireTestCaseAction,
   // PowerLoom Flow (phase 1, 2026-11-03): the Flow app's writes.
   saveFlowAction,
   deleteFlowAction,
@@ -291,6 +299,8 @@ export const ACTIONS: readonly Action<any, any>[] = [
   getVaultRegistersAction,
   checkCodeRulesAction,
   readCodeRulesAction,
+  checkTestSuiteAction,
+  readTestSuiteAction,
   createReviewFixTaskAction,
   listVaultTrashAction,
   listSkillsAction,

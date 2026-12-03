@@ -2,6 +2,9 @@ import { z } from "zod";
 import type { Action } from "../models/Action";
 import type { SavedSchedule } from "../models/SavedSchedule";
 import { demonstrationTaskDescription, type DemonstrationInput } from "../demonstrations/taskInput";
+import type { Outcome } from "../models/Outcome";
+import type { TestSuiteInput } from "../models/TestSuiteInput";
+import { testSuiteTaskDescription } from "../testSuite/taskInput";
 import { readTaskSchedule } from "../taskSchedules";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
@@ -18,6 +21,7 @@ interface SaveScheduleInput {
   pbi: string | null;
   repos: string[];
   demonstration: DemonstrationInput | null;
+  testSuite: TestSuiteInput | null;
 }
 
 // The schedule page's Save: a schedule by task type. An existing schedule keeps its vault.
@@ -35,6 +39,7 @@ export const saveScheduleAction: Action<SaveScheduleInput, SavedSchedule> = {
     pbi: taskFields.pbi,
     repos: taskFields.repos,
     demonstration: taskFields.demonstration,
+    testSuite: taskFields.testSuite,
   }),
   async run(context, input) {
     const previous = input.id === null ? null : await readTaskSchedule(context.db, input.id);
@@ -48,7 +53,7 @@ export const saveScheduleAction: Action<SaveScheduleInput, SavedSchedule> = {
       return { ok: false, error: "A new schedule needs its vault." };
     }
 
-    const description = demonstrationTaskDescription(input.type, input.description, input.demonstration);
+    const description = taskDescription(input);
 
     if (!description.ok) {
       return description;
@@ -59,3 +64,10 @@ export const saveScheduleAction: Action<SaveScheduleInput, SavedSchedule> = {
     return mapOutcome(saved, (schedule) => schedule);
   },
 };
+
+// The description the schedule's tasks are saved with: the demonstration input block of a demonstration, the test-suite block of a test.
+function taskDescription(input: SaveScheduleInput): Outcome<string> {
+  const demonstration = demonstrationTaskDescription(input.type, input.description, input.demonstration);
+
+  return demonstration.ok ? testSuiteTaskDescription(input.type, demonstration.value, input.testSuite) : demonstration;
+}

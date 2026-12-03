@@ -13,6 +13,7 @@ import { powerloomFailure, problemDetail } from "./powerloomFailure";
 import { problemReportPort } from "./problemReportPort";
 import { reviewWorkPort } from "./reviewWorkPort";
 import { taskWorkPort } from "./taskWorkPort";
+import { testSuiteWorkPort } from "./testSuiteWorkPort";
 import { vaultWorkPort } from "./vaultWorkPort";
 import { workSchedulePort } from "./workSchedulePort";
 
@@ -25,6 +26,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
     ...vaultWorkPort(powerloom),
     ...captureWorkPort(powerloom),
     ...codeRulesWorkPort(powerloom),
+    ...testSuiteWorkPort(powerloom),
     ...agentWorkPort(powerloom),
     ...diagnosticsPort(powerloom),
     ...flowWorkPort(powerloom),

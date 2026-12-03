@@ -7,4 +7,6 @@ export interface ParsedRef {
   version?: string;
   /** FACT only: the project whose facts register holds it (`shop/FACT-12`); left out, every project of the vault is searched. */
   project?: string;
+  /** CASE only: the repo's test-case folder key or catalogue name that qualifies it (`PowerLoom/CASE-14`); left out, every repo of the vault is searched. */
+  repo?: string;
 }

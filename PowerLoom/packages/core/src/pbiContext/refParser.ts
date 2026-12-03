@@ -11,6 +11,7 @@ const RULES: readonly (readonly [RefFamily, RegExp])[] = [
   ["FX", /^FX-(\d+)$/i],
   ["ATT", /^ATT-(\d+)$/i],
   ["FACT", /^(?:([A-Za-z0-9][A-Za-z0-9._-]*)\/)?FACT-(\d+)$/i],
+  ["CASE", /^(?:([A-Za-z0-9][A-Za-z0-9._-]*)\/)?CASE-(\d+)$/i],
   ["DRAFT", /^DRAFT-(\d+)$/i],
   ["TC", /^TC-(\d+)$/i],
   ["RESULT", /^RESULT-(\d+)$/i],
@@ -32,9 +33,20 @@ function factRefOf(match: RegExpExecArray): ParsedRef {
   return project ? { family: "FACT", id: String(Number(digits)), project } : { family: "FACT", id: String(Number(digits)) };
 }
 
+// A case's number is its id within the repo (CASE-14 and CASE-014 are one case).
+function caseRefOf(match: RegExpExecArray): ParsedRef {
+  const [, repo, digits] = match;
+
+  return repo ? { family: "CASE", id: String(Number(digits)), repo } : { family: "CASE", id: String(Number(digits)) };
+}
+
 function refOf(family: RefFamily, match: RegExpExecArray): ParsedRef {
   if (family === "FACT") {
     return factRefOf(match);
+  }
+
+  if (family === "CASE") {
+    return caseRefOf(match);
   }
 
   const [, id, version] = match;

@@ -49,6 +49,8 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   vault_trash: docs,
   codeRules_check: docs,
   codeRules_read: docs,
+  testSuite_check: docs,
+  testSuite_read: docs,
   skill_list: skill,
   skill_get: skill,
 };

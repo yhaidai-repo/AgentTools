@@ -8,7 +8,7 @@ import { actionOf } from "./ownedActions";
 // work item and environment splits 2026-11-14); "Actions" (2026-11-12) holds the tools of owned grants, and like "Other" shows only when it has tools.
 export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "code", name: "Code and repos", purpose: "Read repositories and review pull requests." },
-  { key: "vault", name: "Vault", purpose: "PowerLoom's vault notes, registers, facts, findings, WWW records and code rules." },
+  { key: "vault", name: "Vault", purpose: "PowerLoom's vault notes, registers, facts, findings, WWW records, code rules and test cases." },
   { key: "confluence", name: "Confluence", purpose: "Read and search Confluence." },
   { key: "drive", name: "Google Drive", purpose: "Read and search Google Drive." },
   { key: "data", name: "Data", purpose: "SQL and Mongo." },
@@ -90,7 +90,7 @@ const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("sandbox", "run_command"),
   ...words("work", "request_document"),
   ...words("work", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "workSchedule", "result", "write_result", "write_plan", "plan_mode", "write_implementation", "write_refinement", "write_fix_result", "write_research_result", "write_test_report", "execution_budget", "plan_update", "record_decision", "resolve_item", "start_agent", "send_to_agent", "agent_status", "stop_agent"),
-  ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "list_docs", "search_docs", "read_code_rules", "write_note", "list_links", "list_backlinks", "list_due_facts", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "request_actualization", "fix_link", "keep_note", "keep_record", "remove_note", "list_register", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www", "codeRules"),
+  ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "list_docs", "search_docs", "read_code_rules", "write_note", "list_links", "list_backlinks", "list_due_facts", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "request_actualization", "fix_link", "keep_note", "keep_record", "remove_note", "list_register", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www", "codeRules", "testSuite"),
   ...words("confluence", "read_confluence_page", "search_confluence"),
   ...words("drive", "drive"),
   ...words("work", "read_attachment", "pbi", "get_pbi", "read_pbi", "item", "testcase", "record_estimate", "estimates_calibration", "fetch_document", "save_document_notes", "bug", "read_ref", "ref"),

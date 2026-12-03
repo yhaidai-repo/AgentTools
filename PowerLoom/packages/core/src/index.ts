@@ -24,6 +24,7 @@ export * from "./results";
 export * from "./inspection";
 export * from "./reviews";
 export * from "./codeRules";
+export * from "./testSuite";
 export * from "./vaultPage";
 export * from "./skills";
 export type { Period } from "./models/Period";
