@@ -73,6 +73,47 @@ public sealed class CatalogTests(PowerLoomHost host)
         Assert.True((await LoadAsync())[id].Excluded);
     }
 
+    [Fact]
+    public async Task A_repo_s_test_case_folder_is_a_slug_of_its_own_in_the_vault_and_clears_back_to_its_name()
+    {
+        const string flow = "github:test-vault:owner/TcfTools-flow";
+        const string other = "r-tcf-other";
+
+        await SeedAsync(new Repo { Id = flow, AdoProject = "owner", Name = "TcfTools-flow", RemoteUrl = "https://x", Kind = RepoKind.Github, Vault = PowerLoomHost.Vault });
+        await SeedAsync(new Repo { Id = other, AdoProject = "Proj", Name = "TcfOther", RemoteUrl = "https://x", Vault = PowerLoomHost.Vault });
+
+        var set = await SetFolderAsync(flow, "TcfTools", 200);
+        var taken = await SetFolderAsync(other, "tcftools", 409);
+        var named = await SetFolderAsync(other, "TcfTools-flow", 200);
+        var nameTaken = await SetFolderAsync(flow, null, 409);
+        var invalid = await SetFolderAsync(flow, "Tcf Tools/../x", 400);
+        var missing = await SetFolderAsync("r-tcf-missing", "TcfMissing", 404);
+
+        Assert.Contains("\"folder\":\"TcfTools\"", set);
+        Assert.Contains("already the test-case folder of TcfTools-flow", taken);
+        Assert.Contains("\"folder\":\"TcfTools-flow\"", named);
+        Assert.Contains("already the test-case folder of TcfOther", nameTaken);
+        Assert.Contains("letters, digits and -", invalid);
+        Assert.Contains("isn't a repository", missing);
+
+        await SetFolderAsync(other, " ", 200);
+        await SetFolderAsync(flow, null, 200);
+
+        Assert.Null((await LoadAsync())[flow].TestCasesFolder);
+        Assert.Null((await LoadAsync())[other].TestCasesFolder);
+    }
+
+    private async Task<string> SetFolderAsync(string id, string? folder, int status)
+    {
+        var result = await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(new TestCasesFolderRequest(folder)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/repos/{Uri.EscapeDataString(id)}/test-cases-folder");
+            scenario.StatusCodeShouldBe(status);
+        });
+
+        return await result.ReadAsTextAsync();
+    }
+
     private async Task SeedAsync(Repo repo)
     {
         using var scope = host.Host.Services.CreateScope();
