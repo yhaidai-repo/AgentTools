@@ -26,7 +26,7 @@ public static class SyncPbisHandler
         {
             var outcome = await RunAsync(message, settings, clients, sprintSync, singleSync, discussions, runId, cancellation);
 
-            await JobRuns.FinishAsync(db, runId, outcome.Outcome, outcome.Outcome == RunOutcome.Success ? null : outcome.Message, cancellation);
+            await JobRuns.FinishAsync(db, runId, outcome.Outcome, outcome.Outcome == RunOutcome.Success ? null : outcome.Message);
             logger.LogInformation("sync {Vault} {Outcome}: {Message}", message.Vault, outcome.Outcome, outcome.Message);
 
             if (outcome.Outcome == RunOutcome.Success && message.AdoId is null)
@@ -37,7 +37,7 @@ public static class SyncPbisHandler
         }
         catch (Exception error)
         {
-            await JobRuns.FinishAsync(db, runId, RunOutcome.Failed, error.Message, cancellation);
+            await JobRuns.FinishAsync(db, runId, RunOutcome.Failed, error.Message);
             throw;
         }
     }

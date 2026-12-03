@@ -45,7 +45,7 @@ public sealed class MailLinkJob(AdoSettingsStore settings, IAdoClientFactory cli
         }
         finally
         {
-            await JobRuns.FinishAsync(db, runId, outcome, error, CancellationToken.None);
+            await JobRuns.FinishAsync(db, runId, outcome, error);
         }
     }
 
