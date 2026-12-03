@@ -9,6 +9,8 @@ public sealed class UpdateRecord
 
     public string? LatestCommit { get; set; }
 
+    public string? LatestVersion { get; set; }
+
     public int CommitsBehind { get; set; }
 
     public List<ReleaseNoteSection> ReleaseNotes { get; set; } = [];

@@ -60,6 +60,19 @@ public sealed class UpdateTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_check_carries_the_version_of_the_offered_release_and_none_for_a_release_without_one()
+    {
+        await SendAsUpdaterAsync(new UpdateCheckReport("release", Current, Latest, 2, null, null, Notes, null, "2026.12.3"), CheckPath, HttpStatusCode.OK);
+        var versioned = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        await SendAsUpdaterAsync(new UpdateCheckReport("release", Current, Latest, 2, null, null, Notes), CheckPath, HttpStatusCode.OK);
+        var unversioned = await host.Host.GetAsJson<UpdateStatus>(StatusPath);
+
+        Assert.Equal("2026.12.3", versioned!.LatestVersion);
+        Assert.Null(unversioned!.LatestVersion);
+    }
+
+    [Fact]
     public async Task A_check_from_an_older_updater_with_commit_subjects_offers_the_update_without_notes()
     {
         var oldReport = new

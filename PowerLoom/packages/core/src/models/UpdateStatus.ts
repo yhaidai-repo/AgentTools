@@ -6,7 +6,8 @@ import type { UpdatePhase } from "./UpdatePhase";
 // The API's GET /api/update, what the update popup shows. `checkedAt` is null until the host's updater has reported once;
 // `checkProblem`: why its checks fail, since `checkProblemSince`; `runsInProgress`: the agent runs an update waits for;
 // `replacedEdits`: the user's edits a deploy replaced, until they dismiss them; `newChoices`: the apps and options the release
-// offers that this install was never asked about, which the popup lists beside Update.
+// offers that this install was never asked about, which the popup lists beside Update; `latestVersion`: the offered release's
+// version (e.g. 2026.12.3), null when the release has none.
 export interface UpdateStatus {
   available: boolean;
   branch: string | null;
@@ -23,4 +24,5 @@ export interface UpdateStatus {
   runsInProgress: number;
   replacedEdits: ReplacedEdit[];
   newChoices: InstallChoice[];
+  latestVersion: string | null;
 }
