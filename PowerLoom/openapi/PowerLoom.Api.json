@@ -2467,6 +2467,66 @@
         }
       }
     },
+    "/api/vaults/{vault}/repos/{id}/test-cases-folder": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Repos.CatalogEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_repos_id_test_cases_folder",
+        "description": "PUT_api_vaults_vault_repos_id_test_cases_folder",
+        "operationId": "PUT_api_vaults_vault_repos_id_test_cases_folder",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestCasesFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoTestCasesFolder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/repos/local": {
       "post": {
         "tags": [
@@ -3641,6 +3701,214 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoordinatorResolved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/test-cases/save": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.TestCases.TestCasesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_test_cases_save",
+        "description": "POST_api_vaults_vault_test_cases_save",
+        "operationId": "POST_api_vaults_vault_test_cases_save",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTestCasesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedTestCases"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/test-cases/add": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.TestCases.TestCasesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_test_cases_add",
+        "description": "POST_api_vaults_vault_test_cases_add",
+        "operationId": "POST_api_vaults_vault_test_cases_add",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTestCaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedTestCase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/test-cases/update": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.TestCases.TestCasesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_test_cases_update",
+        "description": "POST_api_vaults_vault_test_cases_update",
+        "operationId": "POST_api_vaults_vault_test_cases_update",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTestCaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedTestCase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/test-cases/retire": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.TestCases.TestCasesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_test_cases_retire",
+        "description": "POST_api_vaults_vault_test_cases_retire",
+        "operationId": "POST_api_vaults_vault_test_cases_retire",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireTestCaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedTestCase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -8889,6 +9157,61 @@
           }
         }
       },
+      "AddTestCaseRequest": {
+        "required": [
+          "repo",
+          "feature",
+          "featureNotes",
+          "title",
+          "criterion",
+          "source",
+          "steps",
+          "data",
+          "expected"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "featureNotes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "criterion": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expected": {
+            "type": "string"
+          }
+        }
+      },
       "AddVaultRequest": {
         "required": [
           "folder"
@@ -9424,6 +9747,25 @@
             "type": "string"
           },
           "recheckAfter": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangedTestCase": {
+        "required": [
+          "path",
+          "id",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "change": {
             "type": "string"
           }
         }
@@ -11606,8 +11948,7 @@
         "required": [
           "name",
           "title",
-          "kind",
-          "installed"
+          "kind"
         ],
         "type": "object",
         "properties": {
@@ -11621,7 +11962,8 @@
             "type": "string"
           },
           "installed": {
-            "type": "boolean"
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -13105,6 +13447,22 @@
           }
         }
       },
+      "RefusedTestCase": {
+        "required": [
+          "index",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "ReleaseChange": {
         "required": [
           "commit",
@@ -13273,6 +13631,28 @@
           }
         }
       },
+      "RepoTestCasesFolder": {
+        "required": [
+          "id",
+          "name",
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReportBugRequest": {
         "required": [
           "parent",
@@ -13430,6 +13810,32 @@
               "null",
               "string"
             ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "replacedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RetireTestCaseRequest": {
+        "required": [
+          "repo",
+          "id",
+          "reason",
+          "replacedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string"
           },
           "id": {
             "type": "string"
@@ -14343,6 +14749,37 @@
           }
         }
       },
+      "SaveTestCasesRequest": {
+        "required": [
+          "repo",
+          "cases",
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string"
+          },
+          "cases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TestCaseDraftRequest"
+            }
+          },
+          "results": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TestCaseResultRequest"
+            }
+          }
+        }
+      },
       "SaveToolCallsRequest": {
         "required": [
           "vault",
@@ -14664,6 +15101,34 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "SavedTestCases": {
+        "required": [
+          "ids",
+          "refused",
+          "refusedResults"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusedTestCase"
+            }
+          },
+          "refusedResults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusedTestCase"
+            }
           }
         }
       },
@@ -15840,6 +16305,151 @@
           }
         }
       },
+      "TestCaseDraftRequest": {
+        "required": [
+          "id",
+          "feature",
+          "featureNotes",
+          "title",
+          "criterion",
+          "source",
+          "steps",
+          "data",
+          "expected",
+          "origin",
+          "identity",
+          "basedOn",
+          "changeReason",
+          "ran"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "feature": {
+            "type": "string"
+          },
+          "featureNotes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "criterion": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expected": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "identity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "basedOn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ran": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TestCaseResultRequest": {
+        "required": [
+          "id",
+          "identity",
+          "verdict",
+          "date",
+          "build",
+          "runId",
+          "bug"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "identity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "build": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "bug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TestCasesFolderRequest": {
+        "required": [
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TestConfluenceRequest": {
         "required": [
           "site",
@@ -16429,6 +17039,77 @@
           }
         }
       },
+      "UpdateTestCaseRequest": {
+        "required": [
+          "repo",
+          "id",
+          "title",
+          "criterion",
+          "source",
+          "steps",
+          "data",
+          "expected",
+          "activate",
+          "changeReason"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "criterion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expected": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activate": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "changeReason": {
+            "type": "string"
+          }
+        }
+      },
       "UpdatedPbi": {
         "required": [
           "adoId",
@@ -16728,6 +17409,9 @@
     },
     {
       "name": "PowerLoom.Features.Flows.Coordinator.CoordinatorEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Docs.TestCases.TestCasesEndpoint"
     },
     {
       "name": "PowerLoom.Features.Docs.Records.ChatRecordsEndpoints"
