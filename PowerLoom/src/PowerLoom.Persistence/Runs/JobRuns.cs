@@ -17,14 +17,15 @@ public static class JobRuns
         return run.Id;
     }
 
-    public static async Task FinishAsync(PowerLoomDbContext db, long runId, RunOutcome outcome, string? error, CancellationToken cancellation)
+    // A cancelled job must still be recorded as ended, or the deploy waits on its run forever: no token of the job reaches here.
+    public static async Task FinishAsync(PowerLoomDbContext db, long runId, RunOutcome outcome, string? error)
     {
-        var run = await db.AgentRuns.FindAsync([runId], cancellation) ?? throw new InvalidOperationException($"run {runId} isn't in PowerLoom");
+        var run = await db.AgentRuns.FindAsync([runId], CancellationToken.None) ?? throw new InvalidOperationException($"run {runId} isn't in PowerLoom");
 
         run.Outcome = outcome;
         run.Error = error;
         run.EndedAt = DateTime.UtcNow;
 
-        await db.SaveChangesAsync(cancellation);
+        await db.SaveChangesAsync(CancellationToken.None);
     }
 }

@@ -21,7 +21,7 @@ public static class SyncPullRequestsHandler
 
             if (ado is null || !ado.IsConfigured)
             {
-                await JobRuns.FinishAsync(db, runId, RunOutcome.NoOp, $"ADO settings are not configured for {message.Vault}", cancellation);
+                await JobRuns.FinishAsync(db, runId, RunOutcome.NoOp, $"ADO settings are not configured for {message.Vault}");
 
                 return;
             }
@@ -29,12 +29,12 @@ public static class SyncPullRequestsHandler
             var client = clients.For(new AdoConnection(ado.OrgUrl, ado.Project, ado.Team, ado.Pat));
             var summary = await sync.RunAsync(message.Vault, ado, await settings.ReadPullRequestsAsync(message.Vault, cancellation), client, runId, cancellation);
 
-            await JobRuns.FinishAsync(db, runId, RunOutcome.Success, null, cancellation);
+            await JobRuns.FinishAsync(db, runId, RunOutcome.Success, null);
             logger.LogInformation("pull-requests {Vault}: {Summary}", message.Vault, summary);
         }
         catch (Exception error)
         {
-            await JobRuns.FinishAsync(db, runId, RunOutcome.Failed, error.Message, cancellation);
+            await JobRuns.FinishAsync(db, runId, RunOutcome.Failed, error.Message);
             logger.LogError(error, "pull-requests {Vault}: the pull request sync failed (RUN-{RunId})", message.Vault, runId);
 
             throw;
