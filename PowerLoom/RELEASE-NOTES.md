@@ -6,11 +6,13 @@ long point may continue on the indented lines under it. No commit subjects, no i
 release a new heading. At most 3 sections and 20 points are sent.
 -->
 
-## 2026-12-04 - Child items
+## 2026-12-04 - Branches, reviews and facts
 
 - A bug or task under a PBI can now have a branch of its own: set it with the branch tool (name it with the item's own id), instead of being tied to the top PBI's branch.
 - Name the top PBI's id to put the item back on the parent's branch; the items under it that were on its old branch move with it.
 - Without a branch of its own, a child item still works on its parent's branch. Its base branch and branch type stay on the top PBI.
+- A local review can review a branch of any repo that has a checkout in your repos folder, including an Azure DevOps repo like PVS, without pushing the branch first.
+- Agents and chats propose facts more readily: also what you tell them, and a claim with partial evidence (they say what is missing). Project knowledge goes to the project's facts, not to an agent's own memory.
 
 ## 2026-12-03 - Chats and vaults
 
@@ -19,7 +21,6 @@ release a new heading. At most 3 sections and 20 points are sent.
 - The same rule holds for every tool: PBIs, tasks, questions, reviews, flows, schedules, references and attachments of a vault the chat may not use are refused, and the answer names the vaults it may use.
 - A change to the Vaults setting applies to open chats on their next call.
 - Agent runs still work in their own vault only.
-- A local review can review a branch of any repo that has a checkout in your repos folder, including an Azure DevOps repo like PVS, without pushing the branch first.
 
 ## 2026-12-02 - Updates that keep running
 
