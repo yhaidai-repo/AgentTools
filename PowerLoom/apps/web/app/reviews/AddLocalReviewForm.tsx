@@ -6,8 +6,8 @@ import { addLocalReview } from "./actions";
 import type { AddReviewRepo } from "./AddReviewForm";
 import { KeptForm } from "@/components/KeptForm";
 
-// Reviews → Add local review (user decision 2026-10-25): a branch of a local repo against a base branch, like a pull
-// request without one; no Azure DevOps needed. Each run reviews the branch's head at its start.
+// Reviews → Add local review (user decision 2026-10-25): a branch of a repo with a checkout on this PC (local or Azure DevOps) against a base branch, like a pull
+// request without one; no push and no Azure DevOps needed. Each run reviews the branch's head at its start.
 export function AddLocalReviewForm({ repos }: { repos: AddReviewRepo[] }) {
   const [open, setOpen] = useState(false);
   const [repo, setRepo] = useState(repos[0]?.name ?? "");
@@ -15,12 +15,12 @@ export function AddLocalReviewForm({ repos }: { repos: AddReviewRepo[] }) {
   const defaultBranch = repos.find((entry) => entry.name === repo)?.defaultBranch?.replace(/^refs\/heads\//, "") ?? "main";
 
   if (!open) {
-    return <button type="button" className="secondary" onClick={() => setOpen(true)} title="Review a branch of a local repo against its base">Add local review</button>;
+    return <button type="button" className="secondary" onClick={() => setOpen(true)} title="Review a branch of a repo with a checkout on this PC against its base">Add local review</button>;
   }
 
   return (
     <KeptForm action={action} clearOn={result} className="add-review-form">
-      <select name="repo" value={repo} onChange={(event) => setRepo(event.target.value)} aria-label="Local repository">
+      <select name="repo" value={repo} onChange={(event) => setRepo(event.target.value)} aria-label="Repository with a checkout">
         {repos.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
       </select>
       <input name="branch" required placeholder="Branch, e.g. feature/30474-other-payer" aria-label="Branch" />

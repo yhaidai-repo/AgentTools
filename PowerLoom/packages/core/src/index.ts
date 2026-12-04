@@ -5,6 +5,7 @@ export * from "./vaults";
 export * from "./repos";
 export type { RepoRow } from "./models/RepoRow";
 export { pcCheckoutChoices, pcCheckoutChoicesWithWorktrees } from "./pcCheckoutChoices";
+export { reposWithCheckout } from "./reposWithCheckout";
 export type { PcCheckoutChoice } from "./models/PcCheckoutChoice";
 export type { Vault } from "./models/Vault";
 export * from "./currentSprint";
