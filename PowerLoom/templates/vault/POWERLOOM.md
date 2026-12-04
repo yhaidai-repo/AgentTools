@@ -96,8 +96,11 @@ Stale one as in doubt. The daily vault review checks each due fact against its `
 a new date from the vault's period; one that no longer holds becomes Stale with the reason, and a finding asks you to fix or retire
 it. The Vault page's Maintenance tab lists the facts (Facts), with the finding of a Stale one. List them with
 `vault_registers` (`kind: "facts"`) and read one with `ref_read` (`<project>/FACT-<n>`).
-When you prove something worth keeping, propose it with `fact_propose` (project, claim, optionally `checkedIn` and
-`recheckDays`, and `kind`: `known-issue` for a defect, bug or risk, `open-question` for an undecided matter): only the user
+Project knowledge (how a service behaves, where a value comes from, which hosts need a VPN) goes to facts, never only to your
+own memory. When you prove something worth keeping, or the user tells you such a thing or asks you to remember it, propose it
+with `fact_propose` in the same message. Unsure? Propose it anyway and say in `checkedIn` what you saw and what is missing: the
+user's answer settles it. Pass the project, the claim, optionally `checkedIn` and
+`recheckDays`, and `kind`: `known-issue` for a defect, bug or risk, `open-question` for an undecided matter. Only the user
 confirms it, by choosing a register on the question. With the user's yes already in this chat,
 `register_add` (`kind: "facts"`) writes it at once, and `register_close` (status `retired`) retires one.
 
