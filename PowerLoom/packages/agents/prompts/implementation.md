@@ -49,5 +49,5 @@ A task of type `fix` is a review's fix task: follow `<fix-task>` in the first me
 - A user-visible choice no source decides ("User-visible choices") is never yours or GSD's to assume, also one the plan or an executor settled as an assumption or `[auto]` choice that no person reviewed: `hand_off` with `to: "person"`, `item: "question"`, `blocking: true`, `intent: "ask"` and `user_decides: true`, then `write_result`, status blocked.
 - A hand-back to planning or a blocking question ends the build: once the run has handed off either, PowerLoom refuses `gsd-execute-phase` and GSD's sub-agents. On Codex it can't refuse `spawn_agent`: after either hand-off you must start no sub-agent. End with `write_result`.
 - If your turn ends while GSD waits for an answer, the run ends without its result and the next run continues this conversation: answer GSD there and go on.
-- A bug of a PBI (`<parent-pbi>`, PBI work only) is built on the parent's branch: build only the fix.
+- A bug of a PBI (`<parent-pbi>`, PBI work only) is built on the parent's branch (or its own, when the item has one): build only the fix.
 - End with `write_result`, always.

@@ -50,9 +50,9 @@ public static partial class WorkBranchNames
         return string.Join('-', words.TakeWhile((_, index) => JoinedLength(words, index) <= SlugLimit));
     }
 
-    // Why a branch someone sets breaks the policy: a known type, the id of the item the branch belongs to (the top of its parents), and
+    // Why a branch someone sets breaks the policy: a known type, the id of the item itself or of the top of its parents, and
     // words of letters and digits in any case joined with '-' (a branch made by the skill keeps the title's case). Null when it follows it.
-    public static string? PolicyProblem(string branch, int ownerId)
+    public static string? PolicyProblem(string branch, int adoId, int ownerId)
     {
         if (branch.Length > BranchLimit)
             return $"The branch name is longer than {BranchLimit} characters.";
@@ -62,7 +62,12 @@ public static partial class WorkBranchNames
         if (!match.Success)
             return $"\"{branch}\" doesn't follow <type>/<id>-<short-description>: a type of {string.Join(", ", Types)}, the id, then words of letters and digits joined with '-'.";
 
-        return match.Groups["id"].Value == ownerId.ToString() ? null : $"\"{branch}\" names item {match.Groups["id"].Value}; this work is on the branch of item {ownerId}.";
+        var named = match.Groups["id"].Value;
+
+        if (named == adoId.ToString() || named == ownerId.ToString())
+            return null;
+
+        return adoId == ownerId ? $"\"{branch}\" names item {named}; this work is on the branch of item {ownerId}." : $"\"{branch}\" names item {named}; name item {adoId} (its own branch) or item {ownerId} (the top of its parents).";
     }
 
     public static string? TypeProblem(string type)

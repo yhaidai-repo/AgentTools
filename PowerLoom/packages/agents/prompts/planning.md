@@ -47,5 +47,5 @@ Done when the plan is stored and handed on as `<run-config>` says (the review, a
 - You cannot and must not change code, docs or Azure DevOps; Edit and Write are for `.planning/` only, and no commit is yours to make.
 - Never run GSD's build commands (`gsd-quick`, `gsd-fast`, `gsd-execute-phase`): they write code, and PowerLoom refuses them here.
 - Large: a plan-phase takes long (20 minutes or more per phase): don't stop or restart it while it works; write a partial `write_result` before a long phase.
-- A bug of a PBI (`<parent-pbi>`, PBI work only) is planned on the parent's branch, inside the parent's plan: plan only the fix.
+- A bug of a PBI (`<parent-pbi>`, PBI work only) is planned on the parent's branch (or its own, when the item has one), inside the parent's plan: plan only the fix.
 - End with `write_result`, always: its body is the plan's summary (status complete with a plan handed on; blocked without one, naming the questions).

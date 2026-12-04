@@ -26,7 +26,7 @@ export async function parentBlock(db: PowerLoomDb, row: WorkItemRow): Promise<st
 
   return [
     `<parent-pbi id="${parent.adoId}">`,
-    `This item is a child of PBI-${parent.adoId} and is worked on the parent's branch. Fix it inside the parent's plan; don't re-plan the parent.`,
+    `This item is a child of PBI-${parent.adoId} and is worked on the parent's branch, unless the item has a branch of its own (its work branch says). Fix it inside the parent's plan; don't re-plan the parent.`,
     await bugLine(db, row.adoId),
     `Title: ${parent.title} (ADO state ${parent.adoState}, pipeline ${parent.pipelineStatus})`,
     `Description:\n${parent.descriptionMd?.trim() || "-"}`,
