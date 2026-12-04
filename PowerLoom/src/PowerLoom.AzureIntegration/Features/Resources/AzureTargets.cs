@@ -30,7 +30,7 @@ public static partial class AzureTargets
     // A Mongo server outside Cosmos: its host (and port) becomes the target the page shows and agents pick.
     private static Outcome<AzureResourceTarget> MongoConnectionString(string secret)
     {
-        return HostOf(MongoUri(), secret, "A Mongo connection string starts with mongodb:// or mongodb+srv://, e.g. mongodb://reader:password@10.35.15.93:27017/?authMechanism=SCRAM-SHA-256.");
+        return HostOf(MongoUri(), secret, "A Mongo connection string starts with mongodb:// or mongodb+srv://, e.g. mongodb://reader:password@10.0.0.7:27017/?authMechanism=SCRAM-SHA-256.");
     }
 
     // The connection string carries the namespace: its host becomes the target the page shows and agents pick.
