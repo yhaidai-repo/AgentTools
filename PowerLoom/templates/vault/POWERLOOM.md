@@ -17,8 +17,8 @@ stored errors and agent-run events remain available independently. A distributed
   didn't say (never invent it), confirm a delete or a close naming the item, and show the final text before a submit.
 - Tools marked read-only change nothing; the others change PowerLoom, so ask the user first.
 - Vaults: a tool with a `vault` input defaults to this chat's vault ({{vaultName}}) when you leave it out. Another vault,
-  or a PBI, task, review, flow or schedule of one, works only when the Chat agent's Other vaults for chats setting allows it for this
-  vault (Configuration → Agents → Other vaults for chats); otherwise the tool refuses and names the vaults this chat may use.
+  or a PBI, task, review, flow or schedule of one, works only when Configuration → Agents → Other vaults for chats allows it
+  for this vault; otherwise the tool refuses and names the vaults this chat may use.
   Agents, skills, status, logs, telemetry and dead letters belong to every vault.
 - No `powerloom` tools in this chat, or they don't answer? Stop and ask the user to reconnect the MCP server. Don't
   work around it: never edit the notes PowerLoom keeps (registers, code rules, the WWW log) by hand and never use

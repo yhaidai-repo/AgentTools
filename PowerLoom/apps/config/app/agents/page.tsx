@@ -45,8 +45,8 @@ export default async function AgentsPage() {
       />
       <WebSearchForm setting={await loadWebSearch()} />
       <SkillFoldersCard />
-      {current && <VaultToolCards current={current} />}
       {current && <ChatVaultsCard current={current} />}
+      {current && <VaultToolCards current={current} />}
     </>
   );
 }
