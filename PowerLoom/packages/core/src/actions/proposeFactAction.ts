@@ -19,7 +19,7 @@ const claimFields = {
 // What the proposal tools tell their callers; `check` names the way this caller lists a project's facts (a chat has
 // vault_registers; an agent has read_doc, and vault_registers where a writer's grant gives it).
 export function factProposalHelp(check: string): string {
-  return `A fact is a short claim proven right, in your own words; the user confirms it, so it is only a proposal until then. Propose one only for something you proved (read in the code, run, or found in a vault note), never a guess or a task. A defect, bug or risk you found is not a fact: propose it with kind known-issue (or an unresolved decision with kind open-question), so the user is offered the right register. Check ${check} first so it isn't proposed twice.`;
+  return `A fact is a short claim proven right, in your own words; the user confirms it, so it is only a proposal until then. Propose one for something you proved (read in the code, run, or found in a vault note) or the user told you; with evidence only in part, still propose it and say in checkedIn what you saw and what is unproven, so the user's answer settles it. Never a plan or a task. A defect, bug or risk you found is not a fact: propose it with kind known-issue (or an unresolved decision with kind open-question), so the user is offered the right register. Check ${check} first so it isn't proposed twice.`;
 }
 
 // fact_propose: an agent or a chat proposes a fact, never writes one (user decision 2026-11-13). The user gets a question
