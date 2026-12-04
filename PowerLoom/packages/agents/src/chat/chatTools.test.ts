@@ -72,7 +72,7 @@ function sessionTools(actions = {} as ActionContext, config: AgentDeps["config"]
   return chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, actions);
 }
 
-// The stored Chat agent as a person saved its Vaults setting; `setting` can be changed while a session is open.
+// The stored Chat agent as a person saved its Other vaults for chats setting; `setting` can be changed while a session is open.
 function vaultSetting(setting: { access: Record<string, string[]> }): AgentDeps["config"] {
   const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
 
@@ -81,7 +81,7 @@ function vaultSetting(setting: { access: Record<string, string[]> }): AgentDeps[
 
 // The active vaults a chat's allowed ones are checked against.
 const ACTIVE_VAULTS = ["personal", "work"];
-const WHERE_TO_ALLOW = "A person allows more vaults in Agents → Chat (MCP) → Vaults.";
+const WHERE_TO_ALLOW = "A person allows more vaults in Configuration → Agents → Other vaults for chats.";
 
 function registerWrites(vaults: string[]) {
   return { db: ownedRecordsDb({}, [], ACTIVE_VAULTS), powerloom: { addRegisterRecord: async (vault: string) => (vaults.push(vault), { ok: true, value: "KI-001" }) } } as unknown as ActionContext;
@@ -237,7 +237,7 @@ describe("a chat session's tools", () => {
     assert.deepEqual(required, globalAgentTools);
   });
 
-  it("write into a vault the Chat agent's Vaults setting allows for the session's vault", async () => {
+  it("write into a vault the Other vaults for chats setting allows for the session's vault", async () => {
     const vaults: string[] = [];
     const tool = sessionTools(registerWrites(vaults), vaultSetting({ access: { work: ["personal"] } })).find((candidate) => candidate.name === "register_add")!;
 
@@ -257,7 +257,7 @@ describe("a chat session's tools", () => {
     assert.deepEqual(vaults, []);
   });
 
-  it("apply a changed Vaults setting on the next call of an open session", async () => {
+  it("apply a changed Other vaults for chats setting on the next call of an open session", async () => {
     const vaults: string[] = [];
     const setting = { access: {} as Record<string, string[]> };
     const tool = sessionTools(registerWrites(vaults), vaultSetting(setting)).find((candidate) => candidate.name === "register_add")!;
@@ -322,7 +322,7 @@ describe("a chat session's tools", () => {
     assert.deepEqual([foreign.isError, foreign.text], [true, "Nothing found for TASK-RT-1-001. Use a reference exactly as a PBI context lists it."]);
   });
 
-  it("read a reference of a vault the Vaults setting allows, and another vault's as a missing one", async () => {
+  it("read a reference of a vault the Other vaults for chats setting allows, and another vault's as a missing one", async () => {
     const refRead = (ownerVault: string) => sessionTools({ db: vaultOwnedTaskDb(ownerVault), backlogMount: "" } as unknown as ActionContext, vaultSetting({ access: { work: ["personal"] } })).find((candidate) => candidate.name === "ref_read")!;
 
     const allowed = await refRead("personal").handler({ ref: "TASK-RT-1-001" });

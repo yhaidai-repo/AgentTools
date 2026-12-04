@@ -58,7 +58,7 @@ describe("a reference read inside a vault", () => {
     assert.equal(recorded.selects(), 0);
   });
 
-  it("gives a chat the references of every vault its Vaults setting allows, and another vault's answers as missing", async () => {
+  it("gives a chat the references of every vault its Other vaults for chats setting allows, and another vault's answers as missing", async () => {
     const db = ownedRecordsDb({ "5": "personal", "6": "other" }, [{ fileName: "spec.txt", text: "att-canary", sizeBytes: 10 }]);
     const chat = { db, backlogMount: "", sessionVault: "work", allowedVaults: async () => ["work", "personal"] } as unknown as ActionContext;
 

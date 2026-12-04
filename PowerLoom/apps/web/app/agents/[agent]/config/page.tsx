@@ -1,4 +1,4 @@
-import { BLOCKER_KINDS, CHAT_HOLDER, readAgentScheduleZone, readVaultActionListings, readVaults } from "@powerloom/core";
+import { BLOCKER_KINDS, readAgentScheduleZone, readVaultActionListings } from "@powerloom/core";
 import { customActionVaults } from "@/lib/customActions";
 import { getDb } from "@/lib/db";
 import { taskTypeChoices } from "@/lib/taskTypes";
@@ -73,7 +73,6 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         spentTodayUsd={spend.costUsd}
         estimatedRuns={spend.estimatedRuns}
         customActions={customActionVaults(await readVaultActionListings(getDb()), agent.capabilities)}
-        vaults={agent.id === CHAT_HOLDER ? (await readVaults(getDb())).map((row) => row.name) : undefined}
         scheduleZone={scheduleZone}
       />
     </>

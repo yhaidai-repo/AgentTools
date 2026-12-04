@@ -375,21 +375,31 @@ tr:hover .row-action,
   color: var(--muted);
 }
 
-/* The vaults' user actions: what each declares sits under its switch. */
-/* The Chat agent's Vaults: per vault, the other vaults its chats may also use. */
-:where(.ui-views) .custom-vault h4,
-:where(.ui-views) .vault-access-vault h4 {
+/* The vaults' custom actions under Access: one line each, what it declares folded under Details. */
+:where(.ui-views) .custom-actions h4 {
   margin: 10px 0 4px;
-  font-size: 13px;
-}
-
-:where(.ui-views) .custom-vault h4 small {
-  font-weight: 400;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--faint);
 }
 
-:where(.ui-views) .custom-action {
-  padding: 4px 0;
+:where(.ui-views) .custom-actions h4 small {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(.ui-views) .custom-vault-label {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+:where(.ui-views) .custom-action .switch-field {
+  padding-bottom: 2px;
+  border-bottom: none;
 }
 
 :where(.ui-views) .custom-version {
@@ -403,10 +413,21 @@ tr:hover .row-action,
   color: var(--warn);
 }
 
+:where(.ui-views) .custom-details {
+  margin: 0 0 6px 44px;
+  font-size: 12px;
+}
+
+:where(.ui-views) .custom-details summary {
+  width: fit-content;
+  color: var(--faint);
+  cursor: pointer;
+}
+
 :where(.ui-views) .custom-declares {
   display: grid;
   gap: 2px;
-  margin: 0 0 0 44px;
+  margin: 4px 0 0;
   font-size: 12px;
   color: var(--muted);
 }

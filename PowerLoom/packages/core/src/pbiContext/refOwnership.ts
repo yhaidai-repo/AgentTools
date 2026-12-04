@@ -7,9 +7,9 @@ import { executionRef } from "./refNames";
 type OwnershipCheck = (db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]) => Promise<boolean>;
 
 // Whether one of the given vaults owns what each family names (report PR-01a236c5): an agent run reads only its own
-// vault's references, a chat session its own and the ones its Vaults setting allows. Each check asks the database for
-// the one row in those vaults; a record that is missing, another vault's, or whose owner can't be established any more
-// answers false.
+// vault's references, a chat session its own and the ones the Other vaults for chats setting allows. Each check asks
+// the database for the one row in those vaults; a record that is missing, another vault's, or whose owner can't be
+// established any more answers false.
 const OWNERSHIP: Record<OwnerFamily, OwnershipCheck> = {
   PBI: pbiInVaults,
   TASK: taskInVaults,

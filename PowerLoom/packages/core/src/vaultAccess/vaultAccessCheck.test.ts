@@ -10,7 +10,7 @@ import { ownedRecordsDb } from "../testing/ownedRecordsDb";
 import { checkVaultAccess, isVaultScoped } from "./vaultAccessCheck";
 
 const ACCESS = { session: "work", allowed: ["work", "personal"] };
-const WHERE_TO_ALLOW = "A person allows more vaults in Agents → Chat (MCP) → Vaults.";
+const WHERE_TO_ALLOW = "A person allows more vaults in Configuration → Agents → Other vaults for chats.";
 const DB = ownedRecordsDb({ "5": "personal", "6": "other", "Q-6-001": "other" });
 
 function scoped(name: string): boolean {
