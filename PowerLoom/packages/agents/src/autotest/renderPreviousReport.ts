@@ -36,7 +36,7 @@ function caseLines(planned: PlannedCase, number: number): string {
   const state = planned.state === "blocked" ? ` [blocked by ${planned.blockedBy ?? "?"}]` : "";
 
   return [
-    `${number}. ${planned.title} (${planned.ref})${state} — ${planned.criterion}`,
+    `${number}. ${planned.title} (${planned.ref}${planned.suiteId ? ` · ${planned.suiteId}` : ""})${state} — ${planned.criterion}`,
     ...planned.steps.map((step, index) => `   ${index + 1}. ${step}`),
     `   Data: ${planned.data || "none"}`,
     `   Expected: ${planned.expected}`,

@@ -3,6 +3,7 @@ import type { CaseResult } from "./models/CaseResult";
 import type { PlannedCase } from "./models/PlannedCase";
 import type { TestFinding } from "./models/TestFinding";
 import type { TestReport } from "./models/TestReport";
+import { regressionSection, suiteChangesSection } from "./renderSuiteSections";
 
 // The report as the item page and the next run read it: findings and cases with their ids resolved. The agent names
 // tasks it created as new:<n> anywhere (a blocked_by list, a step's data), so the whole text is resolved at the end.
@@ -24,6 +25,8 @@ function renderUnresolved(report: TestReport): string {
     ...(report.services.length > 0 ? ["## Services", report.services.map((service) => `- ${service.name}: ${service.why}`).join("\n")] : []),
     ...(report.results.length > 0 ? ["## Results", resultsTable(report.results)] : []),
     ...bugsRetestedSection(report),
+    ...regressionSection(report),
+    ...suiteChangesSection(report),
     ...(report.adoEdits.length > 0 ? ["## ADO test cases to update", report.adoEdits.map((line) => `- ${line}`).join("\n")] : []),
     `**Next:** ${report.nextReason}`,
   ].join("\n\n");
@@ -55,7 +58,7 @@ function caseBlock(planned: PlannedCase, number: number, resolve: (ref: string) 
   const state = planned.state === "blocked" ? ` — blocked by ${resolve(planned.blockedBy ?? "?")}` : "";
 
   return [
-    `### ${number}. ${planned.title} (${planned.ref})${state}`,
+    `### ${number}. ${planned.title} (${planned.ref}${planned.suiteId ? ` · ${planned.suiteId}` : ""})${state}`,
     `Criterion: ${planned.criterion}`,
     ...planned.steps.map((step, index) => `${index + 1}. ${step}`),
     `Data: ${planned.data || "none"}`,

@@ -86,8 +86,16 @@ public static class TaskSettling
     }
 
     // The one automatic re-run of a partial result: no attempt is counted, and the dispatcher starts it as any open task.
+    // A count of 0 is a writer's own rerun (a regression with cases left): nothing is counted, so the next partial result is still the first.
     private static async Task RerunAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
     {
+        if (request.PartialResults is not > 0)
+        {
+            await ReopenAsync(db, task, request, "The run did part of the work: the task runs again to do the rest", cancellation);
+
+            return;
+        }
+
         task.Data = WithPartialResults(task, request);
 
         await ReopenAsync(db, task, request, "The run ended partial with nothing to wait for: the task runs once more to finish it", cancellation);

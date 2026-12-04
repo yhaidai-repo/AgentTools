@@ -27,6 +27,21 @@ describe("decideSettlement", () => {
     assert.deepEqual(settled, { kind: "wait", ids: ["Q-1-001"], reason: "Waiting for your approval of an action it wants to run" });
   });
 
+  it("runs a task again whose writer did a part of its work and has more (a regression batch), whatever the result says", () => {
+    const again: WriterSettlement = { kind: "again", reason: "The regression has cases left for its next run" };
+
+    assert.deepEqual(decideSettlement(input({ writers: [again] })), { kind: "rerun", partialResults: 0 });
+    assert.deepEqual(decideSettlement(input({ result: result("partial"), writers: [again] })), { kind: "rerun", partialResults: 0 });
+  });
+
+  it("lets a budget stop, a writer's block and a writer's wait come before running again", () => {
+    const again: WriterSettlement = { kind: "again", reason: "more" };
+
+    assert.equal(decideSettlement(input({ outcome: "budget-exceeded", writers: [again] })).kind, "budget");
+    assert.equal(decideSettlement(input({ writers: [again, { kind: "blocked", reason: "cancelled" }] })).kind, "block");
+    assert.equal(decideSettlement(input({ writers: [again, { kind: "waits", ids: ["Q-1-001"], reason: "w" }] })).kind, "wait");
+  });
+
   it("ends a complete run with every promised output done", () => {
     assert.deepEqual(decideSettlement(input({})), { kind: "done" });
   });
@@ -293,6 +308,15 @@ describe("settleTask", () => {
 
     assert.deepEqual(waiting, { kind: "wait", ids: ["Q-1-002"], reason: "The test waits for its blocking items" });
     assert.deepEqual(released, { kind: "release", closed: ["Q-1-001"] });
+  });
+
+  it("reopens a task that runs again with a rerun that counts no partial result", async () => {
+    const { deps, calls } = settlingDb(TASK, {});
+
+    const settled = await settleTask(deps, TASK, 7, { outcome: "success", result: result("complete"), writers: [{ kind: "again", reason: "more" }] });
+
+    assert.deepEqual(settled, { kind: "rerun", partialResults: 0 });
+    assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "rerun", runId: 7, ids: [], reason: null, partialResults: 0 } }]);
   });
 
   const BLOCKED_RESULT = result("blocked", "Blocked: lacks the deployed pin\n\n- the deployed PVS pin");
