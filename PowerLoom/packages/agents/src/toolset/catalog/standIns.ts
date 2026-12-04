@@ -47,6 +47,7 @@ export function depsOf(overrides: Record<string, unknown> = {}): any {
   const connection = { name: "pos", server: "sql01", database: "Pos", connectionString: "Server=sql01", enabled: true };
   const known = {
     db: dbAnswering([]),
+    config: { get: async () => null },
     docsRoot: "/vaults/work",
     vaultRoot: "/vaults/work-backlog",
     docsVaultName: "work",

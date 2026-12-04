@@ -19,6 +19,9 @@ export interface ActionContext {
   recordContext?: RecordWorkContext;
   /** The vault a chat session or an agent run works in; a reader that looks into the docs vaults (ref.read on a fact) stays inside it. */
   sessionVault?: string;
+  /** A chat session's vaults: its own and the ones the Chat agent's Vaults setting allows it, read again at each call.
+   *  Absent for an agent run and a user action's built-ins, which keep to `sessionVault`, and for the person on the web. */
+  allowedVaults?: () => Promise<readonly string[]>;
   db: PowerLoomDb;
   actor: string; // who acts, for status_history: "human" from the web
   powerloom: PowerLoomPort;

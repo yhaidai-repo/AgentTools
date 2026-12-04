@@ -35,7 +35,8 @@ export class ContextActionHost implements ActionHost {
       return { ok: false, error: `"${actionName}" wasn't run: the user action's call is over.` };
     }
 
-    return runAction(action, { ...this.context, ...key, sessionVault: vault, signal }, pinnedToVault(action, input, vault));
+    // The built-ins keep to the action's vault, never to the other vaults a chat that called the action may use.
+    return runAction(action, { ...this.context, ...key, sessionVault: vault, allowedVaults: undefined, signal }, pinnedToVault(action, input, vault));
   }
 
   async secretValue(name: string): Promise<Outcome<string>> {

@@ -54,6 +54,7 @@ function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinitio
       webAccess: stored.capabilities?.webAccess ?? defaults.capabilities.webAccess,
       integrations: { ...Object.fromEntries(Object.entries(integrations).filter(([key]) => offered.has(key))), ...actionSwitches(stored.capabilities) },
       ...(stored.capabilities?.actionGrants ? { actionGrants: stored.capabilities.actionGrants } : {}),
+      ...(stored.capabilities?.vaultAccess ? { vaultAccess: stored.capabilities.vaultAccess } : {}),
     },
     options: Object.fromEntries(Object.entries(options).filter(([key]) => declared.has(key))),
     optionSpecs: defaults.optionSpecs,

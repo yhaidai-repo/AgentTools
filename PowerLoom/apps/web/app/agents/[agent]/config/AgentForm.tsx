@@ -13,6 +13,7 @@ import type { SkillFolder } from "@/models/SkillFolder";
 import type { SessionChoice } from "@/models/SessionChoice";
 import type { CustomActionVault } from "@/models/CustomActionVault";
 import { CustomActionsSection } from "./CustomActionsSection";
+import { VaultsSection } from "./VaultsSection";
 import type { TaskTypeChoices } from "@/models/TaskTypeChoices";
 import { createAgentServerAction, saveAgentAction } from "../../configActions";
 import { IdentitySection } from "./IdentitySection";
@@ -50,6 +51,8 @@ interface AgentFormProps {
   isNew?: boolean;
   /** The vaults' user actions with this agent's grants; none on the New agent page, which creates no grant. */
   customActions?: CustomActionVault[];
+  /** The active vaults, for the Chat agent's Vaults section; left out for every other agent. */
+  vaults?: string[];
   /** The zone the cron is read in (the vaults' Work hours zone, no setting of an agent): the next runs under it are worked out in it. */
   scheduleZone: string;
 }
@@ -58,7 +61,7 @@ interface AgentFormProps {
 // like New PBI (user decision 2026-10-18): who it is, how it runs, its limits and access on the left; its place in the
 // pipeline, prompt, skills and options on the right; Save in a bar that stays on screen. The New agent page is the same
 // form on the template's defaults (user decision 2026-10-24).
-export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, startable = [], spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false, customActions, scheduleZone }: AgentFormProps) {
+export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, startable = [], spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false, customActions, vaults, scheduleZone }: AgentFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(isNew ? createAgentServerAction : saveAgentAction, null);
 
   return (
@@ -70,6 +73,7 @@ export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, 
           <LimitsSection agent={agent} spentTodayUsd={spentTodayUsd} estimatedRuns={estimatedRuns} />
           <AccessSection agent={agent} />
           {customActions && <CustomActionsSection vaults={customActions} />}
+          {vaults && <VaultsSection vaults={vaults} access={agent.capabilities.vaultAccess ?? {}} />}
         </div>
         <div>
           <ShippedNoteLine note={agent.shipped?.note} />

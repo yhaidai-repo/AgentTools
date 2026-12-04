@@ -1,4 +1,5 @@
 import type { PowerLoomDb } from "@powerloom/db";
+import { ownedRecordsDb } from "@powerloom/core/src/testing/ownedRecordsDb";
 
 export const OWNED_TASK = { id: "RT-1-001", kind: "research", status: "done", priority: null, title: "A task", pbiId: null, parentId: null, body: "canary", resolution: null, data: null, createdAt: new Date(0), closedAt: null, attachments: [], results: [] };
 
@@ -13,4 +14,10 @@ export function ownedTaskDb(owned: boolean): PowerLoomDb {
   };
 
   return { select: () => query } as unknown as PowerLoomDb;
+}
+
+/** The same task, owned by `ownerVault`: the ownership check finds it only when it asks for that vault. The database's
+ *  active vaults are work, personal and other. */
+export function vaultOwnedTaskDb(ownerVault: string): PowerLoomDb {
+  return ownedRecordsDb({ [OWNED_TASK.id]: ownerVault }, [OWNED_TASK], ["other", "personal", "work"]);
 }

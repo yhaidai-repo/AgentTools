@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAgentAction, createSkillAction, deleteAgentAction, newAgentTemplate, newGrantProblems, prepareAgentCreation, prepareAgentUpdate, providerOfModel, readVaultActionListings, saveAgentUpdate, updateAgentAction, withActionGrantChoices, type AgentAmendment, type Outcome, type UpdateAgentInput } from "@powerloom/core";
 import { actionGrantChoices } from "@/lib/actionGrantForm";
+import { vaultAccessChoices } from "@/lib/vaultAccessForm";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { runWebAction } from "@/lib/actionContext";
 import { getDb } from "@/lib/db";
@@ -29,7 +30,8 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
     return { ok: false, message: grants.error };
   }
 
-  const checked = await runWebAction({ ...updateAgentAction, run: (context, parsed) => prepareAgentUpdate(context, parsed, skillName, grants.value) }, input);
+  const amend = withVaultAccess(grants.value, vaultAccessChoices(form));
+  const checked = await runWebAction({ ...updateAgentAction, run: (context, parsed) => prepareAgentUpdate(context, parsed, skillName, amend) }, input);
   if (!checked.ok) return { ok: false, message: checked.error };
 
   const skill = await createNewSkill(form);
@@ -39,7 +41,7 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   }
 
   let saved;
-  try { saved = await runWebAction({ ...updateAgentAction, run: (context, parsed) => saveAgentUpdate(context, parsed, grants.value) }, input); }
+  try { saved = await runWebAction({ ...updateAgentAction, run: (context, parsed) => saveAgentUpdate(context, parsed, amend) }, input); }
   catch (error) { return saveRefusal(error instanceof Error ? error.message : String(error), skill); }
 
   if (!saved.ok) {
@@ -64,6 +66,20 @@ async function actionGrantAmendment(form: FormData, current: AgentDefinition): P
   }
 
   return { ok: true, value: (agent) => ({ ...agent, capabilities: withActionGrantChoices(agent.capabilities, choices) }) };
+}
+
+// The Chat agent's Vaults setting, saved with the rest of the form; only a person sets it, so it is no input of
+// agent.update either. A form without the section (null) leaves it as it is.
+function withVaultAccess(amend: AgentAmendment, vaultAccess: Record<string, string[]> | null): AgentAmendment {
+  if (vaultAccess === null) {
+    return amend;
+  }
+
+  return (agent) => {
+    const amended = amend(agent);
+
+    return { ...amended, capabilities: { ...amended.capabilities, vaultAccess } };
+  };
 }
 
 // The colour picker on the agent's page saves at once, apart from the form: only the colour changes (agent.update), and

@@ -35,6 +35,7 @@ export const agentDefinitionSchema = z.object({
     webAccess: z.boolean(),
     integrations: z.record(z.string(), z.boolean()).default({}),
     actionGrants: z.record(z.string().regex(ACTION_GRANT_KEY, "a user action's key: action:<vault>/<name>"), z.string().min(1)).optional(),
+    vaultAccess: z.record(z.string().min(1), z.array(z.string().min(1))).optional(),
     readCode: z.boolean().optional(),
     editCode: z.boolean().optional(),
     shell: z.boolean().optional(),

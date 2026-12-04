@@ -21,6 +21,7 @@ export * from "./toolCalls";
 export { actionToolName } from "./actionToolName";
 export { textLines } from "./textLines";
 export * from "./results";
+export * from "./vaultAccess";
 export * from "./inspection";
 export * from "./reviews";
 export * from "./codeRules";
@@ -418,6 +419,8 @@ export type { WorkBranchType } from "./models/WorkBranchType";
 // Continue with an agent (model agnostic).
 export type { Action } from "./models/Action";
 export type { ActionContext } from "./models/ActionContext";
+export type { VaultAccess } from "./models/VaultAccess";
+export type { OwnedRecord } from "./models/OwnedRecord";
 export type { ActionAgentRun } from "./models/ActionAgentRun";
 export type { ActionRunForm } from "./models/ActionRunForm";
 export type { RunHumanTask } from "./models/RunHumanTask";
