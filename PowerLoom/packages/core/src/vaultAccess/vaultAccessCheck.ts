@@ -9,7 +9,7 @@ import { ACTION_TARGETS } from "./actionTargets";
 
 type Input = Record<string, unknown>;
 
-const WHERE_TO_ALLOW = "A person allows more vaults in Agents → Chat (MCP) → Vaults.";
+const WHERE_TO_ALLOW = "A person allows more vaults in Configuration → Agents → Other vaults for chats.";
 
 // What every vault shares stays out of the check (user decision 2026-12-03): agents, skills, PowerLoom's status, logs,
 // telemetry and dead letters belong to no vault.

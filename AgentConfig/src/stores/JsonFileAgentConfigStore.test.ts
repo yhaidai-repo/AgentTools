@@ -125,7 +125,7 @@ function coordinatorAgent(coordinatorTools: boolean): AgentDefinition {
   return { ...agent("coordinator"), capabilities: { webAccess: false, integrations: { coordinatorTools } }, integrationSpecs };
 }
 
-it("reads back the Chat agent's Vaults setting it saved, and the next read sees a change", async (t) => {
+it("reads back the Chat agent's Other vaults for chats setting it saved, and the next read sees a change", async (t) => {
   const folder = await fs.mkdtemp(join(tmpdir(), "config-vault-access-"));
   t.after(() => fs.rm(folder, { recursive: true, force: true }));
   const path = join(folder, "agents.json");

@@ -13,13 +13,14 @@ release a new heading. At most 3 sections and 20 points are sent.
 - Without a branch of its own, a child item still works on its parent's branch. Its base branch and branch type stay on the top PBI.
 - A local review can review a branch of any repo that has a checkout in your repos folder, including an Azure DevOps repo like PVS, without pushing the branch first.
 - Agents and chats propose facts more readily: also what you tell them, and a claim with partial evidence (they say what is missing). Project knowledge goes to the project's facts, not to an agent's own memory.
+- Custom actions now sit with the other actions in an agent's Access section, one line each: its switch, name, effect and description. What an action declares is folded under Details.
 
 ## 2026-12-03 - Chats and vaults
 
 - A chat uses its own vault by default: every tool that takes a vault can leave it out.
-- A chat can also use other vaults you allow: Agents → Chat (MCP) → Vaults, per vault, the other vaults its chats may use. For example, a chat opened in work-projects can record a known issue in personal-projects.
+- A chat can also use other vaults you allow, under Configuration → Agents → Other vaults for chats: one switch per other vault, saved as you flip it. For example, a chat opened in work-projects can record a known issue in personal-projects.
 - The same rule holds for every tool: PBIs, tasks, questions, reviews, flows, schedules, references and attachments of a vault the chat may not use are refused, and the answer names the vaults it may use.
-- A change to the Vaults setting applies to open chats on their next call.
+- A switch there applies to open chats on their next call.
 - Agent runs still work in their own vault only.
 
 ## 2026-12-02 - Updates that keep running

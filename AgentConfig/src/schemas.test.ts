@@ -91,7 +91,7 @@ describe("a user action's grant", () => {
   });
 });
 
-describe("the Chat agent's Vaults setting", () => {
+describe("the Chat agent's Other vaults for chats setting", () => {
   const vaultAccess = { "work-projects": ["personal-projects"] };
 
   it("is kept by validation, and its vault names must not be empty", () => {

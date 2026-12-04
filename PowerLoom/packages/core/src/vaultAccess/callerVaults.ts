@@ -3,7 +3,7 @@ import type { RefScope } from "../models/RefScope";
 
 /**
  * The vaults the caller may read and write in: every vault for the person on the web (undefined), its own for an agent
- * run, and for a chat session its own plus the ones the Chat agent's Vaults setting allows it.
+ * run, and for a chat session its own plus the ones the Other vaults for chats setting allows it.
  */
 export async function callerVaults(context: Pick<ActionContext, "sessionVault" | "allowedVaults">): Promise<readonly string[] | undefined> {
   if (context.sessionVault === undefined) {

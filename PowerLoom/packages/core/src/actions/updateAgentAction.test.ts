@@ -206,3 +206,14 @@ for (const [delayed, concurrent] of [["grant", "label"], ["label", "grant"]] as 
   assert.equal(f.definition().label, "New label");
   assert.equal(f.definition().capabilities.integrations.coordinatorTools, true);
 });
+
+it("a save never changes the other vaults setting, which no input of agent.update carries", async () => {
+  const vaultAccess = { "work-projects": ["personal-projects"] };
+  const f = fixture({ webAccess: false, integrations: { readRepos: false }, vaultAccess });
+
+  const result = await updateAgentAction.run(f.context, { id: "review-repair-test", webAccess: true, grants: ["readRepos"], label: "Renamed" });
+
+  assert.ok(result.ok);
+  assert.deepEqual(f.definition().capabilities.vaultAccess, vaultAccess);
+  assert.equal(Object.keys((updateAgentAction.input as unknown as { shape: Record<string, unknown> }).shape).includes("vaultAccess"), false);
+});

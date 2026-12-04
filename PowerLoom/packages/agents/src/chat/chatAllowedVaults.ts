@@ -3,7 +3,7 @@ import { readVaults } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 
 /**
- * A chat session's vaults (user decision 2026-12-03): its own, then the active vaults the Chat agent's Vaults setting
+ * A chat session's vaults (user decision 2026-12-03): its own, then the active vaults the Other vaults for chats setting
  * allows for it. Read again at each call, so a changed setting applies to the open sessions at once.
  */
 export function chatAllowedVaults(config: Pick<AgentConfigStore, "get">, db: PowerLoomDb, agentId: string, session: string): () => Promise<string[]> {

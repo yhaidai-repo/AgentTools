@@ -56,7 +56,7 @@ describe("read_attachment by PBI", () => {
     assert.equal(recorded.selects(), 1);
   });
 
-  it("reads an upload of a PBI in a vault the chat's Vaults setting allows, and names the vaults when none owns it", async () => {
+  it("reads an upload of a PBI in a vault the Other vaults for chats setting allows, and names the vaults when none owns it", async () => {
     const db = ownedRecordsDb({ "7": "personal" }, [FILE]);
     const chat = (allowed: string[]) => ({ db, backlogMount: "", sessionVault: "work", allowedVaults: async () => allowed }) as unknown as ActionContext;
 
