@@ -32,6 +32,7 @@ import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGran
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
+import { READ_TEST_SUITE_INTEGRATION } from "./testSuite/readTestSuiteIntegration";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 import { COORDINATOR_REVIEWS_INTEGRATION } from "./coordinator/reviews/coordinatorReviewTools";
 
@@ -142,6 +143,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: READ_CODE_RULES_INTEGRATION,
     label: "Read code rules",
     description: "The agent may read the vault's code rules with codeRules_read: the active rules of the repos it works on and the vault's global ones, by category, with examples; narrowed by category or by a file's path. The review, planning and implementation agents have it on by default and read the rules before they review, plan or code; give it to any other agent that works on code.",
+  },
+  {
+    key: READ_TEST_SUITE_INTEGRATION,
+    label: "Read test cases",
+    description: "The agent may read the vault's saved test cases with testSuite_read: the features of the repos it tests with their counts, and the cases of the features it asks for (title, criterion, source, steps, expected result, status, last result and version), so it reuses a saved case instead of planning it again. Autotest has it on by default and also gets the repo's features in its first message; give it to any other agent that tests.",
   },
   // Coordinator tools are a grant of their own: starting agents (Agents it may start) and a skill's instructions are separate.
   {

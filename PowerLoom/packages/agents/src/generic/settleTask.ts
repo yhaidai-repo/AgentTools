@@ -71,10 +71,12 @@ type AskingSettlement = Extract<Settlement, { kind: "ask" | "ask-partial" }>;
 // user to approve a worker or an action's call waits for the answer whatever else it did, closed meanwhile or not: only its
 // next run may use it.
 // So does a task that called a flow's worker with a task: its next run reads and checks what the worker answered.
+// A writer that did a part of work its next run continues (a regression batch with cases left) runs the task again at once, after the blocks and waits above.
 // A partial run that handed nothing on and waits for nothing is not left blocked at once (user decision 2026-11-29, settlePartial).
 export function decideSettlement(input: SettlementInput): Settlement {
   const waits = input.writers.flatMap((writer) => (writer.kind === "waits" ? [writer] : []));
   const blocked = input.writers.flatMap((writer) => (writer.kind === "blocked" ? [writer.reason] : []));
+  const again = input.writers.some((writer) => writer.kind === "again");
   const missing = missingOutputs(input);
   const asked = input.handoffs.filter((handoff) => handoff.intent === "ask").map((handoff) => handoff.toItemId);
   const handedOn = input.handoffs.some((handoff) => handoff.intent !== "ask");
@@ -95,6 +97,10 @@ export function decideSettlement(input: SettlementInput): Settlement {
 
   if (waits.length > 0) {
     return { kind: "wait", ids: waitFor, reason: waits.map((writer) => writer.reason).join("; ") };
+  }
+
+  if (again) {
+    return { kind: "rerun", partialResults: 0 };
   }
 
   if (approvals.length > 0) {
@@ -227,10 +233,20 @@ async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: Item
   if (settlement.kind === "release") {
     await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: settlement.closed, runId });
   }
+
+  if (isAgainRerun(settlement)) {
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: [task.id], runId });
+  }
+}
+
+// A writer's `again` (a regression batch with cases left) reopens the task without counting a partial result. The API's rerun needs a count of at
+// least 1, which would make the next partial result ask at once, so it goes through the release, which reopens and counts nothing.
+function isAgainRerun(settlement: Settlement): boolean {
+  return settlement.kind === "rerun" && settlement.partialResults === 0;
 }
 
 async function keepPartialResults(deps: Pick<AgentDeps, "powerloomUrl">, task: ItemRow, runId: number, settlement: Settlement): Promise<void> {
-  if (!("partialResults" in settlement) || settlement.partialResults === undefined) {
+  if (!("partialResults" in settlement) || !settlement.partialResults) {
     return;
   }
 

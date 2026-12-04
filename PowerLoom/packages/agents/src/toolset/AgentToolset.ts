@@ -20,6 +20,7 @@ import { DEMONSTRATION_INTEGRATION, DemonstrationWriter } from "../demonstration
 import { demonstrationTools } from "../demonstration/toolPolicy";
 import { AUTOTEST_INTEGRATION, AutotestWriter } from "../autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "../codeRules/readCodeRulesIntegration";
+import { READ_TEST_SUITE_INTEGRATION } from "../testSuite/readTestSuiteIntegration";
 import { ownTools } from "./ownTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
@@ -61,7 +62,7 @@ import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordi
 import { COORDINATOR_REVIEWS_INTEGRATION, createCoordinatorReviewTools } from "../coordinator/reviews/coordinatorReviewTools";
 import { coordinatorReviewSourcesOf } from "../coordinator/reviews/coordinatorReviewSources";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, readTestSuiteAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
@@ -458,6 +459,7 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot, run)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
       { source: grantSource(agent, READ_CODE_RULES_INTEGRATION), tools: this.grantedBuiltIn(READ_CODE_RULES_INTEGRATION, readCodeRulesAction, this.docsActionContext(run)) },
+      { source: grantSource(agent, READ_TEST_SUITE_INTEGRATION), tools: this.grantedBuiltIn(READ_TEST_SUITE_INTEGRATION, readTestSuiteAction, this.docsActionContext(run)) },
       ...sqlGroups(deps, agent, access),
       { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },

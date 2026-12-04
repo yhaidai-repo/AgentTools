@@ -1,6 +1,8 @@
 import type { CaseResult } from "./CaseResult";
 import type { PlannedCase } from "./PlannedCase";
+import type { SuiteChange } from "./SuiteChange";
 import type { TestFinding } from "./TestFinding";
+import type { TestReportSuite } from "./TestReportSuite";
 
 export type TestReportStatus = "complete" | "partial" | "not_found" | "blocked";
 
@@ -19,4 +21,11 @@ export interface TestReport {
   /** Azure DevOps test cases to update by hand, one line each (the agent never writes ADO). */
   adoEdits: string[];
   nextReason: string;
+  /** build plans and saves cases; regression replays saved ones. Absent in a report written before the suite (build). Filled by the commit. */
+  mode?: "build" | "regression";
+  suite?: TestReportSuite | null;
+  /** Whether every case and result reached the repo's suite; false with the reason in suiteProblem. Filled by the commit. */
+  suiteSaved?: boolean;
+  suiteProblem?: string | null;
+  suiteChanges?: SuiteChange[];
 }

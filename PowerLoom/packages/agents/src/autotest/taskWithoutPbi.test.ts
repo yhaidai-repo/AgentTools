@@ -42,7 +42,7 @@ function writerOn(db: PowerLoomDb): AutotestWriter {
   const select = (table: unknown) => ({ where: () => (table === workItem ? [] : { orderBy: () => ({ limit: async () => [] }) }) });
   const reading = { ...db, select: () => ({ from: select }) } as unknown as PowerLoomDb;
 
-  return new AutotestWriter({ deps: { db: reading, vaultRoot: "unused" } } as unknown as TaskContext);
+  return new AutotestWriter({ deps: { db: reading, vaultRoot: "unused", docsRoot: "unused", docsVaultName: "personal" }, agent: { options: {}, capabilities: {} } } as unknown as TaskContext);
 }
 
 describe("the test report of a task without a PBI", () => {

@@ -87,7 +87,7 @@ export function composeTestMessage(task: ItemRow, pbiId: number, pbiMessage: str
   ].join("\n\n");
 }
 
-function taskBlock(task: ItemRow, branchOnPc: boolean, branchOnRunner: boolean): string {
+export function taskBlock(task: ItemRow, branchOnPc: boolean, branchOnRunner: boolean): string {
   const data = (task.data ?? {}) as TaskData;
 
   return [
@@ -109,7 +109,7 @@ function taskBlock(task: ItemRow, branchOnPc: boolean, branchOnRunner: boolean):
 }
 
 // The user's own notes on this test task (user decision 2026-10-21): data, environment or cases to check first.
-function taskNotesBlock(task: ItemRow): string {
+export function taskNotesBlock(task: ItemRow): string {
   const notes = ((task.data ?? {}) as TaskData).userNotes?.trim();
 
   return notes ? `<task-notes>\nThe user's notes on this test task; follow them where they apply:\n${notes}\n</task-notes>` : "<task-notes>none</task-notes>";
