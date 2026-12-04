@@ -241,12 +241,16 @@ describe("MCP session resource lifetime", { timeout: 15_000 }, () => {
       await response.text();
       assert.equal(response.status, 200);
       const headers = { ...HEADERS, "mcp-session-id": response.headers.get("mcp-session-id")!, "mcp-protocol-version": "2025-03-26" };
-      const call = { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "actions_list", arguments: { vault: "another" } } };
+      const call = { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "actions_list", arguments: {} } };
       const listed = await fetch(f.url, { method: "POST", headers, body: JSON.stringify(call) });
       const text = await listed.text();
+      const otherVault = { ...call, id: 4, params: { name: "actions_list", arguments: { vault: "another" } } };
+      const refused = await (await fetch(f.url, { method: "POST", headers, body: JSON.stringify(otherVault) })).text();
+
       assert.equal(listed.status, 200);
       assert.match(text, /synthetic build failure/);
       assert.match(text, /"isError":false/);
+      assert.match(refused, /can't use vault another/);
     } finally {
       await f.close();
       logged.mock.restore();
