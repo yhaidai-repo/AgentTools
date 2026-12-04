@@ -5,6 +5,7 @@ import { getAgentConfig } from "@/lib/agentConfig";
 import { getDb } from "@/lib/db";
 import { newTaskModelPicker } from "@/lib/newTaskModels";
 import { loadCustomTaskTypes, userTaskTypes } from "@/lib/taskTypes";
+import { loadTestSuiteChoices } from "@/lib/vaultTestSuites";
 import { searchParentPbisAction } from "../../pbis/actions";
 import { saveTaskAction } from "./actions";
 
@@ -21,6 +22,7 @@ export async function newTaskFormProps(vault: string): Promise<TaskFormProps> {
     customTypes: await loadCustomTaskTypes(),
     repos,
     pcCheckouts: await pcCheckoutChoicesWithWorktrees(rows, process.env.REPOS_ROOT, process.env.REPOS_MOUNT),
+    suites: await loadTestSuiteChoices(vault, repos),
     accept: ACCEPT_ANY_FILE,
     cancelHref: "/tasks",
     searchPbi: searchParentPbisAction,

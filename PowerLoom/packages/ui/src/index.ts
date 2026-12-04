@@ -146,6 +146,7 @@ export type { TaskButtonProps } from "./models/TaskButtonProps";
 export type { TaskContentFieldsProps } from "./models/TaskContentFieldsProps";
 export type { TaskActionResult } from "./models/TaskActionResult";
 export type { TaskFormProps } from "./models/TaskFormProps";
+export type { TestSuiteChoice } from "./models/TestSuiteChoice";
 export type { TaskContentValues } from "./models/TaskContentValues";
 
 export { CopyButton } from "./components/CopyButton";

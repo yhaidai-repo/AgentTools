@@ -1,0 +1,64 @@
+.test-cases-table .col-result {
+  width: 260px;
+  white-space: nowrap;
+}
+
+.test-cases-table .col-actions {
+  width: 130px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.test-cases-table .case-title {
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--text);
+}
+
+.test-cases-table .register-status {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.test-cases-table .col-actions .link-button + .link-button {
+  margin-left: 12px;
+}
+
+.band-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.case-verdict {
+  font-weight: 500;
+}
+
+.case-verdict.pass {
+  color: var(--ok);
+}
+
+.case-verdict.fail {
+  color: var(--error);
+}
+
+.case-verdict.blocked,
+.case-verdict.not_run {
+  color: var(--warn);
+}
+
+.case-details {
+  padding: 4px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.case-details > * {
+  margin: 6px 0 0;
+}
+
+.case-details b {
+  margin-right: 6px;
+  color: var(--text);
+}

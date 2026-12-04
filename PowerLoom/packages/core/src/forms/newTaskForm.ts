@@ -3,6 +3,7 @@ import { parseStartCookies } from "../demonstrations/request";
 import type { ApprovalMode } from "../models/ApprovalMode";
 import type { TaskFormValues } from "../models/TaskFormValues";
 import { formText } from "./formFields";
+import { submittedTestSuite, testSuiteOfForm } from "./testSuiteForm";
 
 // A new task: one task now, or a schedule once a cron is filled in.
 export const NEW_TASK_VALUES: TaskFormValues = { type: "research", title: "", description: "", pbi: "", repos: [], scheduleId: null, cron: "", enabled: true };
@@ -15,13 +16,17 @@ export function filesNotAttachedMessage(taskId: string, error: string): string {
 
 // The New task form's fields as task_create and schedule_save take them, shared by Management's and Flow's actions.
 export function newTaskFromForm(form: FormData) {
+  const testSuite = testSuiteOfForm(form);
+  const repos = form.getAll("repos").map(String).filter(Boolean);
+
   return {
     type: formText(form, "type") ?? "",
     title: formText(form, "title") ?? "",
     description: formText(form, "description") ?? "",
     pbi: formText(form, "pbi"),
-    repos: form.getAll("repos").map(String).filter(Boolean),
+    repos: repos.length === 0 && testSuite?.repo ? [testSuite.repo] : repos,
     demonstration: guideInputs(form),
+    testSuite,
     model: formText(form, "model"),
     pcCheckout: formText(form, "pcCheckout"),
   };
@@ -50,6 +55,7 @@ export function submittedTaskValues(form: FormData): TaskFormValues {
     approval: formApproval(form),
     model: text("model"),
     pcCheckout: text("pcCheckout"),
+    suite: submittedTestSuite(form),
   };
 }
 

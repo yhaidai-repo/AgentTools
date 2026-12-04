@@ -460,6 +460,7 @@ export * from "./vaultReview";
 export * from "./taskSchedules";
 export type { TaskSchedule } from "./models/TaskSchedule";
 export type { TaskFormValues } from "./models/TaskFormValues";
+export type { TestSuiteFormValues } from "./models/TestSuiteFormValues";
 export type { ModelOption } from "./models/ModelOption";
 export type { ModelOptionGroup } from "./models/ModelOptionGroup";
 export type { ModelPicker } from "./models/ModelPicker";

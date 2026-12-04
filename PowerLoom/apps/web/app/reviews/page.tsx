@@ -6,7 +6,7 @@ import { NoVault } from "@/components/NoVault";
 import { Pager } from "@/components/Pager";
 import { RememberFilters } from "@/components/RememberFilters";
 import { TimeAgo } from "@/components/TimeAgo";
-import { currentVault } from "@/lib/currentVault";
+import { currentVault, vaultRootOf } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { rememberedParams } from "@/lib/rememberedFilters";
 import { countReviewStatuses, matchesReviewSearch, matchesReviewStatus } from "@/lib/reviewLooks";
@@ -19,13 +19,15 @@ import { AddReviewForm } from "./AddReviewForm";
 import { CheckNowForm } from "./CheckNowForm";
 import { ReviewsForm } from "./ReviewsForm";
 import { ReviewTable } from "./ReviewTable";
+import { ReviewsTabs } from "./ReviewsTabs";
+import { TestCasesTab, type TestCasesParams } from "./TestCasesTab";
 import { GRID_REFRESH_MS } from "@/lib/gridRefresh";
 
 export const dynamic = "force-dynamic";
 
 const STATUS_LABELS: Record<ReviewFilter["status"], string> = { active: "Active", closed: "Closed", all: "All" };
 
-type SearchParams = Promise<{ status?: string; q?: string; page?: string; size?: string; focus?: string }>;
+type SearchParams = Promise<{ tab?: string; status?: string; q?: string; page?: string; size?: string; focus?: string } & TestCasesParams>;
 
 // Every review of a PR you review in Azure DevOps (user decision 2026-10-02), and of local repos' branches without it
 // (user decision 2026-10-25), active ones by default. Nothing is reviewed until you start it here.
@@ -38,6 +40,11 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
 
   // Coming back from a review only adds `focus`: the remembered filters still apply.
   const { focus, ...asked } = await searchParams;
+
+  if (asked.tab === "cases") {
+    return <TestCasesView vault={vault} params={asked} />;
+  }
+
   const db = getDb();
   const rows = await loadReviewRows(db, vault);
   const filter = filterOf(await rememberedParams("/reviews", asked), Number(focus) || null);
@@ -59,6 +66,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
           {localRepos.length > 0 && <AddLocalReviewForm repos={localRepos} />}
         </div>
       </div>
+      <div className="tab-bar"><ReviewsTabs active="reviews" /></div>
       <RememberFilters vault={vault} />
       <div className="backlog-bar">
         <StatusPills rows={found} filter={filter} />
@@ -70,6 +78,22 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
       {shown.length === 0 ? <p className="empty-note">{emptyNote(filter.search, adoActive || gitHubActive)}</p> : <ReviewsForm hasAdo={adoActive}><ReviewTable rows={shown.slice((page - 1) * filter.size, page * filter.size)} /></ReviewsForm>}
       {shown.length > 0 && <Pager page={page} size={filter.size} sizes={REVIEW_PAGE_SIZES} pages={pages} total={shown.length} noun="reviews" hrefOf={(change) => reviewsUrl({ status: filter.status, search: filter.search, page: change.page, size: change.size ?? filter.size })} />}
       {filter.focus !== null && <FocusRow rowId={`pr-${filter.focus}`} />}
+    </>
+  );
+}
+
+function TestCasesView({ vault, params }: { vault: string; params: TestCasesParams }) {
+  const root = vaultRootOf(vault);
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Reviews</h1>
+        <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
+      </div>
+      <div className="tab-bar"><ReviewsTabs active="cases" /></div>
+      <RememberFilters vault={vault} />
+      {root ? <TestCasesTab root={root} vault={vault} params={params} /> : <p className="result-error">The vaults root isn&apos;t mounted for the web (VAULTS_DIR).</p>}
     </>
   );
 }
