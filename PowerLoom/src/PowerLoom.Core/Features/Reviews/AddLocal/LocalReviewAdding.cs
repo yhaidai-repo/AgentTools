@@ -6,14 +6,14 @@ using PowerLoom.Domain.Reviews.Models;
 using PowerLoom.Features.Reviews.AddLocal.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
-using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Reviews;
 
 namespace PowerLoom.Features.Reviews.AddLocal;
 
-// Reviews → Add local review (user decision 2026-10-25): a branch of a local repo in the repos root against a base
-// branch, like a pull request without one, and without Azure DevOps. The heads are read from the checkout's git files;
-// each run reviews the branch's head at its start (a re-run picks up new commits).
+// Reviews → Add local review (user decision 2026-10-25): a branch of a repo with a checkout in the repos root against a
+// base branch, like a pull request without one, and without Azure DevOps. A local repo is that folder; an Azure DevOps
+// repo of the catalogue qualifies when a folder of its name is there too (KI-043). The heads are read from the checkout's
+// git files; each run reviews the branch's head at its start (a re-run picks up new commits).
 public static class LocalReviewAdding
 {
     private static readonly string[] UsualBases = ["main", "master"];
@@ -23,17 +23,22 @@ public static class LocalReviewAdding
         var branch = BranchRefs.NameOf(request.Branch);
 
         if (branch.Length == 0 || string.IsNullOrWhiteSpace(request.Repo))
-            return Outcome<AddedLocalReview>.Failure(Problem.Invalid("Pick a local repository and name a branch."));
+            return Outcome<AddedLocalReview>.Failure(Problem.Invalid("Pick a repository with a checkout and name a branch."));
 
         if (reposMount is null)
             return Outcome<AddedLocalReview>.Failure(Problem.Invalid("The repos folder isn't mounted for PowerLoom (Repos:Mount), so local branches can't be read."));
 
-        var repo = await db.Repos.FirstOrDefaultAsync(row => row.Vault == request.Vault && row.Name == request.Repo.Trim() && row.Kind == RepoKind.Local && !row.Excluded, cancellation);
+        var repo = await db.Repos.FirstOrDefaultAsync(row => row.Vault == request.Vault && row.Name == request.Repo.Trim() && !row.Excluded, cancellation);
 
         if (repo is null)
-            return Outcome<AddedLocalReview>.Failure(Problem.NotFound($"{request.Repo} isn't an enabled local repository of {request.Vault}."));
+            return Outcome<AddedLocalReview>.Failure(Problem.NotFound($"{request.Repo} isn't an enabled repository of {request.Vault}."));
 
-        var branches = BranchesOf(Path.Combine(reposMount, repo.Name), repo, branch, request.BaseBranch);
+        var checkout = Path.Combine(reposMount, repo.Name);
+
+        if (!Directory.Exists(Path.Combine(checkout, ".git")))
+            return Outcome<AddedLocalReview>.Failure(Problem.NotFound($"{repo.Name} has no checkout in the repos folder ({checkout}), so its branches can't be read."));
+
+        var branches = BranchesOf(checkout, repo, branch, request.BaseBranch);
 
         return branches.Ok ? await AddBranchesAsync(db, request, repo, branches.Value!, cancellation) : Outcome<AddedLocalReview>.Failure(branches.Problem!);
     }
@@ -46,7 +51,7 @@ public static class LocalReviewAdding
             return Outcome<LocalBranches>.Failure(Problem.NotFound($"{repo.Name} has no branch {branch}."));
 
         var named = BranchRefs.NameOf(baseBranch ?? "");
-        var candidates = named.Length > 0 ? [named] : new[] { repo.DefaultBranch }.OfType<string>().Concat(UsualBases);
+        var candidates = named.Length > 0 ? [named] : new[] { BranchRefs.NameOf(repo.DefaultBranch ?? "") }.Where(name => name.Length > 0).Concat(UsualBases);
         var found = candidates.Select(name => (Name: name, Head: GitRefs.HeadOf(checkout, name))).FirstOrDefault(candidate => candidate.Head is not null);
 
         if (found.Head is null)

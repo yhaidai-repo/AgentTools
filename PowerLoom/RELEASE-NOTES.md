@@ -13,6 +13,7 @@ release a new heading. At most 3 sections and 20 points are sent.
 - The same rule holds for every tool: PBIs, tasks, questions, reviews, flows, schedules, references and attachments of a vault the chat may not use are refused, and the answer names the vaults it may use.
 - A change to the Vaults setting applies to open chats on their next call.
 - Agent runs still work in their own vault only.
+- A local review can review a branch of any repo that has a checkout in your repos folder, including an Azure DevOps repo like PVS, without pushing the branch first.
 
 ## 2026-12-02 - Updates that keep running
 
