@@ -10,6 +10,8 @@ namespace PowerLoom.Features.Docs.TestCases;
 // changed it since): the person's text stays. Results replace a case's `Last result` line whatever its version, retired ones included.
 public static class TestCaseNotes
 {
+    private const string HandOrigin = "hand";
+
     public static PlacedTestCase Place(TestCaseNoteSet set, TestCaseDraftRequest draft, IReadOnlySet<string> existingNotes, string today)
     {
         if (!string.IsNullOrWhiteSpace(draft.Id))
@@ -92,7 +94,7 @@ public static class TestCaseNotes
             return Refused(problem);
         }
 
-        var text = note ?? TestCaseRender.Header(set.Key, draft.Feature, draft.FeatureNotes!, today);
+        var text = note ?? TestCaseRender.Header(set.Key, draft.Feature, draft.FeatureNotes ?? [], today);
         var eol = TestCaseEdits.EolOf(text);
         var id = set.NextId();
         var record = TestCaseRender.Record(id, TestCaseRender.TextOf(draft), draft.Ran ? TestCaseStatus.Active : TestCaseStatus.Draft, draft.Origin, today, draft.Identity).Replace("\n", eol);
@@ -130,15 +132,17 @@ public static class TestCaseNotes
         return string.IsNullOrWhiteSpace(draft.ChangeReason) ? $"a change of {record.Id} needs its reason (changeReason)." : null;
     }
 
-    // A run may start a feature only by naming the feature notes it tests against, and they must be in the vault.
+    // A person starts a feature only by naming its feature notes; a run (agent, ado) may start it without them. Notes that are named must be in the vault.
     private static string? NewFeatureProblem(TestCaseDraftRequest draft, IReadOnlySet<string> existingNotes)
     {
-        if (draft.FeatureNotes is null || draft.FeatureNotes.Count == 0)
+        var named = draft.FeatureNotes ?? [];
+
+        if (named.Count == 0)
         {
-            return $"feature {draft.Feature} is new: name its feature notes (featureNotes).";
+            return draft.Origin == HandOrigin ? $"feature {draft.Feature} is new: name its feature notes (featureNotes)." : null;
         }
 
-        var missing = draft.FeatureNotes.Where(note => !existingNotes.Contains(note)).ToList();
+        var missing = named.Where(note => !existingNotes.Contains(note)).ToList();
 
         return missing.Count == 0 ? null : $"the feature notes of new feature {draft.Feature} are not in the vault: {string.Join(", ", missing)}.";
     }
