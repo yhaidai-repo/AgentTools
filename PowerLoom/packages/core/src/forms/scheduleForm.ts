@@ -29,5 +29,6 @@ export function saveScheduleFromForm(run: RunAction, vault: string, form: FormDa
     pbi: task.pbi,
     repos: task.repos,
     demonstration: task.demonstration,
+    testSuite: task.testSuite,
   });
 }

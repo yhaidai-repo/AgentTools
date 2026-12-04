@@ -32,6 +32,7 @@ import "./styles/forms.css";
 import "@powerloom/ui/tasks.css";
 import "./styles/reviews.css";
 import "./styles/vault.css";
+import "./styles/test-cases.css";
 import "@powerloom/ui/runs.css";
 import "@powerloom/ui/recordings.css";
 import "./styles/agents.css";

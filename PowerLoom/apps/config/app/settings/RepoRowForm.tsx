@@ -6,6 +6,7 @@ import { ExternalLink } from "@powerloom/ui";
 import { useTransition } from "react";
 import { removeLocalRepoAction, setRepoEnabledAction } from "./actions";
 import { RepoCommandsForm } from "./RepoCommandsForm";
+import { TestCasesFolderForm } from "./TestCasesFolderForm";
 
 // Where a repo comes from; `adoProject` holds a GitHub repo's owner.
 const TAGS: Record<RepoRow["kind"], { className: string; text: (project: string) => string }> = {
@@ -30,6 +31,7 @@ export function RepoRowForm({ repo, commands, checks, checksText }: { repo: Repo
       <span className="resource-target">{repo.defaultBranch?.replace(/^refs\/heads\//, "") ?? "–"}</span>
       <span className="resource-actions">{repo.kind === "local" && <button type="button" className="danger small" disabled={isPending} onClick={() => startTransition(() => removeLocalRepoAction(repo.id))}>Remove</button>}</span>
       <RepoCommandsForm repo={repo.name} commands={commands} checks={checks} checksText={checksText} />
+      {repo.kind === "local" && <TestCasesFolderForm repo={repo} />}
     </div>
   );
 }

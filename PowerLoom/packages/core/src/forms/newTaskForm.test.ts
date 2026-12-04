@@ -39,3 +39,36 @@ describe("submittedTaskValues", () => {
     assert.equal(submittedTaskValues(formOf({ pcCheckout: "D:/Projects/Repo " })).pcCheckout, "D:/Projects/Repo ");
   });
 });
+
+describe("the test suite fields", () => {
+  function suiteForm(fields: Record<string, string>, features: string[] = []): FormData {
+    const form = formOf({ type: "test", ...fields });
+
+    features.forEach((feature) => form.append("suiteFeatures", feature));
+
+    return form;
+  }
+
+  it("passes the chosen suite on as task_create's testSuite, with the suite repo to read", () => {
+    const task = newTaskFromForm(suiteForm({ suiteMode: "regression", suiteRepo: "PowerLoom", suiteNotes: "" }, ["login", "billing"]));
+
+    assert.deepEqual(task.testSuite, { mode: "regression", repo: "PowerLoom", features: ["login", "billing"], notes: [], build: "" });
+    assert.deepEqual(task.repos, ["PowerLoom"]);
+  });
+
+  it("reads the notes one per line and the build typed", () => {
+    const task = newTaskFromForm(suiteForm({ suiteMode: "build", suiteRepo: "PowerLoom", suiteNotes: "a.md\n\n b.md ", suiteBuild: " abc123 " }));
+
+    assert.deepEqual(task.testSuite?.notes, ["a.md", "b.md"]);
+    assert.equal(task.testSuite?.build, "abc123");
+  });
+
+  it("has no suite without a mode or for another type", () => {
+    assert.equal(newTaskFromForm(suiteForm({ suiteMode: "", suiteRepo: "PowerLoom" })).testSuite, null);
+    assert.equal(newTaskFromForm(formOf({ type: "research", suiteMode: "build", suiteRepo: "PowerLoom" })).testSuite, null);
+  });
+
+  it("hands the typed suite back with a refused form", () => {
+    assert.deepEqual(submittedTaskValues(suiteForm({ suiteMode: "build", suiteRepo: "R", suiteNotes: "a.md", suiteBuild: "x" }, ["login"])).suite, { mode: "build", repo: "R", features: ["login"], notes: "a.md", build: "x" });
+  });
+});

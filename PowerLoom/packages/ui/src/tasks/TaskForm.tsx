@@ -5,6 +5,8 @@ import { actionLabel } from "@powerloom/core/src/tasks/taskActions";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { useActionState, useState, type FormEvent } from "react";
 import { missingTaskFields } from "../lib/missingTaskFields";
+import { suiteProblem } from "../lib/suiteProblem";
+import { suiteStartOf, withoutSuiteBlock } from "../lib/suiteStart";
 import type { TaskActionResult } from "../models/TaskActionResult";
 import type { TaskFlowChoice } from "../models/TaskFlowChoice";
 import type { TaskFormProps } from "../models/TaskFormProps";
@@ -16,6 +18,7 @@ import { PcCheckoutField } from "./PcCheckoutField";
 import { TaskContentFields } from "./TaskContentFields";
 import { TaskFlowPanel } from "./TaskFlowPanel";
 import { TaskSchedulePanel } from "./TaskSchedulePanel";
+import { TestSuiteFields } from "./TestSuiteFields";
 
 const PBI_HINTS: Record<string, string> = {
   refinement: "optional; without one, the agent reads the repositories",
@@ -38,16 +41,19 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
 // Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
-export function TaskForm({ action: saveTaskAction, values, scheduleZone, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, searchPbi, pcCheckouts = [], flow, models, topPanel, text }: TaskFormProps) {
+export function TaskForm({ action: saveTaskAction, values, scheduleZone, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, searchPbi, pcCheckouts = [], suites = [], flow, models, topPanel, text }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(fixedType ?? values.type);
   const [pbi, setPbi] = useState(values.pbi);
   const [cron, setCron] = useState(values.cron);
   const [approval, setApproval] = useState<ApprovalMode>(values.approval ?? "ask");
+  const [suiteMode, setSuiteMode] = useState(suiteStartOf(values).mode);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const pbiHint = PBI_HINTS[type] ?? (customTypes.includes(type) ? PBI_HINTS.research : undefined);
-  const readsRepos = (WITHOUT_PBI_READ_REPOS.includes(type) || customTypes.includes(type)) && pbi.trim() === "";
+  const showsSuite = type === "test" && suites.length > 0 && pbi.trim() === "";
+  const usesSuite = showsSuite && suiteMode !== "";
+  const readsRepos = (WITHOUT_PBI_READ_REPOS.includes(type) || customTypes.includes(type)) && pbi.trim() === "" && !usesSuite;
   const isEditing = values.scheduleId !== null;
   const isScheduled = isEditing || cron.trim() !== "";
   const namesPcCheckout = !isScheduled && type !== "docs";
@@ -55,7 +61,7 @@ export function TaskForm({ action: saveTaskAction, values, scheduleZone, types, 
   const shownTypes = isFixedType ? [fixedType] : types;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const found = { ...missingTaskFields(new FormData(event.currentTarget)), ...guideProblem(type, event.currentTarget) };
+    const found = { ...missingTaskFields(new FormData(event.currentTarget)), ...guideProblem(type, event.currentTarget), ...suiteProblem(new FormData(event.currentTarget)) };
 
     setProblems(found);
 
@@ -69,13 +75,13 @@ export function TaskForm({ action: saveTaskAction, values, scheduleZone, types, 
       {isEditing && <input type="hidden" name="scheduleId" value={values.scheduleId!} />}
       <div className="new-pbi-columns">
         <TaskContentFields
-          values={{ ...shown, description: type === "demonstration" ? withoutGuideBlock(shown.description) : shown.description }}
+          values={{ ...shown, description: shownDescription(type, shown.description) }}
           problems={problems}
           text={text}
           repos={readsRepos ? repos : undefined}
           settingsHref={settingsHref}
           accept={isScheduled ? undefined : accept}
-          guide={type === "demonstration" && <GuideFields description={shown.description} raw={shown.guideInputs} />}
+          guide={type === "demonstration" ? <GuideFields description={shown.description} raw={shown.guideInputs} /> : showsSuite && <TestSuiteFields choices={suites} initial={suiteStartOf(shown)} problem={problems.suiteFeatures} onModeChange={setSuiteMode} />}
           sideTop={(
             <>
               {topPanel}
@@ -139,6 +145,14 @@ function guideProblem(type: string, form: HTMLFormElement): Record<string, strin
 
 function emptyGuideField(form: HTMLFormElement): HTMLInputElement | HTMLTextAreaElement | undefined {
   return Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("fieldset [required]")).find((field) => !field.value.trim());
+}
+
+function shownDescription(type: string, description: string): string {
+  if (type === "demonstration") {
+    return withoutGuideBlock(description);
+  }
+
+  return type === "test" ? withoutSuiteBlock(description) : description;
 }
 
 function withoutGuideBlock(description: string): string {

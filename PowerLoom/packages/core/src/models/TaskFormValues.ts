@@ -1,4 +1,5 @@
 import type { ApprovalMode } from "./ApprovalMode";
+import type { TestSuiteFormValues } from "./TestSuiteFormValues";
 
 // What the task form starts with (user decision 2026-10-14): a task type, one short instruction, and what it
 // works on (a PBI, or the repos of research without one). With a cron it is a schedule by task type; `scheduleId` is
@@ -20,4 +21,6 @@ export interface TaskFormValues {
   model?: string;
   /** The PC checkout typed in; empty or left out: none. */
   pcCheckout?: string;
+  /** The test suite fields as typed, for a refused form; left out, the description's own test-suite block fills them. */
+  suite?: TestSuiteFormValues;
 }
