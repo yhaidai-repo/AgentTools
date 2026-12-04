@@ -6,6 +6,8 @@ export { parseTestCaseFrontmatter } from "./testCaseFrontmatter";
 export type { TestCaseFrontmatter } from "./testCaseFrontmatter";
 export { parseTestCaseLastResult } from "./testCaseLastResult";
 export { testCaseVersion } from "./testCaseVersion";
+export { diskReaders } from "./diskReaders";
+export type { DiskReaders } from "./diskReaders";
 export { listTestCaseFolders, readTestCaseFiles } from "./readTestCases";
 export type { ListFolder } from "./readTestCases";
 export { matchingTestCases } from "./testCaseFilter";

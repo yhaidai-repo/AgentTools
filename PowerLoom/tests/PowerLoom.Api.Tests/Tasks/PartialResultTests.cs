@@ -45,6 +45,25 @@ public sealed class PartialResultTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task A_rerun_with_a_count_of_zero_opens_the_task_and_counts_nothing()
+    {
+        var seed = new StatusEndpointSeed(host, 64199);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress, heldBy: """["old"]""", data: """{"keep":"yes"}""", attempts: 1);
+
+        var runId = await seed.AddRunAsync("001");
+        var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "rerun", runId, ids = Array.Empty<string>(), partialResults = 0 });
+        var task = await seed.LoadTaskAsync("001");
+
+        Assert.True(settled.Applied);
+        Assert.Equal((ItemStatus.Open, "[]", 1), (task.Status, task.HeldBy, task.Attempts));
+        Assert.DoesNotContain("partialResults", task.Data);
+        Assert.Contains("the task runs again to do the rest", await seed.RunOutputsAsync(runId));
+        await RefusedAsync(seed, new { kind = "partial", runId, ids = Array.Empty<string>(), partialResults = 0 });
+    }
+
+    [Fact]
     public async Task A_later_partial_result_only_keeps_its_count_and_one_without_a_run_or_count_is_refused()
     {
         var seed = new StatusEndpointSeed(host, 64182);

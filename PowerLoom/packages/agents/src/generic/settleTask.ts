@@ -234,19 +234,10 @@ async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: Item
     await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: settlement.closed, runId });
   }
 
-  if (isAgainRerun(settlement)) {
-    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: [task.id], runId });
-  }
-}
-
-// A writer's `again` (a regression batch with cases left) reopens the task without counting a partial result. The API's rerun needs a count of at
-// least 1, which would make the next partial result ask at once, so it goes through the release, which reopens and counts nothing.
-function isAgainRerun(settlement: Settlement): boolean {
-  return settlement.kind === "rerun" && settlement.partialResults === 0;
 }
 
 async function keepPartialResults(deps: Pick<AgentDeps, "powerloomUrl">, task: ItemRow, runId: number, settlement: Settlement): Promise<void> {
-  if (!("partialResults" in settlement) || !settlement.partialResults) {
+  if (!("partialResults" in settlement) || settlement.partialResults === undefined) {
     return;
   }
 

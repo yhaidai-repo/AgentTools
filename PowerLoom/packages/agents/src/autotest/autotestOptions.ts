@@ -15,6 +15,13 @@ export const AUTOTEST_OPTIONS: AgentOptionSpec[] = [
   },
 ];
 
+/** Autotest's own options taken out of the options and specs another agent copies from it. */
+export function withoutAutotestOptions<T extends { options: Record<string, unknown>; optionSpecs: AgentOptionSpec[] }>(agent: T): T {
+  const keys = AUTOTEST_OPTIONS.map((spec) => spec.key);
+
+  return { ...agent, options: Object.fromEntries(Object.entries(agent.options).filter(([key]) => !keys.includes(key))), optionSpecs: agent.optionSpecs.filter((spec) => !keys.includes(spec.key)) };
+}
+
 export function maxRegressionCasesOf(agent: AgentDefinition): number {
   return numberOption(agent, "maxRegressionCasesPerRun", DEFAULT_REGRESSION_CASES);
 }

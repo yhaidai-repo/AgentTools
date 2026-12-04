@@ -77,3 +77,12 @@ describe("testSuite_read in a run's tools", () => {
     assert.equal(toolset.offered.some((tool) => tool.name === "testSuite_read"), false);
   });
 });
+
+describe("Autotest's regression option", () => {
+  it("is not on Demonstration, which copies Autotest's options", () => {
+    const demonstration = agentOf("demonstration");
+
+    assert.equal("maxRegressionCasesPerRun" in demonstration.options, false);
+    assert.equal(demonstration.optionSpecs.some((spec) => spec.key === "maxRegressionCasesPerRun"), false);
+  });
+});

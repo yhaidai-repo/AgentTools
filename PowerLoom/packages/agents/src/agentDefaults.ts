@@ -34,7 +34,7 @@ import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranche
 import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
-import { AUTOTEST_OPTIONS } from "./autotest/autotestOptions";
+import { AUTOTEST_OPTIONS, withoutAutotestOptions } from "./autotest/autotestOptions";
 import { READ_TEST_SUITE_INTEGRATION } from "./testSuite/readTestSuiteIntegration";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { INTEGRATIONS } from "./agentIntegrationSpecs";
@@ -531,7 +531,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
 ];
 
 // Same source defaults as Autotest; stored configuration remains authoritative after deployment.
-const guideBase = AGENT_DEFAULTS.find(agent => agent.id === "autotest")!;
+const guideBase = withoutAutotestOptions(AGENT_DEFAULTS.find(agent => agent.id === "autotest")!);
 AGENT_DEFAULTS.push({
   ...guideBase,
   id: "demonstration", label: DEMONSTRATION_LABEL,

@@ -310,13 +310,13 @@ describe("settleTask", () => {
     assert.deepEqual(released, { kind: "release", closed: ["Q-1-001"] });
   });
 
-  it("reopens a task that runs again through the release, counting no partial result (the API's rerun needs a count of 1)", async () => {
+  it("reopens a task that runs again with a rerun that counts no partial result", async () => {
     const { deps, calls } = settlingDb(TASK, {});
 
     const settled = await settleTask(deps, TASK, 7, { outcome: "success", result: result("complete"), writers: [{ kind: "again", reason: "more" }] });
 
     assert.deepEqual(settled, { kind: "rerun", partialResults: 0 });
-    assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "release", runId: 7, ids: ["XT-26885-004"], reason: null } }]);
+    assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "rerun", runId: 7, ids: [], reason: null, partialResults: 0 } }]);
   });
 
   const BLOCKED_RESULT = result("blocked", "Blocked: lacks the deployed pin\n\n- the deployed PVS pin");

@@ -44,3 +44,16 @@ describe("regressionBatch", () => {
     assert.deepEqual(batch.cases.map((testCase) => testCase.id), ["CASE-001", "CASE-004"]);
   });
 });
+
+describe("a Re-run of a regression task", () => {
+  it("continues no earlier report: prepareSuite reads none when the task is flagged startOver", async () => {
+    const { prepareSuite } = await import("./prepareSuite");
+    let asked = false;
+    const db = { select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([]), { orderBy: () => ({ limit: async () => { asked = true; return []; } }) }) }) }) } as never;
+
+    await prepareSuite({ db, docsRoot: "unused", docsVaultName: "personal" }, { ...task, startOver: true }, ["AgentTools-flow"], 12);
+    assert.equal(asked, false);
+    await prepareSuite({ db, docsRoot: "unused", docsVaultName: "personal" }, { ...task, startOver: false }, ["AgentTools-flow"], 12);
+    assert.equal(asked, true);
+  });
+});
