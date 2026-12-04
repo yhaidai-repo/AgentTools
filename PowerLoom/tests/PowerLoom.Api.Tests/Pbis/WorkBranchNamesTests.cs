@@ -69,7 +69,7 @@ public sealed class WorkBranchNamesTests
     [InlineData("feature/12345-Mixed-Case")]
     public void A_branch_that_follows_the_policy_for_its_item_has_no_problem(string branch)
     {
-        Assert.Null(WorkBranchNames.PolicyProblem(branch, 12345));
+        Assert.Null(WorkBranchNames.PolicyProblem(branch, 12345, 12345));
     }
 
     [Theory]
@@ -86,7 +86,7 @@ public sealed class WorkBranchNamesTests
     [InlineData("feature/99-other-item")]
     public void A_branch_that_breaks_the_policy_or_names_another_item_is_a_problem(string branch)
     {
-        Assert.NotNull(WorkBranchNames.PolicyProblem(branch, 12345));
+        Assert.NotNull(WorkBranchNames.PolicyProblem(branch, 12345, 12345));
     }
 
     [Fact]

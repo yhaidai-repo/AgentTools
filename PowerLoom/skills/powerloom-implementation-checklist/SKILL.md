@@ -64,4 +64,4 @@ Near the turn or USD hint: stop starting new work, build and test what is done a
 - Never push, never open the pull request, never run the ship step.
 
 ## Bugs of a PBI (child items, PBI work only)
-- Built on the parent's branch, inside the parent's plan: only the fix's plans, with the bug's reproduction as a test.
+- Built on the parent's branch (or the item's own, when it has one), inside the parent's plan: only the fix's plans, with the bug's reproduction as a test.

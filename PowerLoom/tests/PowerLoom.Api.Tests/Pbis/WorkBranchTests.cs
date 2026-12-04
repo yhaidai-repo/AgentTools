@@ -89,17 +89,59 @@ public sealed class WorkBranchTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_child_item_gets_neither_a_branch_nor_a_branch_type_of_its_own_and_is_told_to_change_its_top_pbi()
+    public async Task A_child_item_saves_a_branch_of_its_own_and_the_items_under_it_on_its_old_branch_move_with_it_while_the_parent_stays()
     {
-        await SeedAsync(Item(781070, Pbi, "Parent", branch: "feature/781070-parent"), Item(781071, "Bug", "Child", 781070, "feature/781070-parent"), Item(781072, "Task", "Grandchild", 781071));
+        await SeedAsync(Item(781070, Pbi, "Parent", branch: "feature/781070-parent"), Item(781071, "Bug", "Child", 781070, "feature/781070-parent"), Item(781072, "Task", "Grandchild", 781071, "feature/781070-parent"), Item(781073, "Task", "Other grandchild", 781071, "feature/781073-own"));
 
-        var branch = await RefuseBranchAsync(781072, "feature/781070-elsewhere", HttpStatusCode.BadRequest);
-        var type = await RefusePatchAsync(781071, new PbiPatch(BranchType: "bugfix"), HttpStatusCode.BadRequest);
+        var saved = await SaveBranchAsync(781071, "bugfix/781071-child-fix");
 
-        Assert.Contains("PBI-781070", branch);
-        Assert.Contains("PBI-781070", type);
-        Assert.Equal("feature/781070-parent", await StoredAsync(781071));
-        Assert.Null(await DbAsync(db => db.WorkItems.AsNoTracking().Where(row => row.AdoId == 781071).Select(row => row.BranchType).SingleAsync()));
+        Assert.Equal(("bugfix/781071-child-fix", "feature/781070-parent"), (saved.Branch, saved.PreviousBranch));
+        Assert.Equal([781072], saved.MovedChildren);
+        Assert.Equal("bugfix/781071-child-fix", await StoredAsync(781071));
+        Assert.Equal("bugfix/781071-child-fix", await StoredAsync(781072));
+        Assert.Equal("feature/781073-own", await StoredAsync(781073));
+        Assert.Equal("feature/781070-parent", await StoredAsync(781070));
+        Assert.Equal("bugfix/781071-child-fix", await FirstUseAsync(781071));
+    }
+
+    [Fact]
+    public async Task A_child_item_refuses_a_branch_that_names_a_third_item_and_one_that_breaks_the_policy()
+    {
+        await SeedAsync(Item(781074, Pbi, "Parent", branch: "feature/781074-parent"), Item(781075, "Bug", "Child", 781074, "feature/781074-parent"));
+
+        var third = await RefuseBranchAsync(781075, "feature/781099-elsewhere", HttpStatusCode.BadRequest);
+        var policy = await RefuseBranchAsync(781075, "my-branch", HttpStatusCode.BadRequest);
+
+        Assert.Contains("781075", third);
+        Assert.Contains("781074", third);
+        Assert.Contains("<type>/<id>-<short-description>", policy);
+        Assert.Equal("feature/781074-parent", await StoredAsync(781075));
+    }
+
+    [Fact]
+    public async Task A_child_item_with_a_branch_of_its_own_rejoins_its_parents_branch_by_naming_the_parents_id()
+    {
+        await SeedAsync(Item(781076, Pbi, "Parent", branch: "feature/781076-parent"), Item(781077, "Bug", "Child", 781076, "bugfix/781077-own"));
+
+        var saved = await SaveBranchAsync(781077, "feature/781076-parent");
+
+        Assert.Equal("bugfix/781077-own", saved.PreviousBranch);
+        Assert.Equal("feature/781076-parent", await StoredAsync(781077));
+        Assert.Equal("feature/781076-parent", await StoredAsync(781076));
+    }
+
+    [Fact]
+    public async Task A_child_item_gets_no_base_and_no_branch_type_of_its_own_and_is_told_to_change_its_top_pbi()
+    {
+        await SeedAsync(Item(781078, Pbi, "Parent", branch: "feature/781078-parent"), Item(781079, "Bug", "Child", 781078, "feature/781078-parent"));
+
+        var workBase = await RefuseBranchAsync(781079, "bugfix/781079-own", HttpStatusCode.BadRequest, "release/26-7");
+        var type = await RefusePatchAsync(781079, new PbiPatch(BranchType: "bugfix"), HttpStatusCode.BadRequest);
+
+        Assert.Contains("PBI-781078", workBase);
+        Assert.Contains("PBI-781078", type);
+        Assert.Equal("feature/781078-parent", await StoredAsync(781079));
+        Assert.Null(await DbAsync(db => db.WorkItems.AsNoTracking().Where(row => row.AdoId == 781079).Select(row => row.BranchType).SingleAsync()));
     }
 
     [Fact]

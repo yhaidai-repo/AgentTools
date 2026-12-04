@@ -8,7 +8,7 @@ namespace PowerLoom.Domain.Pbis;
 
 // The branch a PBI's work branch starts from, as the powerloom-create-branch skill's Base rule states it (KI-024, user decision 2026-11-26):
 // the base decided last, by a person setting it (pbi.saveBranch) or by the newest answer to a base-branch question (the form field
-// `baseBranch`) on the PBI or any item under the top of its parents; else, for a hot-fix (tagged on the item or a parent), a question for a
+// `baseBranch`) on the PBI or any item under the top of its parents (the base is always the top's: a child item with a branch of its own starts from it too); else, for a hot-fix (tagged on the item or a parent), a question for a
 // person, also on Auto, since a hot-fix is built for a release branch and never on the repo's base; else the repo's base branch. The base
 // is stored with when it was decided, so planning, implementation and review read the same one and a later answer or setting replaces it.
 public static class WorkBases

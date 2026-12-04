@@ -6,6 +6,12 @@ long point may continue on the indented lines under it. No commit subjects, no i
 release a new heading. At most 3 sections and 20 points are sent.
 -->
 
+## 2026-12-04 - Child items
+
+- A bug or task under a PBI can now have a branch of its own: set it with the branch tool (name it with the item's own id), instead of being tied to the top PBI's branch.
+- Name the top PBI's id to put the item back on the parent's branch; the items under it that were on its old branch move with it.
+- Without a branch of its own, a child item still works on its parent's branch. Its base branch and branch type stay on the top PBI.
+
 ## 2026-12-03 - Chats and vaults
 
 - A chat uses its own vault by default: every tool that takes a vault can leave it out.
