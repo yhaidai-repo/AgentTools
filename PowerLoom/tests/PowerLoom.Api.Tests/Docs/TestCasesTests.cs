@@ -170,19 +170,35 @@ public sealed class TestCasesTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_new_feature_without_feature_notes_in_the_vault_is_refused_for_that_case_only()
+    public async Task A_run_may_start_a_feature_without_feature_notes_and_its_header_lists_none()
     {
         const string repo = "TcNewFeature";
 
         await WriteFeatureNotesAsync();
 
-        var saved = await SaveAsync(repo, [Draft("alpha", "Open the list"), Draft("gamma", "No notes", notes: []), Draft("delta", "Missing notes", notes: ["tc-notes/nowhere.md"]), Draft("Bad Feature", "Bad slug")]);
+        var saved = await SaveAsync(repo, [Draft("alpha", "Open the list"), Draft("gamma", "No notes", notes: []), Draft("epsilon", "Adopted case", notes: []) with { Origin = "ado" }]);
+        var gamma = await NoteAsync(repo, "gamma");
 
-        Assert.Equal(["CASE-001", null, null, null], saved.Ids);
-        Assert.Equal([1, 2, 3], saved.Refused.Select(refused => refused.Index));
-        Assert.Contains("name its feature notes", saved.Refused[0].Reason);
-        Assert.Contains("tc-notes/nowhere.md", saved.Refused[1].Reason);
-        Assert.False(File.Exists(NotePath(repo, "gamma")));
+        Assert.Equal(["CASE-001", "CASE-002", "CASE-003"], saved.Ids);
+        Assert.Empty(saved.Refused);
+        Assert.Contains("\nfeature: gamma\nfeature_notes: []\n", gamma);
+        Assert.Contains("### CASE-002 No notes", gamma);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task A_new_feature_whose_named_feature_notes_are_not_in_the_vault_is_refused_for_that_case_only()
+    {
+        const string repo = "TcMissingNotes";
+
+        await WriteFeatureNotesAsync();
+
+        var saved = await SaveAsync(repo, [Draft("alpha", "Open the list"), Draft("delta", "Missing notes", notes: ["tc-notes/nowhere.md"]), Draft("Bad Feature", "Bad slug")]);
+
+        Assert.Equal(["CASE-001", null, null], saved.Ids);
+        Assert.Equal([1, 2], saved.Refused.Select(refused => refused.Index));
+        Assert.Contains("tc-notes/nowhere.md", saved.Refused[0].Reason);
         Assert.False(File.Exists(NotePath(repo, "delta")));
 
         Cleanup(repo);
