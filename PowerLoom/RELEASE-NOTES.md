@@ -6,6 +6,14 @@ long point may continue on the indented lines under it. No commit subjects, no i
 release a new heading. At most 3 sections and 20 points are sent.
 -->
 
+## 2026-12-03 - Chats and vaults
+
+- A chat uses its own vault by default: every tool that takes a vault can leave it out.
+- A chat can also use other vaults you allow: Agents → Chat (MCP) → Vaults, per vault, the other vaults its chats may use. For example, a chat opened in work-projects can record a known issue in personal-projects.
+- The same rule holds for every tool: PBIs, tasks, questions, reviews, flows, schedules, references and attachments of a vault the chat may not use are refused, and the answer names the vaults it may use.
+- A change to the Vaults setting applies to open chats on their next call.
+- Agent runs still work in their own vault only.
+
 ## 2026-12-02 - Updates that keep running
 
 - The updater starts when you sign in to Windows and keeps checking, even when an update takes long or gets stuck.

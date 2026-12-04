@@ -36,15 +36,17 @@ describe("a user action no agent is granted", () => {
     assert.deepEqual([...chat.tools, ...chat.offered, ...run.tools].filter((tool) => tool.name === TOOL), []);
   });
 
-  it("is listed by a chat for its own vault only: actions_list takes no vault", async () => {
+  it("is listed by a chat for its own vault when the call names none, and refused for a vault the chat may not use", async () => {
     const asked: string[] = [];
     const catalog = { within: async (vault: string) => (asked.push(vault), { ok: true, value: { actions: [], errors: [] } }) };
     const { tools } = chatSessionTools(depsOf(), agentOf(CHAT_AGENT_ID), { vault: "work", client: "test", sessionId: "s1" }, { userActions: catalog } as unknown as ActionContext);
     const list = tools.find((tool) => tool.name === "actions_list")!;
 
-    await list.handler({ vault: "other" });
+    const own = await list.handler({});
+    const other = await list.handler({ vault: "other" });
 
-    assert.equal("vault" in list.input, false);
+    assert.equal(own.isError, undefined);
+    assert.equal(other.isError, true);
     assert.deepEqual(asked, ["work"]);
   });
 

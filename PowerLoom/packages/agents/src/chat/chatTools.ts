@@ -3,7 +3,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, type ActionContext, type UserAction, type OutsideAccessContext } from "@powerloom/core";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import { createAzureTools } from "../azure/azureTools";
-import { SESSION_GRANT_TOOLS, WRITES_INTO_SESSION_VAULT } from "../sessionActionLimits";
+import { SESSION_GRANT_TOOLS } from "../sessionActionLimits";
 import { mongoGroups } from "../azure/mongoGroups";
 import { actionTools } from "../actionTool";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
@@ -18,10 +18,13 @@ import { createAgentDocTools } from "../stage";
 import type { ToolGroup } from "../toolset/models/ToolGroup";
 import { ACTIONS_SOURCE, grantSource, offeredTools, READ_AZURE_SOURCE, toolsOf } from "../toolset/toolSources";
 import { grantedActionTools } from "../userActions/grantedActionTools";
+import { chatAllowedVaults } from "./chatAllowedVaults";
 import { withChatLogging } from "./chatToolLogging";
 import type { ChatPrincipal } from "./models/ChatPrincipal";
 import type { ChatTools } from "./models/ChatTools";
 import type { ChatToolset } from "./models/ChatToolset";
+import type { ChatVaultContext } from "./models/ChatVaultContext";
+import { vaultCheckedTool } from "./vaultCheckedTool";
 
 // The tools a chat gets through the MCP server (design powerloom-mcp, 2026-10-23): the agents' reading tools, built by
 // the same builders with the `chat` agent's grants, plus every PowerLoom command (ref_read, item_close, …). Outside
@@ -34,9 +37,9 @@ export function chatTools(deps: AgentDeps, agent: AgentDefinition, principal: Ch
 export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, principal: ChatPrincipal, commands: ActionContext, userActions: UserAction[] = []): ChatToolset {
   const access: OutsideAccessContext = { vault: principal.vault, agentId: agent.id, runId: null, owner: chatOwner(principal.sessionId), taskId: null, pbiId: null };
   const readers = readingGroups(deps, agent, access, `CHAT-${principal.sessionId}`);
-  const sessionVault = (command: { name: string }) => (WRITES_INTO_SESSION_VAULT.has(command.name) ? { vault: principal.vault } : {});
   const servedTools = new Set<string>();
-  const context = { ...commands, sessionVault: principal.vault, servedTools, recordContext: { ...commands.recordContext, sessionId: principal.sessionId } };
+  const allowedVaults = chatAllowedVaults(deps.config, commands.db, agent.id, principal.vault);
+  const context: ChatVaultContext = { ...commands, sessionVault: principal.vault, allowedVaults, servedTools, recordContext: { ...commands.recordContext, sessionId: principal.sessionId } };
   const customGroup = (actions: UserAction[]) => ({ source: CUSTOM_ACTIONS_SOURCE, tools: grantedActionTools(deps.config, agent, principal.vault, actions, context, { log: deps.accessLog, access }) });
   const serve = (groups: ToolGroup[]): ChatTools => {
     const tools = withChatLogging(toolsOf(groups), deps.accessLog, access);
@@ -45,7 +48,8 @@ export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, princi
 
     return { tools, offered: offeredTools(groups) };
   };
-  const opening = serve([...readers, { source: ACTIONS_SOURCE, tools: withoutTaken(actionTools(context, sessionVault), toolsOf(readers)) }, customGroup(userActions)]);
+  const commandTools = actionTools(context).map((tool) => vaultCheckedTool(tool, context));
+  const opening = serve([...readers, { source: ACTIONS_SOURCE, tools: withoutTaken(commandTools, toolsOf(readers)) }, customGroup(userActions)]);
 
   return { ...opening, addUserActions: (actions) => serve([notYetServed(customGroup(actions), servedTools)]) };
 }

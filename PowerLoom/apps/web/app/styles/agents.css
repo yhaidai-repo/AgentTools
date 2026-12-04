@@ -376,7 +376,9 @@ tr:hover .row-action,
 }
 
 /* The vaults' user actions: what each declares sits under its switch. */
-:where(.ui-views) .custom-vault h4 {
+/* The Chat agent's Vaults: per vault, the other vaults its chats may also use. */
+:where(.ui-views) .custom-vault h4,
+:where(.ui-views) .vault-access-vault h4 {
   margin: 10px 0 4px;
   font-size: 13px;
 }

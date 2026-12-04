@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
 import { ACTIONS, type ActionContext } from "@powerloom/core";
+import { ownedRecordsDb } from "@powerloom/core/src/testing/ownedRecordsDb";
 import type { SqlReader, SqlWriter } from "@powerloom/sql";
 import { ADO_INTEGRATION } from "../ado/adoTools";
 import { AGENT_DEFAULTS } from "../agentDefaults";
@@ -11,9 +12,10 @@ import { DEVHUB_INTEGRATION } from "../devHubTools";
 import { actionTools } from "../actionTool";
 import type { AgentDeps } from "../models/AgentDeps";
 import { isOutsideTool } from "../outsideAccess";
+import { createReadRefTool } from "../pbiContext/readRefTool";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
-import { ownedTaskDb } from "../testing/ownedTaskDb";
+import { ownedTaskDb, vaultOwnedTaskDb } from "../testing/ownedTaskDb";
 import { classifyToolCall } from "../toolKinds";
 import { ACTIONS_SOURCE } from "../toolset/toolSources";
 import { chatSessionTools, chatTools } from "./chatTools";
@@ -32,6 +34,7 @@ function fakeDeps(): AgentDeps {
 
   return {
     db: {},
+    config: { get: async () => null },
     docsRoot: "/vaults/work",
     docsExclude: [],
     docUsageLog: null,
@@ -62,12 +65,29 @@ function withAdo(agent: AgentDefinition): AgentDefinition {
   return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [ADO_INTEGRATION]: true } } };
 }
 
-function sessionTools(actions = {} as ActionContext) {
+function sessionTools(actions = {} as ActionContext, config: AgentDeps["config"] = fakeDeps().config) {
   const chat = withAdo(withLocalMongo(withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!)));
-  const deps = { ...fakeDeps(), ado: { client: {}, orgUrl: "https://dev.azure.com/org" } } as unknown as AgentDeps;
+  const deps = { ...fakeDeps(), config, ado: { client: {}, orgUrl: "https://dev.azure.com/org" } } as unknown as AgentDeps;
 
   return chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, actions);
 }
+
+// The stored Chat agent as a person saved its Vaults setting; `setting` can be changed while a session is open.
+function vaultSetting(setting: { access: Record<string, string[]> }): AgentDeps["config"] {
+  const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
+
+  return { get: async () => ({ ...chat, capabilities: { ...chat.capabilities, vaultAccess: setting.access } }) } as unknown as AgentDeps["config"];
+}
+
+// The active vaults a chat's allowed ones are checked against.
+const ACTIVE_VAULTS = ["personal", "work"];
+const WHERE_TO_ALLOW = "A person allows more vaults in Agents → Chat (MCP) → Vaults.";
+
+function registerWrites(vaults: string[]) {
+  return { db: ownedRecordsDb({}, [], ACTIVE_VAULTS), powerloom: { addRegisterRecord: async (vault: string) => (vaults.push(vault), { ok: true, value: "KI-001" }) } } as unknown as ActionContext;
+}
+
+const ISSUE = { project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice." };
 
 describe("a chat session's tools", () => {
   it("never falls back to generic SQL actions when the grant or session access is off", () => {
@@ -204,17 +224,64 @@ describe("a chat session's tools", () => {
     assert.deepEqual([...new Set(named)].filter((name) => !names.has(name)), []);
   });
 
-  it("write notes into the session's vault only, whatever vault the call names", async () => {
+  it("write into the session's vault when the call names none, and let every vault tool leave it out", async () => {
     const vaults: string[] = [];
-    const powerloom = { addRegisterRecord: async (vault: string) => (vaults.push(vault), { ok: true, value: "KI-001" }) };
-    const tool = sessionTools({ powerloom } as unknown as ActionContext).find((candidate) => candidate.name === "register_add")!;
+    const tool = sessionTools(registerWrites(vaults)).find((candidate) => candidate.name === "register_add")!;
 
-    const result = await tool.handler({ vault: "other", project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice." });
-    const inputs = ["vault_capture", "register_add", "register_close", "fact_propose", "fact_saveSettings"].map((name) => Object.keys(sessionTools().find((candidate) => candidate.name === name)!.input));
+    const result = await tool.handler(ISSUE);
+    const required = sessionTools().filter((candidate) => "vault" in candidate.input && !candidate.input.vault.safeParse(undefined).success).map((candidate) => candidate.name);
+    const globalAgentTools = ["agent_list", "agent_get"];
 
     assert.equal(result.isError, undefined);
     assert.deepEqual(vaults, ["work"]);
-    assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
+    assert.deepEqual(required, globalAgentTools);
+  });
+
+  it("write into a vault the Chat agent's Vaults setting allows for the session's vault", async () => {
+    const vaults: string[] = [];
+    const tool = sessionTools(registerWrites(vaults), vaultSetting({ access: { work: ["personal"] } })).find((candidate) => candidate.name === "register_add")!;
+
+    const result = await tool.handler({ ...ISSUE, vault: "personal" });
+
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(vaults, ["personal"]);
+  });
+
+  it("refuse a write into any other vault, naming the allowed ones and where to allow more", async () => {
+    const vaults: string[] = [];
+    const tools = sessionTools(registerWrites(vaults), vaultSetting({ access: { personal: ["work"], work: ["removed"] } }));
+
+    const result = await tools.find((candidate) => candidate.name === "register_add")!.handler({ ...ISSUE, vault: "personal" });
+
+    assert.deepEqual([result.isError, result.text], [true, `This chat can't use vault personal: it may use work. ${WHERE_TO_ALLOW}`]);
+    assert.deepEqual(vaults, []);
+  });
+
+  it("apply a changed Vaults setting on the next call of an open session", async () => {
+    const vaults: string[] = [];
+    const setting = { access: {} as Record<string, string[]> };
+    const tool = sessionTools(registerWrites(vaults), vaultSetting(setting)).find((candidate) => candidate.name === "register_add")!;
+
+    const before = await tool.handler({ ...ISSUE, vault: "personal" });
+    setting.access = { work: ["personal"] };
+    const after = await tool.handler({ ...ISSUE, vault: "personal" });
+
+    assert.equal(before.isError, true);
+    assert.equal(after.isError, undefined);
+    assert.deepEqual(vaults, ["personal"]);
+  });
+
+  it("refuse to act by id on another vault's item or PBI, before PowerLoom is asked", async () => {
+    const asked: string[] = [];
+    const powerloom = { closeItem: async () => (asked.push("closeItem"), { ok: true, value: { status: "done" } }), closePbi: async () => (asked.push("closePbi"), { ok: true, value: {} }) };
+    const tools = sessionTools({ db: ownedRecordsDb({ "Q-9-001": "personal", "9": "personal" }), powerloom } as unknown as ActionContext);
+
+    const item = await tools.find((candidate) => candidate.name === "item_close")!.handler({ itemId: "Q-9-001", adoId: null, decision: "dismiss" });
+    const pbi = await tools.find((candidate) => candidate.name === "pbi_close")!.handler({ adoId: 9 });
+
+    assert.deepEqual([item.isError, item.text], [true, `Q-9-001 isn't in a vault this chat may use (work). ${WHERE_TO_ALLOW}`]);
+    assert.deepEqual([pbi.isError, pbi.text], [true, `PBI-9 isn't in a vault this chat may use (work). ${WHERE_TO_ALLOW}`]);
+    assert.deepEqual(asked, []);
   });
 
   it("take a failure report of every tool the session is served, the agents' readers and sql_execute included, and refuse any other", async () => {
@@ -238,11 +305,12 @@ describe("a chat session's tools", () => {
     assert.deepEqual(inserted.map((row) => row.tool), ["sql_execute", "sql_query"]);
   });
 
-  it("read the code rules of the session's vault only, whatever vault the call names", async () => {
+  it("read the code rules of the session's vault unless the call names another allowed one", async () => {
     const tools = sessionTools();
-    const inputs = ["codeRules_read", "codeRules_check"].map((name) => Object.keys(tools.find((candidate) => candidate.name === name)!.input));
+    const vaultOf = (name: string) => tools.find((candidate) => candidate.name === name)!.input.vault;
 
-    assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
+    assert.deepEqual(["codeRules_read", "codeRules_check"].filter((name) => !vaultOf(name).safeParse(undefined).success), []);
+    assert.match(vaultOf("codeRules_read").description, /Left out: this chat's vault \(work\)/);
   });
 
   it("read a reference only when the session's vault owns it", async () => {
@@ -254,11 +322,32 @@ describe("a chat session's tools", () => {
     assert.deepEqual([foreign.isError, foreign.text], [true, "Nothing found for TASK-RT-1-001. Use a reference exactly as a PBI context lists it."]);
   });
 
-  it("offer the problem report, drafted for the session's vault, and its send", () => {
+  it("read a reference of a vault the Vaults setting allows, and another vault's as a missing one", async () => {
+    const refRead = (ownerVault: string) => sessionTools({ db: vaultOwnedTaskDb(ownerVault), backlogMount: "" } as unknown as ActionContext, vaultSetting({ access: { work: ["personal"] } })).find((candidate) => candidate.name === "ref_read")!;
+
+    const allowed = await refRead("personal").handler({ ref: "TASK-RT-1-001" });
+    const foreign = await refRead("other").handler({ ref: "TASK-RT-1-001" });
+
+    assert.match(allowed.text, /"body": "canary"/);
+    assert.deepEqual([foreign.isError, foreign.text], [true, "Nothing found for TASK-RT-1-001. Use a reference exactly as a PBI context lists it."]);
+  });
+
+  it("keep an agent run's ref_read to the run's own vault, though the Chat agent's setting allows a chat more", async () => {
+    const db = vaultOwnedTaskDb("personal");
+    const chatRead = sessionTools({ db, backlogMount: "" } as unknown as ActionContext, vaultSetting({ access: { work: ["personal"] } })).find((candidate) => candidate.name === "ref_read")!;
+
+    const chat = await chatRead.handler({ ref: "TASK-RT-1-001" });
+    const run = await createReadRefTool(db, "/backlog/work").handler({ ref: "TASK-RT-1-001" });
+
+    assert.match(chat.text, /"body": "canary"/);
+    assert.deepEqual([run.isError, run.text], [true, "Nothing found for TASK-RT-1-001. Use a reference exactly as a PBI context lists it."]);
+  });
+
+  it("offer the problem report, drafted for the session's vault unless the call names another, and its send", () => {
     const tools = sessionTools();
     const named = (name: string) => tools.find((candidate) => candidate.name === name)!;
 
-    assert.equal("vault" in named("problem_report").input, false);
+    assert.equal(named("problem_report").input.vault.safeParse(undefined).success, true);
     assert.deepEqual(Object.keys(named("problem_send").input), ["draftId"]);
     assert.equal(named("problem_send").annotations?.destructive, true);
   });
@@ -270,7 +359,8 @@ describe("a chat session's tools", () => {
     const result = await tools.find((tool) => tool.name === "register_add")!.handler({ project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice", context: { chatId: "codex-123", sessionId: "wrong-session" } });
     assert.notEqual(result.isError, true);
     assert.deepEqual(writes[0].record.context, { chatId: "codex-123", sessionId: "s1" });
-    assert.equal("vault" in tools.find((tool) => tool.name === "www_create")!.input, false);
+    assert.equal(writes[0].vault, "work");
+    assert.equal(tools.find((tool) => tool.name === "www_create")!.input.vault.safeParse(undefined).success, true);
   });
 
   it("name other tools as the session sees them, with _ (vault_registers, not vault.registers)", () => {
