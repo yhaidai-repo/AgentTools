@@ -1,6 +1,7 @@
 using PowerLoom.Features.Docs.CodeRules;
 using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Docs.Records;
+using PowerLoom.Features.Docs.TestCases;
 
 namespace PowerLoom.Features.Docs;
 
@@ -17,6 +18,9 @@ public static class DocsFeature
         services.AddSingleton<CodeRuleHeaderMigration>();
         services.AddSingleton<ReviewRulesMigration>();
         services.AddHostedService<ReviewRulesMigrator>();
+        services.AddScoped<TestCaseNoteStore>();
+        services.AddScoped<TestCases.TestCases>();
+        services.AddScoped<TestCaseEditor>();
         services.AddScoped<FactSettingsStore>();
         services.AddScoped<FactRecheckDates>();
         services.AddScoped<FactProposals>();

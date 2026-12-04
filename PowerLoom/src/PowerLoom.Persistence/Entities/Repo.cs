@@ -27,6 +27,9 @@ public partial class Repo
 
     public RepoKind Kind { get; set; }
 
+    // The folder of the repo's test cases in the docs vault (`test-cases/<folder>/`); null for the repo's name, so a renamed repo keeps its cases.
+    public string? TestCasesFolder { get; set; }
+
     public virtual ICollection<PbiRepo> PbiRepos { get; set; } = new List<PbiRepo>();
 
     public virtual Vault VaultNavigation { get; set; } = null!;

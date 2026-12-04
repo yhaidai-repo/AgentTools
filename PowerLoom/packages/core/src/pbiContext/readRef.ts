@@ -4,6 +4,7 @@ import type { ParsedRef } from "../models/ParsedRef";
 import type { RefFamily } from "../models/RefFamily";
 import type { RefScope } from "../models/RefScope";
 import { readExecutionRef } from "./readExecutionRef";
+import { readCaseRef } from "./readCaseRef";
 import { readFactRef } from "./readFactRef";
 import { readPbiRef } from "./readPbiRef";
 import { readResultRef, readRunRef } from "./readRunRef";
@@ -19,13 +20,14 @@ const READERS: Record<RefFamily, (db: PowerLoomDb, backlogMount: string, ref: Pa
   FX: readExecutionRef,
   ATT: readAttachmentRef,
   FACT: readFactRef,
+  CASE: readCaseRef,
   DRAFT: readDraftRef,
   TC: readTestCaseRef,
   RESULT: readResultRef,
 };
 
 // Any reference, in full: a PBI's context or one of its versions, a task (or any item) or its work's plan or build, a run
-// and its result, a flow execution, an upload's text, a project's fact, a vault draft or an Azure DevOps test case.
+// and its result, a flow execution, an upload's text, a project's fact, a repo's saved test case, a vault draft or an Azure DevOps test case.
 // Another vault's reference answers exactly as a missing one, so a caller learns nothing about it.
 export async function readRef(db: PowerLoomDb, backlogMount: string, ref: string, scope: RefScope = {}): Promise<Outcome<string>> {
   const parsed = parseRef(ref);

@@ -1947,6 +1947,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnName("synced_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("TestCasesFolder")
+                        .HasColumnType("text")
+                        .HasColumnName("test_cases_folder");
+
                     b.Property<string>("Vault")
                         .IsRequired()
                         .HasColumnType("text")

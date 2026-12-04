@@ -22,6 +22,7 @@ public partial class RepoConfiguration : IEntityTypeConfiguration<Repo>
         entity.Property(e => e.Name).HasColumnName("name");
         entity.Property(e => e.RemoteUrl).HasColumnName("remote_url");
         entity.Property(e => e.Summary).HasColumnName("summary");
+        entity.Property(e => e.TestCasesFolder).HasColumnName("test_cases_folder");
         entity.Property(e => e.SyncedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("synced_at");

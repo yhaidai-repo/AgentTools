@@ -545,6 +545,8 @@ export const repo = pgTable("repo", {
   summary: text("summary"),
   excluded: boolean("excluded").notNull().default(false),
   syncedAt: ts("synced_at").notNull().defaultNow(),
+  /** The name the repo's test cases are kept under (`test-cases/<folder>/`); null = the repo's name. The backend owns the column (migration RepoTestCasesFolder). */
+  testCasesFolder: text("test_cases_folder"),
 });
 
 export const pbiRepo = pgTable("pbi_repo", {

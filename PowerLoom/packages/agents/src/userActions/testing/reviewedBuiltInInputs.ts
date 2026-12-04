@@ -38,5 +38,7 @@ export const REVIEWED_INPUTS: Record<string, string[]> = {
   "fact.propose": ["checkedIn", "claim", "kind", "project", "recheckDays", "vault"],
   "codeRules.check": ["repo", "skill", "vault"],
   "codeRules.read": ["category", "path", "repos", "vault"],
+  "testSuite.check": ["repo", "vault"],
+  "testSuite.read": ["features", "ids", "lastResult", "repos", "search", "status", "vault"],
   "settings.get": ["vault"],
 };

@@ -1,7 +1,10 @@
 import { z } from "zod";
 import type { Action } from "../models/Action";
 import type { ActionContext } from "../models/ActionContext";
+import type { Outcome } from "../models/Outcome";
 import { demonstrationTaskDescription, type DemonstrationInput } from "../demonstrations/taskInput";
+import { testSuiteTaskDescription } from "../testSuite/taskInput";
+import type { TestSuiteInput } from "../models/TestSuiteInput";
 import { runConfigSchema, type RunConfigInput } from "../runConfig";
 import { RUN_MODEL_EFFORTS, unlistedModelProblem } from "../runModel";
 import type { RunModelEffort } from "../models/RunModelEffort";
@@ -18,6 +21,7 @@ interface CreateTaskInput {
   pbi: string | null;
   repos: string[];
   demonstration: DemonstrationInput | null;
+  testSuite: TestSuiteInput | null;
   runConfig: RunConfigInput | null;
   model: string | null;
   effort: RunModelEffort | null;
@@ -53,7 +57,7 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
     flowId: z.string().trim().min(1).nullable().default(null).describe("A task now only: the flow started for it next (flow_run with its id); the task goes to that flow's first agent and waits, blocked, until the flow starts"),
   }),
   async run(context, input) {
-    const description = demonstrationTaskDescription(input.type, input.description, input.demonstration);
+    const description = taskDescription(input);
 
     if (!description.ok) {
       return description;
@@ -82,6 +86,13 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
     return input.cron === null ? createTask(context, described) : createSchedule(context, described, input.cron);
   },
 };
+
+// The description the task is saved with: the demonstration input block of a demonstration, the test-suite block of a test.
+function taskDescription(input: CreateTaskInput): Outcome<string> {
+  const demonstration = demonstrationTaskDescription(input.type, input.description, input.demonstration);
+
+  return demonstration.ok ? testSuiteTaskDescription(input.type, demonstration.value, input.testSuite) : demonstration;
+}
 
 function modelProblem(input: CreateTaskInput): string | null {
   if (input.model === null) {

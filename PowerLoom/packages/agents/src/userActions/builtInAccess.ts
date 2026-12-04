@@ -154,6 +154,11 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "codeRules.update": AGENT_RULES,
   "codeRules.retire": AGENT_RULES,
   "codeRules.promote": AGENT_RULES,
+  "testSuite.check": OWN_VAULT,
+  "testSuite.read": OWN_VAULT,
+  "testSuite.add": AGENT_RULES,
+  "testSuite.update": AGENT_RULES,
+  "testSuite.retire": AGENT_RULES,
 
   "settings.get": OWN_VAULT,
   "repo.enable": CONTROLS,

@@ -1088,6 +1088,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/repos/{id}/test-cases-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_vaults_vault_repos_id_test_cases_folder
+         * @description PUT_api_vaults_vault_repos_id_test_cases_folder
+         */
+        put: operations["PUT_api_vaults_vault_repos_id_test_cases_folder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/repos/local": {
         parameters: {
             query?: never;
@@ -1594,6 +1614,86 @@ export interface paths {
          * @description POST_api_runs_runId_coordinator_resolve
          */
         post: operations["POST_api_runs_runId_coordinator_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/test-cases/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_test_cases_save
+         * @description POST_api_vaults_vault_test_cases_save
+         */
+        post: operations["POST_api_vaults_vault_test_cases_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/test-cases/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_test_cases_add
+         * @description POST_api_vaults_vault_test_cases_add
+         */
+        post: operations["POST_api_vaults_vault_test_cases_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/test-cases/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_test_cases_update
+         * @description POST_api_vaults_vault_test_cases_update
+         */
+        post: operations["POST_api_vaults_vault_test_cases_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/test-cases/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_test_cases_retire
+         * @description POST_api_vaults_vault_test_cases_retire
+         */
+        post: operations["POST_api_vaults_vault_test_cases_retire"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3774,6 +3874,17 @@ export interface components {
             /** Format: int32 */
             hostPort?: null | number;
         };
+        AddTestCaseRequest: {
+            repo: string;
+            feature: string;
+            featureNotes: null | string[];
+            title: string;
+            criterion: string;
+            source: string;
+            steps: string[];
+            data: null | string;
+            expected: string;
+        };
         AddVaultRequest: {
             folder: string;
         };
@@ -3909,6 +4020,11 @@ export interface components {
             id: string;
             status: string;
             recheckAfter: string;
+        };
+        ChangedTestCase: {
+            path: string;
+            id: string;
+            change: string;
         };
         ChatApp: {
             id: string;
@@ -4440,6 +4556,7 @@ export interface components {
             name: string;
             title: string;
             kind: string;
+            /** @default false */
             installed: boolean;
         };
         ItemChange: {
@@ -4806,6 +4923,11 @@ export interface components {
             recheckDays?: null | number;
             expectedStatus?: null | string;
         };
+        RefusedTestCase: {
+            /** Format: int32 */
+            index: number;
+            reason: string;
+        };
         ReleaseChange: {
             commit: string;
             subject: string;
@@ -4849,6 +4971,11 @@ export interface components {
             name: string;
             enabled: boolean;
         };
+        RepoTestCasesFolder: {
+            id: string;
+            name: string;
+            folder: null | string;
+        };
         ReportBugRequest: {
             parent: string;
             title: string;
@@ -4885,6 +5012,12 @@ export interface components {
         };
         RetireCodeRuleRequest: {
             repo: null | string;
+            id: string;
+            reason: string;
+            replacedBy: null | string;
+        };
+        RetireTestCaseRequest: {
+            repo: string;
             id: string;
             reason: string;
             replacedBy: null | string;
@@ -5097,6 +5230,11 @@ export interface components {
             text: string;
             loadedText: null | string;
         };
+        SaveTestCasesRequest: {
+            repo: string;
+            cases: null | components["schemas"]["TestCaseDraftRequest"][];
+            results: null | components["schemas"]["TestCaseResultRequest"][];
+        };
         SaveToolCallsRequest: {
             vault: null | string;
             agentId: null | string;
@@ -5177,6 +5315,11 @@ export interface components {
         };
         SavedSourceSettings: {
             enabled: boolean;
+        };
+        SavedTestCases: {
+            ids: string[];
+            refused: components["schemas"]["RefusedTestCase"][];
+            refusedResults: components["schemas"]["RefusedTestCase"][];
         };
         SavedWorkBranch: {
             /** Format: int32 */
@@ -5469,6 +5612,34 @@ export interface components {
             spanCount: number;
             services: string[];
         };
+        TestCaseDraftRequest: {
+            id: null | string;
+            feature: string;
+            featureNotes: null | string[];
+            title: string;
+            criterion: string;
+            source: string;
+            steps: string[];
+            data: null | string;
+            expected: string;
+            origin: string;
+            identity: null | string;
+            basedOn: null | string;
+            changeReason: null | string;
+            ran: boolean;
+        };
+        TestCaseResultRequest: {
+            id: null | string;
+            identity: null | string;
+            verdict: string;
+            date: string;
+            build: string;
+            runId: string;
+            bug: null | string;
+        };
+        TestCasesFolderRequest: {
+            folder: null | string;
+        };
         TestConfluenceRequest: {
             site: string;
             email: string;
@@ -5596,6 +5767,18 @@ export interface components {
             replacedEdits: components["schemas"]["ReplacedEdit"][];
             newChoices: components["schemas"]["InstallChoice"][];
             latestVersion: null | string;
+        };
+        UpdateTestCaseRequest: {
+            repo: string;
+            id: string;
+            title: null | string;
+            criterion: null | string;
+            source: null | string;
+            steps: null | string[];
+            data: null | string;
+            expected: null | string;
+            activate: null | boolean;
+            changeReason: string;
         };
         UpdatedPbi: {
             /** Format: int32 */
@@ -7322,6 +7505,42 @@ export interface operations {
             };
         };
     };
+    PUT_api_vaults_vault_repos_id_test_cases_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestCasesFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoTestCasesFolder"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     POST_api_vaults_vault_repos_local: {
         parameters: {
             query?: never;
@@ -8056,6 +8275,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoordinatorResolved"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_test_cases_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTestCasesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTestCases"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_test_cases_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTestCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedTestCase"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_test_cases_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTestCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedTestCase"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_test_cases_retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireTestCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedTestCase"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

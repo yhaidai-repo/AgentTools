@@ -17,6 +17,8 @@ const OWNERSHIP: Record<RefFamily, OwnershipCheck> = {
   ATT: attachmentInVault,
   // readFactRef reads the registers of the session's vault only, so a fact it finds is always that vault's.
   FACT: async () => true,
+  // readCaseRef reads the test cases of the session's vault only, so a case it finds is always that vault's.
+  CASE: async () => true,
   DRAFT: draftInVault,
   TC: testCaseInVault,
   RESULT: resultInVault,

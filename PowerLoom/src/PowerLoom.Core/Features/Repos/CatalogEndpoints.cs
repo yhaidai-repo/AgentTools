@@ -24,6 +24,12 @@ public static class CatalogEndpoints
         return TypedResults.Ok();
     }
 
+    [WolverinePut("/api/vaults/{vault}/repos/{id}/test-cases-folder")]
+    public static async Task<Results<Ok<RepoTestCasesFolder>, ProblemHttpResult>> SetTestCasesFolder(string vault, string id, TestCasesFolderRequest request, PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        return (await TestCasesFolders.SetAsync(db, vault, RepoId(id), request.Folder, cancellation)).ToResult();
+    }
+
     [WolverinePost("/api/vaults/{vault}/repos/local")]
     public static async Task<Results<Ok<RepoSummary>, ProblemHttpResult>> AddLocal(string vault, AddLocalRepoRequest request, PowerLoomDbContext db, IOptions<ReposOptions> options, CancellationToken cancellation)
     {
