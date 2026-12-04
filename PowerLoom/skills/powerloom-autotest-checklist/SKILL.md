@@ -1,6 +1,6 @@
 ---
 name: powerloom-autotest-checklist
-description: How the PowerLoom Autotest agent validates or creates local test cases, checks data readiness, hands missing information to Refinement, runs end-to-end cases on a DevHub stack and reports verdicts and bugs. Use when starting or continuing a test task of a PBI or of a task without a PBI, before writing the test report.
+description: How the PowerLoom Autotest agent validates, reuses or creates test cases (the repo's saved test suite, Azure DevOps and its own), checks data readiness, hands missing information to Refinement, runs end-to-end cases on a DevHub stack, replays saved cases in a regression and reports verdicts and bugs. Use when starting or continuing a test task of a PBI or of a task without a PBI, before writing the test report.
 metadata:
   audience: agent
   category: testing
@@ -9,8 +9,9 @@ metadata:
 # Autotest checklist
 
 ## Analysis (before the plan)
-- The criteria are the PBI's acceptance criteria. A task without a PBI has no PBI, parent or Azure DevOps item: its criteria are what its description asks.
+- The criteria are the PBI's acceptance criteria. A task without a PBI has no PBI, parent or Azure DevOps item: its criteria are what its description asks, plus the feature notes `<criteria-notes>` lists (read each with `read_doc`).
 - Number the acceptance criteria as the PBI or task lists them (AC 1, AC 2, …); every finding, case and result names one.
+- Saved cases come first: `<suite-cases>` and `testSuite_read` for the features the change touches (`<suite-features>` lists them). Validate each like any test case; one that covers a criterion is cited by its ref `CASE-<n>`, never copied as a new case.
 - Test cases come from `read_test_cases`, only when that tool is listed (a PBI, with Azure DevOps on). Without it, or when it lists none, write every case yourself (`ref: agent`) from the criteria: for a task that is the normal path, not a gap.
 - Map each test case you can read to the criteria it proves; a test case that proves none is a finding, not a case.
 - Validate each existing case: coverage of the criterion and resolved team decisions, explicit preconditions and permitted data references, ordered reproducible actions, and observable expected results. Missing information blocks validation; a mismatch with known requirements is a finding.
@@ -29,6 +30,8 @@ metadata:
 
 ## Plan
 - One or more cases per criterion: one per observable result, each with its own title; no criterion without a case.
+- Every case that is not a saved `CASE-<n>` names its `feature` (a slug from `<suite-features>`, or a new one when none fits) and its `source` (`PBI-<id> AC <n>`, `[[feature note]] § heading`, `TC-<id>`), and `repo` when the run has several repos: the suite keeps every planned case for the next run, also in a PBI run without a test-suite block.
+- A saved case cited with changed text needs `change_reason`; with unchanged text it needs nothing else. A Retired case is not cited.
 - Steps name the screen, the action and the value; the expected result is something a person sees or a query returns.
 - Data per case: which existing records, which user, which environment; never invent ids.
 - A blocked case keeps its steps so it runs as soon as its task closes.
@@ -63,11 +66,18 @@ metadata:
 - A bug found on a task without a PBI becomes a task for a person titled `[BUG]` under the test task; cite it as `bug:<n>` like any bug. A flow waits until it is closed.
 - Bug retests (a PBI only): every bug in `<bugs-to-retest>` gets a case (ref `PBI-<id>`) or rides on the planned case that proves it; its result's `bug` is `PBI-<id>` whatever the verdict. A done bug that fails again is "still failing", not a new bug; never change a bug's state.
 
+## Regression
+- The first message opens "Regression: replay the saved Active test cases …": no analysis, no plan question; starting the task is the approval.
+- The report's cases are the `<regression-batch>` cases, by ref `CASE-<n>` as saved, one result each. No `change_reason`, no other case.
+- A case that no longer matches the product is an outdated_case finding (`about`: `CASE-<n>`) for a person to update or retire, not an edit and not a bug; a real failure is a bug.
+- Write the report complete when the batch has its results; PowerLoom runs the next batch of the same task while cases remain.
+
 ## Continuing from a previous report
 - The `<previous-report>` block is the plan: run the cases without a `pass`; keep a passed verdict with the earlier report as its evidence only while the commit under test (a new commit on the same branch counts), the services and config, the data and the expected result are the same, and the user didn't ask for a rerun.
 - A blocked case runs after its missing information/data is verified and the plan is approved. The existence of an earlier report proves neither readiness nor approval. One whose item was cancelled stays blocked with that id in `observed`, without a new task.
 
 ## Before writing
 - Every criterion has at least one case (planned or blocked); after a run, every case has exactly one result.
+- Every case has its feature and source, or is a saved `CASE-<n>` (with `change_reason` when its text changed).
 - Every finding has a resolution; every failed result names its bug.
 - `stop_stack` and `browser_close` are done; the report lists the recordings per case.

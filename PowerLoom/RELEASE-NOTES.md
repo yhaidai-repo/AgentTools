@@ -11,6 +11,15 @@ branch already has. Every release also keeps its own branch "releases/<version>"
 PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Version <version>).
 -->
 
+## 2026-12-05 - Saved test cases
+
+- Autotest keeps every test case it plans, per repo and feature, as notes in your docs vault, and reuses them the next time the same feature is tested, also for a PBI.
+- Feature notes can be the criteria of a test: name them on a test task, and each case quotes the note it checks.
+- Regression runs replay a feature's approved cases on the build under test without a new plan or question, a batch per run, until every case has a verdict.
+- Reviews → Test cases lists the cases by repo and feature with their last result: run a regression for the ticked features, approve a draft case or retire one.
+- The New task form takes the test suite fields for a Test task; on Configuration → Repos you choose the folder a repo's cases are kept in.
+- In a chat, ask to read, check, add, edit or retire test cases; it shows the case and asks before it changes one.
+
 ## 2026-12-02 - Updates that keep running
 
 - The updater starts when you sign in to Windows and keeps checking, even when an update takes long or gets stuck.

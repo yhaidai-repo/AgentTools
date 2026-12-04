@@ -106,7 +106,7 @@ describe("loadPrompt", () => {
   it("gives the autotest prompt the continue and hand-off rules", async () => {
     const prompt = await loadPrompt("autotest", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v19\+framework\./);
+    assert.match(prompt.version, /^v20\+framework\./);
     assert.match(prompt.text, /acceptance criteria of a PBI, or of a task without a PBI/);
     assert.match(prompt.text, /Use Azure DevOps only when your tools list it \(`read_test_cases`\)/);
     assert.match(prompt.text, /When you cannot read any, write every case yourself from the criteria/);
@@ -119,6 +119,19 @@ describe("loadPrompt", () => {
     assert.match(prompt.text, /An action that may have changed state or cost money \(a submit, a save, a call to a paid or external service\) is never simply repeated/);
     assert.match(prompt.text, /a new commit on the same branch is a change/);
     assert.match(prompt.text, /A background host runs \*\*no\*\* worker unless `start_stack`'s `config` names it/);
+  });
+
+  it("gives the autotest prompt the test suite, feature notes and regression rules", async () => {
+    const prompt = await loadPrompt("autotest", { team: "Catalog" });
+
+    assert.match(prompt.text, /## Test suite/);
+    assert.match(prompt.text, /## Feature notes as criteria/);
+    assert.match(prompt.text, /## Regression mode/);
+    assert.match(prompt.text, /A saved case that covers a criterion is cited, not planned again: ref `CASE-<n>`/);
+    assert.match(prompt.text, /Every other case names its `feature`/);
+    assert.match(prompt.text, /give `change_reason`/);
+    assert.match(prompt.text, /is an outdated_case finding/);
+    assert.match(prompt.text, /a regression run asks nothing/);
   });
 });
 

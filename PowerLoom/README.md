@@ -644,6 +644,9 @@ npm run powerloom:dev:web          # needs DATABASE_URL, POWERLOOM_URL in env
 ## Code rules
 The vault keeps the team's code rules in `code-rules/` (a note per repo with `RV-nnn` rules, `global.md` with `GR-nnn`; categories, optional Do/Don't examples). The review agent writes them and drafts replies to other reviewers, `codeRules_read` reads them, `review_createFixTask` makes one task for a review's open comments, and the startup moves the old `review-rules/` notes over. See [Code rules](docs/code-rules.md).
 
+## Test cases
+The vault keeps every case Autotest plans in `test-cases/<repo folder>/<feature>.md` (ids `CASE-nnn` per repo, Draft, Active or Retired, with the last result), written only by the API. Test runs reuse them, regression runs replay the Active ones, and Reviews → Test cases lists them. See [Test cases](docs/test-cases.md).
+
 ## Your own actions
 A vault adds its own tools in `actions/<name>/` (a manifest and a TypeScript entry, run with Deno, off until granted).
 See [User actions](docs/actions.md).
