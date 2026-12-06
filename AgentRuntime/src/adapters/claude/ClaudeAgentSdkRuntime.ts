@@ -33,7 +33,7 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
   private readonly sdk: ClaudeSdk;
 
   constructor(keepConversations = false, private readonly options: ClaudeRuntimeOptions = {}) {
-    this.conversations = keepConversations ? new ClaudeConversations(this.projectDir) : null;
+    this.conversations = keepConversations ? new ClaudeConversations() : null;
     this.sdk = options.sdk ?? { query, deleteSession };
   }
 
