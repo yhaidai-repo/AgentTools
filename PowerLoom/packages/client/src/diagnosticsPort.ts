@@ -4,8 +4,8 @@ import { powerloomFailure } from "./powerloomFailure";
 
 export function diagnosticsPort(client: PowerLoomClient): DiagnosticsPort {
   return {
-    async performance(hours) {
-      const result = await read(() => client.GET("/api/status/performance", { cache: "no-store" }));
+    async performance(hours, service) {
+      const result = await read(() => client.GET("/api/status/performance", { params: { query: { service } }, cache: "no-store" }));
       if (!result.ok) return result;
       const history = result.value;
       const from = new Date(new Date(history.to).getTime() - hours * 3600000).toISOString();

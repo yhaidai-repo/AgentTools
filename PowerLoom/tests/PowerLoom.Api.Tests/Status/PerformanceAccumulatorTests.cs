@@ -56,6 +56,17 @@ public sealed class PerformanceAccumulatorTests
     }
 
     [Fact]
+    public void Snapshot_CpuOfSeveralFlushesInAMinute_AddsUpInThatMinute()
+    {
+        var accumulator = new PerformanceAccumulator(new Clock());
+
+        accumulator.Snapshot(100, 500);
+        var sample = Assert.Single(accumulator.Snapshot(100, 250));
+
+        Assert.Equal(750, sample.CpuMs);
+    }
+
+    [Fact]
     public async Task Middleware_FailedRequest_IsStillCounted()
     {
         var accumulator = new PerformanceAccumulator(new Clock());

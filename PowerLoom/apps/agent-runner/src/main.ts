@@ -2,6 +2,7 @@
 import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, endingTaskOnError, liveRunsOf, recoverInterruptedRunsWithRetry, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, pinnedSourceOrNone, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { createDb, localItem } from "@powerloom/db";
+import { startServiceMetrics } from "@powerloom/metrics";
 import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient, checkDevHub } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
@@ -99,6 +100,7 @@ setInterval(() => void sweepHolds(), SWEEP_HOLDS_EVERY_MS).unref();
 await clearReviewCheckouts(env.repoCacheRoot, live.runIds);
 
 server.listen(runnerPort);
+const metrics = startServiceMetrics("agent-runner", { inProgress: () => server.runsInProgress() });
 console.log(`agent-runner started; providers: ${runtimes.providers().join(", ")}; up to ${await operations.maxParallelRuns()} parallel run(s)`);
 
 process.once("SIGTERM", stop);
@@ -232,5 +234,6 @@ async function vaultOfJob(job: AgentRunJob): Promise<string> {
 async function stop(): Promise<void> {
   await server.close();
   await pool.end();
+  await metrics?.stop();
   process.exit(0);
 }

@@ -46,6 +46,11 @@ export class RunnerServer {
     });
   }
 
+  /** The runs working here now, the tasks' and the agent sessions': the dashboard's runs in progress. */
+  runsInProgress(): number {
+    return this.running.size + this.sessionRuns;
+  }
+
   /** The tasks running here now, oldest first: the sweeps leave their runs alone. */
   runningTaskIds(): string[] {
     return [...this.running.keys()];

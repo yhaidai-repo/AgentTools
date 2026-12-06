@@ -7,8 +7,8 @@ Codex (PowerLoom writes both entries): every PowerLoom action is a tool there, n
 `item_close`), next to the readers the agents have (vault docs, Read SQL, Read Azure, Azure DevOps, the whole system:
 `task_list`, `run_get`, `agent_list`, `settings_get`, …). Why something failed: `run_events` for a run's own steps,
 `logs_read` for what the services logged (a task that failed before its run started, a dispatch or sync that broke).
-For backend application performance, `performance_read` reads the dashboard's saved request-rate, latency and memory
-history. For detailed diagnostics, `telemetry_logs` searches Aspire logs, `traces_list` finds distributed requests,
+For application performance, `performance_read` reads the dashboard's saved request-rate, latency, memory and CPU
+history of one service (the API, the apps, MCP, the agent-runner, the sandboxes, the browser). For detailed diagnostics, `telemetry_logs` searches Aspire logs, `traces_list` finds distributed requests,
 and `trace_get` inspects their operations. Use bounded filters; `truncated` means partial coverage and long details
 are abbreviated. Aspire tools report disabled/unavailable explicitly and never start its container; native performance,
 stored errors and agent-run events remain available independently. A distributed trace ID is different from a RUN ID.

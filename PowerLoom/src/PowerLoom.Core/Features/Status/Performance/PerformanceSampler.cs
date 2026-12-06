@@ -4,6 +4,8 @@ namespace PowerLoom.Features.Status.Performance;
 
 public sealed class PerformanceSampler(PerformanceAccumulator accumulator, IServiceScopeFactory scopes, TimeProvider clock, ILogger<PerformanceSampler> logger) : BackgroundService
 {
+    private TimeSpan processorTime = TimeSpan.Zero;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
@@ -16,9 +18,9 @@ public sealed class PerformanceSampler(PerformanceAccumulator accumulator, IServ
         try
         {
             using var process = Process.GetCurrentProcess();
-            var samples = accumulator.Snapshot(process.WorkingSet64);
+            var samples = accumulator.Snapshot(process.WorkingSet64, CpuMsSinceLastFlush(process));
             using var scope = scopes.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<PerformanceStore>().SaveAsync(samples, clock.GetUtcNow().UtcDateTime, cancellation);
+            await scope.ServiceProvider.GetRequiredService<PerformanceStore>().SaveAsync(PerformanceServices.Api, samples, clock.GetUtcNow().UtcDateTime, cancellation);
             accumulator.Acknowledge(samples);
         }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -31,5 +33,16 @@ public sealed class PerformanceSampler(PerformanceAccumulator accumulator, IServ
     {
         await base.StopAsync(cancellationToken);
         await FlushAsync(cancellationToken);
+    }
+
+    // The first flush counts the CPU the start used: it belongs to the API as much as any later minute.
+    private double CpuMsSinceLastFlush(Process process)
+    {
+        var total = process.TotalProcessorTime;
+        var used = (total - processorTime).TotalMilliseconds;
+
+        processorTime = total;
+
+        return used;
     }
 }

@@ -18,6 +18,7 @@
     "@powerloom/client": "*",
     "@powerloom/core": "*",
     "@powerloom/db": "*",
+    "@powerloom/metrics": "*",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },

@@ -10,6 +10,7 @@
     "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@powerloom/metrics": "*",
     "@powerloom/sandbox": "*",
     "dockerode": "^4.0.12",
     "tsx": "^4.23.15"

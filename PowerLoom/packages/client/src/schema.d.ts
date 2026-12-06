@@ -756,6 +756,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/status/performance/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_status_performance_samples
+         * @description POST_api_status_performance_samples
+         */
+        post: operations["POST_api_status_performance_samples"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skills/{name}": {
         parameters: {
             query?: never;
@@ -4772,6 +4792,8 @@ export interface components {
             /** Format: int32 */
             intervalSeconds: number;
             points: components["schemas"]["PerformancePoint"][];
+            service: string;
+            services: string[];
         };
         PerformancePoint: {
             /** Format: date-time */
@@ -4784,6 +4806,10 @@ export interface components {
             workingSetBytes: null | number;
             /** Format: int32 */
             observedMinutes: number;
+            /** Format: double */
+            cpuPercent: null | number;
+            /** Format: int64 */
+            inProgress: null | number;
         };
         PlannedSlot: {
             /** Format: int32 */
@@ -4993,6 +5019,26 @@ export interface components {
             adoId: number;
             /** Format: int32 */
             parentId: number;
+        };
+        ReportedPerformance: {
+            service: string;
+            samples: components["schemas"]["ReportedPerformanceSample"][];
+        };
+        ReportedPerformanceSample: {
+            /** Format: date-time */
+            minute: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: double */
+            durationMs: number;
+            /** Format: int64 */
+            workingSetBytes: null | number;
+            /** Format: double */
+            cpuMs: null | number;
+            /** Format: int64 */
+            inProgress: null | number;
         };
         RerunFlowExecutionInput: {
             vault: string;
@@ -6922,7 +6968,9 @@ export interface operations {
     };
     GET_api_status_performance: {
         parameters: {
-            query?: never;
+            query?: {
+                service?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6938,8 +6986,23 @@ export interface operations {
                     "application/json": components["schemas"]["PerformanceHistory"];
                 };
             };
-            /** @description Not Found */
-            404: {
+        };
+    };
+    POST_api_status_performance_samples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportedPerformance"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

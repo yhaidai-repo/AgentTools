@@ -12,6 +12,7 @@ public static class StatusFeature
         services.AddHttpClient(AspireTelemetryReader.HttpClientName);
         services.AddScoped<AspireTelemetryReader>();
         services.AddSingleton<PerformanceAccumulator>();
+        services.AddSingleton(provider => PerformanceRetention.From(provider.GetRequiredService<IConfiguration>()));
         services.AddScoped<PerformanceStore>();
         services.AddSingleton<PerformanceSampler>();
         services.AddHostedService(provider => provider.GetRequiredService<PerformanceSampler>());

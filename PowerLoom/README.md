@@ -146,11 +146,18 @@ docker compose up -d --build
   The next `scripts/deploy-web.ps1` starts it (a deploy starts every enabled service that has no container).
   Its telemetry volume survives restarts, with limits of 10,000 logs, 5,000 traces and 1,000 metrics. It replaces the
   Prometheus rate charts; business charts and health checks use PowerLoom's own data.
-- Dashboard → Application has native request-rate, average response-time and process-memory charts for the backend API.
-  One-minute totals are kept in Postgres for 24 hours and displayed in five-minute intervals, even with telemetry export
-  off. History survives API restarts; gaps mean no observations, latency is weighted by request count and memory is the
-  highest sampled working set per interval. Collection starts on deployment, without historical backfill.
-- MCP inspection: `performance_read` reads that native history (1–24 hours); `telemetry_logs`, `traces_list` and
+- Dashboard → Application has native request-rate, average response-time, memory and CPU charts for every service
+  (KI-038): the API measures itself; Management, Flow, Configuration, MCP, the agent-runner and the sandbox service run
+  `@powerloom/metrics`, which times their HTTP requests (Node's `http.server.request.start` channel), reads their
+  container's cgroup and posts the minutes to `POST /api/status/performance/samples` (service token). The sandbox service
+  shows memory and CPU only (its requests last as long as the commands they run) and also reads the runs' sandboxes and the browser container from Docker (memory and CPU; needs the `sandbox` profile).
+  The agent-runner adds its runs in progress, MCP its requests in progress, the sandboxes their count. One-minute totals
+  are kept in Postgres for `PERFORMANCE_RETENTION_HOURS` (24 by default, 1–168) and displayed in five-minute intervals,
+  even with telemetry export off; `PERFORMANCE_METRICS=off` stops the Node services' samples. History survives restarts;
+  gaps mean no observations, latency is weighted by request count, memory is the highest sampled use per interval (the
+  API's working set, the others' container) and CPU the average share of one core. A sampler that can't reach the API
+  keeps up to a day of minutes and sends them later.
+- MCP inspection: `performance_read` reads that native history of one service (1–168 hours); `telemetry_logs`, `traces_list` and
   `trace_get` inspect Aspire through the backend's fixed internal address. All four are read-only and bounded;
   Aspire tools report disabled/unavailable explicitly and never start a container. `truncated` marks partial results,
   text/attributes are abbreviated, and time/text/duration filters apply to a bounded recent scan. Existing `logs_read`

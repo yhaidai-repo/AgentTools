@@ -20,6 +20,7 @@
     "@powerloom/db": "*",
     "@powerloom/browser": "*",
     "@powerloom/devhub": "*",
+    "@powerloom/metrics": "*",
     "@powerloom/sandbox": "*",
     "@powerloom/mongo": "*",
     "@powerloom/notes": "*",

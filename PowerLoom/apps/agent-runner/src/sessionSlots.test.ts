@@ -41,6 +41,7 @@ describe("the runner's slots lent to agent sessions", () => {
     assert.ok(first);
     assert.ok(second);
     assert.equal(third, null);
+    assert.equal(server.runsInProgress(), 2);
   });
 
   it("free the slot when the agent session ends, once however often it is released", async () => {

@@ -4,6 +4,7 @@ import { AGENT_DEFAULTS, AgentDepsFactory, GLOBAL_DEFAULTS, closeOrphanedChatBro
 import { createPowerLoomClient, createPowerLoomPort } from "@powerloom/client";
 import { captureConsoleErrors, isWritableSkillFolder, readEffectiveOperations, readVaults, skillFoldersOf, type HostFolder } from "@powerloom/core";
 import { createDb } from "@powerloom/db";
+import { startServiceMetrics } from "@powerloom/metrics";
 import { RuntimeRegistry } from "@agenttools/runtime";
 import { skillCatalogOf } from "@agenttools/runtime/skills";
 import { ChatSessions } from "./ChatSessions";
@@ -45,6 +46,8 @@ const sweep = setInterval(() => void closeIdleSessions().catch(error => console.
 
 server.listen(port);
 console.log(`powerloom-mcp listening on :${port}`);
+// The calls in progress show a call that never ends (KI-038).
+const metrics = startServiceMetrics("mcp", { inProgress: "requests" });
 
 process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
@@ -90,5 +93,6 @@ async function stop(): Promise<void> {
   await deps.closeSharedAzure();
   await server.close();
   await pool.end();
+  await metrics?.stop();
   process.exit(0);
 }

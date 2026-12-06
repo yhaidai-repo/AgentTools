@@ -16,6 +16,7 @@
     "@powerloom/client": "*",
     "@powerloom/core": "*",
     "@powerloom/db": "*",
+    "@powerloom/metrics": "*",
     "@powerloom/sandbox": "*",
     "@powerloom/ui": "*",
     "drizzle-orm": "^0.45.3",

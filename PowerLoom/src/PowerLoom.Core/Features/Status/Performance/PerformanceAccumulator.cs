@@ -1,3 +1,5 @@
+using PowerLoom.Common.Extensions;
+
 namespace PowerLoom.Features.Status.Performance;
 
 // Only totals: no URLs, payloads or per-request records. Snapshots are absolute, so retries cannot count twice.
@@ -10,7 +12,7 @@ public sealed class PerformanceAccumulator(TimeProvider clock)
 
     public void Record(double milliseconds)
     {
-        if (!double.IsFinite(milliseconds) || milliseconds < 0) return;
+        if (!milliseconds.IsFiniteNonNegative()) return;
         lock (gate)
         {
             var minute = MinuteOf(clock.GetUtcNow().UtcDateTime);
@@ -22,7 +24,7 @@ public sealed class PerformanceAccumulator(TimeProvider clock)
         }
     }
 
-    public IReadOnlyList<PerformanceSample> Snapshot(long workingSetBytes)
+    public IReadOnlyList<PerformanceSample> Snapshot(long workingSetBytes, double cpuMs = 0)
     {
         lock (gate)
         {
@@ -30,9 +32,10 @@ public sealed class PerformanceAccumulator(TimeProvider clock)
             Trim(minute);
             var current = Get(minute);
             current.WorkingSetBytes = Math.Max(current.WorkingSetBytes ?? 0, workingSetBytes);
+            current.CpuMs = (current.CpuMs ?? 0) + Math.Max(cpuMs, 0);
             current.Version++;
             return buckets.Where(pair => pair.Value.Version != pair.Value.SavedVersion)
-                .Select(pair => new PerformanceSample(pair.Key, instanceId, pair.Value.Requests, pair.Value.DurationMs, pair.Value.WorkingSetBytes, pair.Value.Version)).ToList();
+                .Select(pair => new PerformanceSample(pair.Key, instanceId, pair.Value.Requests, pair.Value.DurationMs, pair.Value.WorkingSetBytes, pair.Value.Version, pair.Value.CpuMs)).ToList();
         }
     }
 
@@ -60,6 +63,7 @@ public sealed class PerformanceAccumulator(TimeProvider clock)
         public long Requests;
         public double DurationMs;
         public long? WorkingSetBytes;
+        public double? CpuMs;
         public long Version;
         public long SavedVersion;
     }

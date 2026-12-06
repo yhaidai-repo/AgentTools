@@ -6,6 +6,8 @@ import { TimeSeries } from "../components/charts/TimeSeries";
 import { PerformanceCharts } from "../app/dashboard/application/PerformanceCharts";
 import type { PerformanceHistory } from "./applicationPerformance";
 
+const KEEP = { tab: "application", range: "" };
+
 function render(element: React.ReactElement): string {
   const previous = Reflect.get(globalThis, "React");
   Reflect.set(globalThis, "React", React);
@@ -30,11 +32,11 @@ it("draws measured zeros and isolates a missing interval instead of bridging dow
 });
 
 it("shows separate unavailable and collecting states, then labels all three metrics with their units", () => {
-  assert.match(render(createElement(PerformanceCharts, { history: null })), /history is unavailable/);
-  const history: PerformanceHistory = { from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300, points: [] };
-  assert.match(render(createElement(PerformanceCharts, { history })), /Collecting performance data/);
-  history.points.push({ at: "2030-01-01T12:00:00Z", requestsPerMinute: 1.5, averageLatencyMs: 25, workingSetBytes: 104857600, observedMinutes: 2 });
-  const html = render(createElement(PerformanceCharts, { history }));
+  assert.match(render(createElement(PerformanceCharts, { keep: KEEP, history: null })), /history is unavailable/);
+  const history: PerformanceHistory = { from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300, points: [], service: "api", services: ["api"] };
+  assert.match(render(createElement(PerformanceCharts, { keep: KEEP, history })), /Collecting performance data/);
+  history.points.push({ at: "2030-01-01T12:00:00Z", requestsPerMinute: 1.5, averageLatencyMs: 25, workingSetBytes: 104857600, observedMinutes: 2, cpuPercent: null, inProgress: null });
+  const html = render(createElement(PerformanceCharts, { keep: KEEP, history }));
   assert.match(html, /Requests per minute/);
   assert.match(html, /Average response time/);
   assert.match(html, /Memory use/);
@@ -44,10 +46,45 @@ it("shows separate unavailable and collecting states, then labels all three metr
 });
 
 it("never says the times are local", () => {
-  const history: PerformanceHistory = { from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300, points: [{ at: "2030-01-01T12:00:00Z", requestsPerMinute: 1.5, averageLatencyMs: 25, workingSetBytes: 104857600, observedMinutes: 2 }] };
-  const html = render(createElement(PerformanceCharts, { history }));
+  const history: PerformanceHistory = { from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300, points: [{ at: "2030-01-01T12:00:00Z", requestsPerMinute: 1.5, averageLatencyMs: 25, workingSetBytes: 104857600, observedMinutes: 2, cpuPercent: null, inProgress: null }], service: "api", services: ["api"] };
+  const html = render(createElement(PerformanceCharts, { keep: KEEP, history }));
 
   assert.doesNotMatch(html, /last observed interval/i);
   assert.match(html, /five-minute intervals\. Gaps mean no observations\./);
   assert.doesNotMatch(html, /local time/);
+});
+
+function historyOf(service: string, services: string[], point: Partial<PerformanceHistory["points"][number]>): PerformanceHistory {
+  const measured = { at: "2030-01-01T12:00:00Z", requestsPerMinute: 0, averageLatencyMs: null, workingSetBytes: 52428800, observedMinutes: 5, cpuPercent: 12.5, inProgress: null, ...point };
+
+  return { from: "2030-01-01T00:00:00Z", to: "2030-01-03T00:00:00Z", intervalSeconds: 300, points: [measured], service, services };
+}
+
+it("switches between the services with data and shows the chosen one's own charts", () => {
+  const html = render(createElement(PerformanceCharts, { keep: { tab: "application", range: "7d" }, history: historyOf("agent-runner", ["api", "web", "agent-runner"], { requestsPerMinute: 2, averageLatencyMs: 40, inProgress: 3 }) }));
+
+  assert.match(html, />API</);
+  assert.match(html, />Management</);
+  assert.match(html, /class="active"[^>]*>agent-runner</);
+  assert.doesNotMatch(html, />Flow</);
+  assert.match(html, /CPU use/);
+  assert.match(html, /12.5 %/);
+  assert.match(html, /Runs in progress/);
+  assert.match(html, /Last 48 hours/);
+  assert.match(html, /href="\/dashboard\?tab=application&amp;range=7d&amp;service=web"/);
+});
+
+it("draws only memory, CPU and the count for the sandboxes, and no request charts", () => {
+  const html = render(createElement(PerformanceCharts, { keep: KEEP, history: historyOf("sandboxes", ["api", "sandboxes"], { inProgress: 2 }) }));
+
+  assert.doesNotMatch(html, /Requests per minute|Average response time/);
+  assert.match(html, /Memory use/);
+  assert.match(html, /Sandboxes running/);
+});
+
+it("leaves out the switch while only the API has data, and charts with no values", () => {
+  const html = render(createElement(PerformanceCharts, { keep: KEEP, history: historyOf("api", ["api"], { requestsPerMinute: 1, averageLatencyMs: 5, cpuPercent: null }) }));
+
+  assert.doesNotMatch(html, /class="seg/);
+  assert.doesNotMatch(html, /CPU use|in progress/);
 });
