@@ -104,6 +104,40 @@ user's answer settles it. Pass the project, the claim, optionally `checkedIn` an
 confirms it, by choosing a register on the question. With the user's yes already in this chat,
 `register_add` (`kind: "facts"`) writes it at once, and `register_close` (status `retired`) retires one.
 
+## Vault notes PowerLoom reads
+PowerLoom's draft scan, merge flow, register parser and log statistics read these formats. This section wins over the vault's `AGENTS.md`.
+
+**Drafts** (`draft/<unique-name>.md`):
+```yaml
+title: string
+type: draft
+status: draft
+project: <key>
+captured: YYYY-MM-DD
+captureId: <guid>   # written by VaultCapture when it creates the draft; leave it when you edit
+source: "user message" | "spec <id>" | "session finding"
+target: "[[note]] or folder where it should end up"
+```
+- `target` is an existing note or folder.
+- Body: `## Captured` holds the facts as given (unverified). `## To fill` lists what still needs research.
+- Whoever fills a draft verifies it, moves it to the target, and deletes the draft. A draft older than 14 days needs a verdict: merge, retarget or delete it, with the reason.
+
+**Records** (known issues `KI`, open questions `OQ`, feature-local ones like `FTQ`): a metadata line right under the title, then labelled blocks. Set both dates on creation. Bump `Updated` on any content change, not on link-only rewrites.
+```
+## [RESOLVED] FTQ-001 Title as a question
+> **Open|Resolved|Fixed** · Blocks/Unblocks … · Created YYYY-MM-DD · Updated YYYY-MM-DD
+
+**Question** (or **Issue**): 1–3 lines
+**Default** (open) or **Decision** (who): bullets
+**Options**: numbered choices (open questions only)
+```
+- **Resolved** and **Fixed** are both closed; a closed record has `[RESOLVED]` in its heading.
+- A closed record never holds open parts. A leftover or follow-up question becomes a **new** record, linked from the closed one with `Follow-up <ID>` in its metadata line. A record that replaces another says `Supersedes <ID>` there.
+- Closing: prefix the heading with `[RESOLVED]`, set the metadata line to **Resolved** (or **Fixed**), bump `Updated`, add a short **Decision** block. Links to the heading (`[[note#OQ-001]]`) break, so link the note instead: `[[note]] (OQ-001, resolved)`.
+- Reserved id prefixes: `KI`, `OQ`, `WWW`, `FACT`, `CASE`, `RV`, `GR`.
+
+**WWW records** go in through `www_create` only. Fault is `Human`, `Agent` or `Human, Agent` (counted in both totals).
+
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through
 `www_create`. This applies to whichever chat or agent performs the investigation.

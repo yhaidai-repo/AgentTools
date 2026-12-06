@@ -37,7 +37,7 @@ Other vaults are separate: no links, relations or shared notes between vaults.
 - Make as few assumptions as possible. Record every assumption you do make: tag it `(assumption)` inline, or list it under `## Assumptions` in the note, and tell the user about it in your reply.
 
 ## What went wrong
-- Log misses and complaints in [[www-log]] via the global `www-record` skill (fault: Human or Agent).
+- Log misses and complaints in [[www-log]]; the format and tool are in `POWERLOOM.md`, "Vault notes PowerLoom reads".
 - After the user corrects you, *propose* a WWW record; write it only after a yes.
 
 ## Be short
@@ -49,24 +49,11 @@ Other vaults are separate: no links, relations or shared notes between vaults.
 
 | What | Action |
 |---|---|
-| New information with no verified home | Note in `draft/` (template below). Don't merge it into verified notes. |
+| New information with no verified home | Note in `draft/` (template in `POWERLOOM.md`, "Vault notes PowerLoom reads"). Don't merge it into verified notes. |
 | New term | Add it to the project glossary yourself. |
 | New known issue | **Ask the user first.** Add to `<key>-known-issues` only after a yes. |
 | New open question | **Ask the user first.** Add to `<key>-open-questions` (or the feature's question file) only after a yes. |
-| User answers an open question | Prefix the heading with `[RESOLVED]` (e.g. `## [RESOLVED] OQ-001 …`), set the metadata line to **Resolved**, bump `Updated`, add a short **Decision** block, update the affected notes. Links to that heading (`[[note#OQ-001]]`) break, so point them at the note instead: `[[note]] (OQ-001, resolved)`. |
-
-Draft template (`draft/<unique-name>.md`):
-```yaml
-title: string
-type: draft
-status: draft
-project: <key>
-captured: YYYY-MM-DD
-captureId: <guid>   # written by VaultCapture when it creates the draft; leave it when you edit
-source: "user message" | "spec <id>" | "session finding"
-target: "[[note]] or folder where it should end up"
-```
-Body: `## Captured` holds the facts as given (unverified). `## To fill` lists what still needs research. Whoever fills it verifies it, moves it to the target, and deletes the draft.
+| User answers an open question | Close the record as `POWERLOOM.md`, "Vault notes PowerLoom reads" says, and update the affected notes. |
 
 ## Facts
 A **fact** is a short claim proven right, kept in `<key>-facts.md` as `FACT-nnn` (ids stable, never renumbered or deleted). Record layout:
@@ -77,17 +64,8 @@ user and write it only after a yes (in PowerLoom: `fact_propose`), also one the 
 ## Rules
 - **One fact, one place.** Link, never copy. Business notes summarise; tech notes hold the detail.
 - **Cite symbols, not line numbers.**
-- **Stable IDs** per project: issues `KI-nnn`, questions `OQ-nnn`, facts `FACT-nnn`, feature-local prefixes allowed (e.g. `FTQ-nnn`). Never renumber or delete; set `status`. Cross-project reference: `[[adoa-known-issues#KI-001]]`.
-- **Record layout** for issues and questions (`KI`, `OQ`, feature-local like `FTQ`): a metadata line right under the title, then labelled blocks. Set both dates on creation. Bump `Updated` on any content change, not on link-only rewrites. WWW records use the field list in [[www-log]].
-  ```
-  ## [RESOLVED] FTQ-001 Title as a question
-  > **Open|Resolved|Fixed** · Blocks/Unblocks … · Created YYYY-MM-DD · Updated YYYY-MM-DD
-
-  **Question** (or **Issue**): 1–3 lines
-  **Default** (open) or **Decision** (who): bullets
-  **Options**: numbered choices (open questions only)
-  ```
-- A resolved record never holds open parts. A leftover or follow-up question becomes a **new** record, linked from the resolved one with `Follow-up <ID>` in its metadata line.
+- **Stable IDs** per project: issues `KI-nnn`, questions `OQ-nnn`, facts `FACT-nnn`, feature-local prefixes allowed (e.g. `FTQ-nnn`). Never renumber or delete; set `status`. Cross-project reference: `[[<key>-known-issues#KI-001]]`.
+- **Record layout** for issues, questions and WWW records: `POWERLOOM.md`, "Vault notes PowerLoom reads".
 - **Mark certainty.** A claim is code-read unless tagged `(inferred)` or `(runtime-verified)`.
 
 ## Frontmatter (every non-draft note)
