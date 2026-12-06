@@ -72,7 +72,7 @@ const sandbox = env.sandbox ? new SandboxClient(env.sandbox.url, env.sandbox.tok
 // PowerLoom's browser service, for the runs' browser cases; null where BROWSER_URL / BROWSER_TOKEN aren't set.
 const browser = env.browser ? new BrowserClient(env.browser.url, env.browser.token) : null;
 
-// PowerLoom dispatches the tasks and takes the one callback per run (the vault's adoa-backend-delivery note, phase 5).
+// PowerLoom dispatches the tasks and takes the one callback per run (the vault's powerloom-backend-delivery note, phase 5).
 const powerloom = new PowerLoomCallback(env.powerloomUrl);
 
 await deps.ensureStores(AGENT_DEFAULTS, GLOBAL_DEFAULTS);

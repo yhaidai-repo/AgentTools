@@ -1,9 +1,9 @@
 # PowerLoom
 
 Azure DevOps agent pipeline: a .NET backend (Wolverine, Postgres) that syncs PBIs, runs the pipeline and dispatches the
-agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `adoa` folder of the personal docs vault
-(`D:/Claude/personal-projects/adoa`, entry `adoa-index`; the backend's notes are `adoa-wolverine-target`,
-`adoa-backend-endpoints`, `adoa-backend-delivery`). The project was called adoa until 2026-10-11.
+agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `powerloom` folder of the personal docs vault
+(`D:/Claude/personal-projects/powerloom`, entry `powerloom-index`; the backend's notes are `powerloom-wolverine-target`,
+`powerloom-backend-endpoints`, `powerloom-backend-delivery`). The project was called adoa until 2026-10-11; its notes were renamed on 2026-12-06.
 
 ## Layout
 | Path | Role |

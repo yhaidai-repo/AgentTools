@@ -497,7 +497,7 @@ services:
     restart: unless-stopped
 
   # Daily pg_dump into BACKUP_PATH on the PC; keeps BACKUP_KEEP_DAYS days.
-  # PowerLoom: the .NET backend taking over the worker's jobs feature by feature (the vault's adoa-backend-delivery note).
+  # PowerLoom: the .NET backend taking over the worker's jobs feature by feature (the vault's powerloom-backend-delivery note).
   powerloom:
     image: ${COMPOSE_PROJECT_NAME}-powerloom:${IMAGE_TAG:-dev}  # the name compose gives it anyway, now with the tag
     build:

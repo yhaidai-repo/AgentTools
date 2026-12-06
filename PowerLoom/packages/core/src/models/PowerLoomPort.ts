@@ -29,7 +29,7 @@ import type { ProblemReportPort } from "./ProblemReportPort";
 import type { MailReplyPort } from "./MailReplyPort";
 import type { WorkSchedulePort } from "./WorkSchedulePort";
 
-// PowerLoom, the .NET backend taking over the worker's jobs (the vault's adoa-backend-delivery note). The caller (the
+// PowerLoom, the .NET backend taking over the worker's jobs (the vault's powerloom-backend-delivery note). The caller (the
 // web, the MCP server) supplies the client; core stays free of HTTP.
 export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort, VaultWorkPort, CaptureWorkPort, AgentWorkPort, DiagnosticsPort, FlowWorkPort, CodeRulesWorkPort, TestSuiteWorkPort, WorkSchedulePort, ProblemReportPort, MailReplyPort {
   // Queues a stored record for its vault's file: the WWW log, or a finding into a project's register.
