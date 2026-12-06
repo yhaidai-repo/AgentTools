@@ -80,12 +80,21 @@ echo '{"vault":"work-projects","project":"pos","kind":"issues","title":"Short ti
 | Key | Meaning |
 |---|---|
 | `warnAtPercent` | context fill that triggers the warning (70) |
-| `windows` | context window per model pattern, first match wins; ends with `*` |
 | `transcriptTailLines` | transcript lines read to find the last assistant turn |
 | `markerTtlMinutes` | after this, a session still over the limit is warned again |
 | `stateFolder` | marker files (one per session) and `warnings.jsonl` (one line per warning) |
 
-After each turn the hook reads the context size from the transcript (last main-conversation assistant turn: input + cache + output tokens). At the limit it blocks the stop once with `{"decision":"block","reason":…}`; Claude gets the rules and capture command, saves, and stops. The marker is cleared when the context drops below the limit (after compaction), so the next cycle warns again. Never blocks while `stop_hook_active`; errors let Claude stop. Runtime-verified 2026-10-02.
+After each turn the hook reads the context size from the transcript (last main-conversation assistant turn: input + cache + output tokens). At the limit it blocks the stop once with `{"decision":"block","reason":…}`; Claude gets the rules and capture command, saves, and stops. The marker is cleared when the context drops below the limit (after compaction), so the next cycle warns again. Never blocks while `stop_hook_active`; errors let Claude stop.
+
+**The window is never hardcoded** (Anthropic changes the defaults); `warnAtPercent` is the only threshold setting. The hook resolves the compaction window the way Claude Code does, first hit wins:
+
+1. env `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (`400000`, `400k`, `1M`).
+2. `autoCompactWindow` settings, file by file: `<cwd>/.claude/settings.local.json`, `<cwd>/.claude/settings.json`, then the user's `settings.json` (`CLAUDE_CONFIG_DIR`, else `~/.claude`). In each file `modelSettings.<model>.autoCompactWindow` comes before the top-level `autoCompactWindow`; the model key is the exact model name or the longest key it starts with. `"auto"` or a missing value moves on. Assumption: the per-file order follows Claude Code's settings precedence (a higher file's top-level value beats a lower file's `modelSettings`); not verified against Claude Code.
+3. A learned compaction point: the last `compact_boundary` entry with `trigger: auto` in the transcript (`compactMetadata.preTokens`) is stored per model in `<stateFolder>/compact-points.json` and used by sessions that have not compacted yet. The transcript format is internal to Claude Code and may change.
+
+With a window from 1 or 2, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (1-100), when set, scales it (learned points are real trigger points and are not scaled).
+
+When none gives a window the hook does not warn. It logs `{"reason":"threshold unknown",…}` once per session to `warnings.jsonl` (marker `<session>.unknown`). Each warning logs `windowSource`, and the block reason names it.
 
 Hook in `~/.claude/settings.json`:
 

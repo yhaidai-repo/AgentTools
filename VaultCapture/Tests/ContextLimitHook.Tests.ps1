@@ -25,6 +25,20 @@ BeforeAll {
         return $entry | ConvertTo-Json -Compress -Depth 4
     }
 
+    function Set-ProjectSettings {
+        param([hashtable]$Settings)
+
+        $Settings | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ProjectDir '.claude' 'settings.json')
+    }
+
+    function New-CompactBoundaryLine {
+        param([long]$PreTokens)
+
+        $entry = @{ type = 'system'; subtype = 'compact_boundary'; compactMetadata = @{ trigger = 'auto'; preTokens = $PreTokens } }
+
+        return $entry | ConvertTo-Json -Compress -Depth 4
+    }
+
     function Set-Transcript {
         param([string[]]$Lines)
 
@@ -39,20 +53,25 @@ Describe 'Invoke-ContextLimitHook' {
         $captureConfigPath = Join-Path $TestDrive 'capture.json'
         $hookConfigPath = Join-Path $TestDrive 'context-limit.json'
         $script:TranscriptPath = Join-Path $TestDrive 'transcript.jsonl'
-        $windows = @(@{ model = 'claude-big*'; tokens = 1000 }, @{ model = '*'; tokens = 100 })
+        $script:ProjectDir = Join-Path $TestDrive ([guid]::NewGuid().Guid)
+        $script:ClaudeConfigDir = Join-Path $TestDrive ([guid]::NewGuid().Guid)
 
         New-Item -ItemType Directory -Path (Join-Path $vaultRoot 'pos') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $script:ProjectDir '.claude'), $script:ClaudeConfigDir -Force | Out-Null
         @('---', 'repo: D:/nowhere', '---') | Set-Content (Join-Path $vaultRoot 'pos' 'pos-index.md')
         @{ vaults = @($vaultRoot) } | ConvertTo-Json | Set-Content $captureConfigPath
-        @{ warnAtPercent = 70; windows = $windows; transcriptTailLines = 50; markerTtlMinutes = 30; stateFolder = $stateFolder } | ConvertTo-Json -Depth 3 | Set-Content $hookConfigPath
+        @{ warnAtPercent = 70; transcriptTailLines = 50; markerTtlMinutes = 30; stateFolder = $stateFolder } | ConvertTo-Json -Depth 3 | Set-Content $hookConfigPath
 
         $env:VAULT_CAPTURE_CONFIG = $captureConfigPath
         $env:VAULT_CAPTURE_CONTEXT_LIMIT_CONFIG = $hookConfigPath
-        $script:Payload = @{ session_id = 's1'; transcript_path = $script:TranscriptPath; stop_hook_active = $false }
+        $env:CLAUDE_CONFIG_DIR = $script:ClaudeConfigDir
+        $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW = '100'
+        $env:CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = $null
+        $script:Payload = @{ session_id = 's1'; transcript_path = $script:TranscriptPath; stop_hook_active = $false; cwd = $script:ProjectDir }
     }
 
     AfterEach {
-        Remove-Item Env:\VAULT_CAPTURE_CONFIG, Env:\VAULT_CAPTURE_CONTEXT_LIMIT_CONFIG -ErrorAction SilentlyContinue
+        Remove-Item Env:\VAULT_CAPTURE_CONFIG, Env:\VAULT_CAPTURE_CONTEXT_LIMIT_CONFIG, Env:\CLAUDE_CONFIG_DIR, Env:\CLAUDE_CODE_AUTO_COMPACT_WINDOW, Env:\CLAUDE_AUTOCOMPACT_PCT_OVERRIDE -ErrorAction SilentlyContinue
     }
 
     It 'lets Claude stop below the limit' {
@@ -111,12 +130,59 @@ Describe 'Invoke-ContextLimitHook' {
         $result.Decision | Should -BeNullOrEmpty
     }
 
-    It 'uses the context window of the matching model' {
+    It 'uses the context window configured for the matching model' {
+        Remove-Item Env:\CLAUDE_CODE_AUTO_COMPACT_WINDOW
+        Set-ProjectSettings -Settings @{ modelSettings = @{ 'claude-big' = @{ autoCompactWindow = 1000 } }; autoCompactWindow = 100 }
         Set-Transcript -Lines (New-AssistantLine -Tokens 80 -Model 'claude-big-1')
 
         $result = Invoke-Hook -Payload $script:Payload
 
         $result.Decision | Should -BeNullOrEmpty
+    }
+
+    It 'warns at the percentage of a window from the settings and names where the window came from' {
+        Remove-Item Env:\CLAUDE_CODE_AUTO_COMPACT_WINDOW
+        Set-ProjectSettings -Settings @{ modelSettings = @{ 'claude-test' = @{ autoCompactWindow = 500 } } }
+        Set-Transcript -Lines (New-AssistantLine -Tokens 360)
+
+        $result = Invoke-Hook -Payload $script:Payload
+
+        $result.Decision.decision | Should -Be 'block'
+        $result.Decision.reason | Should -Match '360 of 500 tokens, window from modelSettings'
+    }
+
+    It 'warns below a compaction point learned from the transcript, where a larger table would stay silent' {
+        Remove-Item Env:\CLAUDE_CODE_AUTO_COMPACT_WINDOW
+        Set-Transcript -Lines @((New-CompactBoundaryLine -PreTokens 368), (New-AssistantLine -Tokens 300))
+
+        $result = Invoke-Hook -Payload $script:Payload
+
+        $result.Decision.decision | Should -Be 'block'
+        $result.Decision.reason | Should -Match '300 of 368 tokens, window from learned compaction point'
+    }
+
+    It 'does not block and logs once per session when no window is known' {
+        Remove-Item Env:\CLAUDE_CODE_AUTO_COMPACT_WINDOW
+        Set-Transcript -Lines (New-AssistantLine -Tokens 999999)
+
+        $first = Invoke-Hook -Payload $script:Payload
+        $second = Invoke-Hook -Payload $script:Payload
+
+        $first.Decision | Should -BeNullOrEmpty
+        $second.Decision | Should -BeNullOrEmpty
+        $log = @(Get-Content -LiteralPath (Join-Path $stateFolder 'warnings.jsonl') | ConvertFrom-Json)
+        $log.Count | Should -Be 1
+        $log[0].reason | Should -Be 'threshold unknown'
+        $log[0].session | Should -Be 's1'
+    }
+
+    It 'logs where the window came from' {
+        Set-Transcript -Lines (New-AssistantLine -Tokens 80)
+
+        Invoke-Hook -Payload $script:Payload | Out-Null
+
+        $log = Get-Content -LiteralPath (Join-Path $stateFolder 'warnings.jsonl') | ConvertFrom-Json
+        $log.windowSource | Should -Be 'env CLAUDE_CODE_AUTO_COMPACT_WINDOW'
     }
 
     It 'lets Claude stop when the payload is broken' {

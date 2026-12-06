@@ -25,9 +25,15 @@ function Invoke-ContextLimitHook {
         return
     }
 
-    $usage = Get-ContextUsage -TranscriptPath $payload.transcript_path -Config $config
+    $usage = Get-ContextUsage -TranscriptPath $payload.transcript_path -Config $config -Cwd $payload.cwd
 
     if (-not $usage) {
+        return
+    }
+
+    if ($null -eq $usage.Window) {
+        Write-ThresholdUnknownLog -Config $config -Session $session -Usage $usage
+
         return
     }
 
@@ -52,7 +58,7 @@ function Write-BlockDecision {
         [string]$Cwd
     )
 
-    $reason = "The context is $($Usage.Percent)% full ($($Usage.Tokens) of $($Usage.Window) tokens) and will be compacted soon."
+    $reason = "The context is $($Usage.Percent)% full ($($Usage.Tokens) of $($Usage.Window) tokens, window from $($Usage.WindowSource)) and will be compacted soon."
     $instruction = Get-CaptureInstruction -Reason $reason -Cwd $Cwd -Source $script:CaptureSource
     $decision = @{ decision = 'block'; reason = $instruction } | ConvertTo-Json -Compress
 
