@@ -32,6 +32,7 @@ it("counts the limit streak from the task's last success or Re-run, in the datab
     await admin.query(`create schema ${namespace}`);
     await pool.query("create table agent_run(id bigint primary key, item_id text, outcome text not null, started_at timestamptz not null, ended_at timestamptz)");
     await pool.query("create table status_history(id bigserial primary key, entity_kind text not null, entity_id text not null, from_status text, to_status text not null, at timestamptz not null default now(), actor text not null, run_id bigint)");
+    await pool.query("create table local_item(id text primary key, status text not null)");
 
     const db = drizzle(pool) as unknown as PowerLoomDb;
     const minute = (offset: number) => new Date(Date.UTC(2026, 10, 10, 10, offset));
@@ -73,6 +74,8 @@ it("counts the limit streak from the task's last success or Re-run, in the datab
 
     const resetsAt = new Date(Date.now() + 3_600_000);
     const stopped = (task: string) => endTask(depsOf({ db, config, powerloomUrl: "http://powerloom.test", ...idle }), agent, { id: task, attempts: 0 } as never, { runId: 1, outcome: "rate-limited", error: "limit", costUsd: 0, rateLimitResetsAt: resetsAt });
+
+    await pool.query("insert into local_item(id, status) values ('T-three', 'in-progress'), ('T-four', 'in-progress')");
 
     await stopped("T-three");
 
