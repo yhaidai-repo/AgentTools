@@ -152,6 +152,84 @@ describe("testSuite.add, update and retire", () => {
     assert.equal(updateTestCaseAction.input.safeParse({ vault: "work", repo: "Orders", id: "RV-001", changeReason: "x" }).success, false);
     assert.equal(retireTestCaseAction.input.safeParse({ vault: "work", repo: "Orders", id: "CASE-001", reason: "x" }).success, true);
   });
+
+  it("let a chat add a case as a Draft", async () => {
+    const calls: unknown[] = [];
+    const context = { powerloom: { addTestCase: async (...args: unknown[]) => { calls.push(args); return { ok: true as const, value: { path: "p", id: "CASE-005", change: "added" } }; } } } as unknown as ActionContext;
+    const input = addTestCaseAction.input.parse({ vault: "work", repo: "Orders", feature: "flow", title: "T", criterion: "C", source: "S", steps: ["one"], expected: "E", draft: true });
+
+    await addTestCaseAction.run(context, input);
+
+    assert.deepEqual(calls, [["work", { repo: "Orders", feature: "flow", title: "T", criterion: "C", source: "S", steps: ["one"], expected: "E", draft: true }]]);
+  });
+});
+
+describe("testSuite.add, update and retire in a run", () => {
+  const task = { body: `Write the cases.${testSuiteBlock({ mode: "build", repo: "AgentTools-flow", features: [], notes: [], build: "" })}` };
+  const callingRun = { task, openedRepos: () => ["Orders"] };
+
+  function runContext(calls: unknown[]): ActionContext {
+    const changed = async (...args: unknown[]) => {
+      calls.push(args);
+
+      return { ok: true as const, value: { path: "test-cases/AgentTools/flow.md", id: "CASE-005", change: "added" } };
+    };
+
+    return { sessionVault: "work", callingRun, powerloom: { addTestCase: changed, updateTestCase: changed, retireTestCase: changed } } as unknown as ActionContext;
+  }
+
+  it("offer the agent no vault, no draft switch and no activate", () => {
+    const keysOf = (input: unknown) => Object.keys((input as { shape: object }).shape);
+
+    assert.deepEqual(keysOf(addTestCaseAction.inRun!.input), ["repo", "feature", "featureNotes", "title", "criterion", "source", "steps", "data", "expected"]);
+    assert.deepEqual(keysOf(updateTestCaseAction.inRun!.input), ["repo", "id", "title", "criterion", "source", "steps", "data", "expected", "changeReason", "basedOn"]);
+    assert.equal(updateTestCaseAction.inRun!.input.safeParse({ repo: "Orders", id: "CASE-005", expected: "E2", changeReason: "x" }).success, false);
+    assert.deepEqual(keysOf(retireTestCaseAction.inRun!.input), ["repo", "id", "reason", "replacedBy"]);
+  });
+
+  it("save an agent's case as a Draft with origin agent in the run's vault, whatever the input says", async () => {
+    const calls: unknown[] = [];
+    const input = { repo: "AgentTools-flow", feature: "flow", title: "T", criterion: "C", source: "PBI-1 AC 1", steps: ["one"], expected: "E", draft: false, origin: "hand" as const };
+
+    await addTestCaseAction.run(runContext(calls), input);
+
+    assert.deepEqual(calls, [["work", { repo: "AgentTools-flow", feature: "flow", title: "T", criterion: "C", source: "PBI-1 AC 1", steps: ["one"], expected: "E", draft: true, origin: "agent" }]]);
+  });
+
+  it("never approve a Draft for an agent, and mark its change and retirement as an agent's, with the version it read", async () => {
+    const calls: unknown[] = [];
+
+    await updateTestCaseAction.run(runContext(calls), { repo: "Orders", id: "CASE-005", expected: "E2", activate: true, changeReason: "the page moved", basedOn: "4a46048a2099" });
+    await retireTestCaseAction.run(runContext(calls), { repo: "Orders", id: "CASE-005", reason: "a duplicate", replacedBy: "CASE-002" });
+
+    assert.deepEqual(calls, [
+      ["work", { repo: "Orders", id: "CASE-005", expected: "E2", changeReason: "the page moved", basedOn: "4a46048a2099", byAgent: true }],
+      ["work", { repo: "Orders", id: "CASE-005", reason: "a duplicate", replacedBy: "CASE-002", byAgent: true }],
+    ]);
+  });
+
+  it("refuse every change in a regression run and write nothing", async () => {
+    const calls: unknown[] = [];
+    const regression = { task: { body: `Replay.${testSuiteBlock({ mode: "regression", repo: "AgentTools-flow", features: [], notes: [], build: "" })}` }, openedRepos: () => [] };
+    const context = { ...runContext(calls), callingRun: regression } as unknown as ActionContext;
+    const error = "A regression run changes no case: report a case that no longer matches as an outdated_case finding.";
+
+    assert.deepEqual(await addTestCaseAction.run(context, { repo: "AgentTools-flow", feature: "flow", title: "T", criterion: "C", source: "S", steps: ["one"], expected: "E" }), { ok: false, error });
+    assert.deepEqual(await updateTestCaseAction.run(context, { repo: "AgentTools-flow", id: "CASE-001", changeReason: "x", basedOn: "4a46048a2099" }), { ok: false, error });
+    assert.deepEqual(await retireTestCaseAction.run(context, { repo: "AgentTools-flow", id: "CASE-001", reason: "x" }), { ok: false, error });
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuse a repo the run doesn't test and write nothing", async () => {
+    const calls: unknown[] = [];
+    const context = runContext(calls);
+    const error = "Other is not a repo this run tests; name one of: AgentTools-flow, Orders.";
+
+    assert.deepEqual(await addTestCaseAction.run(context, { repo: "Other", feature: "flow", title: "T", criterion: "C", source: "S", steps: ["one"], expected: "E" }), { ok: false, error });
+    assert.deepEqual(await updateTestCaseAction.run(context, { repo: "Other", id: "CASE-001", changeReason: "x" }), { ok: false, error });
+    assert.deepEqual(await retireTestCaseAction.run(context, { repo: "Other", id: "CASE-001", reason: "x" }), { ok: false, error });
+    assert.deepEqual(calls, []);
+  });
 });
 
 describe("a test task's suite input", () => {

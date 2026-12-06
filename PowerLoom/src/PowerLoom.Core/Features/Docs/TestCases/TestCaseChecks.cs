@@ -46,6 +46,11 @@ public static partial class TestCaseChecks
         return RepoName().IsMatch(repo) ? null : "a repo name is letters, digits, spaces and . _ - only.";
     }
 
+    public static string? AddOriginProblem(string? origin)
+    {
+        return origin is null or "hand" or "agent" ? null : "origin is hand or agent.";
+    }
+
     public static string? DraftProblem(TestCaseDraftRequest draft)
     {
         if (!string.IsNullOrWhiteSpace(draft.Id) && IdProblem(draft.Id) is { } idProblem)

@@ -36,6 +36,7 @@ import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { AUTOTEST_OPTIONS, withoutAutotestOptions } from "./autotest/autotestOptions";
 import { READ_TEST_SUITE_INTEGRATION } from "./testSuite/readTestSuiteIntegration";
+import { WRITE_TEST_SUITE_INTEGRATION } from "./testSuite/writeTestSuiteIntegration";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { INTEGRATIONS } from "./agentIntegrationSpecs";
 
@@ -519,7 +520,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     limits: { maxTurns: 120, timeoutMinutes: 45 },
     budgets: { perRunUsd: 10, dailyUsd: 20 },
     // DevHub (the stack), the browser and the ADO test cases are its job (user decisions 2026-10-20, 2026-10-30).
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true, [READ_PC_CHECKOUTS_INTEGRATION]: false, [READ_TEST_SUITE_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true, [READ_PC_CHECKOUTS_INTEGRATION]: false, [READ_TEST_SUITE_INTEGRATION]: true, [WRITE_TEST_SUITE_INTEGRATION]: true } },
     skills: ["powerloom-autotest-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30, maxRegressionCasesPerRun: 12 },
     optionSpecs: withToolsetOptions([...BETTER_RESEARCH_OPTIONS, ...RECORDING_OPTIONS, ...AUTOTEST_OPTIONS]),

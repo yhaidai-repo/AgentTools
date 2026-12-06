@@ -9,6 +9,7 @@ namespace PowerLoom.Features.Docs.TestCases;
 public sealed class TestCases(TestCaseNoteStore store)
 {
     private const string HandOrigin = "hand";
+    private const string AgentOrigin = "agent";
 
     public async Task<Outcome<SavedTestCases>> SaveAsync(string vault, SaveTestCasesRequest request, CancellationToken cancellation)
     {
@@ -30,7 +31,7 @@ public sealed class TestCases(TestCaseNoteStore store)
     public async Task<Outcome<ChangedTestCase>> AddAsync(string vault, AddTestCaseRequest request, CancellationToken cancellation)
     {
         var draft = DraftOf(request);
-        var problem = TestCaseChecks.RepoProblem(request.Repo) ?? TestCaseChecks.DraftProblem(draft);
+        var problem = TestCaseChecks.RepoProblem(request.Repo) ?? TestCaseChecks.AddOriginProblem(request.Origin) ?? TestCaseChecks.DraftProblem(draft);
 
         if (problem is not null)
         {
@@ -40,7 +41,7 @@ public sealed class TestCases(TestCaseNoteStore store)
         var existingNotes = store.ExistingNotes(vault, draft.FeatureNotes ?? []);
         var today = store.Today();
 
-        return await store.ChangeAsync(vault, request.Repo, set => Added(TestCaseNotes.Place(set, draft, existingNotes, today)), cancellation);
+        return await store.ChangeAsync(vault, request.Repo, set => Added(TestCaseNotes.Place(set, draft, existingNotes, today, mergeActivates: false)), cancellation);
     }
 
     // Cases first, so a result can name a case the same save adds by its identity.
@@ -69,6 +70,9 @@ public sealed class TestCases(TestCaseNoteStore store)
 
     private static TestCaseDraftRequest DraftOf(AddTestCaseRequest request)
     {
-        return new TestCaseDraftRequest(null, request.Feature, request.FeatureNotes, request.Title, request.Criterion, request.Source, request.Steps, request.Data, request.Expected, HandOrigin, null, null, null, true);
+        var origin = request.Origin ?? HandOrigin;
+        var ran = request.Draft != true && origin != AgentOrigin;
+
+        return new TestCaseDraftRequest(null, request.Feature, request.FeatureNotes, request.Title, request.Criterion, request.Source, request.Steps, request.Data, request.Expected, origin, null, null, null, ran);
     }
 }

@@ -1,4 +1,5 @@
-// A case a person or chat adds: Active, origin hand. `featureNotes` (vault paths) are needed only for a feature that has no note yet.
+// A case a person, chat or agent adds: Active, origin hand, unless draft is true; an agent's case (origin agent) is always a Draft.
+// `featureNotes` (vault paths) are needed only for a feature that has no note yet.
 export interface AddTestCaseInput {
   repo: string;
   feature: string;
@@ -9,4 +10,6 @@ export interface AddTestCaseInput {
   steps: string[];
   data?: string;
   expected: string;
+  draft?: boolean;
+  origin?: "agent" | "hand";
 }

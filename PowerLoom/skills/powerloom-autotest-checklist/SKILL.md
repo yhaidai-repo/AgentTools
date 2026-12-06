@@ -32,6 +32,7 @@ metadata:
 - One or more cases per criterion: one per observable result, each with its own title; no criterion without a case.
 - Every case that is not a saved `CASE-<n>` names its `feature` (a slug from `<suite-features>`, or a new one when none fits) and its `source` (`PBI-<id> AC <n>`, `[[feature note]] § heading`, `TC-<id>`), and `repo` when the run has several repos: the suite keeps every planned case for the next run, also in a PBI run without a test-suite block.
 - A saved case cited with changed text needs `change_reason`; with unchanged text it needs nothing else. A Retired case is not cited.
+- A task that asks for cases without a test (write, fix or retire saved cases) uses `testSuite_add` (a Draft for a person to approve), `testSuite_update` (with `basedOn`; an Active case edited becomes a Draft) and `testSuite_retire` (only an agent's Draft) (grant "Write test cases"); never add a report's case that way too, and never approve a Draft.
 - Steps name the screen, the action and the value; the expected result is something a person sees or a query returns.
 - Data per case: which existing records, which user, which environment; never invent ids.
 - A blocked case keeps its steps so it runs as soon as its task closes.
