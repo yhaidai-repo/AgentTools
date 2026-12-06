@@ -1,14 +1,13 @@
 import type { ToolDefinition } from "@agenttools/runtime";
 import { getVaultRegistersAction } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { pbiAcceptanceCriteria } from "../tasks/userTasks";
+import { readVaultRules } from "../vaultRules";
 import { commitActualize, commitTechWriter } from "./commitTechWriter";
 import { dependenciesBlock } from "./dependenciesBlock";
 import { relinkDraft, requireNoDraftLinks } from "./draftLinks";
@@ -51,9 +50,9 @@ export class TechWriterWriter implements RunWriter {
   // The vault's own rules go with the instructions: every note it writes follows them.
   async promptSections(task: ItemRow): Promise<string[]> {
     const vault = taskVault(this.deps, task);
-    const rules = await readFile(join(vault.root, "AGENTS.md"), "utf8");
+    const rules = await readVaultRules(vault.root);
 
-    return [`## Vault rules (the ${vault.name} vault's AGENTS.md)\n\n${rules}`];
+    return [`## Vault rules (the ${vault.name} vault's AGENTS.md and POWERLOOM.md "Vault notes PowerLoom reads")\n\n${rules}`];
   }
 
   async commit(target: WriterTarget): Promise<string[]> {

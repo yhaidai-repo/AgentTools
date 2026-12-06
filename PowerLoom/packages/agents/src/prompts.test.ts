@@ -34,7 +34,7 @@ describe("loadPrompt", () => {
   it("keeps today's prompts unchanged", async () => {
     const prompt = await loadPrompt("tech-writer", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v15");
+    assert.equal(prompt.version, "v16");
     assert.doesNotMatch(prompt.text, /How you work/);
   });
 
@@ -147,7 +147,7 @@ describe("loadAgentPrompt", () => {
   it("falls back to the agent's prompt file while the stored prompt is empty", async () => {
     const prompt = await loadAgentPrompt("tech-writer", { text: "  ", version: 0 }, { team: "Catalog" });
 
-    assert.equal(prompt.version, "v15");
+    assert.equal(prompt.version, "v16");
   });
 
   it("pulls in the framework stored in Settings instead of the file", async () => {

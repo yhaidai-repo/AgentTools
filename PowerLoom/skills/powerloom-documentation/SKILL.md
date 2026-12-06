@@ -7,7 +7,7 @@ metadata:
 ---
 # Writing vault notes that stay useful
 
-The docs vault's `AGENTS.md` decides the rules (layout, frontmatter, IDs, certainty tags). This skill is about writing well inside them.
+The rules come from `POWERLOOM.md` ("Vault notes PowerLoom reads") and the vault's `AGENTS.md`; `POWERLOOM.md` wins where they differ. This skill only covers writing well inside them.
 
 ## Before you write
 - Name the reader: a developer changing the code, an agent planning a PBI, or the business. Write what that reader needs to act, nothing else.
@@ -15,10 +15,9 @@ The docs vault's `AGENTS.md` decides the rules (layout, frontmatter, IDs, certai
 
 ## The note itself
 - Lead with the answer: the first lines say what the thing is and what it does; history and edge cases come after.
-- Show it: the class or method that does it, the setting that switches it, a short example of the data. Cite symbols, not line numbers.
-- One fact lives in one place. If another note already says it, link to it (`[[note]]`) instead of repeating it; if this note is the better home, move it here and link from the other.
-- Keep it current: when a fact replaces an older one, change the old text instead of adding a contradicting line. A stale sentence is worse than a missing one.
-- Short beats complete: bullets and tables, no padding, nothing the code already makes obvious.
+- Show it: the class or method that does it, the setting that switches it, a short example of the data.
+- If another note already says it, link to it (`[[note]]`); if this note is the better home, move the text here and link from the other.
+- Keep it current: within one note, change the old text instead of adding a contradicting line; across notes, follow the vault's `AGENTS.md`. A stale sentence is worse than a missing one.
 
 ## Consistency checks before you finish
 - Terms match the project glossary and the neighbouring notes.

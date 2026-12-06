@@ -173,7 +173,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: WRITE_NOTES_INTEGRATION,
     owner: "tech-writer",
     label: "Write vault notes",
-    description: "The agent may write notes in its task's vault with write_note and record findings for the vault registers: a draft merged into the docs vault, a note actualized in place, or a docs request. The vault's AGENTS.md joins its instructions.",
+    description: "The agent may write notes in its task's vault with write_note and record findings for the vault registers: a draft merged into the docs vault, a note actualized in place, or a docs request. The vault's AGENTS.md and the \"Vault notes PowerLoom reads\" section of its POWERLOOM.md join its instructions.",
   },
   {
     key: VAULT_REVIEW_INTEGRATION,

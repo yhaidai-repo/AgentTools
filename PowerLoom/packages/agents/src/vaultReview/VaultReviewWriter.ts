@@ -2,8 +2,7 @@ import { candidateCount, closeRegisterRecordAction, getVaultRegistersAction, lis
 import type { localItem } from "@powerloom/db";
 import { listVaults, vaultsExclude } from "@powerloom/vault";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir } from "node:fs/promises";
 import { stagedActionToolOf } from "../actionTool";
 import { projectRepoName } from "../docsRepos";
 import type { ReadLog } from "../evidence/ReadLog";
@@ -12,6 +11,7 @@ import type { RepoSource } from "../models/RepoSource";
 import type { TaskContext } from "../models/TaskContext";
 import type { VaultsAccess } from "../models/VaultsAccess";
 import { numberOption } from "../stage";
+import { readVaultRules } from "../vaultRules";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { commitVaultReview } from "./commitVaultReview";
@@ -104,9 +104,9 @@ export class VaultReviewWriter implements RunWriter {
     const scope = await this.scopeOf(task);
 
     return Promise.all(scope.vaults.map(async (vault) => {
-      const rules = await readFile(join(scope.vaultRoot(vault), "AGENTS.md"), "utf8").catch(() => "(no AGENTS.md)");
+      const rules = await readVaultRules(scope.vaultRoot(vault));
 
-      return `## Vault rules: ${vault} (its AGENTS.md)\n\n${rules}`;
+      return `## Vault rules: ${vault} (its AGENTS.md and POWERLOOM.md "Vault notes PowerLoom reads")\n\n${rules}`;
     }));
   }
 
