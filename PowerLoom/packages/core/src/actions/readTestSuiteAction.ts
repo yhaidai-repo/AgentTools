@@ -9,7 +9,7 @@ import type { TestSuiteRead } from "../models/TestSuiteRead";
 import { matchingTestCases } from "../testSuite/testCaseFilter";
 import { renderTestCasesFull } from "../testSuite/renderTestCases";
 import { testSuiteFeatures } from "../testSuite/testSuiteFeatures";
-import { testSuiteOfDescription } from "../testSuite/taskInput";
+import { runSuiteRepos } from "../testSuite/runSuiteRepos";
 import { testCaseFilesOf } from "./testCaseFiles";
 import { vaultInput } from "./inputs";
 
@@ -71,13 +71,7 @@ export const readTestSuiteAction: Action<ReadTestSuiteInput, TestSuiteRead> = {
 
 // The run's own suite repo first, then the repos it opened; a person or chat names its repos.
 function reposOf(context: ActionContext, input: ReadTestSuiteInput): string[] {
-  if (!context.callingRun) {
-    return input.repos ?? [];
-  }
-
-  const suite = testSuiteOfDescription(context.callingRun.task.body ?? "");
-
-  return [...new Set([...(suite ? [suite.repo] : []), ...context.callingRun.openedRepos()])];
+  return context.callingRun ? runSuiteRepos(context.callingRun) : input.repos ?? [];
 }
 
 function answerOf(context: ActionContext, files: TestCaseFile[], input: ReadTestSuiteInput): TestSuiteRead {

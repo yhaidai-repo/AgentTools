@@ -24,7 +24,8 @@ PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Vers
 - Regression runs replay a feature's approved cases on the build under test without a new plan or question, a batch per run, until every case has a verdict.
 - Reviews → Test cases lists the cases by repo and feature with their last result: run a regression for the ticked features, approve a draft case or retire one.
 - The New task form takes the test suite fields for a Test task; on Configuration → Repos you choose the folder a repo's cases are kept in.
-- In a chat, ask to read, check, add, edit or retire test cases; it shows the case and asks before it changes one.
+- In a chat, ask to read, check, add, edit or retire test cases; it shows the case and asks before it changes one. Ask for a draft to approve it later.
+- Agents can write test cases without running them: with the new "Write test cases" switch (on for Autotest), a case an agent adds is a draft marked as written by an agent, and only you approve it.
 
 ## 2026-12-04 - Branches, reviews and facts
 

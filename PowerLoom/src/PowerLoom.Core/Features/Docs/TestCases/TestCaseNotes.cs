@@ -12,7 +12,8 @@ public static class TestCaseNotes
 {
     private const string HandOrigin = "hand";
 
-    public static PlacedTestCase Place(TestCaseNoteSet set, TestCaseDraftRequest draft, IReadOnlySet<string> existingNotes, string today)
+    // `mergeActivates` false: a draft merged into a Draft case leaves it Draft (a person's add approves no Draft it matches, KI-046).
+    public static PlacedTestCase Place(TestCaseNoteSet set, TestCaseDraftRequest draft, IReadOnlySet<string> existingNotes, string today, bool mergeActivates = true)
     {
         if (!string.IsNullOrWhiteSpace(draft.Id))
         {
@@ -31,7 +32,7 @@ public static class TestCaseNotes
         var path = TestCasePaths.NoteOf(set.Key, draft.Feature);
         var same = ActiveSame(set, path, TestCaseRender.TextOf(draft));
 
-        return same is null ? Added(set, path, draft, existingNotes, today) : Merged(set, same, draft);
+        return same is null ? Added(set, path, draft, existingNotes, today) : Merged(set, same, draft with { Ran = draft.Ran && mergeActivates });
     }
 
     // The case's result line; the problem to report when the save has no such case.
@@ -79,9 +80,11 @@ public static class TestCaseNotes
 
     private static PlacedTestCase Merged(TestCaseNoteSet set, LocatedTestCase same, TestCaseDraftRequest draft)
     {
+        var staysDraft = same.Record.Status == TestCaseStatus.Draft && !draft.Ran;
+
         set.ReplaceRecord(same, Activated(same.Record.Text, same.Record, draft, set.EolOf(same.Path)));
 
-        return new PlacedTestCase(same.Record.Id, same.Path, "merged", null);
+        return new PlacedTestCase(same.Record.Id, same.Path, staysDraft ? "merged-draft" : "merged", null);
     }
 
     private static PlacedTestCase Added(TestCaseNoteSet set, string path, TestCaseDraftRequest draft, IReadOnlySet<string> existingNotes, string today)

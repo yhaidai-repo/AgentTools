@@ -1,4 +1,5 @@
 using Alba;
+using PowerLoom.Features.Docs.TestCases;
 using PowerLoom.Features.Docs.TestCases.Models;
 
 namespace PowerLoom.Api.Tests.Docs;
@@ -31,6 +32,41 @@ public sealed class TestCaseChangesTests(PowerLoomHost host)
         Assert.Contains($"### CASE-001 Open the list\n> **Active** · hand · Created: {Today}\n", note);
         Assert.DoesNotContain("powerloom-case:", note);
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(note, "### CASE-").Count);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task A_case_added_as_a_draft_is_saved_Draft_by_hand()
+    {
+        const string repo = "TccDraft";
+
+        await WriteFeatureNoteAsync();
+
+        var added = await PostAsync<ChangedTestCase>("add", Add(repo, "Open the list") with { Draft = true });
+        var note = await NoteAsync(repo);
+
+        Assert.Equal("added", added.Change);
+        Assert.Contains($"### CASE-001 Open the list\n> **Draft** · hand · Created: {Today}\n", note);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task A_case_an_agent_adds_is_always_a_Draft_and_the_same_case_again_does_not_activate_it()
+    {
+        const string repo = "TccAgent";
+
+        await WriteFeatureNoteAsync();
+
+        var added = await PostAsync<ChangedTestCase>("add", Add(repo, "Open the list") with { Origin = "agent" });
+        var same = await PostAsync<ChangedTestCase>("add", Add(repo, "open THE list") with { Origin = "agent" });
+        var note = await NoteAsync(repo);
+
+        Assert.Equal("added", added.Change);
+        Assert.Equal(new ChangedTestCase($"test-cases/{repo}/lists.md", "CASE-001", "merged-draft"), same);
+        Assert.Contains($"### CASE-001 Open the list\n> **Draft** · agent · Created: {Today}\n", note);
+        Assert.DoesNotContain("**Active**", note);
 
         Cleanup(repo);
     }
@@ -76,6 +112,87 @@ public sealed class TestCaseChangesTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task An_agent_s_text_change_of_an_Active_case_makes_it_a_Draft_again_and_needs_the_version_it_read()
+    {
+        const string repo = "TccAgentEdit";
+
+        await WriteFeatureNoteAsync();
+        await PostAsync<ChangedTestCase>("add", Add(repo, "Open the list"));
+
+        var read = await VersionAsync(repo);
+
+        await RefusedAsync("update", AgentEdit(repo, null), 400);
+        await RefusedAsync("update", AgentEdit(repo, read) with { Activate = true }, 400);
+
+        var updated = await PostAsync<ChangedTestCase>("update", AgentEdit(repo, read));
+        var note = await NoteAsync(repo);
+
+        Assert.Equal("updated", updated.Change);
+        Assert.Contains($"> **Draft** · hand · Created: {Today} · Updated: {Today} (the page moved)", note);
+        Assert.Contains("- Expected: the list shows its new header", note);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task A_change_based_on_an_older_version_is_refused_and_the_person_s_text_stays()
+    {
+        const string repo = "TccStale";
+
+        await WriteFeatureNoteAsync();
+        await PostAsync<ChangedTestCase>("add", Add(repo, "Open the list"));
+
+        var read = await VersionAsync(repo);
+
+        await PostAsync<ChangedTestCase>("update", new UpdateTestCaseRequest(repo, "CASE-001", null, null, null, null, null, "a person's expected result", null, "a person's fix"));
+
+        var refusal = await RefusedAsync("update", AgentEdit(repo, read), 409);
+        var note = await NoteAsync(repo);
+
+        Assert.Contains("CASE-001 changed since it was read", refusal);
+        Assert.Contains("- Expected: a person's expected result", note);
+        Assert.DoesNotContain("the list shows its new header", note);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task An_agent_retires_only_a_Draft_an_agent_wrote()
+    {
+        const string repo = "TccAgentRetire";
+
+        await WriteFeatureNoteAsync();
+        await PostAsync<ChangedTestCase>("add", Add(repo, "Open the list"));
+        await PostAsync<ChangedTestCase>("add", Add(repo, "Filter the list") with { Origin = "agent" });
+
+        var refusal = await RefusedAsync("retire", new RetireTestCaseRequest(repo, "CASE-001", "a duplicate", null, ByAgent: true), 400);
+        var retired = await PostAsync<ChangedTestCase>("retire", new RetireTestCaseRequest(repo, "CASE-002", "a duplicate", null, ByAgent: true));
+        var note = await NoteAsync(repo);
+
+        Assert.Contains("CASE-001 is Active, origin hand: an agent retires only a Draft an agent wrote; ask a person to retire it.", refusal);
+        Assert.Equal("retired", retired.Change);
+        Assert.Contains($"### CASE-001 Open the list\n> **Active** · hand · Created: {Today}\n", note);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task A_person_s_add_that_matches_an_agent_s_Draft_merges_into_it_and_leaves_it_Draft()
+    {
+        const string repo = "TccMergeDraft";
+
+        await WriteFeatureNoteAsync();
+        await PostAsync<ChangedTestCase>("add", Add(repo, "Open the list") with { Origin = "agent" });
+
+        var same = await PostAsync<ChangedTestCase>("add", Add(repo, "open THE list"));
+
+        Assert.Equal(new ChangedTestCase($"test-cases/{repo}/lists.md", "CASE-001", "merged-draft"), same);
+        Assert.Contains($"### CASE-001 Open the list\n> **Draft** · agent · Created: {Today}\n", await NoteAsync(repo));
+
+        Cleanup(repo);
+    }
+
+    [Fact]
     public async Task Retiring_a_case_says_what_replaced_it_or_that_it_was_retired_and_a_retired_case_takes_no_change()
     {
         const string repo = "TccRetire";
@@ -111,6 +228,7 @@ public sealed class TestCaseChangesTests(PowerLoomHost host)
 
         await RefusedAsync("add", Add(repo, "New feature case") with { Feature = "new-one", FeatureNotes = null }, 400);
         await RefusedAsync("add", Add(repo, "No steps") with { Steps = [] }, 400);
+        await RefusedAsync("add", Add(repo, "From ado") with { Origin = "ado" }, 400);
         await RefusedAsync("update", new UpdateTestCaseRequest(repo, "CASE-001", "Title", null, null, null, null, null, null, " "), 400);
         await RefusedAsync("update", new UpdateTestCaseRequest(repo, "RV-001", "Title", null, null, null, null, null, null, "why"), 400);
         await RefusedAsync("update", new UpdateTestCaseRequest(repo, "CASE-001", null, null, null, null, null, null, null, "why"), 400);
@@ -155,6 +273,13 @@ public sealed class TestCaseChangesTests(PowerLoomHost host)
     private async Task<string> NoteAsync(string repo) => (await File.ReadAllTextAsync(NotePath(repo))).Replace("\r\n", "\n");
 
     private void Cleanup(string repo) => Directory.Delete(Path.Combine(host.VaultRoot, "test-cases", repo), recursive: true);
+
+    private async Task<string> VersionAsync(string repo) => TestCaseVersion.Of(TestCaseParser.Parse(await NoteAsync(repo)).Single().Text);
+
+    private static UpdateTestCaseRequest AgentEdit(string repo, string? basedOn)
+    {
+        return new UpdateTestCaseRequest(repo, "CASE-001", null, null, null, null, null, "the list shows its new header", null, "the page moved", basedOn, ByAgent: true);
+    }
 
     private static AddTestCaseRequest Add(string repo, string title)
     {

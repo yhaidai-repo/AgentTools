@@ -3904,6 +3904,8 @@ export interface components {
             steps: string[];
             data: null | string;
             expected: string;
+            draft?: null | boolean;
+            origin?: null | string;
         };
         AddVaultRequest: {
             folder: string;
@@ -5067,6 +5069,7 @@ export interface components {
             id: string;
             reason: string;
             replacedBy: null | string;
+            byAgent?: null | boolean;
         };
         ReviewFixResult: {
             taskId: string;
@@ -5825,6 +5828,8 @@ export interface components {
             expected: null | string;
             activate: null | boolean;
             changeReason: string;
+            basedOn?: null | string;
+            byAgent?: null | boolean;
         };
         UpdatedPbi: {
             /** Format: int32 */

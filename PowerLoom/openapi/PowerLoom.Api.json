@@ -9240,6 +9240,18 @@
           },
           "expected": {
             "type": "string"
+          },
+          "draft": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13975,6 +13987,12 @@
               "null",
               "string"
             ]
+          },
+          "byAgent": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -17234,6 +17252,18 @@
           },
           "changeReason": {
             "type": "string"
+          },
+          "basedOn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "byAgent": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

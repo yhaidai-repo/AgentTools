@@ -33,6 +33,7 @@ import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { READ_TEST_SUITE_INTEGRATION } from "./testSuite/readTestSuiteIntegration";
+import { WRITE_TEST_SUITE_INTEGRATION } from "./testSuite/writeTestSuiteIntegration";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 import { COORDINATOR_REVIEWS_INTEGRATION } from "./coordinator/reviews/coordinatorReviewTools";
 
@@ -148,6 +149,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: READ_TEST_SUITE_INTEGRATION,
     label: "Read test cases",
     description: "The agent may read the vault's saved test cases with testSuite_read: the features of the repos it tests with their counts, and the cases of the features it asks for (title, criterion, source, steps, expected result, status, last result and version), so it reuses a saved case instead of planning it again. Autotest has it on by default and also gets the repo's features in its first message; give it to any other agent that tests.",
+  },
+  {
+    key: WRITE_TEST_SUITE_INTEGRATION,
+    label: "Write test cases",
+    description: "The agent may write the vault's saved test cases without running them: testSuite_add saves a case as a Draft marked as written by an agent, testSuite_update edits a case's text with a reason, and testSuite_retire takes a case out of use with a reason. Only the repos its run tests. Approving a Draft stays yours (Reviews → Test cases, or a chat), and regression runs replay only Active cases. Autotest has it on by default; give it to any other agent that writes test cases.",
   },
   // Coordinator tools are a grant of their own: starting agents (Agents it may start) and a skill's instructions are separate.
   {

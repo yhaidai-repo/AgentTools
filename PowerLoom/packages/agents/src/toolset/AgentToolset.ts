@@ -21,6 +21,8 @@ import { demonstrationTools } from "../demonstration/toolPolicy";
 import { AUTOTEST_INTEGRATION, AutotestWriter } from "../autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "../codeRules/readCodeRulesIntegration";
 import { READ_TEST_SUITE_INTEGRATION } from "../testSuite/readTestSuiteIntegration";
+import { testSuiteWriteTools } from "../testSuite/testSuiteWriteTools";
+import { WRITE_TEST_SUITE_INTEGRATION } from "../testSuite/writeTestSuiteIntegration";
 import { ownTools } from "./ownTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
@@ -554,6 +556,7 @@ export class AgentToolset {
       { source: grantSource(agent, SCHEDULE_INTEGRATION), tools: this.schedulePlanTools(run) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
       { source: grantSource(agent, REPLY_TO_MAIL_INTEGRATION), tools: this.grantedBuiltIn(REPLY_TO_MAIL_INTEGRATION, replyToMailAction, actionContext) },
+      { source: grantSource(agent, WRITE_TEST_SUITE_INTEGRATION), tools: testSuiteWriteTools(agent, actionContext, this.input.isAgentSession === true) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
       { source: grantSource(agent, COORDINATOR_REVIEWS_INTEGRATION), tools: this.input.isAgentSession ? [] : createCoordinatorReviewTools(agent, () => coordinatorReviewSourcesOf(deps, run, this.task, this.session.runId, this.flowWorkers)) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
