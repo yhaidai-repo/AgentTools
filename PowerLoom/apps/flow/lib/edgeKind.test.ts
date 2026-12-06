@@ -91,19 +91,20 @@ describe("the loop chip when the closing call is toggled", () => {
     const { nodes, edges } = opened();
     const none = new Set<string>();
     const loopsOf = (current: readonly FlowEdge[]) => workspaceLoops(nodes, current, none);
+    const editableOf = (current: readonly FlowEdge[]) => loopsOf(current).chips.filter((chip) => chip.note === null);
     const settle = (current: readonly FlowEdge[]) => withLoopMaxKept(current, loopsOf(current).closingEdgeIds, remembered);
 
-    assert.deepEqual(loopsOf(edges).chips.map((chip) => chip.max), [4]);
+    assert.deepEqual(editableOf(edges).map((chip) => chip.max), [4]);
     settle(edges);
 
     const required = settle(withEdgeKindToggled(edges, CLOSING));
 
-    assert.deepEqual(loopsOf(required).chips, []);
+    assert.deepEqual(editableOf(required), []);
     assert.equal("loopMax" in (required.find((edge) => edge.id === CLOSING)?.data ?? {}), false);
 
     const optional = settle(withEdgeKindToggled(required, CLOSING));
 
-    assert.deepEqual(loopsOf(optional).chips.map((chip) => chip.max), [4]);
+    assert.deepEqual(editableOf(optional).map((chip) => chip.max), [4]);
     assert.equal(optional.find((edge) => edge.id === CLOSING)?.data?.loopMax, 4);
   });
 
@@ -111,14 +112,15 @@ describe("the loop chip when the closing call is toggled", () => {
     const { nodes, edges } = flattenPipelines(openPipelines([{ id: "FL-1", name: "Flow", definition: { ...stored, loops: undefined, edges: [stored.edges[0], { ...stored.edges[1], kind: "required" }] }, position: { x: 0, y: 0 } }], agents));
     const none = new Set<string>();
 
-    assert.deepEqual(workspaceLoops(nodes, edges, none).chips, []);
-    assert.deepEqual(workspaceLoops(nodes, withEdgeKindToggled(edges, CLOSING), none).chips.map((chip) => chip.max), [3]);
+    assert.deepEqual(workspaceLoops(nodes, edges, none).chips.map((chip) => chip.note === null), [false]);
+    assert.deepEqual(workspaceLoops(nodes, withEdgeKindToggled(edges, CLOSING), none).chips.map((chip) => [chip.note, chip.max]), [[null, 3]]);
   });
 
-  it("goes when the call into the loop is toggled to optional, which the loop rules refuse", () => {
+  it("turns read-only when the call into the loop is toggled to optional, which the loop rules refuse", () => {
     const { nodes, edges } = opened();
+    const { chips } = workspaceLoops(nodes, withEdgeKindToggled(edges, "FL-1/e1"), new Set());
 
-    assert.deepEqual(workspaceLoops(nodes, withEdgeKindToggled(edges, "FL-1/e1"), new Set()).chips, []);
+    assert.deepEqual(chips.map((chip) => chip.note === null), [false]);
   });
 });
 

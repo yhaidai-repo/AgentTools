@@ -50,22 +50,66 @@ describe("workspaceLoops", () => {
     assert.equal(loopsOf({ ...looping, loops: undefined }).chips[0].max, 3);
   });
 
-  it("shows no chip without a valid loop: no cycle, a cycle of required calls, or two ways in", () => {
-    const noCycle = { ...looping, edges: [looping.edges[0], looping.edges[2]], loops: undefined };
-    const required = { ...looping, edges: [looping.edges[0], { ...looping.edges[1], kind: "required" as const }], loops: undefined };
+  it("shows no chip without a cycle", () => {
+    assert.deepEqual(loopsOf({ ...looping, edges: [looping.edges[0], looping.edges[2]], loops: undefined }).chips, []);
+  });
+
+  it("puts a read-only chip with the problem on the call back into the first card when the loop has no way in or more than one", () => {
+    const noWayIn = { ...looping, edges: [looping.edges[0], { ...looping.edges[1], kind: "required" as const }], loops: undefined };
     const twoWays = { ...looping, edges: [{ ...looping.edges[0], kind: "optional" as const }, looping.edges[1]], loops: undefined };
 
-    for (const definition of [noCycle, required, twoWays]) {
-      assert.deepEqual(loopsOf(definition).chips, []);
+    for (const definition of [noWayIn, twoWays]) {
+      const { chips } = loopsOf(definition);
+
+      assert.deepEqual(chips.map((chip) => chip.edgeId), ["FL-1/e2"]);
+      assert.match(chips[0].note?.text ?? "", /^The loop through "Planner \(planning\)", "Builder \(implementation\)" has /);
     }
   });
 
-  it("shows no chip while a call leaves the loop as a required one, which the save would still refuse, but still knows the closing call", () => {
+  it("gives a read-only chip naming the problem, with the cards as drawn, when a call leaves the loop as a required one, and still knows the closing call", () => {
     const exitRequired = { ...looping, edges: [looping.edges[0], looping.edges[1], { ...looping.edges[2], kind: "required" as const }] };
     const { chips, closingEdgeIds } = loopsOf(exitRequired);
 
-    assert.deepEqual(chips, []);
+    assert.deepEqual(chips.map((chip) => chip.edgeId), ["FL-1/e2"]);
+    assert.equal(chips[0].note?.text, 'The call from "Builder (implementation)" to "Builder (implementation)" leaves a loop, so it must be optional');
+    assert.equal(chips[0].note?.title, 'The call from "Builder (implementation)" to "Builder (implementation)" leaves a loop, so it must be optional (the agent decides when to leave).');
     assert.deepEqual([...closingEdgeIds], ["FL-1/e2"]);
+  });
+
+  it("gives a read-only chip with core's problem on a closing call that is required", () => {
+    const start = { ...looping.nodes[2], id: "start", position: { x: -300, y: 100 } };
+    const entered = { id: "e0", from: "start", to: "develop", kind: "required" as const };
+    const required = { ...looping, nodes: [start, ...looping.nodes], edges: [entered, looping.edges[0], { ...looping.edges[1], kind: "required" as const }], loops: undefined };
+    const { chips, closingEdgeIds } = loopsOf(required);
+
+    assert.deepEqual(chips.map((chip) => chip.edgeId), ["FL-1/e2"]);
+    assert.match(chips[0].note?.text ?? "", /^The call from "Builder \(implementation\)" back to "Planner \(planning\)" closes a loop, so it must be optional$/);
+    assert.match(chips[0].note?.title ?? "", /decides whether to go another round/);
+    assert.equal(closingEdgeIds.size, 0);
+  });
+
+  it("leaves a valid fixed loop's chip editable, with no note", () => {
+    assert.equal(loopsOf(looping).chips[0].note, null);
+  });
+
+  it("says the Coordinator decides on the closing call of an orchestrated flow's loop, read-only, with no maximum kept", () => {
+    const { chips, closingEdgeIds } = loopsOf({ ...looping, kind: "orchestrated" });
+
+    assert.equal(chips.length, 1);
+    assert.deepEqual([chips[0].edgeId, chips[0].note?.text], ["FL-1/e2", "Coordinator decides"]);
+    assert.match(chips[0].note?.title ?? "", /within its run limits and budgets/);
+    assert.equal(closingEdgeIds.size, 0);
+  });
+
+  it("gives an orchestrated flow without a loop no chip", () => {
+    assert.deepEqual(loopsOf({ ...looping, kind: "orchestrated", edges: [looping.edges[0], looping.edges[2]], loops: undefined }).chips, []);
+  });
+
+  it("shows none for a collapsed orchestrated or problem pipeline either", () => {
+    const required = { ...looping, edges: [looping.edges[0], { ...looping.edges[1], kind: "required" as const }] };
+
+    assert.deepEqual(loopsOf({ ...looping, kind: "orchestrated" }, ["FL-1"]).chips, []);
+    assert.deepEqual(loopsOf(required, ["FL-1"]).chips, []);
   });
 
   it("shows none for a collapsed pipeline, whose cards are hidden, yet keeps its closing call known", () => {

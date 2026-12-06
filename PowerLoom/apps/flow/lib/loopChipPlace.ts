@@ -5,6 +5,7 @@ import type { Point } from "@/models/Point";
 import { EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
 import { ARC_CORNER_RADIUS, CANVAS_ARC, arcLineOf, isBackwards } from "./loopArc";
 import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
+import type { Size } from "@/models/Size";
 import { grown, overlapArea, rectanglesOverlap } from "./rectangles";
 import { NODE_HEIGHT } from "./workspace";
 
@@ -23,34 +24,34 @@ const CURVATURE = 0.25;
  * the free spot nearest it. A forward call is a curve: the chip takes the point of it nearest its midpoint that is clear of every
  * card and of the call's controls, else just above (or below) the midpoint. The arc is fitted to `shape` (the canvas's by default).
  */
-export function loopChipPlace(source: Point, target: Point, cards: readonly Area[], shape: ArcShape = CANVAS_ARC): Point {
+export function loopChipPlace(source: Point, target: Point, cards: readonly Area[], shape: ArcShape = CANVAS_ARC, size: Size = LOOP_CHIP_SIZE): Point {
   if (isBackwards(source, target)) {
-    return arcChipPlace(arcLineOf(source, target, shape), cards);
+    return arcChipPlace(arcLineOf(source, target, shape), cards, size);
   }
 
   const obstacles = [...cards.map((card) => grown(card, CHIP_CARD_MARGIN)), edgeControlsArea(source, target)];
   const along = Array.from({ length: SAMPLES + 1 }, (_, step) => step / SAMPLES).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5)).map((t) => pointOnCall(source, target, t));
   const middle = pointOnCall(source, target, 0.5);
-  const lift = NODE_HEIGHT / 2 + LOOP_CHIP_SIZE.height / 2 + CHIP_CARD_MARGIN;
+  const lift = NODE_HEIGHT / 2 + size.height / 2 + CHIP_CARD_MARGIN;
   const candidates = [...along, { x: middle.x, y: middle.y - lift }, { x: middle.x, y: middle.y + lift }];
 
-  return candidates.find((spot) => isClear(spot, obstacles)) ?? leastCovered(candidates, obstacles);
+  return candidates.find((spot) => isClear(spot, obstacles, size)) ?? leastCovered(candidates, obstacles, size);
 }
 
 // Another card (a row above, a second loop) may lie on the arc's line, so the chip slides along it, between the corners, to the
 // free spot nearest the middle; the arc's controls sit outside the line.
-function arcChipPlace(line: ArcLine, cards: readonly Area[]): Point {
+function arcChipPlace(line: ArcLine, cards: readonly Area[], size: Size): Point {
   const obstacles = cards.map((card) => grown(card, CHIP_CARD_MARGIN));
-  const spots = spotsAlong(line);
+  const spots = spotsAlong(line, size);
 
-  return spots.find((spot) => isClear(spot, obstacles)) ?? leastCovered(spots, obstacles);
+  return spots.find((spot) => isClear(spot, obstacles, size)) ?? leastCovered(spots, obstacles, size);
 }
 
 /** The spots along the line the chip fits on, the middle first, then outwards. */
-function spotsAlong(line: ArcLine): Point[] {
+function spotsAlong(line: ArcLine, size: Size): Point[] {
   const middle = (line.leftX + line.rightX) / 2;
-  const first = line.leftX + ARC_CORNER_RADIUS + LOOP_CHIP_SIZE.width / 2;
-  const last = line.rightX - ARC_CORNER_RADIUS - LOOP_CHIP_SIZE.width / 2;
+  const first = line.leftX + ARC_CORNER_RADIUS + size.width / 2;
+  const last = line.rightX - ARC_CORNER_RADIUS - size.width / 2;
   const count = Math.max(0, Math.floor((last - first) / SLIDE_STEP));
   const xs = Array.from({ length: count + 1 }, (_, step) => first + step * SLIDE_STEP).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
 
@@ -58,14 +59,14 @@ function spotsAlong(line: ArcLine): Point[] {
 }
 
 // No spot is free: the one whose chip covers the least of the cards, the earlier (nearer the middle) on a tie.
-function leastCovered(spots: readonly Point[], obstacles: readonly Area[]): Point {
-  const covered = (spot: Point) => obstacles.reduce((sum, obstacle) => sum + overlapArea(chipAt(spot), obstacle), 0);
+function leastCovered(spots: readonly Point[], obstacles: readonly Area[], size: Size): Point {
+  const covered = (spot: Point) => obstacles.reduce((sum, obstacle) => sum + overlapArea(chipAt(spot, size), obstacle), 0);
 
   return spots.reduce((best, spot) => (covered(spot) < covered(best) ? spot : best));
 }
 
-function isClear(spot: Point, obstacles: readonly Area[]): boolean {
-  return obstacles.every((obstacle) => !rectanglesOverlap(chipAt(spot), obstacle));
+function isClear(spot: Point, obstacles: readonly Area[], size: Size): boolean {
+  return obstacles.every((obstacle) => !rectanglesOverlap(chipAt(spot, size), obstacle));
 }
 
 /** The point at `t` (0 at the source, 1 at the target) of the curve React Flow draws for a call from a right-side handle to a left-side one. */
@@ -88,8 +89,8 @@ function cubic(p0: number, p1: number, p2: number, p3: number, t: number): numbe
   return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
 }
 
-function chipAt(centre: Point): Area {
-  return { x: centre.x - LOOP_CHIP_SIZE.width / 2, y: centre.y - LOOP_CHIP_SIZE.height / 2, width: LOOP_CHIP_SIZE.width, height: LOOP_CHIP_SIZE.height };
+function chipAt(centre: Point, size: Size): Area {
+  return { x: centre.x - size.width / 2, y: centre.y - size.height / 2, width: size.width, height: size.height };
 }
 
 function edgeControlsArea(source: Point, target: Point): Area {
