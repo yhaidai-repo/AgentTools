@@ -11,6 +11,10 @@ export interface ExecutionRow {
   /** The execution's pill, the same on every page (lib/executionBadges). */
   badge: ExecutionBadge;
   target: TargetView;
+  /** The PBI it runs for: its own, else its target task's. */
+  pbiId: number | null;
+  /** That PBI's title; null without a PBI or when the PBI is not in PowerLoom. */
+  pbiTitle: string | null;
   /** The PBI's or the task's title; null when the target is gone or deleted. */
   targetTitle: string | null;
   targetDeleted: boolean;

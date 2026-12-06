@@ -11,7 +11,7 @@ import { ExecutionHeader, ExecutionMenuItems } from "./ExecutionHeader";
 Object.assign(globalThis, { React });
 
 const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
-const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: "Re-run of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
+const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, title: "PBI-7 · Check the invoice", definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: "Re-run of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
 const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined, cancel: async () => undefined };
 const run = { runId: 7, agent: "plan", taskId: "XT-1", taskTitle: "Plan", outcome: "running", startedAt: "2026-11-11T08:00:00Z", taskUrl: "/tasks/XT-1", runUrl: "/runs/7" } as ExecutionView["runs"][number];
 const blockedStep = (extra: Partial<ExecutionView["steps"][number]> = {}): ExecutionView["steps"][number] => ({ nodeId: "plan", itemId: "XT-1", status: "blocked", runs: 1, lastRunId: 4, agent: "plan", kind: "k", taskUrl: null, runUrl: null, agentUrl: "", ...extra });
@@ -130,8 +130,9 @@ describe("the execution page's id line and title", () => {
     assert.match(header(execution("running", { attention: { ...waiting, runInProgress: true } })), /work-status running">Running</);
   });
 
-  it("keeps the title plain: the flow and what it runs for", () => {
-    assert.match(header(execution("done")), /<h1 class="item-title-head">Flow → PBI-7<\/h1>/);
+  it("titles it by what it runs for, leaving the flow to its own field", () => {
+    assert.match(header(execution("done")), /<h1 class="item-title-head">PBI-7 · Check the invoice<\/h1>/);
+    assert.match(header(execution("done", { title: "Refine the PBI" })), /<h1 class="item-title-head">Refine the PBI<\/h1>/);
   });
 });
 

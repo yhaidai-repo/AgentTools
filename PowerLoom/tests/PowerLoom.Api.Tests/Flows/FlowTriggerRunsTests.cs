@@ -100,7 +100,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal((FlowTriggerOutcomes.Started, (string?)null, (string?)null, (DateTime?)null), (finished.Outcome, finished.Detail, finished.WaitingFor, finished.WaitingSince));
         Assert.Equal([first, second], executions.Select(execution => execution.FlowId).Order());
         Assert.DoesNotContain(other, executions.Select(execution => execution.FlowId));
-        Assert.Equal([("task", FlowStatuses.Cancelled, (int?)BugId), ("task", FlowStatuses.Running, (int?)BugId)], executions.Select(execution => (execution.TargetKind, execution.Status, execution.TargetPbiId)));
+        Assert.Equal([("task", FlowStatuses.Cancelled, (int?)BugId, (int?)BugId), ("task", FlowStatuses.Running, (int?)BugId, (int?)BugId)], executions.Select(execution => (execution.TargetKind, execution.Status, execution.PbiId, execution.TargetPbiId)));
         Assert.Equal(executions.Select(execution => execution.ItemId).Order(), tasks.Select(task => task.Id).Order());
         Assert.All(tasks, task => Assert.Equal(BugId, task.PbiId));
         // The key names the execution, so the unique (pbi, key) index lets both executions have a "start" task on the bug.

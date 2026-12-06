@@ -124,7 +124,10 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     vault: view.vault,
     targetKind: view.targetKind === "task" ? "task" : "pbi",
     pbiId: view.pbiId ?? null,
+    // The API's view carries no titles; the Flow app re-reads the execution from the database, which does.
+    pbiTitle: null,
     itemId: view.itemId ?? null,
+    targetTitle: null,
     status: statusOf(view.status),
     error: view.error ?? null,
     startedAt: new Date(view.startedAt),
