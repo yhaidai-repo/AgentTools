@@ -73,8 +73,14 @@
 }
 
 .review-table .col-id {
-  width: 120px;
-  white-space: nowrap;
+  width: 140px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.review-table .col-id .ado-tag {
+  display: inline-block;
+  margin-top: 2px;
 }
 
 .review-table .col-state {
