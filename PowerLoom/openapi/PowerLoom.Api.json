@@ -1614,6 +1614,15 @@
         "summary": "GET_api_status_performance",
         "description": "GET_api_status_performance",
         "operationId": "GET_api_status_performance",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1624,9 +1633,31 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/status/performance/samples": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Status.Performance.PerformanceEndpoint"
+        ],
+        "summary": "POST_api_status_performance_samples",
+        "description": "POST_api_status_performance_samples",
+        "operationId": "POST_api_status_performance_samples",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportedPerformance"
+              }
+            }
           },
-          "404": {
-            "description": "Not Found"
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -12790,7 +12821,9 @@
           "from",
           "to",
           "intervalSeconds",
-          "points"
+          "points",
+          "service",
+          "services"
         ],
         "type": "object",
         "properties": {
@@ -12811,6 +12844,15 @@
             "items": {
               "$ref": "#/components/schemas/PerformancePoint"
             }
+          },
+          "service": {
+            "type": "string"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -12820,7 +12862,9 @@
           "requestsPerMinute",
           "averageLatencyMs",
           "workingSetBytes",
-          "observedMinutes"
+          "observedMinutes",
+          "cpuPercent",
+          "inProgress"
         ],
         "type": "object",
         "properties": {
@@ -12852,6 +12896,20 @@
           "observedMinutes": {
             "type": "integer",
             "format": "int32"
+          },
+          "cpuPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inProgress": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -13723,6 +13781,75 @@
           "parentId": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ReportedPerformance": {
+        "required": [
+          "service",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedPerformanceSample"
+            }
+          }
+        }
+      },
+      "ReportedPerformanceSample": {
+        "required": [
+          "minute",
+          "instanceId",
+          "requests",
+          "durationMs",
+          "workingSetBytes",
+          "cpuMs",
+          "inProgress"
+        ],
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "instanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "durationMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "workingSetBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "cpuMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inProgress": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },

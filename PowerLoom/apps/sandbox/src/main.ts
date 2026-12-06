@@ -1,9 +1,11 @@
 import Docker from "dockerode";
+import { startServiceMetrics } from "@powerloom/metrics";
 import { configFromEnv, mongoLocalConfigFromEnv, sqlLocalConfigFromEnv } from "./config";
 import { SandboxRegistry } from "./docker/SandboxRegistry";
 import { httpServerOptions } from "./http/requestTimeouts";
 import { SandboxHttpServer } from "./http/SandboxHttpServer";
 import { SandboxRoutes } from "./http/SandboxRoutes";
+import { startContainerMetrics } from "./metrics/startContainerMetrics";
 import { MongoLocalRoutes } from "./mongolocal/MongoLocalRoutes";
 import { MongoLocalService } from "./mongolocal/MongoLocalService";
 import { SqlLocalRoutes } from "./sqllocal/SqlLocalRoutes";
@@ -24,6 +26,8 @@ const sqlLocal = new SqlLocalRoutes(new SqlLocalService(docker, sqlLocalConfigFr
 const mongoLocal = new MongoLocalRoutes(new MongoLocalService(docker, mongoLocalConfigFromEnv(config.token)));
 const server = new SandboxHttpServer(new SandboxRoutes(registry, sqlLocal, mongoLocal), docker, config.token, httpServerOptions(config));
 const reaper = setInterval(() => void reapExpired(), REAP_EVERY_MS);
+const metrics = startServiceMetrics("sandbox", { timesRequests: false });
+const containerMetrics = startContainerMetrics(docker, registry, config.composeProject);
 
 server.listen(config.port);
 console.log(`sandbox service started on ${config.port}; images from ${config.imageCatalogPath ?? "the general image only"}${config.runtime ? `, runtime ${config.runtime}` : ""}`);
@@ -47,5 +51,6 @@ async function stop(): Promise<void> {
   clearInterval(reaper);
   await registry.removeWhere(() => true);
   await server.close();
+  await Promise.all([metrics?.stop(), containerMetrics?.stop()]);
   process.exit(0);
 }

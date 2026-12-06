@@ -168,6 +168,13 @@ export class SandboxRegistry {
     return containers.length;
   }
 
+  /** This stack's running sandbox containers: their memory and CPU go into the performance history (KI-038). */
+  async runningContainerIds(): Promise<string[]> {
+    const listed = await this.docker.listContainers({ filters: { label: [SANDBOX_LABEL], status: ["running"] } });
+
+    return listed.filter((container) => this.isOwnStack(container.Labels)).map((container) => container.Id);
+  }
+
   // What was made before the stack label existed has none, and belongs to the stack without a prefix (the live one).
   private isOwnStack(labels: Record<string, string> | null | undefined): boolean {
     return (labels?.[SANDBOX_STACK_LABEL] ?? "") === this.config.ownerPrefix;

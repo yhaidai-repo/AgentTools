@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Action } from "../models/Action";
+import { PERFORMANCE_SERVICES, type PerformanceService } from "../performanceServices";
 import type { PerformanceHistory, TelemetryLogsInput, TelemetryTracesInput, TelemetryPage, TelemetryLog, TelemetryTrace, TelemetrySpan } from "../models/DiagnosticsPort";
 import { limitInput } from "./inputs";
 
@@ -8,11 +9,14 @@ const service = z.string().trim().min(1).max(200).optional().describe("Exact tel
 const search = z.string().trim().min(1).max(200).optional().describe("Case-insensitive text within the recent scanned results");
 const traceId = z.string().regex(/^(?!0{32}$)[a-f0-9]{32}$/i).describe("Distributed trace ID: 32 hexadecimal digits, from telemetry_logs or traces_list; not a RUN ID");
 
-export const readPerformanceAction: Action<{ hours: number }, PerformanceHistory> = {
+export const readPerformanceAction: Action<{ hours: number; service: PerformanceService }, PerformanceHistory> = {
   name: "performance.read", effect: "read",
-  description: "Read the backend API's native performance chart history: requests/minute, average response time in ms, and sampled process working-set memory in bytes, in five-minute intervals. Null values are gaps, not zeros. Up to 24 hours of saved data, available even when Aspire diagnostics are disabled.",
-  input: z.object({ hours: hours.default(24) }),
-  run: (context, input) => context.powerloom.performance(input.hours),
+  description: "Read one PowerLoom service's performance chart history, in five-minute intervals: requests/minute, average response time in ms, memory in bytes (the API's process working set; the other services' container), CPU as the average % of one core, and inProgress (agent-runner: runs in progress; mcp: requests in progress; sandboxes: sandboxes running). Services: api, web (Management), flow, config (Configuration), mcp, agent-runner, sandbox (the sandbox service), sandboxes and browser (memory and CPU only, from Docker); `services` in the answer lists those with data. Null values are gaps, not zeros. The saved hours (24 unless PERFORMANCE_RETENTION_HOURS says otherwise), available even when Aspire diagnostics are disabled.",
+  input: z.object({
+    hours: z.number().int().min(1).max(168).default(24).describe("Look back 1–168 hours; at most the saved hours"),
+    service: z.enum(PERFORMANCE_SERVICES).default("api").describe("The service to read"),
+  }),
+  run: (context, input) => context.powerloom.performance(input.hours, input.service),
 };
 
 export const readTelemetryLogsAction: Action<TelemetryLogsInput, TelemetryPage<TelemetryLog>> = {

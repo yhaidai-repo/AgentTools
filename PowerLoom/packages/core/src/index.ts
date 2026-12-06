@@ -455,6 +455,7 @@ export type { AdminMailNotice } from "./models/AdminMailNotice";
 export type { AdminMailNotices } from "./models/AdminMailNotices";
 export type { NewWwwRecord } from "./models/NewWwwRecord";
 export type { PowerLoomPort } from "./models/PowerLoomPort";
+export { PERFORMANCE_SERVICES, type PerformanceService } from "./performanceServices";
 export type { DiagnosticsPort, PerformanceHistory, TelemetryPage, TelemetryLog, TelemetrySpan, TelemetryTrace, TelemetryLogsInput, TelemetryTracesInput } from "./models/DiagnosticsPort";
 export type { FindingData } from "./models/FindingData";
 export type { SubmitFindingRequest } from "./models/SubmitFindingRequest";

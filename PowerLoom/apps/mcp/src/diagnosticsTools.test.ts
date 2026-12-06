@@ -21,8 +21,8 @@ async function fixture() {
     requests.push({ method: request.method!, url });
     response.setHeader("content-type", "application/json");
     if (url.pathname === "/api/status/performance") {
-      response.end(JSON.stringify({ from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300,
-        points: ["2030-01-01T12:00:00Z", "2030-01-01T23:55:00Z"].map(at => ({ at, requestsPerMinute: null, averageLatencyMs: null, workingSetBytes: null, observedMinutes: 0 })) }));
+      response.end(JSON.stringify({ from: "2030-01-01T00:00:00Z", to: "2030-01-02T00:00:00Z", intervalSeconds: 300, service: url.searchParams.get("service"), services: ["api", "mcp"],
+        points: ["2030-01-01T12:00:00Z", "2030-01-01T23:55:00Z"].map(at => ({ at, requestsPerMinute: null, averageLatencyMs: null, workingSetBytes: null, observedMinutes: 0, cpuPercent: null, inProgress: null })) }));
     } else {
       response.end(JSON.stringify({ state, message: state === "disabled" ? "Diagnostics disabled." : state === "unavailable" ? "Diagnostics could not be read." : null, items: state === "ready" ? [{ traceId: TRACE }] : [], truncated: false, scanned: state === "ready" ? 1 : 0 }));
     }
@@ -85,13 +85,24 @@ it("reports disabled/unavailable as MCP errors while performance history stays a
     assert.equal(history.from, "2030-01-01T23:00:00.000Z");
     assert.equal(history.points.length, 1);
     assert.equal(history.points[0].requestsPerMinute, null);
+    assert.equal(history.service, "api");
+  } finally { await test.close(); }
+});
+
+it("reads the performance history of the service asked for", async () => {
+  const test = await fixture();
+  try {
+    const performance = await test.client.callTool({ name: "performance_read", arguments: { service: "mcp", hours: 168 } });
+    assert.notEqual(performance.isError, true);
+    assert.equal(test.requests.at(-1)!.url.searchParams.get("service"), "mcp");
+    assert.deepEqual(JSON.parse(text(performance)).services, ["api", "mcp"]);
   } finally { await test.close(); }
 });
 
 it("rejects invalid IDs, excessive limits and invalid hours before sending an API request", async () => {
   const test = await fixture();
   try {
-    for (const [name, args] of [["trace_get", { traceId: "../secrets" }], ["trace_get", { traceId: "0".repeat(32) }], ["telemetry_logs", { limit: 10000 }], ["performance_read", { hours: 25 }]]) {
+    for (const [name, args] of [["trace_get", { traceId: "../secrets" }], ["trace_get", { traceId: "0".repeat(32) }], ["telemetry_logs", { limit: 10000 }], ["performance_read", { hours: 169 }], ["performance_read", { service: "grafana" }]]) {
       const result = await test.client.callTool({ name: String(name), arguments: args as Record<string, unknown> });
       assert.equal(result.isError, true);
     }

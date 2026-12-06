@@ -128,6 +128,7 @@ describe("the runner's slots", () => {
     assert.equal(again.body.error, "already running S-1");
     assert.deepEqual([busy.body.running, busy.body.runningTasks], ["S-1", ["S-1", "S-2"]]);
     assert.deepEqual(server.runningTaskIds(), ["S-1", "S-2"]);
+    assert.equal(server.runsInProgress(), 2);
   });
 
   it("stops one task by its id and frees its slot while the other goes on", async () => {

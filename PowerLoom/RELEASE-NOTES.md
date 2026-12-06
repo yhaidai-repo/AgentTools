@@ -11,6 +11,12 @@ branch already has. Every release also keeps its own branch "releases/<version>"
 PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Version <version>).
 -->
 
+## 2026-12-07 - Performance of every service
+
+- Dashboard → Application shows the performance of every PowerLoom service, not only the API: pick API, Management, Flow, Configuration, MCP, agent-runner, the sandbox service, the sandboxes or the browser above the charts.
+- New charts: CPU use for each service, the agent-runner's runs in progress, MCP's requests in progress and the sandboxes running. The sandboxes and the browser show memory and CPU (with the sandbox option installed).
+- The history works without the telemetry viewer. PERFORMANCE_RETENTION_HOURS in .env keeps up to a week (24 hours by default), and PERFORMANCE_METRICS=off stops the services' samples.
+
 ## 2026-12-05 - Saved test cases
 
 - Autotest keeps every test case it plans, per repo and feature, as notes in your docs vault, and reuses them the next time the same feature is tested, also for a PBI.
