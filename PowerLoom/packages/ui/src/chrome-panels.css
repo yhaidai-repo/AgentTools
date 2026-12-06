@@ -65,6 +65,7 @@
 
 /* A status dot: OK glows still; warning and error pulse in the shared rhythm. */
 :where(.ui-views) .dot {
+  display: inline-block;
   flex: none;
   width: 8px;
   height: 8px;

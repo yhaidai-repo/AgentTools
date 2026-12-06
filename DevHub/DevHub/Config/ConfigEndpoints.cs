@@ -15,6 +15,8 @@ public static class ConfigEndpoints
         config.MapGet("/apps", (ConfigCatalog catalog) => TypedResults.Ok(catalog.GetApps()));
         config.MapGet("/dependencies", (ConfigCatalog catalog) => TypedResults.Ok(catalog.GetDependencies()));
         config.MapGet("/secrets", (ConfigCatalog catalog) => TypedResults.Ok(catalog.GetSecrets()));
+        config.MapGet("/choices", (ConfigCatalog catalog) => TypedResults.Ok(catalog.GetChoices()));
+        config.MapGet("/launch-profiles", (string project, LaunchProfiles profiles) => TypedResults.Ok(profiles.Of(project)));
         config.MapGet("/secrets/{file}/{name}", RevealSecret);
         config.MapPut("/secrets/{file}/{name}", (string file, string name, SaveSecretRequest request, SecretEditor editor) => ToHttp(editor.Save(file, name, request.Value)));
         config.MapDelete("/secrets/{file}/{name}", (string file, string name, SecretEditor editor) => ToHttp(editor.Delete(file, name)));

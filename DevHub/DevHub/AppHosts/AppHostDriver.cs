@@ -11,12 +11,17 @@ public sealed class AppHostDriver(IAspireCli cli, AppHostFolder folder, IOptions
 
     public async Task<bool> IsRunningAsync(string project, CancellationToken cancellationToken)
     {
-        var result = await RunAsync(["ps", "--format", "Json"], QueryTimeout, cancellationToken);
+        var running = await ListRunningAsync(cancellationToken);
 
-        if (!result.Succeeded)
-            throw new AspireCliException($"aspire ps failed: {string.Join(Environment.NewLine, CliRedactor.Tail(result))}");
+        return RunningAppHosts.Contain(running, folder.RootOf(project));
+    }
 
-        return RunningAppHosts.Contain(result.Output, folder.RootOf(project));
+    // The dashboard's login link with its token: for DevHub's own page only, never in a status or the CLI output.
+    public async Task<string?> DashboardUrlAsync(string project, CancellationToken cancellationToken)
+    {
+        var running = await ListRunningAsync(cancellationToken);
+
+        return RunningAppHosts.DashboardOf(running, folder.RootOf(project));
     }
 
     public Task<CliResult> StartAsync(string project, IReadOnlyDictionary<string, string> environment, CancellationToken cancellationToken)
@@ -53,6 +58,18 @@ public sealed class AppHostDriver(IAspireCli cli, AppHostFolder folder, IOptions
         var result = await RunAsync(["logs", resource, "--tail", $"{tail}", "--format", "Json", "--apphost", folder.ProjectFileOf(project)], QueryTimeout, cancellationToken);
 
         return result.Succeeded ? LogParser.Parse(result.Output) : [];
+    }
+
+    private async Task<string> ListRunningAsync(CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(["ps", "--format", "Json"], QueryTimeout, cancellationToken);
+
+        if (!result.Succeeded)
+        {
+            throw new AspireCliException($"aspire ps failed: {string.Join(Environment.NewLine, CliRedactor.Tail(result))}");
+        }
+
+        return result.Output;
     }
 
     private TimeSpan StartTimeout => TimeSpan.FromSeconds(options.Value.StartTimeoutSeconds);

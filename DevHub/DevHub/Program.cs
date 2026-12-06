@@ -1,11 +1,11 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using DevSecrets.DevHub;
 using DevSecrets.DevHub.Config;
 using DevSecrets.DevHub.Models;
 using DevSecrets.DevHub.Secrets;
 using DevSecrets.DevHub.Sources;
 using DevSecrets.DevHub.Stacks;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 // The UI's files are copied next to the binary; dotnet run's working directory is wherever the script was started.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -17,6 +17,7 @@ builder.Services.AddSingleton<ScriptRunner>();
 builder.Services.AddStacks();
 builder.Services.AddSingleton<DevSecretsFiles>();
 builder.Services.AddSingleton<ConfigCatalog>();
+builder.Services.AddSingleton<LaunchProfiles>();
 builder.Services.AddSingleton<ConfigProblems>();
 builder.Services.AddSingleton<ValuesFileWriter>();
 builder.Services.AddSingleton<SecretEditor>();

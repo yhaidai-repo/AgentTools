@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { devHubStateOf, isDevHubAnswering, loadDevHubState } from "./devHubState";
+import { devHubBrowserUrl, devHubStateOf, isDevHubAnswering, loadDevHubState } from "./devHubState";
 
 const INSTALLED = { url: "http://host.docker.internal:5190", installationUrl: "http://host.docker.internal:5190", ownUrl: "" };
 const OWN = { url: "http://host.docker.internal:6000", installationUrl: null, ownUrl: "http://host.docker.internal:6000" };
 const NEITHER = { url: "http://host.docker.internal:5190", installationUrl: null, ownUrl: "" };
 
 describe("devHubStateOf", () => {
-  it("says where it runs, with nothing to start", () => {
-    assert.deepEqual(devHubStateOf(INSTALLED, true), { kind: "running", headline: "DevHub is running at http://host.docker.internal:5190.", howToStart: null });
+  it("says where the browser reaches it, with nothing to start", () => {
+    assert.deepEqual(devHubStateOf(INSTALLED, true), { kind: "running", headline: "DevHub is running at http://127.0.0.1:5190.", howToStart: null });
   });
 
   it("says an installed DevHub isn't running, and how to start it now", () => {
@@ -52,5 +52,19 @@ describe("isDevHubAnswering", () => {
     const down = (async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch;
 
     assert.equal((await loadDevHubState(INSTALLED, down)).kind, "not-running");
+  });
+});
+
+describe("devHubBrowserUrl", () => {
+  it("is the loopback address for the address from inside Docker, without a trailing slash", () => {
+    assert.equal(devHubBrowserUrl("http://host.docker.internal:47811/"), "http://127.0.0.1:47811");
+  });
+
+  it("keeps any other address and its path", () => {
+    assert.equal(devHubBrowserUrl("http://localhost:6000/hub/"), "http://localhost:6000/hub");
+  });
+
+  it("leaves what isn't a URL as it is", () => {
+    assert.equal(devHubBrowserUrl("not a url"), "not a url");
   });
 });

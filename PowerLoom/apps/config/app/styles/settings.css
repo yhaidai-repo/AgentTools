@@ -533,3 +533,21 @@ main:has(.page-loading) .env-line {
     grid-column: 2 / -1;
   }
 }
+
+/* DevHub: a running stack, and its dashboard button on the right at a fixed height. */
+.devhub-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 32px;
+}
+
+.devhub-stack button {
+  margin-left: auto;
+}
+
+.devhub-stack-message {
+  flex-basis: 100%;
+  margin: 0;
+}

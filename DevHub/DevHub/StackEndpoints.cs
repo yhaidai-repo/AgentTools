@@ -20,6 +20,7 @@ public static class StackEndpoints
         calls.MapPost(StackPath, StartAsync);
         calls.MapDelete(StackPath, StopAsync);
         calls.MapGet($"{StackPath}/logs/{{service}}", ReadLogAsync);
+        calls.MapGet($"{StackPath}/dashboard", GetDashboardAsync);
         calls.MapGet("/repos/branch", FindBranchAsync);
 
         return app;
@@ -37,6 +38,13 @@ public static class StackEndpoints
         var status = await stacks.GetStatusAsync(project, cancellationToken);
 
         return status.IsSuccess ? TypedResults.Ok(status.Value) : status.ToResult().ToProblem();
+    }
+
+    private static async Task<IResult> GetDashboardAsync(StackService stacks, CancellationToken cancellationToken, string? project = null)
+    {
+        var dashboard = await stacks.GetDashboardAsync(project, cancellationToken);
+
+        return dashboard.IsSuccess ? TypedResults.Ok(dashboard.Value) : dashboard.ToResult().ToProblem();
     }
 
     private static async Task<IResult> StartAsync(StartStackRequest request, StackService stacks, CancellationToken cancellationToken)

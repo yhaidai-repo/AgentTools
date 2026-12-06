@@ -61,8 +61,28 @@ public sealed class StackService(
     public IReadOnlyList<StackSummary> GetSummaries() =>
         stacks.All
             .Where(stack => stack.Tracker.HasOperation())
-            .Select(stack => new StackSummary(stack.Key, stack.Tracker.Current.Phase, stack.Tracker.Current.Owner))
+            .Select(stack => new StackSummary(stack.Key, stack.Tracker.Current.Phase, stack.Tracker.Current.Owner, stack.Tracker.Current.ExpiresAt))
             .ToList();
+
+    public async Task<HubResult<StackDashboard>> GetDashboardAsync(string? project, CancellationToken cancellationToken)
+    {
+        var found = stacks.Find(project);
+
+        if (!found.IsSuccess)
+        {
+            return HubResult<StackDashboard>.From(found.ToResult());
+        }
+
+        var key = found.Value!.Key;
+        var url = await driver.DashboardUrlAsync(key, cancellationToken);
+
+        if (url is null)
+        {
+            return HubResult<StackDashboard>.From(HubResult.Conflict($"aspire ps shows no dashboard for {key}. Stop the stack and start it again."));
+        }
+
+        return HubResult<StackDashboard>.Ok(new StackDashboard(url));
+    }
 
     public async Task<HubResult<StackStatus>> GetStatusAsync(string? project, CancellationToken cancellationToken)
     {

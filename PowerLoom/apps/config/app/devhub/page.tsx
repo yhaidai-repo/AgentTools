@@ -23,7 +23,7 @@ export default async function DevHubPage() {
   return (
     <>
       <Suspense fallback={<SkeletonPanels count={1} height={64} />}>
-        <DevHubStatus values={values} />
+        <DevHubStatus vault={current} values={values} />
       </Suspense>
       <DevHubForm key={`stack-${current}`} values={values} />
     </>

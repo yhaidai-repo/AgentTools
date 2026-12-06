@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { ExternalLink, ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { DevHubView } from "@powerloom/core";
+import { devHubBrowserUrl } from "@powerloom/core/src/devHubState";
 import type { ActionResult } from "@powerloom/ui";
 import { saveDevHubAction, testDevHubAction } from "./actions";
 
@@ -16,7 +17,7 @@ export function DevHubForm({ values }: { values: DevHubView }) {
 
   return (
     <KeptForm action={saveAction} actions={{ test: testAction }} clearOn={saveResult} className="panel settings-card">
-      <SettingsHead title="DevHub" description="Agents with DevHub switched on may start, inspect and stop this vault's services on this PC. One stack at a time; a run's stack stops when the run ends. Service logs go to the model provider." enabled={values.enabled} />
+      <SettingsHead title="DevHub" description="Agents with DevHub switched on may start, inspect and stop this vault's services on this PC. One stack per project; a run's stack stops when the run ends. Service logs go to the model provider." enabled={values.enabled} />
       <div className="settings-body">
         <DevHubSource values={values} />
         {/* Keyed by what is saved: after a save that forgets the vault's own values, the fields must not keep them. */}
@@ -29,7 +30,7 @@ export function DevHubForm({ values }: { values: DevHubView }) {
       </div>
       <div className="settings-foot">
         <ResultLine result={saveResult ?? testResult} />
-        {values.hasToken && <ExternalLink className="button secondary" href={browserUrl(values.url)} title="Sign in there with the same token">Open DevHub ↗</ExternalLink>}
+        {values.hasToken && <ExternalLink className="button secondary" href={devHubBrowserUrl(values.url)} title="Sign in there with the same token">Open DevHub ↗</ExternalLink>}
         <button type="submit" data-action="test" disabled={isTesting} className="secondary">{isTesting ? "Testing…" : "Test DevHub"}</button>
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>
@@ -68,20 +69,4 @@ function tokenPlaceholder(values: DevHubView): string {
   }
 
   return values.usesInstallation ? "•••••••• from the installation" : "";
-}
-
-// The saved URL is the agent-runner's, from inside Docker; DevHub listens on this PC's loopback address only, which is
-// where the browser reaches it.
-function browserUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-
-    if (parsed.hostname === "host.docker.internal") {
-      parsed.hostname = "127.0.0.1";
-    }
-
-    return parsed.toString();
-  } catch {
-    return url;
-  }
 }

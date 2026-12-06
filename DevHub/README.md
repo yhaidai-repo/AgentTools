@@ -95,18 +95,17 @@ Open `http://127.0.0.1:47811/` while DevHub runs (`Start-DevHub.ps1`); sign in w
 
 | Tab | Shows |
 |---|---|
-| Apps | `manifest.json`: what each app starts, when it is ready, bus, projects; its local link and its links in dev (values; a name opens it in Secrets); add, edit, delete |
-| Dependencies | who calls whom, and every project's settings from `map.json` (value name, or a call: the app's `<app>-<part>` link from the local file while it runs, else from the environment); add a project, add / edit / delete a setting |
-| Secrets | every `values.*.json` value masked, with who reads it; Show / Copy reveal one value; add, replace, delete |
-| Problems | `Use-DevSecrets.ps1 -All -Check` per values file (what a start would refuse), plus unused values and projects without an app |
-| Stack | what runs (phase, owner, environment, apps with URLs, start output); start a chain of apps in an environment (optional branch, time limit), stop it, read an app's log (refresh every 5 s) |
+| Stack | what runs (phase, owner, environment, apps with URLs, start output); "Aspire dashboard ↗" opens the project's Aspire dashboard signed in, from a link asked for per click (`GET /stack/dashboard`); start a chain of apps in an environment (optional branch, time limit), stop it, read an app's log (refresh every 5 s) |
+| Apps | one page per app of `manifest.json`: Start (what it starts, port, ready when, depends on, environment, hooks; edit), Settings (its projects' settings from `map.json`: a named value or a call to another app's link), Calls (which apps it calls and which call it), Links (its `<app>-url`, `-key`, `-user`, `-connection` values per values file); add, delete |
+| Values | the other values of `values.*.json`, a column per file, masked, with the apps that read them; Show / Copy reveal one value; add, replace, delete |
+| Problems | `Use-DevSecrets.ps1 -All -Check` per values file (what a start would refuse), plus unused values and projects without an app; "Where" opens the app or the value |
 
-Changes to apps and dependencies are made on a copy, checked by `Use-DevSecrets.ps1 -Check` on that copy (`DEV_SECRETS_STORE_DIR`) for every values file, and written only when they add no error; the files stay formatted as in git (apps and projects sorted, settings sorted case-insensitively). An app others call, or a project an app starts, can't be deleted. Secret changes:
+Changes to apps and settings are made on a copy, checked by `Use-DevSecrets.ps1 -Check` on that copy (`DEV_SECRETS_STORE_DIR`) for every values file, and written only when they add no error; the files stay formatted as in git (apps and projects sorted, settings sorted case-insensitively). An app others call, or a project an app starts, can't be deleted. Secret changes:
 
 - A delete is refused while a project, script or hook (`reads`) reads the value (an override in `values.local.json` may go: the dev value takes over). `dev-hub-token` is read-only here.
 - Every write first keeps the old file in `<store>/backups/` (the newest 20 per file); keys are written sorted.
 
-`GET /config/apps|dependencies|secrets|problems`, `GET|PUT|DELETE /config/secrets/{file}/{name}`, `PUT|DELETE /config/apps/{name}`, `PUT /config/projects`, `DELETE /config/projects?project=`, `PUT /config/settings`, `DELETE /config/settings?project=&key=` (token required).
+`GET /config/apps|dependencies|secrets|problems|choices`, `GET /config/launch-profiles?project=`, `GET|PUT|DELETE /config/secrets/{file}/{name}`, `PUT /config/apps/{name} {fields, isNew?}` (only the sent fields change, an empty one is removed, an unchanged save writes nothing; `isNew` refuses a taken name), `DELETE /config/apps/{name}`, `PUT /config/projects`, `DELETE /config/projects?project=`, `PUT /config/settings`, `DELETE /config/settings?project=&key=` (token required).
 
 ## DevHub (for PowerLoom)
 
@@ -132,6 +131,7 @@ PowerLoom's agents run in Docker and cannot run anything on this machine; DevHub
 | `POST /stack {services, branch?, ttlMinutes?, ...}` | starts the project's AppHost and the services (202) |
 | `GET /stack` | `phase` (idle, starting, ready, failed, stopping), services, last 200 lines of the start's output |
 | `GET /stack/logs/{service}?lines=200&error=false` | tail of the service's log |
+| `GET /stack/dashboard` | the Aspire dashboard's login URL, with its token, for DevHub's page and PowerLoom's DevHub tab; never in `GET /stack` or `/stacks` |
 | `DELETE /stack` | stops the services, then the AppHost |
 | `POST /repos/import?repo=&base=&sha=` | raw `git bundle` body of a branch only PowerLoom's runner cache has -> `{repo, sha, path}`; then `POST /stack` takes `sources: [{repo, sha}]`. 400 bad bundle or base, 404 unknown repo, 409 while a stack starts or stops, 413 over 256 MB |
 | `GET /secrets/names` | the dev-secrets value names an agent may use (never the values, and never `dev-hub-token`, DevHub's own token) |
@@ -144,7 +144,7 @@ PowerLoom's agents run in Docker and cannot run anything on this machine; DevHub
 - A stack stops when `ttlMinutes` (default 60, max 240) runs out, and when DevHub stops.
 - Logs and start output can hold secrets; whoever holds the token can read them.
 - `POST /stack` takes an `owner` (PowerLoom: `powerloom-run-<id>`); `DELETE /stack?owner=` stops only that owner's or an unclaimed stack. Without `owner` (a person) it stops any.
-- PowerLoom: Settings → DevHub (URL, token, Test DevHub, Open DevHub) per vault, and the agent switch "DevHub (run services)"; the runner stops a run's stack when the run ends.
+- PowerLoom: Settings → DevHub (URL, token, Test DevHub, Open DevHub, the running stacks with "Aspire dashboard ↗") per vault, and the agent switch "DevHub (run services)"; the runner stops a run's stack when the run ends.
 - The agents' browser is PowerLoom's own since 2026-10-30 (PowerLoom `docs/browser-service.md`): DevHub only starts the apps it browses and hands out the secrets it types. Recordings DevHub made before that stay in `<stack>/browser/`; nothing reads them any more, delete them by hand.
 
 ## Stale artefacts on this PC (Remove-StaleArtefacts.ps1)

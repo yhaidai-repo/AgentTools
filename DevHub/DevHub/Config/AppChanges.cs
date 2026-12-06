@@ -1,28 +1,38 @@
 using System.Text.Json.Nodes;
-using DevSecrets.DevHub.Models;
 
 namespace DevSecrets.DevHub.Config;
 
-// Changes to the resources of a candidate manifest.json ("apps" in the UI). A new resource's keys come in a fixed order; a
-// changed one keeps the order of its keys, and fields the form doesn't know (hooks, health url, ports) stay.
+// Changes to the resources of a candidate manifest.json ("apps" in the UI). Only the fields a save sends change: a field
+// left out stays, an unchanged one is not rewritten, so a resource keeps the order of its keys. A new resource's keys come
+// in the order of EditableKeys.
 public static class AppChanges
 {
-    private static readonly string[] RunKeys = ["repo", "path", "launchProfile", "port", "health", "requiresEnv"];
+    public static readonly string[] EditableKeys =
+    [
+        "type", "note", "repo", "path", "launchProfile", "args", "port", "targetPort", "extraPorts", "health", "env", "requiresEnv",
+        "dependsOn", "consumesBus", "configProjects", "mounts", "build", "hooks"
+    ];
 
-    public static void Apply(JsonObject resources, string name, SaveAppRequest request)
+    // Only consumers carry the flag.
+    private static readonly string[] FlagKeys = ["consumesBus"];
+
+    public static void Apply(JsonObject resources, string name, JsonObject fields)
     {
+        var isNew = !resources.ContainsKey(name);
         var resource = ChildObject(resources, name);
 
-        SetText(resource, "type", resource["type"]?.ToString() ?? ManifestResources.DotnetType);
-        SetText(resource, "note", request.Note);
-        SetFlag(resource, "consumesBus", request.ConsumesBus);
-        resource["configProjects"] = new JsonArray([.. (request.Projects ?? []).Select(project => JsonValue.Create(project))]);
-
-        if (!ManifestResources.IsContainer(resource))
+        if (isNew)
         {
-            ApplyRun(resource, name, request.Run);
+            resource["type"] = ManifestResources.DotnetType;
+        }
+
+        foreach (var key in EditableKeys.Where(fields.ContainsKey))
+        {
+            SetField(resource, key, fields[key]);
         }
     }
+
+    public static string[] UneditableKeys(JsonObject fields) => fields.Select(field => field.Key).Except(EditableKeys).ToArray();
 
     public static void Remove(JsonObject resources, string name) => resources.Remove(name);
 
@@ -66,47 +76,39 @@ public static class AppChanges
         return created;
     }
 
-    private static void ApplyRun(JsonObject resource, string name, SaveRunRequest? request)
+    // An empty field is no key: the scripts treat a missing key and an empty one alike, and the file stays short.
+    private static void SetField(JsonObject resource, string key, JsonNode? sent)
     {
-        if (request is null)
+        var value = Trimmed(sent);
+
+        if (IsEmpty(key, value))
         {
-            foreach (var key in RunKeys)
-            {
-                resource.Remove(key);
-            }
+            resource.Remove(key);
 
             return;
         }
 
-        var repo = request.Project?.Split('/', 2)[0];
-        var path = request.Project?.Split('/', 2).ElementAtOrDefault(1);
-
-        SetText(resource, "repo", repo);
-        SetText(resource, "path", path);
-        SetText(resource, "launchProfile", request.LaunchProfile);
-        ApplyHealth(resource, name, request);
-        SetEnvironment(resource, request.RequiresEnv);
-    }
-
-    // Ready by its log line, else by its local URL (the named value "<app>-url") and a process when one is named.
-    private static void ApplyHealth(JsonObject resource, string name, SaveRunRequest request)
-    {
-        var health = ChildObject(resource, "health");
-
-        SetText(health, "log", request.ReadyLog);
-        SetText(health, "process", request.ReadyProcess);
-
-        if (string.IsNullOrWhiteSpace(request.ReadyLog) && health["url"] is null)
+        if (JsonNode.DeepEquals(resource[key], value))
         {
-            health["url"] = $"@values:local:{name}-url";
-            health["anyResponse"] = true;
+            return;
         }
 
-        if (health.Count == 0)
-        {
-            resource.Remove("health");
-        }
+        resource[key] = value!.DeepClone();
     }
+
+    private static JsonNode? Trimmed(JsonNode? value) =>
+        value is JsonValue text && text.TryGetValue<string>(out var content) ? JsonValue.Create(content.Trim()) : value;
+
+    private static bool IsEmpty(string key, JsonNode? value) =>
+        value switch
+        {
+            null => true,
+            JsonArray array => array.Count == 0,
+            JsonObject node => node.Count == 0,
+            JsonValue text when text.TryGetValue<string>(out var content) => content.Length == 0,
+            JsonValue flag when FlagKeys.Contains(key) && flag.TryGetValue<bool>(out var isSet) => !isSet,
+            _ => false
+        };
 
     // The existing object, or a new one added under the key (a node can't be assigned to the parent it already has).
     private static JsonObject ChildObject(JsonObject parent, string key)
@@ -123,41 +125,4 @@ public static class AppChanges
         return created;
     }
 
-    private static void SetEnvironment(JsonObject resource, Dictionary<string, string>? variables)
-    {
-        if (variables is not { Count: > 0 })
-        {
-            resource.Remove("requiresEnv");
-
-            return;
-        }
-
-        resource["requiresEnv"] = new JsonObject(variables.Select(variable => KeyValuePair.Create(variable.Key, (JsonNode?) JsonValue.Create(variable.Value))));
-    }
-
-    // An empty field is no key: the scripts treat a missing key and an empty one alike, and the file stays short.
-    private static void SetText(JsonObject node, string key, string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            node.Remove(key);
-
-            return;
-        }
-
-        node[key] = value.Trim();
-    }
-
-    // Only consumers carry the flag.
-    private static void SetFlag(JsonObject node, string key, bool value)
-    {
-        if (!value)
-        {
-            node.Remove(key);
-
-            return;
-        }
-
-        node[key] = true;
-    }
 }

@@ -1,5 +1,5 @@
-using System.Text.Json.Nodes;
 using DevSecrets.DevHub.Models;
+using System.Text.Json.Nodes;
 
 namespace DevSecrets.DevHub.Config;
 
@@ -36,6 +36,14 @@ public sealed class ConfigCatalog(DevSecretsFiles files)
         var usage = ValueUsage();
 
         return files.ValuesFileNames().Select(file => ToSecretFile(file, files.ReadValues(file)!, usage)).ToList();
+    }
+
+    public ConfigChoices GetChoices()
+    {
+        var repos = files.ReadMap()["repos"]?.AsObject().Select(repo => repo.Key) ?? [];
+        var hooks = ManifestResources.HookNames(files.ReadManifest());
+
+        return new ConfigChoices([.. repos.Order(StringComparer.Ordinal)], [.. hooks.Order(StringComparer.Ordinal)]);
     }
 
     public SecretValue? GetSecret(string file, string name)
@@ -120,7 +128,8 @@ public sealed class ConfigCatalog(DevSecretsFiles files)
             service["consumesBus"]?.GetValue<bool>() ?? false,
             ManifestResources.Projects(service),
             ManifestResources.ToRun(service),
-            []
+            [],
+            service.DeepClone().AsObject()
         );
 
     private static ProjectSetting[] ToSettings(JsonObject mapping) =>

@@ -187,7 +187,7 @@ public sealed class StackRestoreTests : IDisposable
         var otherStart = await stacks.StartAsync(new StartStackRequest(["api"], Branch, null, "someone-else"), CancellationToken.None);
         var otherStop = await stacks.StopAsync(null, "someone-else", CancellationToken.None);
 
-        Assert.Equal([new StackSummary("shop", StackPhase.Ready, StackHarness.Owner)], summaries);
+        Assert.Equal([new StackSummary("shop", StackPhase.Ready, StackHarness.Owner, before.ExpiresAt)], summaries);
         Assert.Equal(StackHarness.Owner, status.Owner);
         Assert.Equal(before.ExpiresAt, status.ExpiresAt);
         Assert.Equal(before.StartedAt, status.StartedAt);

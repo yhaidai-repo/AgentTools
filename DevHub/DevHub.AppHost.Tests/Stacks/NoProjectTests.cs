@@ -1,7 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using DevHub.AppHost.Tests.Support;
 using DevSecrets.DevHub;
 using DevSecrets.DevHub.Config;
@@ -12,6 +8,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DevHub.AppHost.Tests.Stacks;
 
@@ -137,6 +137,7 @@ public sealed class NoProjectTests : IAsyncDisposable
         builder.Services.AddSingleton<ScriptRunner>();
         builder.Services.AddSingleton<ScriptCheck>();
         builder.Services.AddSingleton<ConfigCatalog>();
+        builder.Services.AddSingleton<LaunchProfiles>();
         builder.Services.AddSingleton<ConfigProblems>();
         builder.Services.AddSingleton<ValuesFileWriter>();
         builder.Services.AddSingleton<SecretEditor>();

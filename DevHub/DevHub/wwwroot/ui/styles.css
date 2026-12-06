@@ -108,8 +108,6 @@ table { width: 100%; border-collapse: collapse; }
 /* A wide table scrolls inside its card instead of widening the page. */
 .card { overflow-x: auto; }
 td .mono, label.mono { overflow-wrap: anywhere; }
-.row-actions { display: flex; gap: 4px; margin-top: 6px; }
-.remote { margin-bottom: 6px; }
 a.chip { color: var(--accent); text-decoration: none; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
@@ -151,7 +149,6 @@ code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; f
 details > summary { cursor: pointer; padding: 4px 0; }
 details > summary h3 { display: inline; }
 
-.calls { display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; align-items: start; }
 .secret-value { word-break: break-all; }
 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 16px; margin: 8px 0 12px; }
@@ -162,6 +159,50 @@ label.inline { display: flex; flex-direction: row; align-items: center; gap: 6px
 select, textarea { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
 button:disabled { opacity: .6; cursor: progress; }
 [hidden] { display: none !important; }
+
+/* Row actions as icons (Edit, Delete, Show, Copy, Replace); their names are tooltips and accessible names. */
+button.icon { background: none; border: none; color: var(--muted); padding: 0 4px; font-size: 14px; line-height: 1.4; }
+button.icon:hover, button.icon[aria-pressed="true"] { color: var(--accent); }
+.chip button.icon { padding: 0 0 0 4px; font-size: 11px; }
+
+.push { margin-left: auto; }
+.nowrap { white-space: nowrap; }
+.row-icons { white-space: nowrap; text-align: right; width: 1%; }
+
+/* The stack card's buttons sit at the right end of a row of fixed height: one appearing moves nothing below. */
+.actions-row { min-height: 32px; margin-bottom: 4px; }
+.actions-row h2 { margin: 0; }
+
+/* Apps: the list on the left, the chosen app's page on the right. */
+.master-detail { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.app-list { position: sticky; top: 72px; max-height: calc(100vh - 96px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.app-list ul { list-style: none; margin: 0; padding: 0; }
+.app-list a { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.app-list a:hover { background: var(--chip); }
+.app-list a[aria-current="page"] { background: var(--chip); font-weight: 600; }
+.app-list small { color: var(--muted); font-size: 11px; font-weight: normal; }
+.app-list button { align-self: flex-start; }
+.page-head h2 { margin: 0; }
+.section-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; }
+section.card:focus-visible { outline: 2px solid var(--accent); }
+h4 { font-size: 13px; margin: 12px 0 4px; }
+
+dl.kv { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 6px 16px; margin: 0 0 8px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; }
+.inline-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0; }
+.checks-column { display: flex; flex-direction: column; gap: 2px; }
+.kv-form input:not([type]) { min-width: 260px; }
+.kv-form input.short { min-width: 0; width: 96px; }
+input.wide { min-width: 320px; flex: 1; }
+.phase { min-width: 96px; }
+.called-by { margin-left: 14px; }
+tr.editor td { background: var(--bg); }
+
+@media (max-width: 800px) {
+  .master-detail, dl.kv { grid-template-columns: 1fr; }
+  .app-list { position: static; max-height: none; }
+}
 
 pre.log {
   max-height: 420px;

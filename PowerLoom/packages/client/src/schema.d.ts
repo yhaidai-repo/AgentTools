@@ -3188,6 +3188,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/devhub/stacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_vaults_vault_devhub_stacks
+         * @description GET_api_vaults_vault_devhub_stacks
+         */
+        get: operations["GET_api_vaults_vault_devhub_stacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/devhub/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_devhub_dashboard
+         * @description POST_api_vaults_vault_devhub_dashboard
+         */
+        post: operations["POST_api_vaults_vault_devhub_dashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/devhub/test": {
         parameters: {
             query?: never;
@@ -4382,6 +4422,16 @@ export interface components {
             ok: boolean;
             message: string;
         };
+        DevHubDashboard: {
+            url: string;
+        };
+        DevHubStack: {
+            project: string;
+            phase: string;
+            owner: null | string;
+            /** Format: date-time */
+            expiresAt: null | string;
+        };
         DevHubSummary: {
             enabled: boolean;
             url: string;
@@ -4753,6 +4803,9 @@ export interface components {
             id: string;
             destination?: null | components["schemas"]["ChatDestination"];
             handoff?: null | string;
+        };
+        OpenDashboardRequest: {
+            project: string;
         };
         OutsideComponentState: {
             component: string;
@@ -10875,6 +10928,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DevHubSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GET_api_vaults_vault_devhub_stacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevHubStack"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_devhub_dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenDashboardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevHubDashboard"];
                 };
             };
             /** @description Bad Request */
