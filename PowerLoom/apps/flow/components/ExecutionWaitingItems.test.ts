@@ -11,7 +11,7 @@ Object.assign(globalThis, { React });
 const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
 const question = (id: string): PersonItem => ({ id, kind: "question", status: "open", title: `Answer ${id}`, pbiId: 7, flowExecutionId: null, parentId: "RT-7-001" });
 const asked = [question("Q-7-002"), question("Q-7-003"), question("Q-7-004"), question("Q-7-005")];
-const execution = (status: ExecutionView["status"], waitingFor: PersonItem[]): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: waitingFor[0]?.id ?? null, waitingFor, heldReasons: [] } });
+const execution = (status: ExecutionView["status"], waitingFor: PersonItem[]): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, title: "PBI-7 · Check the invoice", definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: waitingFor[0]?.id ?? null, waitingFor, heldReasons: [] } });
 
 function waitingItems(view: ExecutionView): string {
   return renderToStaticMarkup(createElement(ExecutionWaitingItems, { execution: view }));
