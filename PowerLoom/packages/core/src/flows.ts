@@ -1,7 +1,7 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, desc, eq, getTableColumns, inArray, max, ne, sql, type SQL } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
-import { attentionOf } from "./flowAttention";
+import { attentionOf, holdsPersonItemsAsFollowUp } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
 import type { RunModel } from "./models/RunModel";
 import { runModelOf } from "./runModel";
@@ -121,7 +121,7 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     steps: flowStepsOf(row.id, row.status, definition, tasks),
     loops: flowLoopRoundsOf(row.id, definition, tasks),
     startedBy: startedByOf(event),
-    attention: attentionOf(tasks),
+    attention: attentionOf(tasks, holdsPersonItemsAsFollowUp(definition)),
   };
 }
 
@@ -147,8 +147,23 @@ async function readStartEvents(db: PowerLoomDb, executions: readonly (typeof flo
 // execution.
 export async function readExecutionAttentions(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, ExecutionAttention>> {
   const tasks = await readExecutionTasks(db, executionIds);
+  const followUps = await readFollowUpExecutionIds(db, executionIds);
 
-  return new Map(executionIds.map((id) => [id, attentionOf(tasks.get(id) ?? [])]));
+  return new Map(executionIds.map((id) => [id, attentionOf(tasks.get(id) ?? [], followUps.has(id))]));
+}
+
+// Which of the executions leave a person's open items to the person (the engine's IsFollowUpForPerson): their snapshot's kind and approval.
+async function readFollowUpExecutionIds(db: PowerLoomDb, executionIds: string[]): Promise<Set<string>> {
+  if (executionIds.length === 0) {
+    return new Set();
+  }
+
+  const rows = await db
+    .select({ id: flowExecution.id, kind: sql<FlowDefinition["kind"] | null>`${flowExecution.definition}->>'kind'`, approval: sql<FlowDefinition["approval"] | null>`${flowExecution.definition}->>'approval'` })
+    .from(flowExecution)
+    .where(inArray(flowExecution.id, executionIds));
+
+  return new Set(rows.filter((row) => holdsPersonItemsAsFollowUp({ kind: row.kind ?? undefined, approval: row.approval ?? undefined })).map((row) => row.id));
 }
 
 // The items that are an execution's tasks: those carrying its id but its findings (a finding belongs to the execution without
@@ -168,7 +183,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 
   const executionId = sql<string>`${localItem.flowExecutionId}`;
   const rows = await db
-    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, waitsOnPeople: personItemsWaitedOn() })
+    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, pbiId: localItem.pbiId, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, waitsOnPeople: personItemsWaitedOn() })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
     .where(executionTaskConditions(executionIds))
@@ -181,11 +196,20 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     const tasks = byExecution.get(row.executionId) ?? [];
     const openDependencies = dependenciesOf(row.data).filter((id) => open.has(id) && id !== row.id);
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: row.waitsOnPeople });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: row.waitsOnPeople, ...personOf(row) });
     byExecution.set(row.executionId, tasks);
   }
 
   return byExecution;
+}
+
+// A person's own row (assignee "human") is what a list row needs of it, for the items an execution still needs closed once no agent task is open.
+function personOf(row: { id: string; kind: string; status: string; assignee: string; title: string; pbiId: number | null; parentId: string | null; executionId: string }): { person?: PersonItem } {
+  if (row.assignee !== "human") {
+    return {};
+  }
+
+  return { person: { id: row.id, kind: row.kind, status: row.status, title: row.title, pbiId: row.pbiId, flowExecutionId: row.executionId, parentId: row.parentId } };
 }
 
 // The unsettled questions and human tasks (assignee "human") a task waits for, oldest id first, as a correlated subquery of the task's

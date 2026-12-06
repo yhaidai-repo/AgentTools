@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { attentionOf } from "./flowAttention";
+import { attentionOf, holdsPersonItemsAsFollowUp } from "./flowAttention";
 import type { FlowTaskRow } from "./flowSteps";
 import type { PersonItem } from "./models/PersonItem";
 
@@ -10,6 +10,10 @@ function task(id: string, status: FlowTaskRow["status"], options: Partial<FlowTa
 
 function question(id: string): PersonItem {
   return { id, kind: "question", status: "open", title: `Answer ${id}`, pbiId: 1, flowExecutionId: null, parentId: null };
+}
+
+function personTask(item: PersonItem, status: FlowTaskRow["status"] = "open"): FlowTaskRow {
+  return task(item.id, status, { kind: item.kind, assignee: "human", person: item });
 }
 
 describe("attentionOf", () => {
@@ -141,5 +145,45 @@ describe("attentionOf", () => {
 
     assert.equal(attention.waitingForItemId, null);
     assert.deepEqual(attention.waitingFor, []);
+  });
+
+  it("waits for you for the open human task and question the execution made once every agent task is done, oldest first", () => {
+    const humanTask = { ...question("HT-1-002"), kind: "human", flowExecutionId: "FX-1" };
+    const fact = { ...question("Q-1-003"), flowExecutionId: "FX-1" };
+    const tasks = [task("DT-1-001", "done"), personTask(fact), personTask(humanTask)];
+
+    const attention = attentionOf(tasks);
+
+    assert.deepEqual(attention.waitingFor, [humanTask, fact]);
+    assert.equal(attention.waitingForItemId, "HT-1-002");
+  });
+
+  it("leaves a closed person's item out once every agent task is done", () => {
+    const tasks = [task("DT-1-001", "done"), personTask({ ...question("Q-1-002"), status: "answered" }, "answered")];
+
+    assert.deepEqual(attentionOf(tasks).waitingFor, []);
+    assert.equal(attentionOf(tasks).waitingForItemId, null);
+  });
+
+  it("names only what the held agent task waits for while it is open, not the other open questions of the execution", () => {
+    const waited = ["Q-1-002", "Q-1-003", "Q-1-004", "Q-1-005"].map(question);
+    const tasks = [task("RT-1-001", "open", { heldBy: ["Waiting for you: Q-1-002, Q-1-003, Q-1-004, Q-1-005"], waitsOnPeople: waited }), ...waited.map((item) => personTask(item)), personTask(question("Q-1-008"))];
+
+    assert.deepEqual(attentionOf(tasks).waitingFor?.map((item) => item.id), ["Q-1-002", "Q-1-003", "Q-1-004", "Q-1-005"]);
+  });
+
+  it("leaves the open human task to the person in an orchestrated auto flow once every agent task is done", () => {
+    const tasks = [task("CT-1-001", "done"), personTask({ ...question("HT-1-002"), kind: "human" })];
+
+    assert.deepEqual(attentionOf(tasks, true).waitingFor, []);
+    assert.equal(attentionOf(tasks, true).waitingForItemId, null);
+  });
+});
+
+describe("holdsPersonItemsAsFollowUp", () => {
+  it("is true only for an orchestrated flow with approval auto", () => {
+    assert.equal(holdsPersonItemsAsFollowUp({ kind: "orchestrated", approval: "auto" }), true);
+    assert.equal(holdsPersonItemsAsFollowUp({ kind: "orchestrated" }), false);
+    assert.equal(holdsPersonItemsAsFollowUp({ approval: "auto" }), false);
   });
 });
