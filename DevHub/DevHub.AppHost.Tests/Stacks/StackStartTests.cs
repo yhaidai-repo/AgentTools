@@ -1,8 +1,8 @@
-using System.Text.Json;
 using DevHub.AppHost.Tests.Support;
 using DevSecrets.DevHub.Models;
 using DevSecrets.DevHub.Stacks;
 using Microsoft.AspNetCore.Http;
+using System.Text.Json;
 
 namespace DevHub.AppHost.Tests.Stacks;
 
@@ -269,12 +269,12 @@ public sealed class StackStartTests : IDisposable
     [Fact]
     public async Task Two_projects_run_side_by_side_each_with_its_own_AppHost_and_stack()
     {
-        await _harness.StartAsync(StackHarness.Request("api"));
-        await _harness.StartAsync(new StartStackRequest(["site"], null, null, "other-owner", Project: "other"));
+        var shop = await _harness.StartAsync(StackHarness.Request("api"));
+        var other = await _harness.StartAsync(new StartStackRequest(["site"], null, null, "other-owner", Project: "other"));
 
         Assert.Equal(2, _harness.Cli.RunningAppHosts);
         Assert.Equal(
-            [new StackSummary("other", StackPhase.Ready, "other-owner"), new StackSummary("shop", StackPhase.Ready, StackHarness.Owner)],
+            [new StackSummary("other", StackPhase.Ready, "other-owner", other.ExpiresAt), new StackSummary("shop", StackPhase.Ready, StackHarness.Owner, shop.ExpiresAt)],
             _harness.Stacks.GetSummaries());
         Assert.Equal(Path.Combine(_harness.Shop.Project.StackDir, "projects", "other"), _harness.Stack("other").Project.StackDir);
         Assert.Equal(["site"], _harness.Stacks.GetServices("other").Value!.Select(service => service.Name));

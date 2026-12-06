@@ -7326,6 +7326,103 @@
         }
       }
     },
+    "/api/vaults/{vault}/devhub/stacks": {
+      "get": {
+        "tags": [
+          "PowerLoom.DevHubIntegration.Features.DevHub.DevHubEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_devhub_stacks",
+        "description": "GET_api_vaults_vault_devhub_stacks",
+        "operationId": "GET_api_vaults_vault_devhub_stacks",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DevHubStack"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/devhub/dashboard": {
+      "post": {
+        "tags": [
+          "PowerLoom.DevHubIntegration.Features.DevHub.DevHubEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_devhub_dashboard",
+        "description": "POST_api_vaults_vault_devhub_dashboard",
+        "operationId": "POST_api_vaults_vault_devhub_dashboard",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenDashboardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevHubDashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/devhub/test": {
       "post": {
         "tags": [
@@ -11160,6 +11257,47 @@
           }
         }
       },
+      "DevHubDashboard": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "DevHubStack": {
+        "required": [
+          "project",
+          "phase",
+          "owner",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "DevHubSummary": {
         "required": [
           "enabled",
@@ -12702,6 +12840,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "OpenDashboardRequest": {
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
           }
         }
       },

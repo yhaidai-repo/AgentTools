@@ -1,5 +1,5 @@
-using System.Text.Json.Nodes;
 using DevSecrets.DevHub.Models;
+using System.Text.Json.Nodes;
 
 namespace DevSecrets.DevHub.Config;
 
@@ -15,6 +15,8 @@ public static class ManifestResources
     // A hook lists in "reads" the named values its script reads itself.
     public static IEnumerable<(string Hook, string Value)> HookReads(JsonObject manifest) =>
         HooksOf(manifest).SelectMany(hook => (ReadsOf(hook.Value) ?? []).OfType<JsonValue>().Select(value => (hook.Key, value.ToString())));
+
+    public static string[] HookNames(JsonObject manifest) => HooksOf(manifest).Select(hook => hook.Key).ToArray();
 
     public static string[] HooksWithoutReads(JsonObject manifest) =>
         HooksOf(manifest).Where(hook => ReadsOf(hook.Value) is null).Select(hook => hook.Key).ToArray();

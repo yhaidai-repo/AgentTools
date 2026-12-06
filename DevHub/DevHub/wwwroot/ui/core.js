@@ -1,10 +1,8 @@
 // What every tab shares: DevHub token, the API calls, HTML escaping and the token form.
 
-export const TABS = ["apps", "dependencies", "secrets", "problems", "stack"];
+export const TABS = ["stack", "apps", "values", "problems"];
 
 const TOKEN_KEY = "devhub-token";
-// A value another tab asked the Secrets tab to show.
-const SECRET_FILTER_KEY = "devhub-secret-filter";
 
 export const byId = (id) => document.getElementById(id);
 
@@ -61,7 +59,7 @@ export function showMessage(target, message, isError) {
 
 // Saving a change to manifest.json or map.json runs the scripts' check first; that takes a few seconds.
 export async function submitChange(button, messageTarget, call, success) {
-  const label = button.textContent;
+  const label = button.innerHTML;
 
   button.disabled = true;
   button.textContent = "Checking…";
@@ -74,24 +72,30 @@ export async function submitChange(button, messageTarget, call, success) {
     return null;
   } finally {
     button.disabled = false;
-    button.textContent = label;
+    button.innerHTML = label;
   }
 }
 
-// Opens the Secrets tab filtered to one value (e.g. an app's remote URL).
-export function openSecret(name) {
-  sessionStorage.setItem(SECRET_FILTER_KEY, name);
-  location.hash = "secrets";
+// A row action as an icon: its name is the tooltip and what a screen reader says.
+export function iconButton(icon, label, attributes = "") {
+  return `<button type="button" class="icon" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" ${attributes}>${icon}</button>`;
 }
 
-export function takeSecretFilter() {
-  const filter = sessionStorage.getItem(SECRET_FILTER_KEY);
+// A chip that opens another page of DevHub, e.g. an app ("#apps/pvs-api") or a value ("#values/vapi-key").
+export function linkChip(text, hash) {
+  return `<a class="chip ref" href="#${escapeHtml(hash)}">${escapeHtml(text)}</a>`;
+}
 
-  sessionStorage.removeItem(SECRET_FILTER_KEY);
-
-  return filter;
+export function optionsOf(values, selected) {
+  return values.map((value) => `<option ${value === selected ? "selected" : ""}>${escapeHtml(value)}</option>`).join("");
 }
 
 export function shortProject(project) {
   return (project ?? "").split("/").pop();
+}
+
+// A select that adds something to a list when a choice is made; the first option is the label of the select. Its attributes
+// say which list ("data-add-chip=…").
+export function addSelect(attributes, placeholder, choices, label = placeholder) {
+  return `<select ${attributes} aria-label="${escapeHtml(label)}"><option value="">${escapeHtml(placeholder)}</option>${optionsOf(choices)}</select>`;
 }

@@ -1,7 +1,8 @@
 import { api, byId, escapeHtml, showMessage } from "./core.js";
 
-// The local stack: what runs (phase, owner, apps, start output), start a chain of apps, stop it, read an app's log.
-// A stack started here has no owner, so PowerLoom's runs leave it alone; DevHub stops it when its time is up.
+// The local stack: what runs (phase, owner, apps, start output), start a chain of apps, stop it, read an app's log, open
+// its Aspire dashboard. A stack started here has no owner, so PowerLoom's runs leave it alone; DevHub stops it when its
+// time is up.
 
 const POLL_MS = 3000;
 const LOG_REFRESH_MS = 5000;
@@ -64,15 +65,19 @@ function drawStatus(status) {
   }
 
   target.innerHTML = `
-    <div class="toolbar">
-      <h2>Stack: ${phaseText(status)}</h2>
+    <div class="toolbar actions-row">
+      <h2>Stack: <span role="status">${phaseText(status)}</span></h2>
+      <span class="push"></span>
+      ${status.running ? `<button id="open-dashboard" class="small secondary" aria-label="Aspire dashboard (opens in a new tab)">Aspire dashboard ↗</button>` : ""}
       ${status.running || status.phase === "starting" ? `<button id="stop-stack" class="small secondary">Stop</button>` : ""}
     </div>
+    <p id="dashboard-message" role="status"></p>
     <p class="muted">${statusLine(status)}</p>
     ${status.services.length === 0 ? "" : serviceTable(status.services)}
     ${status.output.length === 0 ? "" : `<details ${status.phase === "failed" ? "open" : ""}><summary>Start output (${status.output.length} lines)</summary><pre class="log">${escapeHtml(status.output.join("\n"))}</pre></details>`}
     <p id="stop-message"></p>`;
 
+  byId("open-dashboard")?.addEventListener("click", openDashboard);
   byId("stop-stack")?.addEventListener("click", () => stopStack(status));
   fillLogServices(status.services);
   pollWhileStarting(status);
@@ -139,6 +144,40 @@ async function startStack(event) {
   } catch (error) {
     showMessage(byId("start-message"), error.message, true);
   }
+}
+
+// The login link carries the dashboard's token, so DevHub hands it out per click and the page never keeps it.
+// The tab opens inside the click, which browsers allow; aspire ps may take longer than a click's permission to open one
+// lasts, so the address follows once DevHub answers.
+async function openDashboard(event) {
+  const button = event.currentTarget;
+  const message = byId("dashboard-message");
+  const tab = window.open("", "_blank");
+
+  message.textContent = "";
+  button.disabled = true;
+
+  try {
+    const dashboard = await api("/stack/dashboard");
+
+    showDashboard(tab, dashboard.url);
+  } catch (error) {
+    tab?.close();
+    showMessage(message, error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showDashboard(tab, url) {
+  if (!tab) {
+    window.open(url, "_blank", "noopener");
+
+    return;
+  }
+
+  tab.opener = null;
+  tab.location.href = url;
 }
 
 async function stopStack(status) {

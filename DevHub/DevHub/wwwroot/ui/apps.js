@@ -1,197 +1,152 @@
-import { api, byId, escapeHtml, openSecret, shortProject, showMessage, submitChange } from "./core.js";
+import { renderCalls, renderLinks } from "./app-links.js";
+import { renderSettings } from "./app-settings.js";
+import { renderStart } from "./app-start.js";
+import { loadConfig } from "./config.js";
+import { api, byId, escapeHtml, optionsOf, showMessage, submitChange } from "./core.js";
 
-// The apps of manifest.json: what each is, what it starts and when it is ready; add, change, delete. A save is checked by
-// the scripts first and refused when it would break a start.
+// The Apps tab: the apps of manifest.json on the left, the chosen one's page on the right ("#apps/<name>", a section with
+// "#apps/<name>/<section>"). A page has four sections: Start, Settings, Calls, Links. A save is checked by the scripts
+// first and refused when it would break a start.
 
-let state = { apps: [], projects: [] };
+const SECTIONS = { start: renderStart, settings: renderSettings, calls: renderCalls, links: renderLinks };
+const TYPES = ["dotnet", "container"];
 
-export async function renderApps(section) {
-  const [apps, dependencies] = await Promise.all([api("/config/apps"), api("/config/dependencies")]);
+let config = null;
 
-  state = { apps, projects: dependencies.projects };
+export async function renderApps(section, route) {
+  const [name, part] = (route ?? "").split("/");
+
+  config = await loadConfig();
+
+  const app = config.apps.find((entry) => entry.name === name) ?? config.apps[0] ?? null;
+
   section.innerHTML = `
-    <div class="card">
-      <div class="toolbar">
-        <p class="muted">${apps.length} apps from <code>manifest.json</code>. A stack starts each app's run project; its projects get their settings from <code>map.json</code>.</p>
-        <button id="add-app" class="small">Add app</button>
-      </div>
-      <table>
-        <thead><tr><th>App</th><th>Local</th><th>Remote (dev)</th><th>Starts</th><th>Projects</th></tr></thead>
-        <tbody>${apps.map(appRow).join("")}</tbody>
-      </table>
-      <p id="apps-message"></p>
+    <div class="master-detail">
+      <nav class="card app-list" aria-label="Apps">
+        <input id="app-filter" placeholder="Filter" aria-label="Filter apps">
+        <ul id="app-links"></ul>
+        <button type="button" id="add-app" class="small">Add app</button>
+      </nav>
+      <div id="app-page"></div>
+    </div>`;
+
+  byId("app-filter").addEventListener("input", () => drawList(app?.name));
+  byId("add-app").addEventListener("click", openAddForm);
+  drawList(app?.name);
+  drawPage(app);
+  focusSection(part);
+}
+
+function drawList(selected) {
+  const filter = byId("app-filter").value.trim().toLowerCase();
+  const apps = config.apps.filter((app) => !filter || app.name.includes(filter));
+
+  byId("app-links").innerHTML = apps.map((app) => `
+    <li><a href="#apps/${escapeHtml(app.name)}" ${app.name === selected ? `aria-current="page"` : ""}>${escapeHtml(app.name)}${app.resource.type === "container" ? `<small>container</small>` : ""}</a></li>`).join("");
+}
+
+function drawPage(app) {
+  const page = byId("app-page");
+
+  if (!app) {
+    page.innerHTML = "";
+
+    return;
+  }
+
+  page.innerHTML = `
+    <div class="toolbar page-head">
+      <h2>${escapeHtml(app.name)}</h2>
+      <span class="muted">${escapeHtml(app.note ?? "")}</span>
+      <button type="button" id="delete-app" class="small secondary push">Delete</button>
     </div>
-    <div id="app-editor"></div>`;
+    <p id="app-message" role="status"></p>
+    ${Object.keys(SECTIONS).map((key) => `<section class="card" id="section-${key}"></section>`).join("")}`;
 
-  byId("add-app").addEventListener("click", () => openEditor(null));
-  section.querySelectorAll("[data-edit-app]").forEach((button) => button.addEventListener("click", () => openEditor(button.dataset.editApp)));
-  section.querySelectorAll("[data-delete-app]").forEach((button) => button.addEventListener("click", () => deleteApp(button)));
-  section.querySelectorAll("[data-open-secret]").forEach((link) => link.addEventListener("click", (event) => {
-    event.preventDefault();
-    openSecret(link.dataset.openSecret);
-  }));
+  const context = { config, app, reload: (message, section, isError = false) => reloadPage(app.name, message, section, isError) };
+
+  Object.entries(SECTIONS).forEach(([key, render]) => render(byId(`section-${key}`), context));
+  byId("delete-app").addEventListener("click", (event) => deleteApp(event.currentTarget, app.name));
 }
 
-function appRow(app) {
-  return `
-    <tr>
-      <td>
-        <strong>${escapeHtml(app.name)}</strong>
-        <div class="muted">${escapeHtml(app.note)}</div>
-        ${app.consumesBus ? `<span class="chip">local broker</span>` : ""}
-        <div class="row-actions">
-          <button class="small secondary" data-edit-app="${escapeHtml(app.name)}">Edit</button>
-          <button class="small secondary" data-delete-app="${escapeHtml(app.name)}">Delete</button>
-        </div>
-      </td>
-      <td class="mono">${app.localUrl ? `<a href="#secrets" class="chip" data-open-secret="${escapeHtml(app.name)}-url">${escapeHtml(app.name)}-url</a><div>${escapeHtml(app.localUrl)}</div>` : "—"}</td>
-      <td>${remoteText(app)}</td>
-      <td>${runText(app.run)}${app.run ? `<div class="muted">ready: ${readyText(app)}</div>` : ""}</td>
-      <td>${app.projects.map((project) => `<div class="mono" title="${escapeHtml(project)}">${escapeHtml(shortProject(project))}</div>`).join("") || `<span class="muted">none</span>`}</td>
-    </tr>`;
+// After a save: the page again, with the outcome in the section that saved.
+async function reloadPage(name, message, section, isError) {
+  await renderApps(byId("apps"), name);
+
+  const target = byId(`section-${section}`)?.querySelector("[data-message]") ?? byId("app-message");
+
+  showMessage(target, message, isError);
 }
 
-// Where calls to the app go while it isn't local: the URL for a url, the value's name for a key or user. A name opens the
-// value in the Secrets tab, where it can be replaced.
-function remoteText(app) {
-  if (app.remote.length === 0) {
-    return `<span class="muted">${app.localUrl ? "no caller has a remote" : ""}</span>`;
+// A link from another tab ("pvs-api · Links" on Problems) lands on that section.
+function focusSection(part) {
+  const target = part ? byId(`section-${part}`) : null;
+
+  if (!target || target.hidden) {
+    return;
   }
 
-  return app.remote.map(remoteTarget).join("");
+  target.tabIndex = -1;
+  target.scrollIntoView({ block: "start" });
+  target.focus({ preventScroll: true });
 }
 
-function remoteTarget(target) {
-  const name = `<a href="#secrets" class="chip" data-open-secret="${escapeHtml(target.valueName)}" title="Used by:\n${escapeHtml(target.usedBy.join("\n"))}">${escapeHtml(target.valueName)}</a>`;
-  const value = target.url ? `<div class="mono">${escapeHtml(target.url)}</div>` : "";
+// --- Add and delete ---
 
-  return `<div class="remote"><span class="muted">${escapeHtml(target.part)}</span> ${name}${value}</div>`;
-}
-
-function runText(run) {
-  if (!run) {
-    return `<span class="muted">not runnable</span>`;
-  }
-
-  if (run.kind) {
-    return `<span class="chip">${escapeHtml(run.kind)}</span>`;
-  }
-
-  const env = Object.entries(run.requiresEnv ?? {}).map(([name, value]) => `<div class="muted">needs ${escapeHtml(name)}=${escapeHtml(value)}</div>`).join("");
-
-  return `<div class="mono" title="${escapeHtml(run.project)}">${escapeHtml(shortProject(run.project))}</div><div class="muted">profile ${escapeHtml(run.launchProfile)}</div>${env}`;
-}
-
-function readyText(app) {
-  const run = app.run;
-
-  if (!run) {
-    return "";
-  }
-
-  const conditions = [run.readyLog ? `log shows “${run.readyLog}”` : null, !run.readyLog && app.localUrl ? "URL answers" : null, run.readyProcess ? `process ${run.readyProcess} runs` : null];
-
-  return conditions.filter(Boolean).map(escapeHtml).join(" and ");
-}
-
-// --- Editor ---
-
-function openEditor(name) {
-  const app = state.apps.find((entry) => entry.name === name) ?? { name: "", projects: [], run: { requiresEnv: {} } };
-  const run = app.run ?? {};
-  const isNew = name === null;
-
-  byId("app-editor").innerHTML = `
-    <form class="card" id="app-form">
-      <h2>${isNew ? "Add app" : `Edit ${escapeHtml(app.name)}`}</h2>
+function openAddForm() {
+  byId("app-page").innerHTML = `
+    <form class="card" id="add-app-form">
+      <h2>Add app</h2>
       <div class="form-grid">
-        <label>Name<input name="name" value="${escapeHtml(app.name)}" ${isNew ? "" : "readonly"} pattern="[a-z0-9]+(-[a-z0-9]+)*" required></label>
-        <label>Description<input name="note" value="${escapeHtml(app.note)}"></label>
-        <label class="inline"><input type="checkbox" name="consumesBus" ${app.consumesBus ? "checked" : ""}> Consumes the bus (adds the local broker)</label>
+        <label>Name<input name="name" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="64" required></label>
+        <label>Type<select name="type">${optionsOf(TYPES, "dotnet")}</select></label>
       </div>
-      <p class="muted">Its links are secrets per environment: <code>${escapeHtml(app.name || "<app>")}-url</code>, <code>-key</code>, <code>-user</code> in <code>values.local.json</code> (where it answers on this PC) and <code>values.dev.json</code> (Azure dev). Edit them in the Secrets tab.</p>
-      <h3>Projects</h3>
-      <p class="muted">A project belongs to one app; picking one here moves it. Add new projects under Dependencies.</p>
-      <div class="checks">${state.projects.map((project) => projectCheck(project, app)).join("")}</div>
-      <h3>Start</h3>
-      ${run.kind ? `<p class="muted">Started as <span class="chip">${escapeHtml(run.kind)}</span>; its start settings stay as they are.</p>` : runFields(app, run)}
-      <div class="toolbar">
-        <button type="submit">Save</button>
-        <button type="button" class="secondary" id="cancel-app">Cancel</button>
-      </div>
-      <p id="app-form-message"></p>
+      <div class="toolbar"><button type="submit" class="small">Save</button><button type="button" class="small secondary" data-cancel>Cancel</button></div>
+      <p role="status" data-message></p>
     </form>`;
 
-  byId("cancel-app").addEventListener("click", () => { byId("app-editor").innerHTML = ""; });
-  byId("app-form").addEventListener("submit", (event) => saveApp(event, app));
-  byId("app-form").scrollIntoView({ behavior: "smooth" });
+  const form = byId("add-app-form");
+  const close = () => renderApps(byId("apps"), "").then(() => byId("add-app").focus());
+
+  form.querySelector("[data-cancel]").addEventListener("click", close);
+  form.addEventListener("keydown", (event) => { if (event.key === "Escape") { close(); } });
+  form.addEventListener("submit", (event) => addApp(event, form));
+  form.elements.name.focus();
 }
 
-function projectCheck(project, app) {
-  const owner = project.app && project.app !== app.name ? ` <span class="muted">(now ${escapeHtml(project.app)})</span>` : "";
-
-  return `<label class="inline mono"><input type="checkbox" name="projects" value="${escapeHtml(project.project)}" ${app.projects.includes(project.project) ? "checked" : ""}> ${escapeHtml(project.project)}${owner}</label>`;
-}
-
-function runFields(app, run) {
-  const env = Object.entries(run.requiresEnv ?? {}).map(([name, value]) => `${name}=${value}`).join("\n");
-
-  return `
-    <label class="inline"><input type="checkbox" name="runnable" ${app.run ? "checked" : ""}> A stack can start it</label>
-    <div class="form-grid">
-      <label>Project it starts<input name="runProject" value="${escapeHtml(run.project)}" list="app-project-list"></label>
-      <label>Launch profile<input name="launchProfile" value="${escapeHtml(run.launchProfile)}" placeholder="Development"></label>
-      <label>Ready when the log shows<input name="readyLog" value="${escapeHtml(run.readyLog)}" placeholder="Bus started"></label>
-      <label>Ready when this process runs<input name="readyProcess" value="${escapeHtml(run.readyProcess)}"></label>
-      <label>Needed environment variables (NAME=value per line)<textarea name="requiresEnv" rows="2">${escapeHtml(env)}</textarea></label>
-    </div>
-    <datalist id="app-project-list">${state.projects.map((project) => `<option value="${escapeHtml(project.project)}">`).join("")}</datalist>`;
-}
-
-function requestOf(form, app) {
-  const data = new FormData(form);
-  const kindRun = app.run?.kind ? { project: app.run.project, launchProfile: app.run.launchProfile, readyLog: app.run.readyLog, readyProcess: app.run.readyProcess, requiresEnv: app.run.requiresEnv } : null;
-
-  return {
-    note: data.get("note"),
-    consumesBus: data.get("consumesBus") === "on",
-    projects: data.getAll("projects"),
-    run: kindRun ?? (data.get("runnable") === "on" ? runOf(data) : null),
-  };
-}
-
-function runOf(data) {
-  const requiresEnv = Object.fromEntries(String(data.get("requiresEnv") ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((line) => line.split(/=(.*)/s).slice(0, 2)));
-
-  return { project: data.get("runProject"), launchProfile: data.get("launchProfile"), readyLog: data.get("readyLog"), readyProcess: data.get("readyProcess"), requiresEnv };
-}
-
-async function saveApp(event, app) {
+async function addApp(event, form) {
   event.preventDefault();
 
-  const form = event.target;
-  const name = String(new FormData(form).get("name")).trim();
-  const button = form.querySelector("button[type=submit]");
-  const message = byId("app-form-message");
-  const done = await submitChange(button, message, () => api(`/config/apps/${encodeURIComponent(name)}`, "PUT", requestOf(form, app)), `${name} saved.`);
+  const name = form.elements.name.value.trim();
+  const fields = { type: form.elements.type.value };
+  const done = await submitChange(form.querySelector("button[type=submit]"), form.querySelector("[data-message]"), () => api(`/config/apps/${encodeURIComponent(name)}`, "PUT", { fields, isNew: true }), `${name} saved.`);
 
   if (done) {
-    await renderApps(byId("apps"));
-    showMessage(byId("apps-message"), done, false);
+    openApp(name);
   }
 }
 
-async function deleteApp(button) {
-  const name = button.dataset.deleteApp;
-
+async function deleteApp(button, name) {
   if (!confirm(`Delete the app ${name} from manifest.json? Its projects stay in map.json.`)) {
     return;
   }
 
-  const done = await submitChange(button, byId("apps-message"), () => api(`/config/apps/${encodeURIComponent(name)}`, "DELETE"), `${name} deleted.`);
+  const done = await submitChange(button, byId("app-message"), () => api(`/config/apps/${encodeURIComponent(name)}`, "DELETE"), `${name} deleted.`);
 
   if (done) {
-    await renderApps(byId("apps"));
-    showMessage(byId("apps-message"), done, false);
+    openApp("");
   }
+}
+
+// The hash drives the page; the same hash again fires no hashchange, so the page is drawn here then.
+function openApp(name) {
+  const hash = name ? `#apps/${name}` : "#apps";
+
+  if (location.hash === hash) {
+    renderApps(byId("apps"), name);
+
+    return;
+  }
+
+  location.hash = hash;
 }

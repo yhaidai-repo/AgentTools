@@ -1,12 +1,30 @@
-using System.Text.Json.Nodes;
 using DevSecrets.DevHub.Models;
+using System.Text.Json.Nodes;
 
 namespace DevSecrets.DevHub.Config;
 
 // Changes to a candidate map.json: projects and their settings.
 public static class MapChanges
 {
-    public static JsonObject Projects(JsonObject map) => map["projects"]!.AsObject();
+    // A map without "projects" gets the key when a change needs it, as a manifest gets its "resources".
+    public static JsonObject Projects(JsonObject map)
+    {
+        if (map["projects"] is JsonObject existing)
+        {
+            return existing;
+        }
+
+        var created = new JsonObject();
+
+        map["projects"] = created;
+
+        return created;
+    }
+
+    // Before a change is compared with the file it came from: a read of an absent "projects" is not a change.
+    public static void EnsureProjects(JsonObject map) => Projects(map);
+
+    public static bool HasContent(JsonObject map) => Projects(map).Count > 0 || map["repos"] is not null;
 
     public static bool HasProject(JsonObject map, string project) => Projects(map).ContainsKey(project);
 

@@ -1,8 +1,8 @@
+using DevSecrets.DevHub.Models;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using DevSecrets.DevHub.Models;
-using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub.Config;
 
@@ -41,14 +41,17 @@ public sealed partial class DevSecretsFiles
     public JsonObject ReadServices() => ResourcesOf(ReadManifest());
 
     // A project without configuration projects needs no map.json (the AppHost reads it the same way).
-    public JsonObject ReadMap() => HasProject && File.Exists(MapPath) ? ReadLenient(MapPath) : [];
+    public bool HasMapFile => HasProject && File.Exists(MapPath);
 
-    // The UI writes both files as plain JSON: a file with comments or trailing commas (which the AppHost and the scripts
+    public JsonObject ReadMap() => HasMapFile ? ReadLenient(MapPath) : [];
+
+    // A file the UI can't read at all: the manifest missing, either file not valid JSON or not an object. Every call is
+    // refused with the reason instead of failing; a file with comments is still read (leniently).
+    public string? UnreadableRefusal() => HasProject ? FileRefusal(ManifestPath, isRequired: true, allowComments: true) ?? FileRefusal(MapPath, isRequired: false, allowComments: true) : null;
+
+    // The UI writes both files as plain JSON: one with comments or trailing commas (which the AppHost and the scripts
     // accept) would lose them silently, so a change is refused until the file is edited by hand.
-    public string? CommentsRefusal() =>
-        new[] { ManifestPath, MapPath }.Where(HasCommentsOrTrailingCommas).Select(Path.GetFileName).FirstOrDefault() is { } name
-            ? $"{name} has comments or trailing commas: saving from the UI would drop them. Edit the file by hand."
-            : null;
+    public string? FilesRefusal() => UnreadableRefusal() ?? FileRefusal(ManifestPath, isRequired: true, allowComments: false) ?? FileRefusal(MapPath, isRequired: false, allowComments: false);
 
     // Without a hook's "reads" the UI would call the values that hook needs unused and let them be deleted.
     public string? LayoutRefusal()
@@ -103,17 +106,41 @@ public sealed partial class DevSecretsFiles
     private static JsonObject ReadLenient(string path) =>
         JsonNode.Parse(File.ReadAllText(path), documentOptions: Lenient)?.AsObject() ?? [];
 
-    private static bool HasCommentsOrTrailingCommas(string path)
+    private static string? FileRefusal(string path, bool isRequired, bool allowComments)
+    {
+        var name = Path.GetFileName(path);
+
+        if (!File.Exists(path))
+        {
+            return isRequired ? $"{name} is missing from the project folder." : null;
+        }
+
+        var text = File.ReadAllText(path);
+        var unreadable = RootRefusal(name, text, Lenient);
+
+        if (unreadable is not null || allowComments)
+        {
+            return unreadable;
+        }
+
+        return RootRefusal(name, text, default) is null ? null : CommentsRefusal(name);
+    }
+
+    private static string CommentsRefusal(string name) =>
+        $"{name} has comments or trailing commas: saving from the UI would drop them. Edit the file by hand.";
+
+    // Null: a JSON object under these options.
+    private static string? RootRefusal(string name, string text, JsonDocumentOptions options)
     {
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            using var document = JsonDocument.Parse(text, options);
 
-            return false;
+            return document.RootElement.ValueKind == JsonValueKind.Object ? null : $"{name} must hold a JSON object.";
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            return true;
+            return $"{name} is not valid JSON: {exception.Message}";
         }
     }
 

@@ -13,10 +13,15 @@ public static class StoreFileWriter
 
     private static readonly JsonSerializerOptions FileJson = new() { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static void Write(string folder, JsonObject manifest, JsonObject map)
+    // A map.json is written when the project has one or the map has content: a store without configuration projects has none.
+    public static void Write(string folder, JsonObject manifest, JsonObject map, bool writeMap)
     {
         WriteFile(Path.Combine(folder, ManifestFile), SortedResources(manifest));
-        WriteFile(Path.Combine(folder, MapFile), SortedMap(map));
+
+        if (writeMap)
+        {
+            WriteFile(Path.Combine(folder, MapFile), SortedMap(map));
+        }
     }
 
     private static void WriteFile(string path, JsonObject content)
@@ -47,7 +52,14 @@ public static class StoreFileWriter
         foreach (var project in projects.OrderBy(project => project.Key, StringComparer.Ordinal))
             sortedProjects[project.Key] = SortedKeys(project.Value!.AsObject(), StringComparer.OrdinalIgnoreCase);
 
-        return new JsonObject { ["projects"] = sortedProjects, ["repos"] = map["repos"]?.DeepClone() };
+        var written = new JsonObject { ["projects"] = sortedProjects };
+
+        if (map["repos"] is { } repos)
+        {
+            written["repos"] = repos.DeepClone();
+        }
+
+        return written;
     }
 
     private static JsonObject SortedKeys(JsonObject node, StringComparer order)

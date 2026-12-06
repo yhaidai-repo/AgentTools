@@ -24,7 +24,7 @@ export async function loadDevHubState(where: DevHubWhere, fetcher: typeof fetch 
 
 export function devHubStateOf(where: DevHubWhere, isRunning: boolean): DevHubState {
   if (isRunning) {
-    return { kind: "running", headline: `DevHub is running at ${where.url}.`, howToStart: null };
+    return { kind: "running", headline: `DevHub is running at ${devHubBrowserUrl(where.url)}.`, howToStart: null };
   }
 
   if (where.installationUrl !== null) {
@@ -36,4 +36,20 @@ export function devHubStateOf(where: DevHubWhere, isRunning: boolean): DevHubSta
   }
 
   return { kind: "not-installed", headline: "DevHub isn't installed on this PC.", howToStart: `Install it with scripts/install.ps1 (add devhub to -Apps), or ${START_BY_HAND} and enter its URL and token below.` };
+}
+
+// The saved URL is the agent-runner's, from inside Docker; DevHub listens on this PC's loopback address only, which is
+// where the browser reaches it.
+export function devHubBrowserUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+
+    if (parsed.hostname === "host.docker.internal") {
+      parsed.hostname = "127.0.0.1";
+    }
+
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return url;
+  }
 }

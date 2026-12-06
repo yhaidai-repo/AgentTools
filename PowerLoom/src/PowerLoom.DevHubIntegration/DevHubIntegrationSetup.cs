@@ -1,9 +1,9 @@
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
+using PowerLoom.DevHubIntegration.Features.DevHub;
 using PowerLoom.DevHubIntegration.Features.LocalBranches;
+using PowerLoom.DevHubIntegration.Settings;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Infrastructure.LocalBranches;
-using PowerLoom.DevHubIntegration.Features.DevHub;
-using PowerLoom.DevHubIntegration.Settings;
 
 namespace PowerLoom.DevHubIntegration;
 
@@ -14,6 +14,7 @@ public static class DevHubIntegrationSetup
         builder.Services.AddOptions<DevHubInstallationOptions>().BindConfiguration(DevHubInstallationOptions.Section);
         builder.Services.AddScoped<DevHubSettingsStore>();
         builder.Services.AddScoped<DevHubConnection>();
+        builder.Services.AddScoped<DevHubStacks>();
         builder.Services.AddSingleton<IDevHubTester, RunnerDevHubTester>();
         builder.Services.AddScoped<ILocalBranches, DevHubLocalBranches>();
         // The browser's recordings are the browser service's since 2026-10-30; their cleanup stays here with the runs'.

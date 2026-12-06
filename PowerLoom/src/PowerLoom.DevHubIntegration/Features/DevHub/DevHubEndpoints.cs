@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using PowerLoom.DevHubIntegration.Features.DevHub.Models;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Infrastructure.Vaults;
-using PowerLoom.DevHubIntegration.Features.DevHub.Models;
 using PowerLoom.Persistence;
 using Wolverine.Http;
 
@@ -20,6 +20,20 @@ public static class DevHubEndpoints
         var saved = await connection.SaveAsync(vault, request, cancellation);
 
         return saved.Ok ? TypedResults.Ok(DevHubConnection.SummaryOf(saved.Value)) : saved.Problem.ToProblemResult();
+    }
+
+    // The stacks DevHub runs for its projects, for the DevHub tab's status card.
+    [WolverineGet("/api/vaults/{vault}/devhub/stacks")]
+    public static async Task<Ok<IReadOnlyList<DevHubStack>>> Stacks(string vault, DevHubStacks stacks, CancellationToken cancellation)
+    {
+        return TypedResults.Ok(await stacks.ListAsync(vault, cancellation));
+    }
+
+    // A POST, so only PowerLoom's own callers (with the service token) get the link: it carries the dashboard's login token.
+    [WolverinePost("/api/vaults/{vault}/devhub/dashboard")]
+    public static async Task<Results<Ok<DevHubDashboard>, ProblemHttpResult>> Dashboard(string vault, OpenDashboardRequest request, DevHubStacks stacks, CancellationToken cancellation)
+    {
+        return (await stacks.DashboardAsync(vault, request.Project, cancellation)).ToResult();
     }
 
     [WolverinePost("/api/vaults/{vault}/devhub/test")]
