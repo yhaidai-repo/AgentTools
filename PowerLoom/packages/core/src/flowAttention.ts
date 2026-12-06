@@ -1,6 +1,6 @@
 import type { FlowTaskRow } from "./flowSteps";
 import type { ExecutionAttention } from "./models/ExecutionAttention";
-import { isOpen } from "./tasks/items";
+import type { PersonItem } from "./models/PersonItem";
 
 // A human task is assigned to "human" (core's isHumanWork); the dispatcher holds a task behind one with this reason.
 const HUMAN = "human";
@@ -10,10 +10,12 @@ const BLOCKED = "Blocked";
 /** The attention an execution needs, from its tasks (the same rows its steps come from). */
 export function attentionOf(tasks: readonly FlowTaskRow[]): ExecutionAttention {
   const agentTasks = tasks.filter((task) => task.assignee !== HUMAN);
+  const waitingFor = isOver(agentTasks) ? [] : personItemsWaitedOn(agentTasks);
   const attention = {
     runInProgress: agentTasks.some(hasActiveRun),
     startable: agentTasks.some(isStartable),
-    waitingForItemId: isOver(agentTasks) ? null : tasks.find((task) => task.assignee === HUMAN && isOpen(task))?.id ?? heldForYou(agentTasks),
+    waitingForItemId: waitingFor[0]?.id ?? null,
+    waitingFor,
     heldReasons: [...new Set(agentTasks.filter(isHeld).flatMap(heldReasonsOf))],
   };
 
@@ -45,12 +47,12 @@ function isHeld(task: FlowTaskRow): boolean {
   return task.status === "open" || task.status === "blocked";
 }
 
-// A question or human task an agent's run asked belongs to the PBI, not the execution: the dispatcher names it in the
-// agent task's "Waiting for you: Q-1, HT-2" hold.
-function heldForYou(agentTasks: readonly FlowTaskRow[]): string | null {
-  const reason = agentTasks.filter((task) => task.status === "open").flatMap((task) => task.heldBy ?? []).find((held) => held.startsWith(`${WAITING_FOR_YOU}:`));
+// Only what an agent task waits for counts: an open question of the execution that holds no task (one marked not blocking, a
+// time question) is no reason to wait.
+function personItemsWaitedOn(agentTasks: readonly FlowTaskRow[]): PersonItem[] {
+  const items = agentTasks.flatMap((task) => task.waitsOnPeople ?? []);
 
-  return reason ? reason.slice(WAITING_FOR_YOU.length + 1).split(",")[0].trim() || null : null;
+  return items.filter((item, index) => items.findIndex((other) => other.id === item.id) === index);
 }
 
 function isStartable(task: FlowTaskRow): boolean {

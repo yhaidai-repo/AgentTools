@@ -3,9 +3,9 @@ import type { GateOnLine } from "@/models/GateOnLine";
 import type { StepView } from "./views";
 
 // The dispatcher's holds the connections already show: a person's task ("Waiting for you: HT-1"), and the tasks a step
-// depends on ("Waiting for XT-1, Q-1"), its gate among them. An open question or human task a plain "Waiting for" hold names
-// is a person's task too: core resolves it into the step's waitsOnPeople, which the gate shows. Other holds (access, a
-// provider limit, a free slot) are the held dot's.
+// depends on ("Waiting for XT-1, Q-1"), its gate among them. Core resolves the open questions and human tasks either hold
+// names into the step's waitsOnPeople, which the gate shows. Other holds (access, a provider limit, a free slot) are the
+// held dot's.
 const WAITS_ON_A_PERSON = "Waiting for you";
 const WAITS_ON_TASKS = /^Waiting for [A-Z]+-\d/;
 
@@ -14,7 +14,7 @@ export function heldReasonsOf(step: Pick<StepView, "heldBy"> | undefined): strin
   return (step?.heldBy ?? []).filter((reason) => !reason.startsWith(WAITS_ON_A_PERSON) && !WAITS_ON_TASKS.test(reason));
 }
 
-type GateFacts = Pick<StepView, "awaitsApproval" | "heldBy" | "waitsOnPeople">;
+type GateFacts = Pick<StepView, "awaitsApproval" | "waitsOnPeople">;
 
 /** Why a blocked step's task is blocked (every reason it carries); null while it isn't blocked. */
 export function blockedReasonsOf(step: Pick<StepView, "status" | "heldBy"> | undefined): string[] | null {
@@ -22,18 +22,12 @@ export function blockedReasonsOf(step: Pick<StepView, "status" | "heldBy"> | und
 }
 
 /**
- * The person's task a step waits for: the review its task depends on, else the first task the dispatcher names in its
- * "Waiting for you: Q-1, HT-2" hold (a question or a human task its run asked, which is no dependency), else the first open
- * person's task a plain "Waiting for …" hold names (waitsOnPeople); undefined while it waits for no one.
+ * The person's task a step waits for: the review its task depends on, else the first open question or human task core found it
+ * waiting for (waitsOnPeople: its dependsOn and its "Waiting for …" holds, an item closed since left out); undefined while it waits
+ * for no one.
  */
 export function personTaskOf(step: GateFacts | undefined): string | undefined {
-  return step?.awaitsApproval ?? waitingForYouIds(step?.heldBy)[0] ?? step?.waitsOnPeople?.[0];
-}
-
-function waitingForYouIds(heldBy: readonly string[] | undefined): string[] {
-  const reason = (heldBy ?? []).find((held) => held.startsWith(`${WAITS_ON_A_PERSON}:`));
-
-  return reason ? reason.slice(WAITS_ON_A_PERSON.length + 1).split(",").map((id) => id.trim()).filter(Boolean) : [];
+  return step?.awaitsApproval ?? step?.waitsOnPeople?.[0];
 }
 
 /**

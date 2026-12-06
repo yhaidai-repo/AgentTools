@@ -3,6 +3,7 @@ import { loopOfNode, roundOfKey, roundOfData } from "./flowLoops";
 import { isWorkerNode } from "./flowPermissions";
 import { flowKindOf } from "./models/FlowKind";
 import type { FlowRoundTask } from "./models/FlowRoundTask";
+import type { PersonItem } from "./models/PersonItem";
 import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
 import { OPTIONAL_NOT_CALLED, type FlowExecutionStep, type FlowStepStatus } from "./models/FlowExecutionStep";
 
@@ -45,8 +46,8 @@ export interface FlowTaskRow {
   runActive?: boolean;
   /** The items in its dependsOn that are still unsettled: the task can't start while any is; left out, none. */
   openDependencies?: string[];
-  /** The open items assigned to a person that its plain "Waiting for …" hold names; left out, none. */
-  waitsOnPeople?: string[];
+  /** The open questions and human tasks it waits for (its dependsOn and the dispatcher's "Waiting for …" holds name them); left out, none. */
+  waitsOnPeople?: PersonItem[];
 }
 
 // The steps of an execution from its tasks, one per agent node in the definition's order (the backend's FlowSteps):
@@ -125,7 +126,7 @@ function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, untasked: FlowSte
 
   const review = awaitedReview(task, tasks);
 
-  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(inLoop ? { round: roundOfData(task.data) } : {}), ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}), ...(task.heldBy?.length ? { heldBy: task.heldBy } : {}), ...(task.waitsOnPeople?.length ? { waitsOnPeople: task.waitsOnPeople } : {}) };
+  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(inLoop ? { round: roundOfData(task.data) } : {}), ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}), ...(task.heldBy?.length ? { heldBy: task.heldBy } : {}), ...(task.waitsOnPeople?.length ? { waitsOnPeople: task.waitsOnPeople.map((item) => item.id) } : {}) };
 }
 
 // With approval ask the engine makes a task depend on the review its predecessor handed to a person: until that review

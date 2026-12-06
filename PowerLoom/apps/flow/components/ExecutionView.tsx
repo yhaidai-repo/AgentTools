@@ -14,6 +14,7 @@ import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionBugs } from "./ExecutionBugs";
 import { ExecutionHeader } from "./ExecutionHeader";
 import { ExecutionSteps } from "./ExecutionSteps";
+import { ExecutionWaitingItems } from "./ExecutionWaitingItems";
 import { LinkedExecutions } from "./LinkedExecutions";
 import { useExecutionActions } from "./useExecutionActions";
 
@@ -98,6 +99,7 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
       {error && <div className="problems">{error}</div>}
       {actions.problem && <div className="problems"><LinkedExecutions text={actions.problem} /></div>}
       {execution.bugs.length > 0 && <ExecutionBugs bugs={execution.bugs} />}
+      <ExecutionWaitingItems execution={execution} />
       <ExecutionSteps view={execution} agents={stepAgents} />
       {results}
     </div>
