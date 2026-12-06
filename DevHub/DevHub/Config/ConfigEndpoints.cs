@@ -33,7 +33,8 @@ public static class ConfigEndpoints
 
     private static async ValueTask<object?> RefuseOldLayoutAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var refusal = context.HttpContext.RequestServices.GetRequiredService<DevSecretsFiles>().LayoutRefusal();
+        var files = context.HttpContext.RequestServices.GetRequiredService<DevSecretsFiles>();
+        var refusal = files.UnreadableRefusal() ?? files.LayoutRefusal();
 
         if (refusal is not null)
             return TypedResults.Problem(refusal, statusCode: StatusCodes.Status409Conflict);

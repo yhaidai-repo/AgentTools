@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace DevSecrets.DevHub.Config;
@@ -32,7 +33,39 @@ public static class AppChanges
         }
     }
 
+    // What each editable field holds in the manifest: a sent field of another shape would break every read of the file.
+    private static readonly Dictionary<string, JsonValueKind> Kinds = new()
+    {
+        ["type"] = JsonValueKind.String, ["note"] = JsonValueKind.String, ["repo"] = JsonValueKind.String, ["path"] = JsonValueKind.String,
+        ["launchProfile"] = JsonValueKind.String, ["args"] = JsonValueKind.Array, ["port"] = JsonValueKind.Number,
+        ["targetPort"] = JsonValueKind.Number, ["extraPorts"] = JsonValueKind.Object, ["health"] = JsonValueKind.Object,
+        ["env"] = JsonValueKind.Object, ["requiresEnv"] = JsonValueKind.Object, ["dependsOn"] = JsonValueKind.Array,
+        ["consumesBus"] = JsonValueKind.True, ["configProjects"] = JsonValueKind.Array, ["mounts"] = JsonValueKind.Array,
+        ["build"] = JsonValueKind.True, ["hooks"] = JsonValueKind.Object
+    };
+
+    private static readonly string[] StringLists = ["args", "dependsOn", "configProjects"];
+
     public static string[] UneditableKeys(JsonObject fields) => fields.Select(field => field.Key).Except(EditableKeys).ToArray();
+
+    public static string[] WrongShapeKeys(JsonObject fields) =>
+        EditableKeys.Where(fields.ContainsKey).Where(key => !HasShape(key, fields[key])).ToArray();
+
+    // null removes a field; a flag is true or false.
+    private static bool HasShape(string key, JsonNode? value)
+    {
+        if (value is null)
+        {
+            return true;
+        }
+
+        var kind = value.GetValueKind();
+        var isFlag = Kinds[key] == JsonValueKind.True && kind is JsonValueKind.True or JsonValueKind.False;
+
+        return (isFlag || kind == Kinds[key]) && (!StringLists.Contains(key) || ((JsonArray)value).All(IsText));
+    }
+
+    private static bool IsText(JsonNode? item) => item?.GetValueKind() == JsonValueKind.String;
 
     public static void Remove(JsonObject resources, string name) => resources.Remove(name);
 

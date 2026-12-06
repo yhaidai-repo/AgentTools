@@ -1,5 +1,5 @@
-using System.Text.Json;
 using DevHub.AppHost.Models;
+using System.Text.Json;
 
 namespace DevHub.AppHost.Manifest;
 
@@ -23,7 +23,9 @@ internal static class MapReader
             return new MapFile();
         }
 
-        return JsonSerializer.Deserialize<MapFile>(File.ReadAllText(path), Options)
+        var map = JsonSerializer.Deserialize<MapFile>(File.ReadAllText(path), Options)
             ?? throw new InvalidOperationException($"'{path}' is empty.");
+
+        return map with { Projects = map.Projects ?? [], Repos = map.Repos ?? [] };
     }
 }

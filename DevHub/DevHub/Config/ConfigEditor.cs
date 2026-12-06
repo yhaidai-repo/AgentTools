@@ -54,14 +54,17 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
             return HubResult.Conflict(options.Value.NoProjectYet);
         }
 
-        if (files.CommentsRefusal() is { } commentsRefusal)
+        if (files.FilesRefusal() is { } filesRefusal)
         {
-            return HubResult.Conflict(commentsRefusal);
+            return HubResult.Conflict(filesRefusal);
         }
 
         var manifest = files.ReadManifest();
         var services = DevSecretsFiles.ResourcesOf(manifest);
         var map = files.ReadMap();
+
+        MapChanges.EnsureProjects(map);
+
         var before = (Manifest: manifest.DeepClone(), Map: map.DeepClone());
         var refusal = change(services, map);
 
@@ -74,23 +77,35 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
             return HubResult.Ok();
         }
 
-        var newErrors = await NewErrorsAsync(manifest, map, cancellationToken);
+        var writeMap = files.HasMapFile || MapChanges.HasContent(map);
+        var newErrors = await ScriptErrorsAsync(manifest, map, writeMap, cancellationToken);
 
         if (newErrors.Count > 0)
             return HubResult.Conflict($"Not saved, the scripts would refuse it: {string.Join(" | ", newErrors)}");
 
-        StoreFileWriter.Write(options.Value.ProjectDir, manifest, map);
+        StoreFileWriter.Write(options.Value.ProjectDir, manifest, map, writeMap);
 
         return HubResult.Ok();
     }
 
-    private async Task<IReadOnlyList<string>> NewErrorsAsync(JsonObject manifest, JsonObject map, CancellationToken cancellationToken)
+    // The scripts check the projects of map.json: a store without any has nothing for them (they refuse to run on none).
+    private async Task<IReadOnlyList<string>> ScriptErrorsAsync(JsonObject manifest, JsonObject map, bool writeMap, CancellationToken cancellationToken)
+    {
+        if (MapChanges.Projects(map).Count == 0)
+        {
+            return [];
+        }
+
+        return await NewErrorsAsync(manifest, map, writeMap, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<string>> NewErrorsAsync(JsonObject manifest, JsonObject map, bool writeMap, CancellationToken cancellationToken)
     {
         var folder = Directory.CreateTempSubdirectory("devsecrets-check-").FullName;
 
         try
         {
-            StoreFileWriter.Write(folder, manifest, map);
+            StoreFileWriter.Write(folder, manifest, map, writeMap);
 
             return await NewErrorsInAsync(folder, cancellationToken);
         }
@@ -126,12 +141,15 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
         return null;
     }
 
-    // A project the app lists that map.json doesn't have yet gets its (empty) entry there.
+    // A project newly added to the app that map.json doesn't have yet gets its (empty) entry there.
     private static void SaveApp(JsonObject services, JsonObject map, string name, JsonObject fields)
     {
+        var added = AddedProjects(services, name, fields);
+
+        TrimProjects(fields);
         AppChanges.Apply(services, name, fields);
 
-        foreach (var project in SentProjects(fields))
+        foreach (var project in added)
         {
             MapChanges.AddProject(map, project);
         }
@@ -173,13 +191,57 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
             return HubResult.Invalid($"DevHub doesn't save these fields: {string.Join(", ", uneditable)}.");
         }
 
-        var invalid = SentProjects(fields).Where(project => !MapChanges.HasProject(map, project) && !IsProjectOfARepo(map, project)).ToArray();
+        var wrongShape = AppChanges.WrongShapeKeys(fields);
+
+        if (wrongShape.Length > 0)
+        {
+            return HubResult.Invalid($"These fields have the wrong shape: {string.Join(", ", wrongShape)}.");
+        }
+
+        return ProjectsRefusal(services, map, name, fields);
+    }
+
+    // Only what the save adds is checked: a project the app already lists is not asked again.
+    private static HubResult? ProjectsRefusal(JsonObject services, JsonObject map, string name, JsonObject fields)
+    {
+        var twice = SentProjects(fields).GroupBy(project => project).FirstOrDefault(group => group.Count() > 1)?.Key;
+
+        if (twice is not null)
+        {
+            return HubResult.Invalid($"{twice} is listed twice.");
+        }
+
+        var added = AddedProjects(services, name, fields);
+        var owned = added.Select(project => (Project: project, Owner: AppChanges.AppOf(services, project))).FirstOrDefault(entry => entry.Owner is not null);
+
+        if (owned.Owner is not null)
+        {
+            return HubResult.Conflict($"{owned.Project} is a project of {owned.Owner} already: take it off there first.");
+        }
+
+        var invalid = added.Where(project => !MapChanges.HasProject(map, project) && !IsProjectOfARepo(map, project)).ToArray();
 
         return invalid.Length > 0 ? ProjectPathRefusal(map) : null;
     }
 
+    private static string[] AddedProjects(JsonObject services, string name, JsonObject fields)
+    {
+        var current = services[name] is JsonObject resource ? ManifestResources.Projects(resource) : [];
+
+        return SentProjects(fields).Except(current).ToArray();
+    }
+
     private static string[] SentProjects(JsonObject fields) =>
         (fields["configProjects"] as JsonArray ?? []).OfType<JsonValue>().Select(project => project.ToString().Trim()).ToArray();
+
+    // The names are stored as checked: without the spaces the request carried.
+    private static void TrimProjects(JsonObject fields)
+    {
+        if (fields["configProjects"] is JsonArray)
+        {
+            fields["configProjects"] = new JsonArray(SentProjects(fields).Select(project => (JsonNode?)JsonValue.Create(project)).ToArray());
+        }
+    }
 
     // Checked on the changed copy: what the app starts, depends on and runs as hooks must exist.
     private static HubResult? SavedAppRefusal(JsonObject services, string name)

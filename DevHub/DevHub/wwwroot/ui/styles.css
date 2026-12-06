@@ -184,6 +184,7 @@ button.icon:hover, button.icon[aria-pressed="true"] { color: var(--accent); }
 .app-list button { align-self: flex-start; }
 .page-head h2 { margin: 0; }
 .section-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; }
+.project-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 section.card:focus-visible { outline: 2px solid var(--accent); }
 h4 { font-size: 13px; margin: 12px 0 4px; }
 

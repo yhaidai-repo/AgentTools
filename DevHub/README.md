@@ -96,7 +96,7 @@ Open `http://127.0.0.1:47811/` while DevHub runs (`Start-DevHub.ps1`); sign in w
 | Tab | Shows |
 |---|---|
 | Stack | what runs (phase, owner, environment, apps with URLs, start output); "Aspire dashboard ↗" opens the project's Aspire dashboard signed in, from a link asked for per click (`GET /stack/dashboard`); start a chain of apps in an environment (optional branch, time limit), stop it, read an app's log (refresh every 5 s) |
-| Apps | one page per app of `manifest.json`: Start (what it starts, port, ready when, depends on, environment, hooks; edit), Settings (its projects' settings from `map.json`: a named value or a call to another app's link), Calls (which apps it calls and which call it), Links (its `<app>-url`, `-key`, `-user`, `-connection` values per values file); add, delete |
+| Apps | one page per app of `manifest.json`: Start (what it starts, port, ready when, depends on, environment, hooks; edit), Settings (its projects, added from the projects of `map.json` no app lists and taken off with their settings kept, and their settings from `map.json`: a named value or a call to another app's link), Calls (which apps it calls and which call it), Links (its `<app>-url`, `-key`, `-user`, `-connection` values per values file); add, delete |
 | Values | the other values of `values.*.json`, a column per file, masked, with the apps that read them; Show / Copy reveal one value; add, replace, delete |
 | Problems | `Use-DevSecrets.ps1 -All -Check` per values file (what a start would refuse), plus unused values and projects without an app; "Where" opens the app or the value |
 

@@ -93,3 +93,9 @@ export function optionsOf(values, selected) {
 export function shortProject(project) {
   return (project ?? "").split("/").pop();
 }
+
+// A select that adds something to a list when a choice is made; the first option is the label of the select. Its attributes
+// say which list ("data-add-chip=…").
+export function addSelect(attributes, placeholder, choices, label = placeholder) {
+  return `<select ${attributes} aria-label="${escapeHtml(label)}"><option value="">${escapeHtml(placeholder)}</option>${optionsOf(choices)}</select>`;
+}

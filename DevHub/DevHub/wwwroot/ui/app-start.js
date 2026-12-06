@@ -1,4 +1,4 @@
-import { api, escapeHtml, iconButton, linkChip, optionsOf, submitChange } from "./core.js";
+import { addSelect, api, escapeHtml, iconButton, linkChip, optionsOf, submitChange } from "./core.js";
 
 // An app's Start section: how a stack starts it (manifest.json), shown as text with Edit, or as a form. A save sends every
 // field of the form; DevHub writes only those that changed, so fields the form doesn't show stay as they are.
@@ -114,7 +114,7 @@ function renderStartForm(target, context) {
       <dl class="kv">
         <dt><label for="start-note">Description</label></dt><dd><input id="start-note" name="note" value="${escapeHtml(resource.note ?? "")}"></dd>
         ${fields}
-        <dt>Depends on</dt><dd data-list="dependsOn">${(resource.dependsOn ?? []).map(dependencyEditChip).join("")}${addSelect("dependsOn", "+ app", otherApps(context))}</dd>
+        <dt>Depends on</dt><dd data-list="dependsOn">${(resource.dependsOn ?? []).map(dependencyEditChip).join("")}${addSelect(`data-add-chip="dependsOn"`, "+ app", otherApps(context))}</dd>
         <dt>Hooks</dt><dd>${hookEditor(resource.hooks, context.config.choices.hooks)}</dd>
       </dl>
       <div class="toolbar"><button type="submit" class="small">Save</button><button type="button" class="small secondary" data-cancel>Cancel</button></div>
@@ -196,17 +196,13 @@ function hookEditChip(hook) {
   return `<span class="chip" data-chip="${escapeHtml(JSON.stringify(hook))}">${escapeHtml(hookName(hook))}${iconButton("✕", `Remove ${hookName(hook)}`, "data-remove-chip")}</span>`;
 }
 
-function addSelect(list, placeholder, choices) {
-  return `<select data-add-chip="${list}" aria-label="${escapeHtml(placeholder)}"><option value="">${escapeHtml(placeholder)}</option>${optionsOf(choices)}</select>`;
-}
-
 function otherApps(context) {
   return context.config.apps.map((app) => app.name).filter((name) => name !== context.app.name);
 }
 
 function hookEditor(hooks, choices) {
   const summary = PHASES.map(([phase, label]) => `${label}: ${(hooks?.[phase] ?? []).length}`).join(" · ");
-  const phases = PHASES.map(([phase, label]) => `<div class="inline-fields" data-list="hooks-${phase}"><span class="muted phase">${label}</span>${(hooks?.[phase] ?? []).map(hookEditChip).join("")}${addSelect(`hooks-${phase}`, "+ hook", choices)}</div>`);
+  const phases = PHASES.map(([phase, label]) => `<div class="inline-fields" data-list="hooks-${phase}"><span class="muted phase">${label}</span>${(hooks?.[phase] ?? []).map(hookEditChip).join("")}${addSelect(`data-add-chip="hooks-${phase}"`, "+ hook", choices)}</div>`);
 
   return `<details><summary>${escapeHtml(summary)}</summary>${phases.join("")}</details>`;
 }

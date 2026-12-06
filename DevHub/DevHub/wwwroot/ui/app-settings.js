@@ -1,13 +1,16 @@
 import { PARTS, linkOwner, linkPattern, projectsOf } from "./config.js";
-import { api, escapeHtml, iconButton, linkChip, optionsOf, shortProject, submitChange } from "./core.js";
+import { addSelect, api, escapeHtml, iconButton, linkChip, optionsOf, shortProject, submitChange } from "./core.js";
 
 // An app's Settings section: the config keys of its projects (map.json). A setting reads a named value, or calls another
-// app: that app's link ("vapi url-2" reads the value "vapi-url-2"). The editor opens under the setting's own row.
+// app: that app's link ("vapi url-2" reads the value "vapi-url-2"). The editor opens under the setting's own row. The
+// app's projects are its "configProjects": one is added from the projects of map.json no app lists, and taken off with its
+// settings kept in map.json.
 
 export function renderSettings(target, context) {
   const projects = projectsOf(context.config, context.app.name);
+  const free = freeProjects(context.config);
 
-  target.hidden = projects.length === 0;
+  target.hidden = projects.length === 0 && free.length === 0;
 
   if (target.hidden) {
     return;
@@ -16,22 +19,50 @@ export function renderSettings(target, context) {
   const count = projects.reduce((total, project) => total + project.settings.length, 0);
 
   target.innerHTML = `
-    <div class="section-head"><h3>Settings</h3><span class="muted">${count}</span><button type="button" class="small push" data-add>Add setting</button></div>
+    <div class="section-head"><h3>Settings</h3><span class="muted">${count}</span>${projects.length > 0 ? `<button type="button" class="small push" data-add>Add setting</button>` : ""}</div>
+    <div class="project-list"><span class="muted">Projects</span>${projects.map((project) => projectChip(project.project, projectLabel(project.project, projects), context.app)).join("")}${free.length > 0 ? addSelect("data-add-project", "+ project", free, "Add project") : ""}</div>
     <div data-add-form></div>
     <p role="status" data-message></p>
-    ${projects.map((project) => projectTable(project, projects.length > 1)).join("")}
+    ${projects.map((project) => projectTable(project, projects)).join("")}
     <datalist id="setting-values">${valueNames(context.config).map((name) => `<option value="${escapeHtml(name)}">`).join("")}</datalist>`;
 
-  target.querySelector("[data-add]").addEventListener("click", (event) => openAddForm(target, context, event.currentTarget));
+  target.querySelector("[data-add]")?.addEventListener("click", (event) => openAddForm(target, context, event.currentTarget));
+  target.querySelector("[data-add-project]")?.addEventListener("change", (event) => addProject(event.currentTarget, target, context));
   target.addEventListener("click", (event) => rowAction(event, target, context));
+}
+
+// The projects of map.json that no app lists yet.
+function freeProjects(config) {
+  return config.dependencies.projects.filter((project) => !project.app).map((project) => project.project);
+}
+
+// The file name, or the whole path when another project of the app has the same file name (two repos).
+function projectLabel(project, projects) {
+  const isShared = projects.filter((entry) => shortProject(entry.project) === shortProject(project)).length > 1;
+
+  return isShared ? project : shortProject(project);
+}
+
+// The project an app starts can't be taken off it: the server refuses, so the ✕ says why instead.
+function projectChip(project, label, app) {
+  const isStarted = app.run?.project === project;
+  const remove = isStarted
+    ? iconButton("✕", `${app.name} starts ${label}: change what it starts first`, "disabled")
+    : iconButton("✕", `Remove ${label}`, `data-act="remove-project" data-project="${escapeHtml(project)}"`);
+
+  return `<span class="chip" title="${escapeHtml(project)}">${escapeHtml(label)}${remove}</span>`;
 }
 
 function valueNames(config) {
   return [...config.values.keys()].filter((name) => !linkOwner(config, name));
 }
 
-function projectTable(project, isNamed) {
-  const heading = isNamed ? `<h4 class="mono" title="${escapeHtml(project.project)}">${escapeHtml(shortProject(project.project))}</h4>` : "";
+function projectTable(project, projects) {
+  if (project.settings.length === 0) {
+    return "";
+  }
+
+  const heading = projects.length > 1 ? `<h4 class="mono" title="${escapeHtml(project.project)}">${escapeHtml(projectLabel(project.project, projects))}</h4>` : "";
 
   return `${heading}<table><thead><tr><th>Key</th><th>Source</th><th></th></tr></thead><tbody>${project.settings.map((setting) => settingRow(project.project, setting)).join("")}</tbody></table>`;
 }
@@ -68,6 +99,13 @@ function rowAction(event, target, context) {
   }
 
   const { project, key } = button.dataset;
+
+  if (button.dataset.act === "remove-project") {
+    removeProject(button, target, context, project);
+
+    return;
+  }
+
   const setting = projectsOf(context.config, context.app.name).find((entry) => entry.project === project).settings.find((entry) => entry.key === key);
 
   if (button.dataset.act === "edit") {
@@ -186,4 +224,41 @@ async function deleteSetting(button, target, context, project, key) {
   if (done) {
     await context.reload(done, "settings");
   }
+}
+
+// --- Projects ---
+
+async function saveProjects(target, context, projects, success) {
+  const request = { fields: { configProjects: projects } };
+  const controls = [...target.querySelectorAll(".project-list select, .project-list button")];
+
+  controls.forEach((control) => { control.disabled = true; });
+
+  const done = await submitChange(document.createElement("button"), target.querySelector("[data-message]"), () => api(`/config/apps/${encodeURIComponent(context.app.name)}`, "PUT", request), success);
+
+  controls.forEach((control) => { control.disabled = false; });
+
+  if (done) {
+    await context.reload(done, "settings");
+  }
+}
+
+async function addProject(select, target, context) {
+  const project = select.value;
+
+  if (!project) {
+    return;
+  }
+
+  await saveProjects(target, context, [...context.app.projects, project], `${shortProject(project)} added.`);
+}
+
+async function removeProject(button, target, context, project) {
+  const count = projectsOf(context.config, context.app.name).find((entry) => entry.project === project).settings.length;
+
+  if (count > 0 && !confirm(`Remove ${shortProject(project)}? Its settings stay in map.json, but ${context.app.name} no longer gets them.`)) {
+    return;
+  }
+
+  await saveProjects(target, context, context.app.projects.filter((entry) => entry !== project), `${shortProject(project)} removed.`);
 }
