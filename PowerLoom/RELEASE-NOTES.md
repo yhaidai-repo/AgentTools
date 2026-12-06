@@ -15,6 +15,7 @@ release a new heading. At most 3 sections and 20 points are sent.
 - Agents and chats propose facts more readily: also what you tell them, and a claim with partial evidence (they say what is missing). Project knowledge goes to the project's facts, not to an agent's own memory.
 - Custom actions now sit with the other actions in an agent's Access section, one line each: its switch, name, effect and description. What an action declares is folded under Details.
 - A Claude run that works in its own worktree and is interrupted now continues its earlier conversation on the next run, instead of starting over.
+- A loop on the Flow canvas is never left blank: in a Coordinator flow its closing call says "Coordinator decides", and a loop that breaks a loop rule shows the rule on that call instead of a number.
 - An execution's page lists every question and task its steps wait for under Waiting on you, and no longer points you at an open question that holds nothing.
 - An execution's heading and its row in the Executions list name the PBI it works on (id and title), or its task, instead of the flow and target.
 - Agents can no longer get DevHub's own token (dev-hub-token): it is left out of the value names and never handed out; DevHub still hides it in pages and logs.

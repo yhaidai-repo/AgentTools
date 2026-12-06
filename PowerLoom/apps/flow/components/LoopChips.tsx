@@ -5,14 +5,25 @@ import { ViewportPortal, useReactFlow } from "@xyflow/react";
 import { chipInputOf, chipKeyRevertsTo } from "@/lib/loopChipInput";
 import { LEAST_LOOP_MAX, MOST_LOOP_MAX } from "@/lib/loopChips";
 import type { LoopChip as Chip } from "@/models/LoopChip";
+import type { LoopChipNote } from "@/models/LoopChipNote";
 
 // The loops of the open pipelines, each with its chip on the call that closes it: the maximum passes through the loop, edited in
 // place. The number lives on that call and is saved with the flow as `loops[].max`.
 export function LoopChips({ chips }: { chips: readonly Chip[] }) {
   return (
     <ViewportPortal>
-      {chips.map((chip) => <LoopChipView key={chip.edgeId} chip={chip} />)}
+      {chips.map((chip) => (chip.note === null ? <LoopChipView key={chip.edgeId} chip={chip} /> : <ReadOnlyLoopChip key={chip.edgeId} chip={chip} note={chip.note} />))}
     </ViewportPortal>
+  );
+}
+
+// A loop nobody sets a number for: the Coordinator decides it, or its calls break a loop rule. It only says so.
+export function ReadOnlyLoopChip({ chip, note }: { chip: Chip; note: LoopChipNote }) {
+  return (
+    <span className={`chip loop-chip read-only nodrag nopan${chip.dimmed ? " dimmed" : ""}`} style={{ left: chip.x, top: chip.y }} title={note.title ?? undefined}>
+      <span aria-hidden="true">↻</span>
+      {note.text}
+    </span>
   );
 }
 
