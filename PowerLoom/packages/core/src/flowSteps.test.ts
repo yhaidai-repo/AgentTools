@@ -165,7 +165,7 @@ describe("flowStepsOf", () => {
   });
 
   it("gives a step the person's tasks its task waits for", () => {
-    const plan = task("XT-1-001", "planning", "open", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }, { heldBy: ["Waiting for Q-1"], waitsOnPeople: ["Q-1"] });
+    const plan = task("XT-1-001", "planning", "open", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }, { heldBy: ["Waiting for Q-1"], waitsOnPeople: [{ id: "Q-1", kind: "question", status: "open", title: "Which one?", pbiId: 1, flowExecutionId: null, parentId: null }] });
 
     assert.deepEqual(flowStepsOf("FX-001", "running", definition, [plan]).map((step) => step.waitsOnPeople), [["Q-1"], undefined, undefined, undefined]);
   });

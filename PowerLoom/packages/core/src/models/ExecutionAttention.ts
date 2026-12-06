@@ -1,3 +1,5 @@
+import type { PersonItem } from "./PersonItem";
+
 // What an execution's open tasks say about it, for its display state (the stored status stays "running" for the engine
 // while it waits): an agent's run works now, a task an agent can start, the person's task it waits on, and why the other
 // open agent tasks are held or an agent task is blocked.
@@ -6,8 +8,10 @@ export interface ExecutionAttention {
   runInProgress: boolean;
   /** An open agent task that nothing holds and nothing it depends on is still open: the dispatcher starts it. */
   startable: boolean;
-  /** The first open task assigned to a person (a human task or a question); null while none is open. */
+  /** The first of waitingFor; null while no agent task waits for a person's item. */
   waitingForItemId: string | null;
+  /** Every open question or human task one of its open or blocked agent tasks waits for, each once; an open item no task waits for is not one. Left out: none. */
+  waitingFor?: PersonItem[];
   /** The reasons on held (open) or blocked agent tasks, each once, without the "Waiting for you" ones (waitingForItemId says those). */
   heldReasons: string[];
   /** Open work, but no run, nothing startable, nobody to wait for and no reason: it is stuck (KI-013), not running. */
