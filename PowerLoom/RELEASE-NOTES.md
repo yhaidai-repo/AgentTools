@@ -14,6 +14,7 @@ release a new heading. At most 3 sections and 20 points are sent.
 - A local review can review a branch of any repo that has a checkout in your repos folder, including an Azure DevOps repo like PVS, without pushing the branch first.
 - Agents and chats propose facts more readily: also what you tell them, and a claim with partial evidence (they say what is missing). Project knowledge goes to the project's facts, not to an agent's own memory.
 - Custom actions now sit with the other actions in an agent's Access section, one line each: its switch, name, effect and description. What an action declares is folded under Details.
+- A Claude run that works in its own worktree and is interrupted now continues its earlier conversation on the next run, instead of starting over.
 
 ## 2026-12-03 - Chats and vaults
 
