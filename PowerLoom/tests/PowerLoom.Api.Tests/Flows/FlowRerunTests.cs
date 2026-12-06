@@ -297,7 +297,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.NotEqual(first.Id, second.Id);
         Assert.NotEqual(first.ItemId, second.ItemId);
-        Assert.Equal(("task", (int?)null, task.Id, 2, "auto", first.Id), (second.TargetKind, second.PbiId, second.ItemId, second.FlowVersion, second.Definition.Approval, second.StartedOverFrom));
+        Assert.Equal(("task", (int?)AdoId, task.Id, 2, "auto", first.Id), (second.TargetKind, second.PbiId, second.ItemId, second.FlowVersion, second.Definition.Approval, second.StartedOverFrom));
         Assert.Equal(($"{second.Id}:plan", ItemStatus.Open, (int?)AdoId), (KeyOf(task), task.Status, task.PbiId));
         Assert.Equal("cancelled", (await LoadExecutionAsync(first.Id)).Status);
     }

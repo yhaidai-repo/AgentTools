@@ -1,6 +1,6 @@
-import { flow, flowExecution, localItem, workItem } from "@powerloom/db";
+import { executionTargetTask } from "@powerloom/core/src/flowExecutionTarget";
+import { flow, flowExecution, workItem } from "@powerloom/db";
 import { and, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import type { RunScope } from "@/models/RunScope";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
@@ -10,16 +10,14 @@ import { getDb } from "./db";
 // is named.
 const EXECUTION_ID = sql.raw('"flow_execution"."id"');
 
-export const targetTask = alias(localItem, "target_task");
-
 /** The title of what an execution runs for: its PBI's or target task's; null for a deleted task or one that is gone. */
 export function targetTitle(): SQL<string | null> {
-  return sql<string | null>`coalesce(case when ${targetTask.status} = 'deleted' then null else ${targetTask.title} end, ${workItem.title})`;
+  return sql<string | null>`coalesce(case when ${executionTargetTask.status} = 'deleted' then null else ${executionTargetTask.title} end, ${workItem.title})`;
 }
 
 /** The execution's target task was deleted: its title is not read. */
 export function targetDeleted(): SQL<boolean> {
-  return sql<boolean>`coalesce(${targetTask.status} = 'deleted', false)`;
+  return sql<boolean>`coalesce(${executionTargetTask.status} = 'deleted', false)`;
 }
 
 // The page's executions (taskEntryPage chose them) in one query: each with its flow's name, its target's title and every
@@ -47,7 +45,7 @@ export function loadTaskBlockRows(executionIds: readonly string[], vault: string
     })
     .from(flowExecution)
     .innerJoin(flow, eq(flow.id, flowExecution.flowId))
-    .leftJoin(targetTask, and(eq(flowExecution.targetKind, "task"), eq(targetTask.id, flowExecution.itemId)))
+    .leftJoin(executionTargetTask, and(eq(flowExecution.targetKind, "task"), eq(executionTargetTask.id, flowExecution.itemId)))
     .leftJoin(workItem, and(eq(flowExecution.targetKind, "pbi"), eq(workItem.adoId, flowExecution.pbiId)))
     .where(and(eq(flowExecution.vault, vault), inArray(flowExecution.id, [...executionIds])))
     .orderBy(...blockOrder());

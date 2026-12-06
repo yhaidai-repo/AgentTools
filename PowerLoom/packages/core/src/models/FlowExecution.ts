@@ -13,8 +13,13 @@ export interface FlowExecution {
   flowVersion: number;
   vault: string;
   targetKind: FlowTargetKind;
+  /** The PBI it runs for: its own, else its target task's (core's executionPbiId). */
   pbiId: number | null;
+  /** That PBI's title; null without a PBI or when the PBI is not in PowerLoom. */
+  pbiTitle: string | null;
   itemId: string | null;
+  /** The target task's title; null without a target task or when it is gone. */
+  targetTitle: string | null;
   status: FlowExecutionStatus;
   error: string | null;
   startedAt: Date;

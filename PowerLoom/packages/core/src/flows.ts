@@ -6,6 +6,7 @@ import { flowLoopRoundsOf } from "./flowLoopRounds";
 import type { RunModel } from "./models/RunModel";
 import { runModelOf } from "./runModel";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
+import { executionPbiId, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "./flowExecutionTarget";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
@@ -29,20 +30,27 @@ export async function readFlow(db: PowerLoomDb, id: string, vault: string): Prom
   return row ? flowOf(row) : null;
 }
 
-/** An execution row, with the execution that started it over (the first, if several did) when the query read it. */
-export type ExecutionRow = typeof flowExecution.$inferSelect & { startedOverAs?: string | null };
+/** An execution row, with the execution that started it over (the first, if several did) and the titles of its PBI and target task when the query read them. */
+export type ExecutionRow = typeof flowExecution.$inferSelect & { startedOverAs?: string | null; pbiTitle?: string | null; targetTitle?: string | null };
 
-// The execution row and, as a correlated subquery of the same query, the execution that started it over (the outer id is named in full: a
-// single-table select leaves a column reference unqualified, which the subquery would read as its own).
+// The execution row with the PBI it runs for (executionPbiId) and, from the same query, that PBI's and the target task's titles and, as a
+// correlated subquery, the execution that started it over (the outer id is named in full, so the subquery never reads it as its own).
 const EXECUTION_COLUMNS = {
   ...getTableColumns(flowExecution),
+  pbiId: executionPbiId(),
+  pbiTitle: workItem.title,
+  targetTitle: executionTargetTask.title,
   startedOverAs: sql<string | null>`(select min(successor.id) from flow_execution successor where successor.started_over_from = flow_execution.id)`,
 };
+
+function selectExecutions(db: PowerLoomDb) {
+  return db.select(EXECUTION_COLUMNS).from(flowExecution).leftJoin(executionTargetTask, joinsTargetTask()).leftJoin(workItem, joinsTargetPbi());
+}
 
 // Newest first; `flowId` narrows to one flow.
 export async function readFlowExecutions(db: PowerLoomDb, vault: string, options: { flowId?: string | null; limit?: number } = {}): Promise<FlowExecution[]> {
   const where = options.flowId ? and(eq(flowExecution.vault, vault), eq(flowExecution.flowId, options.flowId)) : eq(flowExecution.vault, vault);
-  const rows = await db.select(EXECUTION_COLUMNS).from(flowExecution).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
+  const rows = await selectExecutions(db).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
   const tasks = await readExecutionTasks(db, rows.map((row) => row.id));
   const events = await readStartEvents(db, rows);
 
@@ -50,7 +58,7 @@ export async function readFlowExecutions(db: PowerLoomDb, vault: string, options
 }
 
 export async function readFlowExecution(db: PowerLoomDb, id: string, vault: string): Promise<FlowExecution | null> {
-  const [row] = await db.select(EXECUTION_COLUMNS).from(flowExecution).where(and(eq(flowExecution.id, id), eq(flowExecution.vault, vault)));
+  const [row] = await selectExecutions(db).where(and(eq(flowExecution.id, id), eq(flowExecution.vault, vault)));
 
   if (!row) {
     return null;
@@ -99,7 +107,9 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     vault: row.vault,
     targetKind: row.targetKind,
     pbiId: row.pbiId,
+    pbiTitle: row.pbiTitle ?? null,
     itemId: row.itemId,
+    targetTitle: row.targetTitle ?? null,
     status: row.status,
     error: row.error,
     startedAt: row.startedAt,

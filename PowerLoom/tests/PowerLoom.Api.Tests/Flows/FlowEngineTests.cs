@@ -278,7 +278,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var data = JsonDocument.Parse(task.Data!).RootElement;
 
         // The flow decides the agent and the kind; title, description and the rest of the data stay the task's own.
-        Assert.Equal(("task", target, (int?)null), (execution.TargetKind, execution.ItemId, execution.PbiId));
+        Assert.Equal(("task", target, (int?)AdoId), (execution.TargetKind, execution.ItemId, execution.PbiId));
         Assert.Equal((target, $"agent:{Planner}", Planning, "Write the report", "Describe the report", AdoId), (task.Id, task.Assignee, task.Kind, task.Title, task.Body, task.PbiId));
         Assert.Equal((execution.Id, "plan", flow.Id, 1, $"{execution.Id}:plan"), (task.FlowExecutionId, Text(data, "flowNodeId"), Text(data, "flowId"), data.GetProperty("flowVersion").GetInt32(), Text(data, "key")));
         Assert.Equal(("user", false), (Text(data, "createdBy"), data.TryGetProperty("doneWhen", out _)));

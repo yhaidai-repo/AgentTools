@@ -7,7 +7,7 @@ import { ExecutionRowView } from "./ExecutionRowView";
 
 Object.assign(globalThis, { React });
 
-const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, targetTitle: "Check the invoice", targetDeleted: false, startedAt: "2026-11-18T08:00:00.000Z", finishedAt: null, lastActivityAt: "2026-11-18T09:30:00.000Z", group: "running", ...changes });
+const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, pbiId: null, pbiTitle: null, targetTitle: "Check the invoice", targetDeleted: false, startedAt: "2026-11-18T08:00:00.000Z", finishedAt: null, lastActivityAt: "2026-11-18T09:30:00.000Z", group: "running", ...changes });
 const html = (changes?: Partial<ExecutionRow>) => renderToStaticMarkup(createElement(ExecutionRowView, { row: row(changes), agentLabels: [["research", "Research"]], agentColors: [] }));
 
 describe("ExecutionRowView", () => {
@@ -31,6 +31,11 @@ describe("ExecutionRowView", () => {
 
   it("names a finished execution by its status", () => {
     assert.match(html({ status: "failed", badge: { tone: "failed", label: "failed" } }), /badge failed">failed</);
+  });
+
+  it("names the PBI and its title before the task when the execution has a PBI, a deleted task's included", () => {
+    assert.match(html({ pbiId: 38736, pbiTitle: "Invoice export" }), /<span class="execution-row-title">PBI-38736 · Invoice export <small/);
+    assert.match(html({ pbiId: 38736, pbiTitle: "Invoice export", targetDeleted: true }), />PBI-38736 · Invoice export <small/);
   });
 
   it("falls back to the target's id without a title, and marks a deleted task", () => {
