@@ -120,6 +120,44 @@ describe("flowStepsOf", () => {
     assert.deepEqual(statusesOf("done", "done"), [["plan", "done"], ["build", "done"], ["review", "skipped"], ["docs", "skipped"]]);
   });
 
+  it("reads optional-not-called for a step only a never-called optional step leads to, at any depth", () => {
+    const chain: FlowDefinition = {
+      nodes: [
+        { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: { x: 1, y: 0 } },
+        { id: "research", type: "agent", agent: "researcher", kind: "research", title: "Research", position: { x: 2, y: 0 } },
+        { id: "tech-writer", type: "agent", agent: "writer", kind: "docs", title: "Tech-writer", position: { x: 3, y: 0 } },
+        { id: "polish", type: "agent", agent: "polisher", kind: "polish", title: "Polish", position: { x: 4, y: 0 } },
+      ],
+      edges: [
+        { id: "e1", from: "plan", to: "research", kind: "optional" },
+        { id: "e2", from: "research", to: "tech-writer", kind: "optional" },
+        { id: "e3", from: "tech-writer", to: "polish", kind: "optional" },
+      ],
+    };
+    const planned = (status: FlowTaskRow["status"]) => [task("XT-1-001", "planning", status, { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" })];
+    const statusesOf = (status: FlowTaskRow["status"]) => flowStepsOf("FX-001", "running", chain, planned(status)).map((step) => [step.nodeId, step.status]);
+
+    assert.deepEqual(statusesOf("done"), [["plan", "done"], ["research", "optional-not-called"], ["tech-writer", "optional-not-called"], ["polish", "optional-not-called"]]);
+    assert.deepEqual(statusesOf("open"), [["plan", "open"], ["research", "pending"], ["tech-writer", "pending"], ["polish", "pending"]]);
+  });
+
+  it("keeps a step pending while its optional caller was called and is not done", () => {
+    const chain: FlowDefinition = {
+      nodes: [
+        { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: { x: 1, y: 0 } },
+        { id: "research", type: "agent", agent: "researcher", kind: "research", title: "Research", position: { x: 2, y: 0 } },
+        { id: "tech-writer", type: "agent", agent: "writer", kind: "docs", title: "Tech-writer", position: { x: 3, y: 0 } },
+      ],
+      edges: [
+        { id: "e1", from: "plan", to: "research", kind: "optional" },
+        { id: "e2", from: "research", to: "tech-writer", kind: "optional" },
+      ],
+    };
+    const tasks = [task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }), task("XT-1-002", "research", "open", { flowExecutionId: "FX-001", flowNodeId: "research", key: "FX-001:research" })];
+
+    assert.deepEqual(flowStepsOf("FX-001", "running", chain, tasks).map((step) => [step.nodeId, step.status]), [["plan", "done"], ["research", "open"], ["tech-writer", "pending"]]);
+  });
+
   it("keeps a step with a required caller pending, however done the others are", () => {
     const tasks = [task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" })];
 

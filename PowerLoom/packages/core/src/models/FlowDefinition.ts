@@ -275,7 +275,7 @@ export function approvalOf(definition: FlowDefinition, node: FlowAgentNode): App
 }
 
 /** The flow's mode, `ask` when left out; it alone decides whether an orchestrated flow's calls to its workers need a person's approval. */
-export function flowApprovalOf(definition: FlowDefinition): ApprovalMode {
+export function flowApprovalOf(definition: { approval?: ApprovalMode }): ApprovalMode {
   return definition.approval ?? "ask";
 }
 
