@@ -17,6 +17,7 @@ release a new heading. At most 3 sections and 20 points are sent.
 - A Claude run that works in its own worktree and is interrupted now continues its earlier conversation on the next run, instead of starting over.
 - An execution's page lists every question and task its steps wait for under Waiting on you, and no longer points you at an open question that holds nothing.
 - An execution's heading and its row in the Executions list name the PBI it works on (id and title), or its task, instead of the flow and target.
+- Agents can no longer get DevHub's own token (dev-hub-token): it is left out of the value names and never handed out; DevHub still hides it in pages and logs.
 
 ## 2026-12-03 - Chats and vaults
 

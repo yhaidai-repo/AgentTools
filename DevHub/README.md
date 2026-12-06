@@ -134,8 +134,8 @@ PowerLoom's agents run in Docker and cannot run anything on this machine; DevHub
 | `GET /stack/logs/{service}?lines=200&error=false` | tail of the service's log |
 | `DELETE /stack` | stops the services, then the AppHost |
 | `POST /repos/import?repo=&base=&sha=` | raw `git bundle` body of a branch only PowerLoom's runner cache has -> `{repo, sha, path}`; then `POST /stack` takes `sources: [{repo, sha}]`. 400 bad bundle or base, 404 unknown repo, 409 while a stack starts or stops, 413 over 256 MB |
-| `GET /secrets/names` | the dev-secrets value names an agent may use (never the values) |
-| `GET /secrets/value?name=` | one value: PowerLoom's runner types it into its browser or fills an `http_request` placeholder; never shown to an agent |
+| `GET /secrets/names` | the dev-secrets value names an agent may use (never the values, and never `dev-hub-token`, DevHub's own token) |
+| `GET /secrets/value?name=` | one value: PowerLoom's runner types it into its browser or fills an `http_request` placeholder; never shown to an agent; 404 for `dev-hub-token` |
 | `GET /secrets/redaction` | every value of 4+ characters but URLs: PowerLoom's browser replaces them in what it answers |
 
 - Imported sources: `<stack>/sources/<repo>-<sha12>/{clone.git,tree}`, a bare clone that borrows the host repo's objects and a detached worktree the stack builds from. The host repo is only read; a base the host checkout lacks is fetched from its `origin` into DevHub's clone. An import is refused while a stack starts or stops, removes folders older than 1 hour that the running stack doesn't build from, and keeps its siblings (a branch over two repos); stopping the stack removes the whole folder (a locked file is left for the next import). Import, start and stop run one at a time.
