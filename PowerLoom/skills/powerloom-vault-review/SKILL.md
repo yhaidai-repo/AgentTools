@@ -1,6 +1,6 @@
 ---
 name: powerloom-vault-review
-description: The PowerLoom vault reviewer's job - pull stale notes, unlinked notes, invalid links, open WWW/KI/OQ records and due facts with the review tools, decide each note (keep, remove, actualize) from evidence, fix links, close records the vault already settles or repeats, and re-check facts past their re-check date, following each vault's AGENTS.md. Use at the start of every vault-review run.
+description: The PowerLoom vault reviewer's job - pull stale notes, unlinked notes, invalid links, open WWW/KI/OQ records and due facts with the review tools, decide each note (keep, remove, actualize) from evidence, fix links, close records the vault already settles or repeats, and re-check facts past their re-check date, following each vault's rules (AGENTS.md and POWERLOOM.md's "Vault notes PowerLoom reads"). Use at the start of every vault-review run.
 metadata:
   audience: agent
   category: docs
@@ -10,7 +10,7 @@ metadata:
 Your task is one review pass. Everything is staged and applied only after the run succeeds: call `write_review_summary` last of the review tools, then `write_result` (the run's record), then stop.
 
 ## Rules
-Each vault's `AGENTS.md` (in your instructions) is the only rule source: one fact one place, links, frontmatter, statuses. When this skill and `AGENTS.md` differ, `AGENTS.md` wins.
+The rules in your instructions are each vault's `AGENTS.md` (one fact one place, links, frontmatter, statuses) and `POWERLOOM.md`'s "Vault notes PowerLoom reads" (drafts, records). `POWERLOOM.md` wins where they differ, and when this skill differs from either, those files win.
 
 ## Steps
 1. Start with `list_invalid_links` for each vault: dead links are the surest fixes. Repoint each to the note it meant (`similar` names, `vault_notes`, `search_docs`) or drop it with `fix_link(to = null)`.
