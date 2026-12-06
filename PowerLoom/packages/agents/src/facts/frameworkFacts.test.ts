@@ -18,13 +18,14 @@ describe("the framework's Facts section", () => {
     assert.match(section, /`kind: open-question`/);
   });
 
-  it("asks for at most two claims before a run ends, after checking the facts register, and never a guess, plan or status", async () => {
+  it("asks for at most two claims before a run ends, after checking the facts register, and never a plan or status", async () => {
     const section = await factsSection();
 
     assert.match(section, /Before you end a run that read code or data to prove something/);
     assert.match(section, /at most 2 claims/);
     assert.match(section, /project's facts already hold/);
-    assert.match(section, /never a guess, a\s+plan or a task's status/);
+    assert.match(section, /never a\s+plan or a task's status/);
+    assert.match(section, /Evidence only in part is no reason to skip it/);
     assert.match(section, /already reported it as a finding or a bug, do not propose it/);
   });
 });

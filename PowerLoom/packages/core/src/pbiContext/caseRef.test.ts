@@ -51,7 +51,7 @@ function fakeDb(repos: CatalogueRepo[]): PowerLoomDb {
 }
 
 async function textOf(db: PowerLoomDb, ref: string): Promise<string> {
-  const read = await readRef(db, "", ref, { vault: "work" });
+  const read = await readRef(db, "", ref, { vaults: ["work"] });
 
   return read.ok ? read.value : "";
 }
@@ -69,7 +69,7 @@ describe("the CASE reference", () => {
   it("reads one case by its folder key or its catalogue name, with its status, last result, note and version", async () => {
     await withVaults(async (db) => {
       for (const ref of ["AgentTools/CASE-1", "agenttools/CASE-001", "AgentTools-flow/CASE-1"]) {
-        const read = await readRef(db, "", ref, { vault: "work" });
+        const read = await readRef(db, "", ref, { vaults: ["work"] });
         const text = read.ok ? read.value : "";
 
         assert.match(text, /^# AgentTools\/CASE-001 \(autotest\): Open the list\nStatus: Active · agent · Created 2026-12-03 · Last result: pass 2026-12-04 build build 1\.2 · x RUN-9120 bug B-77\nNote: work\/test-cases\/AgentTools\/autotest\.md\nVersion: 4a46048a2099\n\n### CASE-001 Open the list/, ref);
@@ -79,7 +79,7 @@ describe("the CASE reference", () => {
 
   it("answers with every repo that has the number when none is named, and reads a number only one repo has", async () => {
     await withVaults(async (db) => {
-      assert.deepEqual(await readRef(db, "", "CASE-1", { vault: "work" }), {
+      assert.deepEqual(await readRef(db, "", "CASE-1", { vaults: ["work"] }), {
         ok: true,
         value: [
           "CASE-001 is in more than one repo; read one with its repo, e.g. AgentTools/CASE-001:",
@@ -93,7 +93,7 @@ describe("the CASE reference", () => {
 
   it("reads inside the caller's vault only, and every vault for a caller with none", async () => {
     await withVaults(async (db) => {
-      const inside = await readRef(db, "", "CASE-77", { vault: "work" });
+      const inside = await readRef(db, "", "CASE-77", { vaults: ["work"] });
       const everywhere = await readRef(db, "", "CASE-77");
 
       assert.equal(inside.ok, false);
@@ -103,15 +103,15 @@ describe("the CASE reference", () => {
 
   it("is not found for a missing number and for a repo without the case", async () => {
     await withVaults(async (db) => {
-      assert.deepEqual(await readRef(db, "", "CASE-99", { vault: "work" }), { ok: false, error: "Nothing found for CASE-99. Use a reference exactly as a PBI context lists it." });
+      assert.deepEqual(await readRef(db, "", "CASE-99", { vaults: ["work"] }), { ok: false, error: "Nothing found for CASE-99. Use a reference exactly as a PBI context lists it." });
     });
 
     await withVaultsAndRepos([CATALOGUE[1]], async (db) => {
-      assert.equal((await readRef(db, "", "Orders/CASE-4", { vault: "work" })).ok, false);
+      assert.equal((await readRef(db, "", "Orders/CASE-4", { vaults: ["work"] })).ok, false);
     });
 
     await withVaultsAndRepos([], async (db) => {
-      assert.equal((await readRef(db, "", "nope/CASE-1", { vault: "work" })).ok, false);
+      assert.equal((await readRef(db, "", "nope/CASE-1", { vaults: ["work"] })).ok, false);
     });
   });
 

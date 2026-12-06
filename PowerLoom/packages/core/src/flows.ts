@@ -1,16 +1,18 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, desc, eq, getTableColumns, inArray, max, ne, sql, type SQL } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
-import { attentionOf } from "./flowAttention";
+import { attentionOf, holdsPersonItemsAsFollowUp } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
 import type { RunModel } from "./models/RunModel";
 import { runModelOf } from "./runModel";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
+import { executionPbiId, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "./flowExecutionTarget";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
 import type { FlowExecutionBug } from "./models/FlowExecutionBug";
 import type { ExecutionAttention } from "./models/ExecutionAttention";
+import type { PersonItem } from "./models/PersonItem";
 
 // Flows and their executions are saved through PowerLoom (the Flows feature); the Flow app reads them here, as the web
 // reads its pages. A row's definition is parsed with the one schema, so a page never sees a shape the API didn't write.
@@ -28,20 +30,27 @@ export async function readFlow(db: PowerLoomDb, id: string, vault: string): Prom
   return row ? flowOf(row) : null;
 }
 
-/** An execution row, with the execution that started it over (the first, if several did) when the query read it. */
-export type ExecutionRow = typeof flowExecution.$inferSelect & { startedOverAs?: string | null };
+/** An execution row, with the execution that started it over (the first, if several did) and the titles of its PBI and target task when the query read them. */
+export type ExecutionRow = typeof flowExecution.$inferSelect & { startedOverAs?: string | null; pbiTitle?: string | null; targetTitle?: string | null };
 
-// The execution row and, as a correlated subquery of the same query, the execution that started it over (the outer id is named in full: a
-// single-table select leaves a column reference unqualified, which the subquery would read as its own).
+// The execution row with the PBI it runs for (executionPbiId) and, from the same query, that PBI's and the target task's titles and, as a
+// correlated subquery, the execution that started it over (the outer id is named in full, so the subquery never reads it as its own).
 const EXECUTION_COLUMNS = {
   ...getTableColumns(flowExecution),
+  pbiId: executionPbiId(),
+  pbiTitle: workItem.title,
+  targetTitle: executionTargetTask.title,
   startedOverAs: sql<string | null>`(select min(successor.id) from flow_execution successor where successor.started_over_from = flow_execution.id)`,
 };
+
+function selectExecutions(db: PowerLoomDb) {
+  return db.select(EXECUTION_COLUMNS).from(flowExecution).leftJoin(executionTargetTask, joinsTargetTask()).leftJoin(workItem, joinsTargetPbi());
+}
 
 // Newest first; `flowId` narrows to one flow.
 export async function readFlowExecutions(db: PowerLoomDb, vault: string, options: { flowId?: string | null; limit?: number } = {}): Promise<FlowExecution[]> {
   const where = options.flowId ? and(eq(flowExecution.vault, vault), eq(flowExecution.flowId, options.flowId)) : eq(flowExecution.vault, vault);
-  const rows = await db.select(EXECUTION_COLUMNS).from(flowExecution).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
+  const rows = await selectExecutions(db).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
   const tasks = await readExecutionTasks(db, rows.map((row) => row.id));
   const events = await readStartEvents(db, rows);
 
@@ -49,7 +58,7 @@ export async function readFlowExecutions(db: PowerLoomDb, vault: string, options
 }
 
 export async function readFlowExecution(db: PowerLoomDb, id: string, vault: string): Promise<FlowExecution | null> {
-  const [row] = await db.select(EXECUTION_COLUMNS).from(flowExecution).where(and(eq(flowExecution.id, id), eq(flowExecution.vault, vault)));
+  const [row] = await selectExecutions(db).where(and(eq(flowExecution.id, id), eq(flowExecution.vault, vault)));
 
   if (!row) {
     return null;
@@ -98,7 +107,9 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     vault: row.vault,
     targetKind: row.targetKind,
     pbiId: row.pbiId,
+    pbiTitle: row.pbiTitle ?? null,
     itemId: row.itemId,
+    targetTitle: row.targetTitle ?? null,
     status: row.status,
     error: row.error,
     startedAt: row.startedAt,
@@ -110,7 +121,7 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     steps: flowStepsOf(row.id, row.status, definition, tasks),
     loops: flowLoopRoundsOf(row.id, definition, tasks),
     startedBy: startedByOf(event),
-    attention: attentionOf(tasks),
+    attention: attentionOf(tasks, holdsPersonItemsAsFollowUp(definition)),
   };
 }
 
@@ -136,8 +147,23 @@ async function readStartEvents(db: PowerLoomDb, executions: readonly (typeof flo
 // execution.
 export async function readExecutionAttentions(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, ExecutionAttention>> {
   const tasks = await readExecutionTasks(db, executionIds);
+  const followUps = await readFollowUpExecutionIds(db, executionIds);
 
-  return new Map(executionIds.map((id) => [id, attentionOf(tasks.get(id) ?? [])]));
+  return new Map(executionIds.map((id) => [id, attentionOf(tasks.get(id) ?? [], followUps.has(id))]));
+}
+
+// Which of the executions leave a person's open items to the person (the engine's IsFollowUpForPerson): their snapshot's kind and approval.
+async function readFollowUpExecutionIds(db: PowerLoomDb, executionIds: string[]): Promise<Set<string>> {
+  if (executionIds.length === 0) {
+    return new Set();
+  }
+
+  const rows = await db
+    .select({ id: flowExecution.id, kind: sql<FlowDefinition["kind"] | null>`${flowExecution.definition}->>'kind'`, approval: sql<FlowDefinition["approval"] | null>`${flowExecution.definition}->>'approval'` })
+    .from(flowExecution)
+    .where(inArray(flowExecution.id, executionIds));
+
+  return new Set(rows.filter((row) => holdsPersonItemsAsFollowUp({ kind: row.kind ?? undefined, approval: row.approval ?? undefined })).map((row) => row.id));
 }
 
 // The items that are an execution's tasks: those carrying its id but its findings (a finding belongs to the execution without
@@ -157,7 +183,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 
   const executionId = sql<string>`${localItem.flowExecutionId}`;
   const rows = await db
-    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')` })
+    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, pbiId: localItem.pbiId, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, waitsOnPeople: personItemsWaitedOn() })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
     .where(executionTaskConditions(executionIds))
@@ -165,30 +191,40 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     .orderBy(localItem.createdAt, localItem.id);
 
   const open = await openItemIds(db, rows.flatMap((row) => dependenciesOf(row.data)));
-  const openPeople = await openItemIds(db, rows.flatMap(personItemIdsOf), HUMAN);
 
   for (const row of rows) {
     const tasks = byExecution.get(row.executionId) ?? [];
     const openDependencies = dependenciesOf(row.data).filter((id) => open.has(id) && id !== row.id);
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: personItemIdsOf(row).filter((id) => openPeople.has(id)) });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: row.waitsOnPeople, ...personOf(row) });
     byExecution.set(row.executionId, tasks);
   }
 
   return byExecution;
 }
 
-// A human task is assigned to "human" (core's isHumanWork).
-const HUMAN = "human";
-const WAITS_ON_PREFIX = "Waiting for ";
-const WAITS_ON_TASKS = /^Waiting for [A-Z]+-\d/;
+// A person's own row (assignee "human") is what a list row needs of it, for the items an execution still needs closed once no agent task is open.
+function personOf(row: { id: string; kind: string; status: string; assignee: string; title: string; pbiId: number | null; parentId: string | null; executionId: string }): { person?: PersonItem } {
+  if (row.assignee !== "human") {
+    return {};
+  }
 
-// The items a task may wait on a person for: its plain "Waiting for …" hold names them, and a blocked task keeps what it waits for in
-// its dependsOn (a stop's questions); Continue leaves such a step to those items.
-function personItemIdsOf(row: { status: string; heldBy: readonly string[]; data: unknown }): string[] {
-  const held = waitedOnIdsOf(row.heldBy);
+  return { person: { id: row.id, kind: row.kind, status: row.status, title: row.title, pbiId: row.pbiId, flowExecutionId: row.executionId, parentId: row.parentId } };
+}
 
-  return row.status === "blocked" ? [...new Set([...held, ...dependenciesOf(row.data)])] : held;
+// The unsettled questions and human tasks (assignee "human") a task waits for, oldest id first, as a correlated subquery of the task's
+// row: those its dependsOn and its plain "Waiting for XT-1, Q-1" hold name while it is open or blocked (a stop keeps its questions in
+// dependsOn), and those of the dispatcher's "Waiting for you: Q-1, HT-2" hold while it is open (a blocked task's is left from before it
+// stopped). A hold is the dispatcher's last check, so an item a person has closed since is left out.
+function personItemsWaitedOn() {
+  return sql<PersonItem[]>`(select coalesce(jsonb_agg(jsonb_build_object('id', person.id, 'kind', person.kind, 'status', person.status, 'title', person.title, 'pbiId', person.pbi_id, 'flowExecutionId', person.flow_execution_id, 'parentId', person.parent_id) order by person.id), '[]'::jsonb)
+    from local_item person
+    where person.assignee = 'human' and person.status in ('open', 'in-progress', 'blocked', 'draft') and person.id in (
+      select named.id from jsonb_array_elements_text(case when jsonb_typeof(${localItem.data}->'dependsOn') = 'array' then ${localItem.data}->'dependsOn' else '[]'::jsonb end) as named(id) where ${localItem.status} in ('open', 'blocked')
+      union all
+      select regexp_split_to_table(substring(hold.reason from '^Waiting for (?:you: )?([A-Z]+(?:-\\d+)+(?:, [A-Z]+(?:-\\d+)+)*)'), ', ')
+      from jsonb_array_elements_text(${localItem.heldBy}) as hold(reason)
+      where (hold.reason ~ '^Waiting for [A-Z]+-\\d' and ${localItem.status} in ('open', 'blocked')) or (hold.reason like 'Waiting for you: %' and ${localItem.status} = 'open')))`;
 }
 
 function dependenciesOf(data: unknown): string[] {
@@ -197,26 +233,13 @@ function dependenciesOf(data: unknown): string[] {
   return Array.isArray(dependsOn) ? dependsOn.filter((id): id is string => typeof id === "string") : [];
 }
 
-// The ids a dispatcher's plain "Waiting for XT-1, Q-1" hold names (not its "Waiting for you: …" or "Waiting for access: …" ones).
-function waitedOnIdsOf(heldBy: readonly string[]): string[] {
-  const reason = heldBy.find((held) => WAITS_ON_TASKS.test(held));
-
-  return reason ? idsOfList(reason.slice(WAITS_ON_PREFIX.length)) : [];
-}
-
-function idsOfList(list: string): string[] {
-  return list.split(",").map((id) => id.trim()).filter(Boolean);
-}
-
-// Which of the items are unsettled (the statuses that hold a task behind them, as the backend's TaskDependencies counts them),
-// only those assigned to the assignee when given.
-async function openItemIds(db: PowerLoomDb, ids: string[], assignee?: string): Promise<Set<string>> {
+// Which of the items are unsettled (the statuses that hold a task behind them, as the backend's TaskDependencies counts them).
+async function openItemIds(db: PowerLoomDb, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) {
     return new Set();
   }
 
-  const unsettled = and(inArray(localItem.id, [...new Set(ids)]), inArray(localItem.status, ["open", "in-progress", "blocked", "draft"]));
-  const rows = await db.select({ id: localItem.id }).from(localItem).where(assignee === undefined ? unsettled : and(unsettled, eq(localItem.assignee, assignee)));
+  const rows = await db.select({ id: localItem.id }).from(localItem).where(and(inArray(localItem.id, [...new Set(ids)]), inArray(localItem.status, ["open", "in-progress", "blocked", "draft"])));
 
   return new Set(rows.map((row) => row.id));
 }

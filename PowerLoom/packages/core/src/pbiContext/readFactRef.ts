@@ -11,9 +11,10 @@ const FACTS_SUFFIX = "facts";
 type FoundFact = { vault: string; fact: ProjectRegisterRecord };
 
 // FACT-<n> (or <project>/FACT-<n>): a fact of a project's facts register in the docs vault. Ids are per project, so a bare
-// FACT-<n> that two projects have answers with both, to be read by `<project>/FACT-<n>`; a caller in a vault reads that vault only.
+// FACT-<n> that two projects have answers with both, to be read by `<project>/FACT-<n>`; a caller with vaults reads theirs only,
+// and the answer names the vault each fact is in.
 export async function readFactRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef, scope: RefScope): Promise<string | null> {
-  const vaults = scope.vault ? [scope.vault] : (await readVaults(db)).map((vault) => vault.name);
+  const vaults = scope.vaults ?? (await readVaults(db)).map((vault) => vault.name);
   const found = (await Promise.all(vaults.map((vault) => factsOfVault(db, vault, ref)))).flat();
 
   if (found.length === 0) {

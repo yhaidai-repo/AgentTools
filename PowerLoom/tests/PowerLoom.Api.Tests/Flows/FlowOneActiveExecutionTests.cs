@@ -86,8 +86,9 @@ public sealed class FlowOneActiveExecutionTests(PowerLoomHost host) : IAsyncLife
         await CancelAsync(onPbi.Id);
 
         var onTask = await RunAsync(flow.Id, TaskTarget(PbiTaskId));
+        var saved = await LoadExecutionAsync(onTask.Id);
 
-        Assert.Equal((PbiTaskId, (int?)AdoId), (onTask.ItemId, (await LoadExecutionAsync(onTask.Id)).TargetPbiId));
+        Assert.Equal((PbiTaskId, (int?)AdoId, (int?)AdoId, (int?)AdoId), (onTask.ItemId, onTask.PbiId, saved.PbiId, saved.TargetPbiId));
         Assert.Contains($"{onTask.Id} (flow \"PBI and its task\") is still active on PBI {AdoId}", await RefusedAsync($"/api/flows/{flow.Id}/run", Run(NewTaskOn(AdoId)), 409));
     }
 
@@ -101,7 +102,10 @@ public sealed class FlowOneActiveExecutionTests(PowerLoomHost host) : IAsyncLife
         var running = await RunAsync(flow.Id, TaskTarget(LooseTaskId));
 
         Assert.Equal($"{running.Id} (flow \"Same task\") is still active on task {LooseTaskId}: a task has one active flow execution at a time, across all flows. Let {running.Id} finish or cancel it, then start again.", await RefusedAsync($"/api/flows/{flow.Id}/run", Run(TaskTarget(LooseTaskId)), 409));
-        Assert.Null((await LoadExecutionAsync(running.Id)).TargetPbiId);
+
+        var saved = await LoadExecutionAsync(running.Id);
+
+        Assert.Equal(((int?)null, (int?)null, (int?)null), (running.PbiId, saved.PbiId, saved.TargetPbiId));
     }
 
     [Fact]

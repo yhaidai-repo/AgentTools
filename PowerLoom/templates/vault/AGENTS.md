@@ -72,7 +72,7 @@ Body: `## Captured` holds the facts as given (unverified). `## To fill` lists wh
 A **fact** is a short claim proven right, kept in `<key>-facts.md` as `FACT-nnn` (ids stable, never renumbered or deleted). Record layout:
 `## FACT-001 <claim>`, then `> **Current|Stale|Retired** · Created … · Updated … · Re-check after YYYY-MM-DD`, an optional `**Checked in**: <file, symbol or note>`
 line and, for a Stale fact, `**Stale because**: …`. Treat a Current fact as trusted knowledge; a Stale one is in doubt. **Propose** a fact to the
-user and write it only after a yes (in PowerLoom: `fact_propose`); the vault review re-checks a fact only after its `Re-check after` date.
+user and write it only after a yes (in PowerLoom: `fact_propose`), also one the user only states or with evidence in part (say what is missing), and never keep it only in your own memory; the vault review re-checks a fact only after its `Re-check after` date.
 
 ## Rules
 - **One fact, one place.** Link, never copy. Business notes summarise; tech notes hold the detail.

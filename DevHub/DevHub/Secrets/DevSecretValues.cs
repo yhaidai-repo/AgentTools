@@ -1,6 +1,6 @@
+using DevSecrets.DevHub.Config;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using DevSecrets.DevHub.Config;
 
 namespace DevSecrets.DevHub.Secrets;
 
@@ -13,15 +13,19 @@ public sealed partial class DevSecretValues(DevSecretsFiles files)
     private const string RemoteValuesFile = "dev";
     private const int MinRedactedLength = 4;
 
+    // DevHub's own token: whoever holds it reaches every value and the stack's dashboard, so no agent gets it; it is still
+    // redacted.
+    private const string HubTokenName = "dev-hub-token";
+
     public string? Resolve(string valueName)
     {
         var values = AllValues();
 
-        return values.TryGetValue(valueName, out var value) ? value : null;
+        return IsHandedOut(valueName) && values.TryGetValue(valueName, out var value) ? value : null;
     }
 
     // The names an agent may use (never the values): for typing and http_request placeholders.
-    public string[] Names() => AllValues().Keys.Order(StringComparer.Ordinal).ToArray();
+    public string[] Names() => AllValues().Keys.Where(IsHandedOut).Order(StringComparer.Ordinal).ToArray();
 
     // Every value worth redacting. Not the URLs (<app>-url, -url-2): an agent must see where a page is, and an address
     // is no secret. Shorter values would turn ordinary words into <secret>.
@@ -50,6 +54,8 @@ public sealed partial class DevSecretValues(DevSecretsFiles files)
                 values[key] = text;
         }
     }
+
+    private static bool IsHandedOut(string name) => name != HubTokenName;
 
     private static bool IsUrlValue(string key) => UrlValueName().IsMatch(key);
 

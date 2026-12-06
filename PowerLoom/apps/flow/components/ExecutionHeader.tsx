@@ -52,7 +52,7 @@ export function ExecutionHeader({ execution, labels, agents, busy, isCancelling,
       id={execution.id}
       kind={<span className="kind-tag kind-flow">Execution</span>}
       status={executionWorkStatus(executionStatusBadge(execution))}
-      title={`${execution.flowName} → ${execution.target.label}`}
+      title={execution.title}
       actions={hasActions && <HeaderActions waitingForItemId={waitingTaskId} offered={offered} busy={busy} isCancelling={isCancelling} onCancel={onCancel} actions={actions} />}
       facts={{ context: <ContextFacts execution={execution} />, own: <OwnFacts execution={execution} labels={labels} />, time: <TimeFacts execution={execution} /> }}
       stats={<ExecutionStats execution={execution} />}

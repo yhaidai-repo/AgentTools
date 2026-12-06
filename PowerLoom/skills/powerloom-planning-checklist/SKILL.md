@@ -46,7 +46,7 @@ The prompt's GSD steps (new-project, discuss-phase, plan-phase) and every sectio
 - Root cause confirmed (config, infra or a broken pipeline) → the first phase is "fix the root cause only". Each extra phase names the symptom left, with evidence.
 
 ## Bugs of a PBI (child items, PBI work only)
-- Plan only the fix, on top of the parent's plan in `<parent-pbi>`, on the parent's branch. No re-plan of the parent.
+- Plan only the fix, on top of the parent's plan in `<parent-pbi>`, on the parent's branch (or the item's own, when it has one). No re-plan of the parent.
 - Name the parent's plan or task each fix amends; the tests cover the bug's reproduction and the parent's criteria it touches.
 
 ## Answering GSD

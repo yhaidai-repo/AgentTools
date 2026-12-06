@@ -445,6 +445,18 @@ div.problems {
   border-color: var(--error);
 }
 
+.loop-chip.read-only {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.loop-chip.read-only[title] {
+  pointer-events: all;
+}
+
 .loop-chip.dimmed {
   opacity: 0.25;
 }

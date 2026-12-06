@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
+import { ownedRecordsDb } from "@powerloom/core/src/testing/ownedRecordsDb";
 import type { AgentDefinition } from "@agenttools/config";
 import { TESTED_BY_RELATION, type AdoClient } from "@powerloom/ado";
 import { findAction, getSkillAction, listSkillsAction, readAttachmentAction, readTestCasesAction, runAction, sqlDatabasesAction, sqlDescribeAction, sqlQueryAction, type ActionContext, type DataAccessEntry } from "@powerloom/core";
@@ -101,8 +102,7 @@ describe("read_attachment in a run", () => {
   });
 
   it("gives a chat the files of its own vault's tasks only", async () => {
-    // One row answers both queries: the task's vault, then the file.
-    const db = dbAnswering([{ vault: "work", text: "hello", fileName: "a.txt", sizeBytes: 5 }]);
+    const db = ownedRecordsDb({ "GT-003": "work" }, [{ text: "hello", fileName: "a.txt", sizeBytes: 5 }]);
     const toolOfChatOn = (vault: string) => toolIn(chatSessionTools(depsOf(), agentOf("chat"), { vault, client: "test", sessionId: "s1" }, { db } as ActionContext).tools, "read_attachment");
 
     const own = await toolOfChatOn("work").handler({ taskId: "GT-003", id: "ATT-1" });

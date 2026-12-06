@@ -12,10 +12,10 @@ import { readVaults } from "../vaults";
 type FoundCase = { vault: string; testCase: TestCase };
 
 // CASE-<n> (or <repo>/CASE-<n>): a saved test case in the docs vault's `test-cases/` notes. The qualifier is the repo's test-case folder key or its
-// catalogue name. Ids are per repo, so a bare CASE-<n> that two repos have answers with both, to be read by `<repo>/CASE-<n>`; a caller in a vault
-// reads that vault only.
+// catalogue name. Ids are per repo, so a bare CASE-<n> that two repos have answers with both, to be read by `<repo>/CASE-<n>`; a caller with vaults
+// reads theirs only.
 export async function readCaseRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef, scope: RefScope): Promise<string | null> {
-  const vaults = scope.vault ? [scope.vault] : (await readVaults(db)).map((vault) => vault.name);
+  const vaults = scope.vaults ?? (await readVaults(db)).map((vault) => vault.name);
   const found = (await Promise.all(vaults.map((vault) => casesOfVault(db, vault, ref)))).flat();
 
   if (found.length === 0) {

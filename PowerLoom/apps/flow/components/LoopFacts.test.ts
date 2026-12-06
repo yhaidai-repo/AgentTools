@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ReactFlowProvider } from "@xyflow/react";
 import { loopFactsOf } from "@/lib/loopFacts";
 import type { LoopChip } from "@/models/LoopChip";
-import { LoopChipBox, LoopChipView } from "./LoopChips";
+import { LoopChipBox, LoopChipView, ReadOnlyLoopChip } from "./LoopChips";
 import { LoopFacts } from "./LoopFacts";
 
 Object.assign(globalThis, { React });
@@ -32,7 +32,7 @@ describe("LoopFacts", () => {
 });
 
 describe("the loop chip", () => {
-  const chip: LoopChip = { edgeId: "FL-1/e2", pipelineId: "FL-1", max: 4, x: 120, y: 60, cards: ["Developer (develop)", "Reviewer (code-review)"], dimmed: false };
+  const chip: LoopChip = { edgeId: "FL-1/e2", pipelineId: "FL-1", max: 4, x: 120, y: 60, cards: ["Developer (develop)", "Reviewer (code-review)"], note: null, dimmed: false };
   const box = (text: string, extra: Partial<LoopChip> = {}) => renderToStaticMarkup(createElement(LoopChipBox, { chip: { ...chip, ...extra }, text, onChange: () => undefined, onFocus: () => undefined, onKeyDown: () => undefined, onBlur: () => undefined }));
 
   it("is a shared chip with a number field holding the loop's maximum, placed where the chip says", () => {
@@ -41,6 +41,15 @@ describe("the loop chip", () => {
     assert.match(html, /class="chip loop-chip nodrag nopan"/);
     assert.match(html, /left:120px;top:60px/);
     assert.match(html, /<input[^>]*type="number"[^>]*min="1"[^>]*max="20"[^>]*value="4"/);
+  });
+
+  it("is a read-only chip with its words and no field", () => {
+    const html = renderToStaticMarkup(createElement(ReadOnlyLoopChip, { chip, note: { text: "Coordinator decides", title: "Why" } }));
+
+    assert.match(html, /class="chip loop-chip read-only nodrag nopan"/);
+    assert.match(html, /title="Why"/);
+    assert.match(html, /Coordinator decides/);
+    assert.doesNotMatch(html, /<input/);
   });
 
   it("names the loop's cards in the field's label", () => {

@@ -151,7 +151,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     {
         var progress = await FlowSteps.ProgressAsync(db, row, cancellation);
 
-        return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), progress.Steps, progress.Loops, row.StartedOverFrom, warnings?.ToList());
+        return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId ?? row.TargetPbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), progress.Steps, progress.Loops, row.StartedOverFrom, warnings?.ToList());
     }
 
     // Approval comes from the flow (FlowRunTargets.ApprovalOf, user decision 2026-11-09): it becomes the definition
@@ -218,7 +218,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     }
 
     // A start over records the execution it began from and no sync event of its own (FlowTriggerText finds the event through it).
-    // It holds its target task and that task's PBI (FlowTargetGuard).
+    // It holds its target task and that task's PBI (FlowTargetGuard), and keeps that PBI as its own, so its pages and lists name it.
     private async Task<FlowExecution> NewExecutionAsync(Flow flow, string definition, string? itemId, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
     {
         var execution = new FlowExecution
@@ -238,6 +238,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         };
 
         execution.TargetPbiId = await FlowAdvancer.TargetPbiIdAsync(db, execution, cancellation);
+        execution.PbiId = execution.TargetPbiId;
 
         return execution;
     }

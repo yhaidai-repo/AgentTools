@@ -1,11 +1,10 @@
 import { Breadcrumbs, ChildItemRows, ItemList, MarkdownBlock, Panel, type Crumb } from "@powerloom/ui";
 import type { PbiPage } from "@/models/PbiPage";
-import { executionUrl, pbiUrl, taskUrl } from "@/lib/webUrl";
+import { itemListHrefs } from "@/lib/itemListHrefs";
+import { pbiUrl } from "@/lib/webUrl";
 import { PbiAttachments } from "./PbiAttachments";
 import { PbiExecutions } from "./PbiExecutions";
 import { PbiHero } from "./PbiHero";
-
-const ITEM_HREFS = { item: (item: { id: string }) => taskUrl(item.id), execution: executionUrl };
 
 // A PBI inside Flow (plan AB): its fields, description and acceptance criteria, its tasks and executions, and beside them its
 // child items (nested to any depth), bugs and files. Nothing here needs Azure DevOps.
@@ -21,7 +20,7 @@ export function PbiPageView({ page, problem }: { page: PbiPage; problem?: string
         <div>
           <Panel title="Description"><TextBlock text={pbi.descriptionMd} /></Panel>
           <Panel title="Acceptance criteria"><TextBlock text={pbi.acceptanceCriteriaMd} /></Panel>
-          <Panel title="Tasks" aside={<small>{tasks.length}</small>}><ItemList items={tasks} empty="None yet." hrefs={ITEM_HREFS} /></Panel>
+          <Panel title="Tasks" aside={<small>{tasks.length}</small>}><ItemList items={tasks} empty="None yet." hrefs={itemListHrefs} /></Panel>
         </div>
         <div>
           <Panel title="Executions"><PbiExecutions executions={page.executions} /></Panel>

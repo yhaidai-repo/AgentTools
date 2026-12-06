@@ -7,15 +7,15 @@ import { toolResultText } from "./MessageMapper";
 import { toNeutralToolName } from "./toSdkTools";
 
 // The SDK's session transcripts under CLAUDE_CONFIG_DIR (the agent-runner puts it on a volume, so they outlive a restart).
+// The CLI files a transcript under the folder the run ran in (a worktree for a run with a workspace), not under the runner's own
+// folder, and the ids are random UUIDs: the lookups name no folder, so they search every project folder.
 export class ClaudeConversations implements ConversationStore {
-  constructor(private readonly projectDir: string) {}
-
   async exists(id: string): Promise<boolean> {
-    return (await getSessionInfo(id, { dir: this.projectDir })) !== undefined;
+    return (await getSessionInfo(id)) !== undefined;
   }
 
   async toolCalls(id: string): Promise<PastToolCall[]> {
-    const messages = await getSessionMessages(id, { dir: this.projectDir });
+    const messages = await getSessionMessages(id);
     const mainMessages = messages.filter((message) => message.parent_tool_use_id === null);
     const results = toolResults(mainMessages);
 
@@ -27,7 +27,7 @@ export class ClaudeConversations implements ConversationStore {
   }
 
   async remove(id: string): Promise<void> {
-    await deleteSession(id, { dir: this.projectDir });
+    await deleteSession(id);
   }
 }
 

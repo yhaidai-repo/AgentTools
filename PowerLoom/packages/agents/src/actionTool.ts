@@ -14,7 +14,7 @@ const ACTION_OF_TOOL = Symbol("action of a tool");
 
 // A PowerLoom action as a tool (user decision 2026-10-13): one contract for the agents and for the chats, which run
 // the same action through the MCP server. `fixed` inputs aren't the caller's to choose: they leave the tool's input
-// and are set on every call (a chat's vault for the tools that write into it).
+// and are set on every call (a run's own PBI or task for the tools that read its files and test cases).
 export function createActionTool<I>(name: string, action: Action<I, unknown>, context: ActionContext, fixed: Record<string, unknown> = {}): ToolDefinition<any> {
   return toolRunning(action, name, offeredIn(context, action), callingContextOf(context, action), fixed);
 }
@@ -67,9 +67,9 @@ export function actionOfTool(tool: ToolDefinition<any>): Action<unknown, unknown
   return (tool as { [ACTION_OF_TOOL]?: Action<unknown, unknown> })[ACTION_OF_TOOL];
 }
 
-/** Every action as a tool under its own name, for a tool catalogue; `fixedOf` gives an action's fixed inputs. */
-export function actionTools(context: ActionContext, fixedOf: (action: Action<unknown, unknown>) => Record<string, unknown> = () => ({})): ToolDefinition<any>[] {
-  return ACTIONS.map((action) => createActionTool(actionToolName(action.name), action, context, fixedOf(action)));
+/** Every action as a tool under its own name, for a tool catalogue. */
+export function actionTools(context: ActionContext): ToolDefinition<any>[] {
+  return ACTIONS.map((action) => createActionTool(actionToolName(action.name), action, context));
 }
 
 export { actionToolName };

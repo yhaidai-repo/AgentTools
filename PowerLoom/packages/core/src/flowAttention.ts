@@ -1,19 +1,23 @@
 import type { FlowTaskRow } from "./flowSteps";
+import { flowApprovalOf, type FlowDefinition } from "./models/FlowDefinition";
+import { flowKindOf } from "./models/FlowKind";
 import type { ExecutionAttention } from "./models/ExecutionAttention";
-import { isOpen } from "./tasks/items";
+import type { PersonItem } from "./models/PersonItem";
 
 // A human task is assigned to "human" (core's isHumanWork); the dispatcher holds a task behind one with this reason.
 const HUMAN = "human";
 const WAITING_FOR_YOU = "Waiting for you";
 const BLOCKED = "Blocked";
 
-/** The attention an execution needs, from its tasks (the same rows its steps come from). */
-export function attentionOf(tasks: readonly FlowTaskRow[]): ExecutionAttention {
+/** The attention an execution needs, from its tasks (the same rows its steps come from); `isFollowUpForPerson` is the engine's IsFollowUpForPerson. */
+export function attentionOf(tasks: readonly FlowTaskRow[], isFollowUpForPerson = false): ExecutionAttention {
   const agentTasks = tasks.filter((task) => task.assignee !== HUMAN);
+  const waitingFor = isOver(agentTasks) ? [] : waitingForOf(tasks, agentTasks, isFollowUpForPerson);
   const attention = {
     runInProgress: agentTasks.some(hasActiveRun),
     startable: agentTasks.some(isStartable),
-    waitingForItemId: isOver(agentTasks) ? null : tasks.find((task) => task.assignee === HUMAN && isOpen(task))?.id ?? heldForYou(agentTasks),
+    waitingForItemId: waitingFor[0]?.id ?? null,
+    waitingFor,
     heldReasons: [...new Set(agentTasks.filter(isHeld).flatMap(heldReasonsOf))],
   };
 
@@ -45,12 +49,41 @@ function isHeld(task: FlowTaskRow): boolean {
   return task.status === "open" || task.status === "blocked";
 }
 
-// A question or human task an agent's run asked belongs to the PBI, not the execution: the dispatcher names it in the
-// agent task's "Waiting for you: Q-1, HT-2" hold.
-function heldForYou(agentTasks: readonly FlowTaskRow[]): string | null {
-  const reason = agentTasks.filter((task) => task.status === "open").flatMap((task) => task.heldBy ?? []).find((held) => held.startsWith(`${WAITING_FOR_YOU}:`));
+// Only what an agent task waits for counts: an open question of the execution that holds no task (one marked not blocking, a
+// time question) is no reason to wait.
+function personItemsWaitedOn(agentTasks: readonly FlowTaskRow[]): PersonItem[] {
+  const items = agentTasks.flatMap((task) => task.waitsOnPeople ?? []);
 
-  return reason ? reason.slice(WAITING_FOR_YOU.length + 1).split(",")[0].trim() || null : null;
+  return items.filter((item, index) => items.findIndex((other) => other.id === item.id) === index);
+}
+
+// While an agent task is open, only what the agent tasks wait for. Once none is, the engine keeps the execution running for the person's
+// items it created that are still open, unless an auto orchestrated flow leaves them to the person (its IsFollowUpForPerson).
+function waitingForOf(tasks: readonly FlowTaskRow[], agentTasks: readonly FlowTaskRow[], isFollowUpForPerson: boolean): PersonItem[] {
+  if (agentTasks.some(isOpenTask)) {
+    return personItemsWaitedOn(agentTasks);
+  }
+
+  return isFollowUpForPerson ? [] : openPersonItemsOf(tasks);
+}
+
+function isOpenTask(task: FlowTaskRow): boolean {
+  return OPEN.includes(task.status);
+}
+
+const OPEN: readonly string[] = ["open", "in-progress", "blocked", "draft"];
+
+function openPersonItemsOf(tasks: readonly FlowTaskRow[]): PersonItem[] {
+  return tasks.filter((task) => task.assignee === HUMAN && isOpenTask(task)).flatMap((task) => (task.person ? [task.person] : [])).sort(byId);
+}
+
+function byId(a: PersonItem, b: PersonItem): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Whether the engine leaves a person's open items out of what keeps an execution running: an orchestrated flow with approval auto. */
+export function holdsPersonItemsAsFollowUp(definition: Pick<FlowDefinition, "kind" | "approval">): boolean {
+  return flowKindOf(definition) === "orchestrated" && flowApprovalOf(definition) === "auto";
 }
 
 function isStartable(task: FlowTaskRow): boolean {

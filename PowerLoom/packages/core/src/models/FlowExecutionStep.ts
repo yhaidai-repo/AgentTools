@@ -26,6 +26,6 @@ export interface FlowExecutionStep {
   awaitsApproval?: string;
   /** The dispatcher's reasons for holding the step's task; left out while it isn't held. The Flow app's read. */
   heldBy?: string[];
-  /** The open questions and human tasks the dispatcher's plain "Waiting for …" hold on the step's task names, which are no step tasks; left out while none. The Flow app's read. */
+  /** The open questions and human tasks the step's task waits for (its dependsOn and the dispatcher's "Waiting for …" holds name them), by id; left out while none. The Flow app's read. */
   waitsOnPeople?: string[];
 }

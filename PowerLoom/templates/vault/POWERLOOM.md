@@ -16,6 +16,10 @@ stored errors and agent-run events remain available independently. A distributed
 - Each tool says what it needs. A tool that changes PowerLoom says what to ask or confirm first: ask for what the user
   didn't say (never invent it), confirm a delete or a close naming the item, and show the final text before a submit.
 - Tools marked read-only change nothing; the others change PowerLoom, so ask the user first.
+- Vaults: a tool with a `vault` input defaults to this chat's vault ({{vaultName}}) when you leave it out. Another vault,
+  or a PBI, task, review, flow or schedule of one, works only when Configuration → Agents → Other vaults for chats allows it
+  for this vault; otherwise the tool refuses and names the vaults this chat may use.
+  Agents, skills, status, logs, telemetry and dead letters belong to every vault.
 - No `powerloom` tools in this chat, or they don't answer? Stop and ask the user to reconnect the MCP server. Don't
   work around it: never edit the notes PowerLoom keeps (registers, code rules, the WWW log) by hand and never use
   PowerLoom's web UI in its place, unless the user asks you to.
@@ -92,8 +96,11 @@ Stale one as in doubt. The daily vault review checks each due fact against its `
 a new date from the vault's period; one that no longer holds becomes Stale with the reason, and a finding asks you to fix or retire
 it. The Vault page's Maintenance tab lists the facts (Facts), with the finding of a Stale one. List them with
 `vault_registers` (`kind: "facts"`) and read one with `ref_read` (`<project>/FACT-<n>`).
-When you prove something worth keeping, propose it with `fact_propose` (project, claim, optionally `checkedIn` and
-`recheckDays`, and `kind`: `known-issue` for a defect, bug or risk, `open-question` for an undecided matter): only the user
+Project knowledge (how a service behaves, where a value comes from, which hosts need a VPN) goes to facts, never only to your
+own memory. When you prove something worth keeping, or the user tells you such a thing or asks you to remember it, propose it
+with `fact_propose` in the same message. Unsure? Propose it anyway and say in `checkedIn` what you saw and what is missing: the
+user's answer settles it. Pass the project, the claim, optionally `checkedIn` and
+`recheckDays`, and `kind`: `known-issue` for a defect, bug or risk, `open-question` for an undecided matter. Only the user
 confirms it, by choosing a register on the question. With the user's yes already in this chat,
 `register_add` (`kind: "facts"`) writes it at once, and `register_close` (status `retired`) retires one.
 
@@ -114,7 +121,7 @@ When you finish investigating a bug in an implementation produced using PowerLoo
 ## Your own actions
 This vault can add its own tools: a folder `actions/<name>/` with a manifest `action.json` and a TypeScript entry.
 `actions_list` builds them and shows each one with what it declares, or why it failed to build. One is a tool here
-(`custom_<name>`) only after a person grants it to the chat agent on its Config page (Custom actions); you can't grant it.
+(`custom_<name>`) only after a person grants it to the chat agent on its Config page (Access → Custom actions); you can't grant it.
 A new or changed one needs a new chat. Before you write or change an action, read `PowerLoom/docs/actions.md` in the
 AgentTools repository; `actions/echo-pbi/` is the example, in vaults added since it exists.
 
@@ -184,7 +191,7 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 
 ## Code rules
 The vault keeps the team's code rules in `code-rules/`: one note per repo (`code-rules/<repo>.md`, rules `RV-nnn`) and `code-rules/global.md` for every repo of the vault (`GR-nnn`): `### RV-nnn <instruction>` under `## <Category>` sections. The review agent writes rules from what a review learns (a fix you declined with a reason it accepted, a point another reviewer caught that it missed); edit or retire them in the note (`[RESOLVED]` in the heading, or a status other than Active); the record format is in `docs/code-rules.md`. The notes that were `review-rules/<repo>.md` moved here at startup, under `## General`, with their ids.
-- Before you plan, code or review in a repo, read its rules: `codeRules_read` with `{"repos": ["<repo>"]}` (reads this chat's vault: the active rules of those repos and the global ones; `category` or a file's `path` narrows them).
+- Before you plan, code or review in a repo, read its rules: `codeRules_read` with `{"repos": ["<repo>"]}` (reads this chat's vault unless you name another allowed one: the active rules of those repos and the global ones; `category` or a file's `path` narrows them).
 - `codeRules_check` (read-only) finds the same rule kept twice, a repo rule that repeats a global one (`repeatsOfGlobal`: fix it) and, with a coding skill named, the rules that skill doesn't cite yet. It does not find contradictions.
 - A report that checks code against the rules follows `code-rules/_report-template.md` (PowerLoom keeps it up to date): what was checked, a summary table, findings grouped by rule with each rule's id and title, and the exceptions, false alarms and decisions apart.
 - One rule, one place: a rule that holds for every repo goes in `code-rules/global.md` and is never repeated in a repo's note. Read the global rules before adding a repo rule.
@@ -205,7 +212,7 @@ The vault keeps the test cases Autotest plans in `test-cases/<repo folder>/<feat
 | `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_removeDependency` | deletes a question or task, continues a finished or blocked agent task (`task_rerun`; `startOver: true` is the Re-run: it begins from scratch), stops one that is running, edits a task's text, takes one item off what a task waits for |
 | `task_setPriority` | sets or clears an agent task's priority, which orders when agents start it |
 | `finding_submit` | records a finding in a project's register (open question or known issue) and closes it |
-| `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a local repo's branch without Azure DevOps), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |
+| `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a branch of a repo with a checkout on this PC, local or Azure DevOps, without a push), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |
 | `review_createFixTask` | creates one fix task (the Fix action) for all of a review's open comments and the open work items (task, bug, PBI) the PR's comments link: it belongs to a PBI the PR links and works on the PR's source branch (a worktree, local commits only, never pushed, no plan), and its note names the branch and the ids (the run's `<fix-task>` block lists each comment in full: id, file and line, the issue, your answer; and each work item `WI-<id>`: type, title, description and repro steps); withdrawn and fixed comments, closed and finished work items and ones an open fix task has are left out. The task's result says for each comment and work item whether it was fixed and why. Create it only when the user asks; start it only when the user asks, with `agent_run` and its `taskId`. Answer the comments first, then show the user the list (`review_get`: `allComments` and `linkedWorkItems`) and ask |
 | `read_test_cases` | reads a PBI's Azure DevOps Test Cases and saves them to the PBI, so `ref_read` `TC-<id>` answers them (a chat has it only with Azure DevOps granted); call it when the user wants the cases and show them the list |
 | `pbi_create`, `pbi_delete`, `pbi_close`, `pbi_reopen` | creates, deletes, closes or reopens a PBI in PowerLoom |
@@ -221,20 +228,20 @@ The vault keeps the test cases Autotest plans in `test-cases/<repo folder>/<feat
 | `operations_saveSettings` | PowerLoom's global operational settings, for every vault: parallel runs, log retention days, Local SQL server memory, chat session idle minutes, the PowerLoom-wide sensitive data types |
 | `browser_saveSettings` | the vault's Browser integration: whether agents get the browser, and the origins it may reach |
 | `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the PowerLoom-wide ones (server-names, hostnames, real-names, secrets, addresses: all hidden unless `operations_saveSettings` unticks some; secrets is always hidden) |
-| `codeRules_add`, `codeRules_update`, `codeRules_retire`, `codeRules_promote` | adds a code rule (a repo's, or global for every repo; a repo rule that repeats an active global one is refused), edits one, retires one (replaced by another rule, or resolved), promotes repo rules to one new global rule (the repo copies are retired or trimmed). Ask for the scope, category, rule, where it applies, why and its source; show the final text first (always this chat's vault) |
-| `testSuite_add`, `testSuite_update`, `testSuite_retire` | adds a test case to a feature of a repo (Active, origin hand; a new feature needs its feature notes), edits one (any text part, or approves a Draft with `activate`; a reason is required; a retired case is refused), retires one (a reason, and the case that replaces it, if any). Ask for what the case needs; show the final text first (always this chat's vault) |
-| `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
-| `register_add`, `register_close` | records an open question, a known issue or a fact (with the user's yes already in this chat) in a project's register; closes a record the user settled, or retires a fact (always this chat's vault) |
+| `codeRules_add`, `codeRules_update`, `codeRules_retire`, `codeRules_promote` | adds a code rule (a repo's, or global for every repo; a repo rule that repeats an active global one is refused), edits one, retires one (replaced by another rule, or resolved), promotes repo rules to one new global rule (the repo copies are retired or trimmed). Ask for the scope, category, rule, where it applies, why and its source; show the final text first |
+| `testSuite_add`, `testSuite_update`, `testSuite_retire` | adds a test case to a feature of a repo (Active, origin hand; a new feature needs its feature notes), edits one (any text part, or approves a Draft with `activate`; a reason is required; a retired case is refused), retires one (a reason, and the case that replaces it, if any). Ask for what the case needs; show the final text first |
+| `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge |
+| `register_add`, `register_close` | records an open question, a known issue or a fact (with the user's yes already in this chat) in a project's register; closes a record the user settled, or retires a fact |
 | `fact_saveSettings` | sets the vault's default re-check period for facts, in days (90 unless set); the vault review leaves a fact alone for that long |
-| `workSchedule_save` | replaces the vault's saved work schedule (the planned dates of its PBIs and tasks) with a new forecast (always this chat's vault) |
-| `workHours_saveSettings` | sets the vault's work hours: time zone, working days, start and end of the day (Monday to Friday, 09:00–17:00 in the zone of the PC PowerLoom runs on unless set); all four are replaced (always this chat's vault) |
-| `fact_propose` | proposes a claim to the user: a question with Add as fact, Add as known issue, Add as open question and Reject buttons, and the record is written only after a register button (always this chat's vault) |
+| `workSchedule_save` | replaces the vault's saved work schedule (the planned dates of its PBIs and tasks) with a new forecast |
+| `workHours_saveSettings` | sets the vault's work hours: time zone, working days, start and end of the day (Monday to Friday, 09:00–17:00 in the zone of the PC PowerLoom runs on unless set); all four are replaced |
+| `fact_propose` | proposes a claim to the user: a question with Add as fact, Add as known issue, Add as open question and Reject buttons, and the record is written only after a register button |
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
 | `mongo_seed` | copies collections from a Read Azure Mongo account into a Local Mongo database (a filter and a limit per collection, caps on documents, bytes and time); `dryRun` counts and writes nothing |
 | `mongo_write` | changes a Local Mongo database (a MongoDB on this PC) with a list of insert, update, replace and delete operations in one transaction; `dryRun` shows the effect first and rolls it back |
 | `www_create` | adds a What-went-wrong record |
 | `failure_report` | records a failure of a PowerLoom tool, or of the server, that you could not work around (the one tool here you call without asking first: say in one line what you reported) |
-| `problem_report`, `problem_send` | prepares a problem report to PowerLoom's author, with diagnostics, and shows the exact mail (always this chat's vault); mails that draft once the user agrees |
+| `problem_report`, `problem_send` | prepares a problem report to PowerLoom's author, with diagnostics, and shows the exact mail; mails that draft once the user agrees |
 | `mail_reply` | mails a reply to the sender of the mail a New mail task came from, from the mailbox that received it (a trusted address only, one reply per mail; a sent mail can't be taken back): show the user the whole reply first, and PowerLoom asks for their yes before it sends |
 | `agent_create`, `agent_update`, `agent_delete`, `agent_run`, `agent_pause`, `agent_clearLimit`, `agent_saveGlobal`, `agent_saveFramework` | creates, changes or deletes an agent, runs one now, pauses or resumes them all (resuming also ends every provider usage-limit hold), ends one provider's usage-limit hold, sets the shared daily budget, replaces the shared framework |
 | `skill_create`, `skill_save`, `skill_restore`, `skill_remove` | creates a skill, rewrites a skill in PowerLoom's or your skills folder, puts a revision of one back, moves one to its folder's .trash |

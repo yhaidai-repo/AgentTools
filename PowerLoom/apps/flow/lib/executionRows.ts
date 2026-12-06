@@ -1,3 +1,4 @@
+import { executionPbiId, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "@powerloom/core/src/flowExecutionTarget";
 import { flow, flowExecution, workItem } from "@powerloom/db";
 import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { ExecutionRow } from "@/models/ExecutionRow";
@@ -9,7 +10,7 @@ import { loadExecutionBadges } from "./executionBadges";
 import { lastActivityAt } from "./executionLastActivity";
 import { groupOf, needsYou } from "./executionGroups";
 import { pageOf, pagesOf, pageSizeOf } from "./taskEntryPage";
-import { targetDeleted, targetTask, targetTitle } from "./taskBlockRows";
+import { targetDeleted, targetTitle } from "./taskBlockRows";
 import { targetOf } from "./views";
 
 /** What needs a person first (the ones whose pill says waits for you or blocked), then the running ones, then the rest, each the latest start first: the order of the Executions list. */
@@ -44,7 +45,8 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
       flowName: flow.name,
       status: flowExecution.status,
       targetKind: flowExecution.targetKind,
-      pbiId: flowExecution.pbiId,
+      pbiId: executionPbiId(),
+      pbiTitle: workItem.title,
       itemId: flowExecution.itemId,
       targetTitle: targetTitle(),
       targetDeleted: targetDeleted(),
@@ -54,8 +56,8 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
     })
     .from(flowExecution)
     .innerJoin(flow, eq(flow.id, flowExecution.flowId))
-    .leftJoin(targetTask, and(eq(flowExecution.targetKind, "task"), eq(targetTask.id, flowExecution.itemId)))
-    .leftJoin(workItem, and(eq(flowExecution.targetKind, "pbi"), eq(workItem.adoId, flowExecution.pbiId)))
+    .leftJoin(executionTargetTask, joinsTargetTask())
+    .leftJoin(workItem, joinsTargetPbi())
     .where(inVault)
     .orderBy(...executionRowOrder(waitingIds))
     .limit(limit)
@@ -63,7 +65,7 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
 }
 
 function rowOf(row: Awaited<ReturnType<typeof loadRows>>[number], badge: ExecutionBadge): ExecutionRow {
-  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, lastActivityAt: row.lastActivityAt ? new Date(row.lastActivityAt).toISOString() : null, group: groupOf(badge, row.status === "running") };
+  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), pbiId: row.pbiId, pbiTitle: row.pbiTitle, targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, lastActivityAt: row.lastActivityAt ? new Date(row.lastActivityAt).toISOString() : null, group: groupOf(badge, row.status === "running") };
 }
 
 function needsYouBadge(badge: ExecutionBadge | undefined): boolean {

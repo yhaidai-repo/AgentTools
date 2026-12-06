@@ -7,9 +7,10 @@ import { Pool } from "pg";
 import { readAttachmentAction } from "../actions/readAttachmentAction";
 import { readRefAction } from "../actions/readRefAction";
 import type { ActionContext } from "../models/ActionContext";
+import type { OwnedRecord } from "../models/OwnedRecord";
 import { textPage } from "../textPages";
 import { readRef } from "./readRef";
-import { refInVault } from "./refOwnership";
+import { refInVaults } from "./refOwnership";
 import { parseRef } from "./refParser";
 
 const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
@@ -28,6 +29,9 @@ const TABLES = [
   "create table flow_execution(id text primary key, vault text not null, flow_id text not null default 'FL-1')",
   "create table attachment(id integer primary key, pbi_id integer, item_id text, file_name text not null default 'f.txt', text text, size_bytes integer not null default 1, vault_path text)",
   "create table vault_capture(id integer primary key, pbi_id integer not null)",
+  "create table flow(id text primary key, vault text not null)",
+  "create table task_schedule(id integer primary key, vault text not null)",
+  "create table review_comment(id text primary key, pr_id integer not null)",
   `create table test_case(pbi_id integer not null, ado_id integer not null, title text not null, state text not null default 'Ready', priority integer, rev integer not null default 1,
     steps_md text not null, parameters text, fetched_at timestamptz not null default now(), primary key (pbi_id, ado_id))`,
 ];
@@ -43,11 +47,14 @@ const ROWS = [
   `insert into run_result(id, run_id, task_id, pbi_id, body) values
     (11, 1, 'RT-100-001', 100, 'result-canary-work'), (12, 2, 'RT-200-001', 200, 'result-canary-other'),
     (13, null, null, null, 'result-of-nothing'), (14, 4, null, null, 'session-result'), (15, null, null, 200, 'orphan-run-result')`,
-  "insert into pull_request(id, vault) values (900, 'other')",
+  "insert into pull_request(id, vault) values (900, 'other'), (901, 'work')",
   "insert into code_review_version(pr_id, run_id) values (900, 5)",
   "insert into flow_execution(id, vault) values ('FX-7', 'work'), ('FX-8', 'other')",
   "insert into attachment(id, pbi_id, item_id, text) values (31, 100, null, 'att-work'), (32, null, 'RT-200-001', 'att-other'), (33, null, null, 'att-of-nothing')",
   "insert into vault_capture(id, pbi_id) values (41, 100), (42, 200)",
+  "insert into flow(id, vault) values ('FL-001', 'work'), ('FL-002', 'other')",
+  "insert into task_schedule(id, vault) values (1, 'work'), (2, 'other')",
+  "insert into review_comment(id, pr_id) values ('RC-901-001', 901), ('RC-900-001', 900)",
   "insert into test_case(pbi_id, ado_id, title, steps_md) values (100, 500, 'Work case', 'work steps'), (200, 600, 'Other case', 'other steps'), (100, 700, 'Shared id, work', 'work 700'), (200, 700, 'Shared id, other', 'other 700')",
 ];
 
@@ -80,7 +87,7 @@ describe("ownership of every reference family (report PR-01a236c5)", { skip: !da
     await admin.query(`drop schema if exists ${namespace} cascade`).finally(() => admin.end());
   });
 
-  const owned = (ref: string, vault: string) => refInVault(db, parseRef(ref)!, vault);
+  const owned = (ref: string, vault: string) => refInVaults(db, parseRef(ref)!, [vault]);
 
   it("gives each family's reference to its own vault and refuses it to the other, both ways", async () => {
     const pairs: [string, string][] = [
@@ -91,6 +98,23 @@ describe("ownership of every reference family (report PR-01a236c5)", { skip: !da
 
     for (const [workRef, otherRef] of pairs) {
       assert.deepEqual([await owned(workRef, "work"), await owned(workRef, "other"), await owned(otherRef, "other"), await owned(otherRef, "work")], [true, false, true, false], `${workRef} / ${otherRef}`);
+    }
+  });
+
+  it("gives a reference to a caller with several vaults when one of them owns it", async () => {
+    assert.deepEqual([await refInVaults(db, parseRef("TASK-RT-200-001")!, ["work", "other"]), await refInVaults(db, parseRef("TASK-RT-200-001")!, ["work", "third"])], [true, false]);
+  });
+
+  it("gives a flow, a schedule, a pull request and a review comment, addressed by id, to their own vault only", async () => {
+    const records: [OwnedRecord, OwnedRecord][] = [
+      [{ family: "FLOW", id: "FL-001" }, { family: "FLOW", id: "FL-002" }],
+      [{ family: "SCHEDULE", id: "1" }, { family: "SCHEDULE", id: "2" }],
+      [{ family: "PR", id: "901" }, { family: "PR", id: "900" }],
+      [{ family: "COMMENT", id: "RC-901-001" }, { family: "COMMENT", id: "RC-900-001" }],
+    ];
+
+    for (const [work, other] of records) {
+      assert.deepEqual([await refInVaults(db, work, ["work"]), await refInVaults(db, work, ["other"]), await refInVaults(db, other, ["other"]), await refInVaults(db, other, ["work"])], [true, false, true, false], work.family);
     }
   });
 
@@ -111,8 +135,8 @@ describe("ownership of every reference family (report PR-01a236c5)", { skip: !da
   });
 
   it("gives a test case id both vaults have to each, and shows each vault its own case only", async () => {
-    const work = await readRef(db, "", "TC-700", { vault: "work" });
-    const other = await readRef(db, "", "TC-700", { vault: "other" });
+    const work = await readRef(db, "", "TC-700", { vaults: ["work"] });
+    const other = await readRef(db, "", "TC-700", { vaults: ["other"] });
     const everyVault = await readRef(db, "", "TC-700");
 
     assert.match(work.ok ? work.value : "", /^# TC-700: Shared id, work[\s\S]*Tests: PBI-100\n[\s\S]*work 700$/);
@@ -125,7 +149,7 @@ describe("ownership of every reference family (report PR-01a236c5)", { skip: !da
     const reads: [string, string, string][] = [["TASK-RT-100-001", "TASK-RT-200-001", "canary"], ["RUN-1", "RUN-2", "result-canary"], ["RESULT-11", "RESULT-12", "result-canary"]];
 
     for (const [workRef, otherRef, canary] of reads) {
-      const own = await readRef(db, "", workRef, { vault: "work" });
+      const own = await readRef(db, "", workRef, { vaults: ["work"] });
       const foreign = await readRefAction.run(sessionIn("work"), { ref: otherRef });
       const missing = await readRefAction.run(sessionIn("work"), { ref: workRef.replace(/\d+/, "99") });
 

@@ -7,6 +7,7 @@ import type { FlowLoopRounds } from "@powerloom/core/src/models/FlowLoopRounds";
 import type { WorkTotals } from "@powerloom/ui";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import type { ExecutionProgress } from "@/models/ExecutionProgress";
+import { executionLabelOf } from "./executionLabel";
 import { startedByLabel } from "./flowSettings";
 import { executionProgress } from "./stepLooks";
 import { agentUrl, pbiUrl, runUrl, taskUrl } from "./webUrl";
@@ -54,6 +55,8 @@ export interface ExecutionView {
   startedAt: string;
   finishedAt: string | null;
   target: TargetView;
+  /** What it runs for, as its heading says it (executionLabelOf). */
+  title: string;
   definition: SavedDefinition;
   steps: StepView[];
   /** Per loop of the flow: the round reached, the maximum passes and why it ended (core's FlowExecution.loops). */
@@ -88,6 +91,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, usag
     startedAt: execution.startedAt.toISOString(),
     finishedAt: execution.finishedAt?.toISOString() ?? null,
     target: targetOf(execution),
+    title: titleOf(execution),
     definition: execution.definition,
     steps: execution.steps.map(stepViewOf),
     loops: execution.loops,
@@ -99,6 +103,11 @@ export function executionViewOf(execution: FlowExecution, flowName: string, usag
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
     attention: execution.attention,
   };
+}
+
+// Without a PBI the task names it: its title, or its id once the task is gone.
+function titleOf(execution: FlowExecution): string {
+  return executionLabelOf({ pbiId: execution.pbiId, pbiTitle: execution.pbiTitle, taskLabel: execution.targetTitle ?? execution.itemId ?? "" });
 }
 
 function stepViewOf(step: FlowExecutionStep): StepView {

@@ -15,7 +15,7 @@ describe("heldReasonsOf", () => {
 
 describe("gatesBesideCards", () => {
   it("puts the gate of a step no connection carries beside its card, and leaves the ones on a line there", () => {
-    const steps = [{ nodeId: "demo", awaitsApproval: "HT-1-002" }, { nodeId: "build", heldBy: ["Waiting for you: Q-1-004"] }, { nodeId: "docs" }];
+    const steps = [{ nodeId: "demo", awaitsApproval: "HT-1-002" }, { nodeId: "build", waitsOnPeople: ["Q-1-004"] }, { nodeId: "docs" }];
     const gates = gatesOnLines([line("e1", "plan", "build")], new Map(steps.map((step) => [step.nodeId, step])));
 
     assert.deepEqual([...gatesBesideCards(steps, gates)], [["demo", "HT-1-002"]]);
@@ -48,10 +48,10 @@ describe("gatesOnLines", () => {
 });
 
 describe("personTaskOf", () => {
-  it("takes the review a step depends on, else the first task its waiting-for-you hold names", () => {
-    assert.equal(personTaskOf({ awaitsApproval: "HT-1-003", heldBy: ["Waiting for you: Q-1-001"] }), "HT-1-003");
-    assert.equal(personTaskOf({ heldBy: ["provider limit", "Waiting for you: Q-1-001, HT-1-002"] }), "Q-1-001");
-    assert.equal(personTaskOf({ heldBy: ["provider limit"] }), undefined);
+  it("takes the review a step depends on, else the first open item core found it waiting for", () => {
+    assert.equal(personTaskOf({ awaitsApproval: "HT-1-003", waitsOnPeople: ["HT-1-003", "Q-1-001"] }), "HT-1-003");
+    assert.equal(personTaskOf({ waitsOnPeople: ["Q-1-001", "HT-1-002"] }), "Q-1-001");
+    assert.equal(personTaskOf({}), undefined);
     assert.equal(personTaskOf(undefined), undefined);
   });
 });

@@ -1,4 +1,4 @@
-import { enabledRepos, readVaultIntegrations } from "@powerloom/core";
+import { enabledRepos, readVaultIntegrations, reposWithCheckout } from "@powerloom/core";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { FocusRow } from "@/components/FocusRow";
@@ -29,7 +29,7 @@ const STATUS_LABELS: Record<ReviewFilter["status"], string> = { active: "Active"
 
 type SearchParams = Promise<{ tab?: string; status?: string; q?: string; page?: string; size?: string; focus?: string } & TestCasesParams>;
 
-// Every review of a PR you review in Azure DevOps (user decision 2026-10-02), and of local repos' branches without it
+// Every review of a PR you review in Azure DevOps (user decision 2026-10-02), and of branches of repos with a checkout on this PC without it
 // (user decision 2026-10-25), active ones by default. Nothing is reviewed until you start it here.
 export default async function ReviewsPage({ searchParams }: { searchParams: SearchParams }) {
   const vault = await currentVault();
@@ -54,7 +54,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
   const page = Math.min(pageOf(shown, filter), pages);
   const { ado: adoActive, github: gitHubActive } = await readVaultIntegrations(db, vault);
   const repos = (await enabledRepos(db, vault)).map((entry) => ({ kind: entry.kind, name: entry.name, defaultBranch: entry.defaultBranch }));
-  const localRepos = repos.filter((entry) => entry.kind === "local");
+  const localRepos = await reposWithCheckout(repos, process.env.REPOS_MOUNT);
 
   return (
     <>
@@ -98,13 +98,13 @@ function TestCasesView({ vault, params }: { vault: string; params: TestCasesPara
   );
 }
 
-// Without Azure DevOps or GitHub there are no pull requests to list, but a local repo's branches can still be reviewed;
+// Without Azure DevOps or GitHub there are no pull requests to list, but a branch of a repo with a checkout can still be reviewed;
 // the line names neither system (Configuration → Integrations is where a vault connects one).
 function NoAdoLine({ vault, hasLocalRepos }: { vault: string; hasLocalRepos: boolean }) {
   return (
     <span className="sync-line">
       No pull request source for {vault}: connect one in <a href="/settings">Settings</a>.
-      {!hasLocalRepos && <> Local reviews need a local repo: add one in <a href="/settings?tab=repos">Settings → Repositories</a>.</>}
+      {!hasLocalRepos && <> Local reviews need a repo with a checkout in the repos folder: add a local repo in <a href="/settings?tab=repos">Settings → Repositories</a>.</>}
     </span>
   );
 }

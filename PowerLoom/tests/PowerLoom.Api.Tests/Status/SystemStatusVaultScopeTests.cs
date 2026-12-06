@@ -45,7 +45,7 @@ public sealed class SystemStatusVaultScopeTests(PowerLoomHost host)
         var other = await host.Host.GetAsJson<SystemStatus>($"/api/status?vault={OtherVault}");
         var message = other!.Attention.Single(item => Mentions(item, OtherConnection)).Message;
 
-        Assert.DoesNotContain("10.35.15.65", message);
+        Assert.DoesNotContain("10.0.0.5", message);
         Assert.DoesNotContain("1433", message);
     }
 
@@ -76,6 +76,6 @@ public sealed class SystemStatusVaultScopeTests(PowerLoomHost host)
 
     private static DataAccess Call(string vault, string connection, DateTime startedAt)
     {
-        return new DataAccess { Vault = vault, AgentId = "research", RunId = 1, Tool = "sql_tool", Kind = "sql", Resource = connection, Target = connection, Request = "probe", Outcome = "failed", Reason = "Failed to connect to 10.35.15.65:1433", StartedAt = startedAt };
+        return new DataAccess { Vault = vault, AgentId = "research", RunId = 1, Tool = "sql_tool", Kind = "sql", Resource = connection, Target = connection, Request = "probe", Outcome = "failed", Reason = "Failed to connect to 10.0.0.5:1433", StartedAt = startedAt };
     }
 }

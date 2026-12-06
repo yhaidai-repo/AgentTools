@@ -19,26 +19,44 @@ function row(changes: Partial<CustomActionRow> = {}): CustomActionRow {
 }
 
 function render(vaults: CustomActionVault[]): string {
-  return renderToStaticMarkup(createElement(CustomActionsSection, { vaults }));
+  return renderToStaticMarkup(createElement(CustomActionsSection, { vaults })).replaceAll("<!-- -->", "");
 }
 
 function vault(rows: CustomActionRow[], errors: CustomActionVault["errors"] = []): CustomActionVault {
   return { vault: "work", loadedAgo: "5m", rows, errors };
 }
 
-describe("the Config form's Custom actions section", () => {
-  it("shows each action's description, version, effect, reads, writes, hosts, secrets and need of a person's yes before its switch, off", () => {
+describe("the Config form's Custom actions group", () => {
+  it("lists each action as one line, its switch off, with name, version, effect and description", () => {
     const html = render([vault([row()])]);
 
-    for (const text of ["work", "loaded 5m ago", "sync-orders", "2.1.0", "Syncs the orders.", "write, needs a person&#x27;s yes", "pbi.list", "vault.capture", "api.example.com", "orders-key", "Chats and agent runs. Each call waits for your yes"]) {
+    for (const text of ["work · loaded 5m ago", "sync-orders", "2.1.0", "write, asks you first", "Syncs the orders."]) {
       assert.ok(html.includes(text), text);
     }
-
-    assert.doesNotMatch(html, /chats only/i);
 
     assert.match(html, /<input type="hidden" name="actionKey" value="action:work\/sync-orders"\/><input type="hidden" name="actionDeclaration:action:work\/sync-orders" value="shown"\/>/);
     assert.match(html, /<input type="checkbox" name="actionGrant" value="action:work\/sync-orders"\/>/);
     assert.doesNotMatch(html, /changed since granted/);
+    assert.doesNotMatch(html, /<section/);
+  });
+
+  it("folds what the action declares under a closed Details", () => {
+    const html = render([vault([row()])]);
+    const details = /<details class="custom-details"><summary>Details<\/summary>(.*)<\/details>/.exec(html)?.[1] ?? "";
+
+    for (const text of ["Reads", "pbi.list", "Writes", "vault.capture", "Hosts", "api.example.com", "Secrets", "orders-key", "Chats and agent runs. Each call waits for your yes"]) {
+      assert.ok(details.includes(text), text);
+    }
+
+    assert.doesNotMatch(html, /<details[^>]* open/);
+    assert.doesNotMatch(html.replace(details, ""), /pbi\.list|orders-key|api\.example\.com/);
+  });
+
+  it("calls a read that asks no yes just read, and leaves out who it is offered to", () => {
+    const html = render([vault([row({ listed: { ...row().listed!, effect: "read", needsPersonYes: false } })])]);
+
+    assert.ok(html.includes("2.1.0 · read"));
+    assert.doesNotMatch(html, /Offered to/);
   });
 
   it("switches a grant in force on", () => {
@@ -67,6 +85,6 @@ describe("the Config form's Custom actions section", () => {
   });
 
   it("says why it is empty when no vault's actions are loaded", () => {
-    assert.match(render([]), /No vault&#x27;s actions are loaded/);
+    assert.match(render([]), /No vault&#x27;s actions are loaded yet/);
   });
 });

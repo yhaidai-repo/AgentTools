@@ -10,7 +10,7 @@ import { readPbiRef } from "./readPbiRef";
 import { readResultRef, readRunRef } from "./readRunRef";
 import { readAttachmentRef, readDraftRef, readTestCaseRef } from "./readSavedRefs";
 import { readTaskRef } from "./readTaskRef";
-import { refInVault } from "./refOwnership";
+import { refInVaults } from "./refOwnership";
 import { parseRef } from "./refParser";
 
 const READERS: Record<RefFamily, (db: PowerLoomDb, backlogMount: string, ref: ParsedRef, scope: RefScope) => Promise<string | null>> = {
@@ -37,9 +37,9 @@ export async function readRef(db: PowerLoomDb, backlogMount: string, ref: string
   return text === null ? notFound(ref.trim()) : { ok: true, value: text };
 }
 
-// A caller with no vault (the person on the web) reads every vault.
+// A caller with no vaults (the person on the web) reads every vault.
 function isInScope(db: PowerLoomDb, ref: ParsedRef, scope: RefScope): Promise<boolean> {
-  return scope.vault === undefined ? Promise.resolve(true) : refInVault(db, ref, scope.vault);
+  return scope.vaults === undefined ? Promise.resolve(true) : refInVaults(db, ref, scope.vaults);
 }
 
 function notFound(ref: string): Outcome<string> {

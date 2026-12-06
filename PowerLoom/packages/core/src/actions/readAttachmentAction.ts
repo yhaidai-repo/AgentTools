@@ -7,9 +7,10 @@ import type { ActionContext } from "../models/ActionContext";
 import type { AttachmentOwner } from "../models/AttachmentOwner";
 import type { Outcome } from "../models/Outcome";
 import type { ReadAttachmentInput } from "../models/ReadAttachmentInput";
-import { refInVault } from "../pbiContext/refOwnership";
-import { vaultOfTask } from "../results/resultVault";
+import type { OwnedRecord } from "../models/OwnedRecord";
+import { refInVaults } from "../pbiContext/refOwnership";
 import { PAGE_CHARS } from "../textPages";
+import { callerVaults } from "../vaultAccess/callerVaults";
 import { pbiIdInput } from "./inputs";
 
 // The text of the uploads (converted on upload), in pages so a long document can't flood the context. A run's tool has
@@ -35,21 +36,36 @@ async function ownerOf(context: ActionContext, { pbiId, taskId }: ReadAttachment
   return pbiId === undefined ? taskOwner(context, taskId!) : pbiOwner(context, pbiId);
 }
 
-// A chat reads the files of its own vault's PBIs only (report PR-01a236c5): another vault's PBI answers as a missing one.
+// A chat reads the files of its vaults' PBIs only (report PR-01a236c5): another vault's PBI answers as a missing one.
 // A run's tool has no session vault: its PBI is fixed.
-async function pbiOwner({ db, sessionVault }: ActionContext, pbiId: number): Promise<Outcome<AttachmentOwner>> {
-  if (sessionVault !== undefined && !(await refInVault(db, { family: "PBI", id: String(pbiId) }, sessionVault))) {
-    return { ok: false, error: `No PBI-${pbiId} in vault ${sessionVault}.` };
+async function pbiOwner(context: ActionContext, pbiId: number): Promise<Outcome<AttachmentOwner>> {
+  const vaults = await outsideVaults(context, { family: "PBI", id: String(pbiId) });
+
+  if (vaults !== null) {
+    return { ok: false, error: `No PBI-${pbiId} in ${vaults}.` };
   }
 
   return { ok: true, value: { condition: eq(attachment.pbiId, pbiId), name: `PBI-${pbiId}` } };
 }
 
-// A chat reads the files of its own vault's tasks only. A run's tool has no session vault: its task is fixed.
-async function taskOwner({ db, sessionVault }: ActionContext, taskId: string): Promise<Outcome<AttachmentOwner>> {
-  if (sessionVault !== undefined && (await vaultOfTask(db, taskId)) !== sessionVault) {
-    return { ok: false, error: `No task ${taskId} in vault ${sessionVault}.` };
+// A chat reads the files of its vaults' tasks only. A run's tool has no session vault: its task is fixed.
+async function taskOwner(context: ActionContext, taskId: string): Promise<Outcome<AttachmentOwner>> {
+  const vaults = await outsideVaults(context, { family: "TASK", id: taskId });
+
+  if (vaults !== null) {
+    return { ok: false, error: `No task ${taskId} in ${vaults}.` };
   }
 
   return { ok: true, value: { condition: eq(attachment.itemId, taskId), name: taskId } };
+}
+
+// The caller's vaults, named for the answer, when none of them owns the record; null when one does or the caller has no vaults.
+async function outsideVaults(context: ActionContext, record: OwnedRecord): Promise<string | null> {
+  const vaults = await callerVaults(context);
+
+  if (vaults === undefined || (await refInVaults(context.db, record, vaults))) {
+    return null;
+  }
+
+  return `${vaults.length === 1 ? "vault" : "vaults"} ${vaults.join(", ")}`;
 }

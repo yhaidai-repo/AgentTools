@@ -1,106 +1,142 @@
-import { agentRun, attachment, flowExecution, localItem, runResult, testCase, vaultCapture, workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import type { ParsedRef } from "../models/ParsedRef";
-import type { RefFamily } from "../models/RefFamily";
+import { agentRun, attachment, flow, flowExecution, localItem, pullRequest, reviewComment, runResult, taskSchedule, testCase, vaultCapture, workItem, type PowerLoomDb } from "@powerloom/db";
+import { and, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import type { OwnedRecord } from "../models/OwnedRecord";
+import type { OwnerFamily } from "../models/OwnerFamily";
 import { executionRef } from "./refNames";
 
-type OwnershipCheck = (db: PowerLoomDb, ref: ParsedRef, vault: string) => Promise<boolean>;
+type OwnershipCheck = (db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]) => Promise<boolean>;
 
-// Whether a vault owns what each reference family names (report PR-01a236c5): a chat session or an agent run reads only
-// its own vault's references. Each check asks the database for the one row in that vault; a reference that is missing,
-// another vault's, or whose owner can't be established any more answers false.
-const OWNERSHIP: Record<RefFamily, OwnershipCheck> = {
-  PBI: pbiInVault,
-  TASK: taskInVault,
-  RUN: runInVault,
-  FX: executionInVault,
-  ATT: attachmentInVault,
-  // readFactRef reads the registers of the session's vault only, so a fact it finds is always that vault's.
+// Whether one of the given vaults owns what each family names (report PR-01a236c5): an agent run reads only its own
+// vault's references, a chat session its own and the ones the Other vaults for chats setting allows. Each check asks
+// the database for the one row in those vaults; a record that is missing, another vault's, or whose owner can't be
+// established any more answers false.
+const OWNERSHIP: Record<OwnerFamily, OwnershipCheck> = {
+  PBI: pbiInVaults,
+  TASK: taskInVaults,
+  RUN: runInVaults,
+  FX: executionInVaults,
+  ATT: attachmentInVaults,
+  // readFactRef reads the registers of the caller's vaults only, so a fact it finds is always one of theirs.
   FACT: async () => true,
-  // readCaseRef reads the test cases of the session's vault only, so a case it finds is always that vault's.
+  // readCaseRef reads the test cases of the caller's vaults only, so a case it finds is always one of theirs.
   CASE: async () => true,
-  DRAFT: draftInVault,
-  TC: testCaseInVault,
-  RESULT: resultInVault,
+  DRAFT: draftInVaults,
+  TC: testCaseInVaults,
+  RESULT: resultInVaults,
+  FLOW: flowInVaults,
+  SCHEDULE: scheduleInVaults,
+  PR: pullRequestInVaults,
+  COMMENT: commentInVaults,
+  VAULT: async (_db, record, vaults) => vaults.includes(record.id),
 };
 
-export function refInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
-  return OWNERSHIP[ref.family](db, ref, vault);
+export function refInVaults(db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  return OWNERSHIP[record.family](db, record, vaults);
 }
 
-/** The PBIs of a vault, as a subquery for `inArray`. */
-export function pbisOfVault(db: PowerLoomDb, vault: string) {
-  return db.select({ adoId: workItem.adoId }).from(workItem).where(eq(workItem.vault, vault));
+/** The PBIs of the vaults, as a subquery for `inArray`. */
+export function pbisOfVaults(db: PowerLoomDb, vaults: readonly string[]) {
+  return db.select({ adoId: workItem.adoId }).from(workItem).where(inArray(workItem.vault, [...vaults]));
 }
 
-async function pbiInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
-  const rows = await db.select({ id: workItem.adoId }).from(workItem).where(and(eq(workItem.adoId, Number(ref.id)), eq(workItem.vault, vault))).limit(1);
+async function pbiInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: workItem.adoId }).from(workItem).where(and(eq(workItem.adoId, Number(ref.id)), inArray(workItem.vault, [...vaults]))).limit(1);
 
   return rows.length > 0;
 }
 
 // An item's vault is its PBI's (a database trigger copies it); a TASK version (:plan, :build) is its work owner's, which
 // is the task's PBI or its root task, in the same vault.
-async function taskInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
-  const rows = await db.select({ id: localItem.id }).from(localItem).where(and(eq(localItem.id, ref.id), eq(localItem.vault, vault))).limit(1);
+async function taskInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: localItem.id }).from(localItem).where(and(eq(localItem.id, ref.id), inArray(localItem.vault, [...vaults]))).limit(1);
 
   return rows.length > 0;
 }
 
-async function runInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
-  const rows = await db.select({ id: agentRun.id }).from(agentRun).where(and(eq(agentRun.id, Number(ref.id)), eq(runOwnerVault(agentRun.id), vault))).limit(1);
+async function runInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: agentRun.id }).from(agentRun).where(and(eq(agentRun.id, Number(ref.id)), inArray(runOwnerVault(agentRun.id), [...vaults]))).limit(1);
 
   return rows.length > 0;
 }
 
-async function executionInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
-  const rows = await db.select({ id: flowExecution.id }).from(flowExecution).where(and(eq(flowExecution.id, executionRef(ref.id)), eq(flowExecution.vault, vault))).limit(1);
+async function executionInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: flowExecution.id }).from(flowExecution).where(and(eq(flowExecution.id, executionRef(ref.id)), inArray(flowExecution.vault, [...vaults]))).limit(1);
 
   return rows.length > 0;
 }
 
 // An upload belongs to its PBI, else to the task it is attached to (the order refFile locates it in).
-async function attachmentInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
+async function attachmentInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
   const owner = sql<string | null>`coalesce(${workItem.vault}, ${localItem.vault})`;
   const rows = await db
     .select({ id: attachment.id })
     .from(attachment)
     .leftJoin(workItem, eq(workItem.adoId, attachment.pbiId))
     .leftJoin(localItem, eq(localItem.id, attachment.itemId))
-    .where(and(eq(attachment.id, Number(ref.id)), eq(owner, vault)))
+    .where(and(eq(attachment.id, Number(ref.id)), inArray(owner, [...vaults])))
     .limit(1);
 
   return rows.length > 0;
 }
 
-async function draftInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
+async function draftInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
   const rows = await db
     .select({ id: vaultCapture.id })
     .from(vaultCapture)
     .innerJoin(workItem, eq(workItem.adoId, vaultCapture.pbiId))
-    .where(and(eq(vaultCapture.id, Number(ref.id)), eq(workItem.vault, vault)))
+    .where(and(eq(vaultCapture.id, Number(ref.id)), inArray(workItem.vault, [...vaults])))
     .limit(1);
 
   return rows.length > 0;
 }
 
 // A test case is saved per PBI it tests, and each vault reads its own Azure DevOps: the vault owns it when one of its
-// PBIs has it (readTestCaseRef then shows that vault's rows only).
-async function testCaseInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
+// PBIs has it (readTestCaseRef then shows those vaults' rows only).
+async function testCaseInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
   const rows = await db
     .select({ id: testCase.adoId })
     .from(testCase)
     .innerJoin(workItem, eq(workItem.adoId, testCase.pbiId))
-    .where(and(eq(testCase.adoId, Number(ref.id)), eq(workItem.vault, vault)))
+    .where(and(eq(testCase.adoId, Number(ref.id)), inArray(workItem.vault, [...vaults])))
     .limit(1);
 
   return rows.length > 0;
 }
 
 // A result belongs to its task, else its PBI, else the run that wrote it (an agent session's result has neither).
-async function resultInVault(db: PowerLoomDb, ref: ParsedRef, vault: string): Promise<boolean> {
+async function resultInVaults(db: PowerLoomDb, ref: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
   const owner = sql<string | null>`coalesce((select vault from local_item where id = ${runResult.taskId}), (select vault from work_item where ado_id = ${runResult.pbiId}), ${runOwnerVault(runResult.runId)})`;
-  const rows = await db.select({ id: runResult.id }).from(runResult).where(and(eq(runResult.id, Number(ref.id)), eq(owner, vault))).limit(1);
+  const rows = await db.select({ id: runResult.id }).from(runResult).where(and(eq(runResult.id, Number(ref.id)), inArray(owner, [...vaults]))).limit(1);
+
+  return rows.length > 0;
+}
+
+async function flowInVaults(db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: flow.id }).from(flow).where(and(eq(flow.id, record.id), inArray(flow.vault, [...vaults]))).limit(1);
+
+  return rows.length > 0;
+}
+
+async function scheduleInVaults(db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: taskSchedule.id }).from(taskSchedule).where(and(eq(taskSchedule.id, Number(record.id)), inArray(taskSchedule.vault, [...vaults]))).limit(1);
+
+  return rows.length > 0;
+}
+
+async function pullRequestInVaults(db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db.select({ id: pullRequest.id }).from(pullRequest).where(and(eq(pullRequest.id, Number(record.id)), inArray(pullRequest.vault, [...vaults]))).limit(1);
+
+  return rows.length > 0;
+}
+
+// A review comment is its pull request's.
+async function commentInVaults(db: PowerLoomDb, record: OwnedRecord, vaults: readonly string[]): Promise<boolean> {
+  const rows = await db
+    .select({ id: reviewComment.id })
+    .from(reviewComment)
+    .innerJoin(pullRequest, eq(pullRequest.id, reviewComment.prId))
+    .where(and(eq(reviewComment.id, record.id), inArray(pullRequest.vault, [...vaults])))
+    .limit(1);
 
   return rows.length > 0;
 }

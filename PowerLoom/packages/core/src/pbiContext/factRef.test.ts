@@ -53,7 +53,7 @@ describe("the FACT reference", () => {
 
   it("reads one fact by its project-qualified reference, with its status, date, place and register", async () => {
     await withVaults(async (db) => {
-      const read = await readRef(db, "", "pos/FACT-12", { vault: "work" });
+      const read = await readRef(db, "", "pos/FACT-12", { vaults: ["work"] });
 
       assert.deepEqual(read, {
         ok: true,
@@ -69,7 +69,7 @@ describe("the FACT reference", () => {
 
   it("reads a stale fact with the reason it no longer holds", async () => {
     await withVaults(async (db) => {
-      const read = await readRef(db, "", "FACT-13", { vault: "work" });
+      const read = await readRef(db, "", "FACT-13", { vaults: ["work"] });
 
       assert.equal(read.ok, true);
       assert.match(read.ok ? read.value : "", /Status: Stale · Re-check after 2026-10-30[\s\S]*Stale because: the export now writes UTF-16\./);
@@ -78,7 +78,7 @@ describe("the FACT reference", () => {
 
   it("answers with every project that has the number when none is named, to read one by its project", async () => {
     await withVaults(async (db) => {
-      const read = await readRef(db, "", "FACT-12", { vault: "work" });
+      const read = await readRef(db, "", "FACT-12", { vaults: ["work"] });
 
       assert.deepEqual(read, {
         ok: true,
@@ -93,7 +93,7 @@ describe("the FACT reference", () => {
 
   it("reads inside the caller's vault only, and every vault for a caller with none", async () => {
     await withVaults(async (db) => {
-      const inside = await readRef(db, "", "FACT-77", { vault: "work" });
+      const inside = await readRef(db, "", "FACT-77", { vaults: ["work"] });
       const everywhere = await readRef(db, "", "FACT-77");
 
       assert.equal(inside.ok, false);
@@ -104,7 +104,7 @@ describe("the FACT reference", () => {
   it("is not found for a missing number, a project without the fact and an unknown project", async () => {
     await withVaults(async (db) => {
       for (const ref of ["FACT-99", "shop/FACT-13", "nope/FACT-12"]) {
-        assert.deepEqual(await readRef(db, "", ref, { vault: "work" }), { ok: false, error: `Nothing found for ${ref}. Use a reference exactly as a PBI context lists it.` }, ref);
+        assert.deepEqual(await readRef(db, "", ref, { vaults: ["work"] }), { ok: false, error: `Nothing found for ${ref}. Use a reference exactly as a PBI context lists it.` }, ref);
       }
     });
   });

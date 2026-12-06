@@ -1,4 +1,4 @@
-import { DEFAULT_GLOBAL_SENSITIVE_TYPES, FRAMEWORK_ID, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readBrowserSettings, readGlobalSensitiveTypes, readSensitiveSettings, readSkillFolderSetting, type SensitiveType } from "@powerloom/core";
+import { CHAT_HOLDER, DEFAULT_GLOBAL_SENSITIVE_TYPES, FRAMEWORK_ID, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readBrowserSettings, readGlobalSensitiveTypes, readSensitiveSettings, readSkillFolderSetting, type SensitiveType } from "@powerloom/core";
 import { appHref } from "@powerloom/ui";
 import { BrowserForm } from "@/app/settings/BrowserForm";
 import { FrameworkForm } from "@/app/settings/FrameworkForm";
@@ -11,7 +11,8 @@ import { WebSearchForm } from "@/app/settings/WebSearchForm";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { managementUrl } from "@/lib/appUrls";
 import { spendToday } from "@/lib/budgetUsage";
-import { currentVault } from "@/lib/currentVault";
+import { allowedVaultsOf, otherVaults } from "@/lib/chatVaultAccess";
+import { currentVault, vaultChoice } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { readPromptFile } from "@/lib/promptFiles";
 import { loadPromptVersions } from "@/lib/promptVersions";
@@ -19,6 +20,7 @@ import { loadImageOptions, loadSandbox } from "@/lib/sandboxSettings";
 import { skillFolderChoices } from "@/lib/skillFolderChoices";
 import { userSkillsHostRoot, userSkillsRoot } from "@/lib/userSkills";
 import { loadWebSearch } from "@/lib/webSearch";
+import { ChatVaultsForm } from "./ChatVaultsForm";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,7 @@ export default async function AgentsPage() {
       />
       <WebSearchForm setting={await loadWebSearch()} />
       <SkillFoldersCard />
+      {current && <ChatVaultsCard current={current} />}
       {current && <VaultToolCards current={current} />}
     </>
   );
@@ -68,6 +71,19 @@ async function VaultToolCards({ current }: { current: string }) {
       <SensitiveDataForm key={`sensitive-${current}`} settings={await readSensitiveSettings(db, current)} globalChoices={[...DEFAULT_GLOBAL_SENSITIVE_TYPES]} globalHidden={await readGlobalSensitiveTypes(db)} lockedType={LOCKED_SENSITIVE_TYPE} optionalTypes={vaultSensitiveTypes()} />
     </>
   );
+}
+
+// The other vaults the chats opened in the selected vault may also use (the Chat agent's vaultAccess for that vault).
+async function ChatVaultsCard({ current }: { current: string }) {
+  const chat = await getAgentConfig().get(CHAT_HOLDER);
+
+  if (!chat) {
+    return null;
+  }
+
+  const { vaults } = await vaultChoice();
+
+  return <ChatVaultsForm key={`chat-vaults-${current}`} current={current} others={otherVaults(vaults, current)} allowed={allowedVaultsOf(chat, current, vaults)} />;
 }
 
 // What a vault adds on top of the PowerLoom-wide types (today phi).

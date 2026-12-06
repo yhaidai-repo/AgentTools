@@ -68,8 +68,7 @@ export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, 
           <IdentitySection agent={agent} isNew={isNew} />
           <RunSection agent={agent} catalog={catalog} scheduleZone={scheduleZone} />
           <LimitsSection agent={agent} spentTodayUsd={spentTodayUsd} estimatedRuns={estimatedRuns} />
-          <AccessSection agent={agent} />
-          {customActions && <CustomActionsSection vaults={customActions} />}
+          <AccessSection agent={agent} customActions={customActions} />
         </div>
         <div>
           <ShippedNoteLine note={agent.shipped?.note} />
@@ -128,8 +127,9 @@ export function LimitsSection({ agent, spentTodayUsd, estimatedRuns }: { agent: 
   );
 }
 
-// What the agent may read or run: one switch each, its description as the hint (user decision 2026-10-18).
-export function AccessSection({ agent }: { agent: AgentDefinition }) {
+// What the agent may read or run: one switch each, its description as the hint (user decision 2026-10-18); the vaults'
+// custom actions follow its own output tools (user decision 2026-12-04).
+export function AccessSection({ agent, customActions }: { agent: AgentDefinition; customActions?: CustomActionVault[] }) {
   const specs = agent.integrationSpecs ?? [];
   const owned = specs.filter((spec) => spec.owner === agent.id);
 
@@ -139,6 +139,7 @@ export function AccessSection({ agent }: { agent: AgentDefinition }) {
       <SwitchField name="webAccess" label="Web" hint="search and fetch" defaultChecked={agent.capabilities.webAccess} />
       {specs.filter((spec) => spec.owner === undefined).map((spec) => <SwitchField key={spec.key} name={`integration:${spec.key}`} label={spec.label} hint={spec.description} defaultChecked={agent.capabilities.integrations?.[spec.key] === true} />)}
       {owned.length > 0 && <OwnedTools specs={owned} />}
+      {customActions && <CustomActionsSection vaults={customActions} />}
     </section>
   );
 }

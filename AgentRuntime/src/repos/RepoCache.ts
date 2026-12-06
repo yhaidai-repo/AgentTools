@@ -98,13 +98,14 @@ export class RepoCache {
   }
 
   /** Fetches a pull request's branches into the repo's cached clone (acquire the repo first) and checks the PR's source
-   *  commit out as a separate worktree at `path`, so the shared default-branch checkout stays as it is. */
-  async checkoutPullRequest(repo: RepoRef, pr: PullRequestRef, path: string): Promise<PullRequestCheckout> {
+   *  commit out as a separate worktree at `path`, so the shared default-branch checkout stays as it is. The branches come from `from`:
+   *  the repo's origin, or the folder of a checkout whose branches no remote has (a local review of a repo that is cloned from elsewhere). */
+  async checkoutPullRequest(repo: RepoRef, pr: PullRequestRef, path: string, from = "origin"): Promise<PullRequestCheckout> {
     const cwd = this.path(repo);
     const sourceRef = `refs/adoa/pr/${pr.id}/source`;
     const targetRef = `refs/adoa/pr/${pr.id}/target`;
 
-    await this.git(["fetch", "origin", `+${pr.sourceRef}:${sourceRef}`, `+${pr.targetRef}:${targetRef}`], cwd, true);
+    await this.git(["fetch", from, `+${pr.sourceRef}:${sourceRef}`, `+${pr.targetRef}:${targetRef}`], cwd, from === "origin");
 
     const sourceCommit = (await this.git(["rev-parse", sourceRef], cwd)).trim();
     const targetCommit = (await this.git(["rev-parse", targetRef], cwd)).trim();

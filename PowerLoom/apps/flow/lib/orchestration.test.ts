@@ -78,13 +78,13 @@ describe("an orchestrated flow on the canvas", () => {
     assert.deepEqual(pipelineDefinition("FL-2", renamed.nodes, renamed.edges, frame), orchestrated);
   });
 
-  it("has no loops, though its workers call each other in a circle", () => {
+  it("keeps no maximum for a loop its workers form, and says on the closing call that the Coordinator decides", () => {
     // One way into the circle and an optional call back: what a fixed flow draws a loop chip for.
     const circled = orchestrated.edges.filter((edge) => edge.id !== "e2").map((edge) => (edge.id === "e3" ? { ...edge, kind: "required" as const } : edge));
     const { nodes, edges } = workspaceOf({ ...orchestrated, edges: circled });
     const loops = workspaceLoops(nodes, edges, new Set());
 
-    assert.deepEqual(loops.chips, []);
+    assert.deepEqual(loops.chips.map((chip) => [chip.edgeId, chip.note?.text]), [["FL-1/e4", "Coordinator decides"]]);
     assert.equal(loops.closingEdgeIds.size, 0);
     assert.equal(workspaceLoops(withKind(nodes, "FL-1", "fixed"), edges, new Set()).chips.length, 1);
   });

@@ -70,6 +70,43 @@ describe("checkoutPullRequest", () => {
     assert.equal(calls[0].args[2], join("root", ".reviews", "run-7", "Orders"));
   });
 
+  it("reads a local-repo review of an Azure DevOps repo from its checkout in the repos folder, not from origin", async () => {
+    const calls: { name: string; args: unknown[] }[] = [];
+    const adoRepo = { name: "PVS", catalogName: "PVS", remoteUrl: "https://dev.azure.com/org/proj/_git/PVS" } as never;
+
+    await checkoutPullRequest(contextWith(calls), 7, adoRepo, { ...PR, origin: "local-repo" });
+
+    assert.equal(calls[0].args[3], "/repos/PVS");
+  });
+
+  it("uses the catalogue name and the configured mount for that folder", async () => {
+    const calls: { name: string; args: unknown[] }[] = [];
+    const adoRepo = { name: "My-Repo", catalogName: "My Repo", remoteUrl: "https://dev.azure.com/org/proj/_git/My%20Repo" } as never;
+    const context = { deps: { ...(contextWith(calls) as { deps: object }).deps, pcCheckouts: { folder: { hostRoot: "D:/Projects", mount: "/work/repos" } } } } as never;
+
+    await checkoutPullRequest(context, 7, adoRepo, { ...PR, origin: "local-repo" });
+
+    assert.equal(calls[0].args[3], "/work/repos/My Repo");
+  });
+
+  it("fetches a local repo's local-repo review from its origin, which is that folder", async () => {
+    const calls: { name: string; args: unknown[] }[] = [];
+    const localRepo = { name: "Orders", catalogName: "Orders", remoteUrl: "/repos/Orders" } as never;
+
+    await checkoutPullRequest(contextWith(calls), 7, localRepo, { ...PR, origin: "local-repo" });
+
+    assert.equal(calls[0].args[3], undefined);
+  });
+
+  it("leaves a pull request review's branches to origin", async () => {
+    const calls: { name: string; args: unknown[] }[] = [];
+    const adoRepo = { name: "PVS", catalogName: "PVS", remoteUrl: "https://dev.azure.com/org/proj/_git/PVS" } as never;
+
+    await checkoutPullRequest(contextWith(calls), 7, adoRepo, { ...PR, origin: "sync" });
+
+    assert.equal(calls[0].args[3], undefined);
+  });
+
   for (const origin of ["sync", "user", "local", "local-repo", "github"]) {
     it(`keeps the existing checkout of a ${origin} review`, async () => {
       const calls: { name: string; args: unknown[] }[] = [];

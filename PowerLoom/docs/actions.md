@@ -11,7 +11,7 @@ Its source is [`templates/vault/actions/echo-pbi`](../templates/vault/actions/ec
 example existed doesn't have it: copy that folder into the vault's `actions/`.
 
 1. Ask a chat on the vault to run `actions_list`: it builds the vault's actions and shows each one, or why it failed.
-2. In the web app, open **Agents → (the agent) → Config → Custom actions**, switch the action on and save. For chats,
+2. In the web app, open **Agents → (the agent) → Config → Access → Custom actions**, switch the action on and save. For chats,
    that agent is the chat agent.
 3. Open a new chat on the vault, or run the agent. The tool is `custom_echo-pbi`.
 

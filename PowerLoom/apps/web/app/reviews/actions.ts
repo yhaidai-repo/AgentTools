@@ -54,7 +54,7 @@ export async function addReview(_previous: ActionResult | null, form: FormData):
   return messageResult(added);
 }
 
-// Add local review (user decision 2026-10-25): a branch of a local repo against a base, without Azure DevOps.
+// Add local review (user decision 2026-10-25): a branch of a repo with a checkout on this PC against a base, without Azure DevOps.
 export async function addLocalReview(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const added = await runWebAction(addLocalReviewAction, { vault: await requireVault(), repo: formText(form, "repo") ?? "", branch: formText(form, "branch") ?? "", baseBranch: formText(form, "baseBranch"), pbi: formText(form, "pbi") });
 

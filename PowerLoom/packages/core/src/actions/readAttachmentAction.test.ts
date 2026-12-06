@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { ActionContext } from "../models/ActionContext";
+import { ownedRecordsDb } from "../testing/ownedRecordsDb";
 import { textPage } from "../textPages";
 import { readAttachmentAction } from "./readAttachmentAction";
 
@@ -53,5 +54,16 @@ describe("read_attachment by PBI", () => {
 
     assert.deepEqual(answer, { ok: true, value: { text: textPage(FILE.text, 0) } });
     assert.equal(recorded.selects(), 1);
+  });
+
+  it("reads an upload of a PBI in a vault the Other vaults for chats setting allows, and names the vaults when none owns it", async () => {
+    const db = ownedRecordsDb({ "7": "personal" }, [FILE]);
+    const chat = (allowed: string[]) => ({ db, backlogMount: "", sessionVault: "work", allowedVaults: async () => allowed }) as unknown as ActionContext;
+
+    const allowed = await readAttachmentAction.run(chat(["work", "personal"]), { pbiId: 7, id: "ATT-3", offset: 0 });
+    const refused = await readAttachmentAction.run(chat(["work", "other"]), { pbiId: 7, id: "ATT-3", offset: 0 });
+
+    assert.deepEqual(allowed, { ok: true, value: { text: textPage(FILE.text, 0) } });
+    assert.deepEqual(refused, { ok: false, error: "No PBI-7 in vaults work, other." });
   });
 });

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TimeAgo, type AgentColorSource } from "@powerloom/ui";
+import { executionLabelOf } from "@/lib/executionLabel";
 import { executionTimeOf } from "@/lib/executionTime";
 import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionRow } from "@/models/ExecutionRow";
@@ -29,7 +30,7 @@ export function ExecutionRowView({ row, agentLabels, agentColors }: ExecutionRow
     <div className={`execution-item${isOpen ? " open" : ""}${row.group === "finished" ? " finished" : ""}`}>
       <button type="button" className="execution-row" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
         <span className="execution-row-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
-        <span className="execution-row-title">{targetTitleOf(row)} <small className="execution-row-id">{row.id}</small></span>
+        <span className="execution-row-title">{titleOf(row)} <small className="execution-row-id">{row.id}</small></span>
         <span className="execution-row-flow">{row.flowName}</span>
         <StatusBadge tone={badge.tone} label={badge.label} title={badge.title} />
         <span className="execution-row-time"><TimeAgo date={executionTimeOf(row)} /></span>
@@ -42,7 +43,11 @@ export function ExecutionRowView({ row, agentLabels, agentColors }: ExecutionRow
   );
 }
 
-function targetTitleOf(row: ExecutionRow): string {
+function titleOf(row: ExecutionRow): string {
+  return executionLabelOf({ pbiId: row.pbiId, pbiTitle: row.pbiTitle, taskLabel: taskLabelOf(row) });
+}
+
+function taskLabelOf(row: ExecutionRow): string {
   if (row.targetDeleted) {
     return `${row.target.label} (deleted)`;
   }

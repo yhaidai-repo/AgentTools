@@ -1,6 +1,6 @@
 ---
 name: powerloom-create-branch
-description: "Create or reuse a work item's git branch in any repo: \"#<id> <title>\", PBI-<id> or TASK-<id> → <type>/<id>-<short-description> from the repo's base. Reuses the run's or stored branch, puts a child item on its top parent's branch, never pushes, uses a worktree when another branch has active work. Use when asked to create, start or open a branch for a task, PBI or bug."
+description: "Create or reuse a work item's git branch in any repo: \"#<id> <title>\", PBI-<id> or TASK-<id> → <type>/<id>-<short-description> from the repo's base. Reuses the run's or stored branch, puts a child item on its top parent's branch unless it has its own, never pushes, uses a worktree when another branch has active work. Use when asked to create, start or open a branch for a task, PBI or bug."
 metadata:
   audience: powerloom
   category: tools
@@ -13,7 +13,7 @@ said so in words. One work item, one branch: reuse before you create.
 
 ## 0. Inside a PowerLoom run: the branch is already there
 A run that writes code gets its branch from PowerLoom before it starts. The runner opens one worktree per repo and branch,
-kept between runs: for a PBI and all its child items, the branch stored on the PBI at its first run (by default
+kept between runs: for a PBI and its child items, the branch stored on the PBI at its first run (a child item may have a branch of its own, set by a person) (by default
 `<type>/<top id>-<short-description>` from the top item: `bugfix` for a Bug, `feature` otherwise; older PBIs keep the
 `powerloom/pbi-<top id>` they started with); for a task without a PBI, `powerloom/task-<root id>`. The first time it starts from the
 base the **Base** rule (step 1) gives; PowerLoom applies that rule in code (`WorkBases`) and stores the base on the PBI
@@ -57,7 +57,7 @@ branch yet.
 4. `source_branch:` in the index (`<key>-index`) of the vault project whose `repo:` names the repo (its folder name, any case).
 5. `origin/development` if the remote has it, else `origin/main`.
 
-**Name**: `<type>/<id>-<short-description>`. The type is `feature`, `improvement` or `bugfix` (lowercase); the id is the top item's.
+**Name**: `<type>/<id>-<short-description>`. The type is `feature`, `improvement` or `bugfix` (lowercase); the id is the top item's (a child item's own branch uses the child's id).
 `<short-description>`: the first five words of the title, at most 40 characters, joined with `-`, in their own case. Spaces, `-`, `_`,
 `/`, `.`, `:`, `;` and `|` split words; any other character that isn't a letter or digit is dropped (`R&B` → `RB`, `customer's` →
 `customers`). Left out: the item's own id, ids marked with `#` (`#30255`), and the filler words a, an, the, and, or, of, to, for, in,
@@ -72,19 +72,20 @@ Check the result: `git check-ref-format --branch "<branch>"`.
 Use `ref_read`: a run's tool, or the PowerLoom MCP server's in a chat.
 
 1. `ref_read PBI-<id>`. A child item names its parent (`<parent-pbi id="<parent id>">`, and `PBI-<parent id>` among the
-   related references) and is worked on the parent's branch. Read the parent the same way, up to the item with no parent:
+   related references) and is worked on the parent's branch unless it has a branch of its own (step 3). Read the parent the same way, up to the item with no parent:
    that top item is the one the branch belongs to, at any depth.
 2. A task: `ref_read TASK-<id>`. It has no `Work branch:` line. A task of a PBI works on that PBI (go to step 1). A task
    without one works on its root task (follow `parent` up): build the name from the root task (`<root id>-<root title>`)
    and say that PowerLoom's own runs on it use `powerloom/task-<root id>`.
 3. `Work branch:` (PBIs only) is the branch PowerLoom stored at an item's first planning or implementation run, `Work branch base:`
    the base it starts from (`-`: the repo's base). Read the `Tags:` line and the answered questions too, for the **Base** rule. The item's
-   own line wins (it stays when the item gets another parent later), then the top item's.
+   own line wins (a child item's own branch, or the one it took from the top item; it stays when the item gets another parent later), then the top item's.
    - Set, and the branch is in this repo (step 3 finds it locally or on the remote) → reuse it, don't make a new name.
    - Set, but found nowhere: a run's branch lives only in the runner's worktree and is never pushed. Build the normal name
      from the top item (`#<top id> <top title>`) and say that PowerLoom's own runs keep using the stored branch.
-   - `-` on both → nothing is stored yet: build the name from the top item the same way. To make PowerLoom's own runs use
-     the same branch, show the name to the person and, on their yes, set it with `pbi_saveBranch` (the PowerLoom MCP server).
+   - `-` on both → nothing is stored yet: build the name from the top item the same way. For a child item also offer its own name,
+     built the same way from the child (`#<child id> <child title>`, the top item's type folder). To make PowerLoom's own runs use
+     the branch the person picks, show the name and, on their yes, set it with `pbi_saveBranch` (the PowerLoom MCP server).
    - Never create a `powerloom/…` branch from the base yourself: those names belong to the runner.
 4. Before creating, look for a branch of the top item under any type: `git -C <repo> branch -a --list "*/<top id>-*"`.
    Found → step 3's "exists"; its type folder is the type, don't ask for one.

@@ -151,7 +151,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var forPbi = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
 
         Assert.StartsWith("FX-", forPbi!.Id);
-        Assert.Equal((flow.Id, 1, PowerLoomHost.Vault, "task", (int?)null, "running"), (forPbi.FlowId, forPbi.FlowVersion, forPbi.Vault, forPbi.TargetKind, forPbi.PbiId, forPbi.Status));
+        Assert.Equal((flow.Id, 1, PowerLoomHost.Vault, "task", (int?)AdoId, "running"), (forPbi.FlowId, forPbi.FlowVersion, forPbi.Vault, forPbi.TargetKind, forPbi.PbiId, forPbi.Status));
         Assert.NotNull(forPbi.ItemId);
         Assert.Null(forPbi.FinishedAt);
 
@@ -169,7 +169,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         // The task is on the same PBI, so it runs once the PBI's execution has ended.
         var forTask = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, TaskId)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
 
-        Assert.Equal(("task", (int?)null, TaskId), (forTask!.TargetKind, forTask.PbiId, forTask.ItemId));
+        Assert.Equal(("task", (int?)AdoId, TaskId), (forTask!.TargetKind, forTask.PbiId, forTask.ItemId));
         Assert.Equal(["plan", "build"], forTask.Definition.Nodes.Select(node => node.Id));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
@@ -195,7 +195,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await WithDbAsync(db => _ado.SaveAsync(db, disabled));
         var withAdoOff = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId, "Plan it again")), url).Receive<FlowExecutionView>();
 
-        Assert.Equal([("task", (int?)null), ("task", (int?)null)], new[] { withIncompleteAdo!, withAdoOff! }.Select(execution => (execution.TargetKind, execution.PbiId)));
+        Assert.Equal([("task", (int?)AdoId), ("task", (int?)AdoId)], new[] { withIncompleteAdo!, withAdoOff! }.Select(execution => (execution.TargetKind, execution.PbiId)));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{withAdoOff!.Id}/cancel").Receive<FlowExecutionView>();
         await DeleteAsync(flow.Id);

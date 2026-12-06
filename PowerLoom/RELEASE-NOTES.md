@@ -20,6 +20,29 @@ PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Vers
 - The New task form takes the test suite fields for a Test task; on Configuration → Repos you choose the folder a repo's cases are kept in.
 - In a chat, ask to read, check, add, edit or retire test cases; it shows the case and asks before it changes one.
 
+## 2026-12-04 - Branches, reviews and facts
+
+- A bug or task under a PBI can now have a branch of its own: set it with the branch tool (name it with the item's own id), instead of being tied to the top PBI's branch.
+- Name the top PBI's id to put the item back on the parent's branch; the items under it that were on its old branch move with it.
+- Without a branch of its own, a child item still works on its parent's branch. Its base branch and branch type stay on the top PBI.
+- A local review can review a branch of any repo that has a checkout in your repos folder, including an Azure DevOps repo like PVS, without pushing the branch first.
+- Agents and chats propose facts more readily: also what you tell them, and a claim with partial evidence (they say what is missing). Project knowledge goes to the project's facts, not to an agent's own memory.
+- Custom actions now sit with the other actions in an agent's Access section, one line each: its switch, name, effect and description. What an action declares is folded under Details.
+- A Claude run that works in its own worktree and is interrupted now continues its earlier conversation on the next run, instead of starting over.
+- A loop on the Flow canvas is never left blank: in a Coordinator flow its closing call says "Coordinator decides", and a loop that breaks a loop rule shows the rule on that call instead of a number.
+- An execution's page lists every question and task its steps wait for under Waiting on you, and no longer points you at an open question that holds nothing.
+- An execution's heading and its row in the Executions list name the PBI it works on (id and title), or its task, instead of the flow and target.
+- Agents can no longer get DevHub's own token (dev-hub-token): it is left out of the value names and never handed out; DevHub still hides it in pages and logs.
+- An execution held only by a question or task of yours now reads "waits for you" (and sits under Needs you) instead of "running", and a step only never-called optional steps lead to now reads "optional, not called" at any depth instead of staying pending.
+
+## 2026-12-03 - Chats and vaults
+
+- A chat uses its own vault by default: every tool that takes a vault can leave it out.
+- A chat can also use other vaults you allow, under Configuration → Agents → Other vaults for chats: one switch per other vault, saved as you flip it. For example, a chat opened in work-projects can record a known issue in personal-projects.
+- The same rule holds for every tool: PBIs, tasks, questions, reviews, flows, schedules, references and attachments of a vault the chat may not use are refused, and the answer names the vaults it may use.
+- A switch there applies to open chats on their next call.
+- Agent runs still work in their own vault only.
+
 ## 2026-12-02 - Updates that keep running
 
 - The updater starts when you sign in to Windows and keeps checking, even when an update takes long or gets stuck.
