@@ -7,7 +7,7 @@ export interface WwwEntry {
   project: string;
   planned: string;
   happened: string;
-  fault: "Human" | "Agent";
+  fault: "Human" | "Agent" | "Human, Agent";
   rootCause: string | null;
   resolution: string | null;
   preventiveAction: string | null;

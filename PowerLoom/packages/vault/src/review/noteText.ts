@@ -12,6 +12,13 @@ export function frontmatterBlock(text: string): string {
   return FRONTMATTER.exec(text)?.[1] ?? "";
 }
 
+// One frontmatter field's value without its quotes; empty when the note has none.
+export function frontmatterValue(text: string, key: string): string {
+  const value = new RegExp(`^${key}:[ \\t]*(.*?)\\s*$`, "m").exec(frontmatterBlock(text))?.[1] ?? "";
+
+  return unquoted(value);
+}
+
 // The frontmatter `title`, else the first `# heading`; null when the note has neither.
 export function noteTitle(text: string): string | null {
   const title = /^title:\s*(.+?)\s*$/m.exec(frontmatterBlock(text))?.[1];

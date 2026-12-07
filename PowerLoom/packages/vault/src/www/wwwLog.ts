@@ -68,8 +68,8 @@ export function withWwwStats(text: string): string {
   const withPrevention = records.filter((record) => isFilled(field(record, "Preventive action"))).length;
   const rows: [string, number][] = [
     ["Not as planned (total records)", records.length],
-    ["Fault: Human", countField(records, "Fault", "Human")],
-    ["Fault: Agent", countField(records, "Fault", "Agent")],
+    ["Fault: Human", countFault(records, "Human")],
+    ["Fault: Agent", countFault(records, "Agent")],
     ["Status: open", countField(records, "Status", "open")],
     ["Status: resolved", countField(records, "Status", "resolved")],
     ["Preventive action applied", applied],
@@ -86,6 +86,11 @@ function field(record: string, name: string): string {
 
 function countField(records: string[], name: string, value: string): number {
   return records.filter((record) => field(record, name).toLowerCase() === value.toLowerCase()).length;
+}
+
+// A shared fault ("Human, Agent") counts in both totals.
+function countFault(records: string[], party: string): number {
+  return records.filter((record) => field(record, "Fault").toLowerCase().split(",").map((part) => part.trim()).includes(party.toLowerCase())).length;
 }
 
 function isFilled(value: string): boolean {

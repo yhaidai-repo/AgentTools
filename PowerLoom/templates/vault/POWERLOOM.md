@@ -53,7 +53,7 @@ letting a session inherit your model. The user didn't have to say "delegate". A 
 implementation agents (`agent_run`, `flow_run`) takes its model from the agent's settings and needs none of this.
 
 ## Working on a PBI
-When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register_add`, `register_close` or
+When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `www_update`, `register_add`, `register_close` or
 `finding_submit`), include `context` with the known `pbiId`, `taskId` and actual
 `chatId`. A record that isn't clearly about one project: ask the user which project and register it goes to before writing. Omit unknown ids. The MCP session is captured automatically as the fallback when no actual chat id is known.
 Preserve existing `Created in` and `Updated in` lines when editing a register note.
@@ -135,8 +135,9 @@ target: "[[note]] or folder where it should end up"
 - A closed record never holds open parts. A leftover or follow-up question becomes a **new** record, linked from the closed one with `Follow-up <ID>` in its metadata line. A record that replaces another says `Supersedes <ID>` there.
 - Closing: prefix the heading with `[RESOLVED]`, set the metadata line to **Resolved** (or **Fixed**), bump `Updated`, add a short **Decision** block. Links to the heading (`[[note#OQ-001]]`) break, so link the note instead: `[[note]] (OQ-001, resolved)`.
 - Reserved id prefixes: `KI`, `OQ`, `WWW`, `FACT`, `CASE`, `RV`, `GR`.
+- A feature-local record goes in with `register_add`, `note` (the feature note) and `prefix`.
 
-**WWW records** go in through `www_create` only. Fault is `Human`, `Agent` or `Human, Agent` (counted in both totals).
+**WWW records** go in through `www_create` and change through `www_update` (status, resolution, preventive action, `Applied at`) only. Fault is `Human`, `Agent` or `Human, Agent` (counted in both totals).
 
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through
@@ -273,7 +274,7 @@ The vault keeps the test cases Autotest plans in `test-cases/<repo folder>/<feat
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
 | `mongo_seed` | copies collections from a Read Azure Mongo account into a Local Mongo database (a filter and a limit per collection, caps on documents, bytes and time); `dryRun` counts and writes nothing |
 | `mongo_write` | changes a Local Mongo database (a MongoDB on this PC) with a list of insert, update, replace and delete operations in one transaction; `dryRun` shows the effect first and rolls it back |
-| `www_create` | adds a What-went-wrong record |
+| `www_create`, `www_update` | adds a What-went-wrong record; changes one's status, resolution, preventive action or `Applied at` |
 | `failure_report` | records a failure of a PowerLoom tool, or of the server, that you could not work around (the one tool here you call without asking first: say in one line what you reported) |
 | `problem_report`, `problem_send` | prepares a problem report to PowerLoom's author, with diagnostics, and shows the exact mail; mails that draft once the user agrees |
 | `mail_reply` | mails a reply to the sender of the mail a New mail task came from, from the mailbox that received it (a trusted address only, one reply per mail; a sent mail can't be taken back): show the user the whole reply first, and PowerLoom asks for their yes before it sends |

@@ -145,6 +145,7 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "register.add": without("context"),
   "register.close": without("context"),
   "www.create": without("context"),
+  "www.update": without("context"),
   "fact.propose": without("context"),
   "fact.saveSettings": CONTROLS,
   "workHours.saveSettings": CONTROLS,

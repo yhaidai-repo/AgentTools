@@ -2,6 +2,7 @@ using System.Net;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Docs.Records;
 using PowerLoom.Features.Docs.Records.Models;
 using PowerLoom.Persistence;
 using Wolverine;
@@ -42,6 +43,32 @@ public sealed class WwwRecordsTests(PowerLoomHost host)
         var log = await File.ReadAllTextAsync(Path.Combine(host.VaultRoot, "www-log.md"));
         Assert.Matches(@"- Created in: \d{4}-\d{2}-\d{2} · chat:codex-www", log);
         Assert.DoesNotContain("transport-www", log);
+    }
+
+    [Fact]
+    public async Task An_update_changes_the_logged_record_and_refuses_an_unknown_id_or_an_empty_change()
+    {
+        var (log, recordId) = WwwLog.Append(WwwLogTests.EmptyLog, new WwwEntry("Stale", "notice", "pos", "Current", "Stale", "Agent", null, null, null, null), new DateOnly(2026, 10, 1));
+        await File.WriteAllTextAsync(Path.Combine(host.VaultRoot, "www-log.md"), log);
+
+        var updated = await host.Host.PostJson(new UpdateWwwRecordRequest(recordId, "resolved", AppliedAt: "AGENTS.md"), $"{Url}/update").Receive<UpdatedWwwRecord>();
+        await RefusedAsync(new UpdateWwwRecordRequest("WWW-999", "resolved"), HttpStatusCode.NotFound);
+        await RefusedAsync(new UpdateWwwRecordRequest(recordId), HttpStatusCode.BadRequest);
+
+        var text = await File.ReadAllTextAsync(Path.Combine(host.VaultRoot, "www-log.md"));
+
+        Assert.Equal(recordId, updated!.Id);
+        Assert.Contains("- Applied at: AGENTS.md\n- Status: resolved", text);
+        Assert.DoesNotContain("Updated: 2026-10-01", text);
+    }
+
+    private Task RefusedAsync(UpdateWwwRecordRequest request, HttpStatusCode status)
+    {
+        return host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(request).ToUrl($"{Url}/update");
+            scenario.StatusCodeShouldBe(status);
+        });
     }
 
     private static CreateWwwRecordRequest Record(string kind, string title) => new(title, kind, "pos", "Notes stay current", "A note was stale", "Agent", null, null, null, null, "chat:test");

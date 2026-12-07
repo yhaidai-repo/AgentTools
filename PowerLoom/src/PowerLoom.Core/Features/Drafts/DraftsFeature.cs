@@ -8,6 +8,7 @@ public static class DraftsFeature
     {
         services.AddSingleton<ICronSource, DraftsCronSource>();
         services.AddScoped<NewDraftTriggers>();
+        services.AddScoped<LeftoverDrafts>();
 
         return services;
     }

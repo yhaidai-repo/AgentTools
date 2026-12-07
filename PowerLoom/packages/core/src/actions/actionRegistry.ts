@@ -16,6 +16,7 @@ import { removeSkillAction } from "./removeSkillAction";
 import { saveSkillFoldersAction } from "./saveSkillFoldersAction";
 import { createSkillAction } from "./createSkillAction";
 import { createWwwRecordAction } from "./createWwwRecordAction";
+import { updateWwwRecordAction } from "./updateWwwRecordAction";
 import { createPbiAction } from "./createPbiAction";
 import { deletePbiAction } from "./deletePbiAction";
 import { deleteReviewAction } from "./deleteReviewAction";
@@ -175,6 +176,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   removeTaskDependencyAction,
   answerReviewCommentAction,
   createWwwRecordAction,
+  updateWwwRecordAction,
   openChatAction,
   createSkillAction,
   createAgentAction,

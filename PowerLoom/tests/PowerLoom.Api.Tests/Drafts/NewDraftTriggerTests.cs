@@ -5,8 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Drafts;
+using PowerLoom.Features.Drafts.Models;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.VaultCapture.Models;
@@ -201,13 +203,13 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var flow = await SaveFlowAsync();
 
         await SeedAsync();
-        SetDrafts(Draft("ndt-grows", captureId: "11111111-aaaa"));
+        SetDrafts(Draft("ndt-grows", captureId: "ndt-11111111"));
         await ScanAsync();
         await EndTaskAsync(Assert.Single(await DraftTasksAsync()).Id);
-        SetDrafts(Draft("ndt-grows", title: "Draft: grows, with a new fact", captureId: "11111111-aaaa"));
+        SetDrafts(Draft("ndt-grows", title: "Draft: grows, with a new fact", captureId: "ndt-11111111"));
         await ScanAsync();
 
-        Assert.Equal(["ndt-grows:11111111-aaaa"], (await EventsAsync()).Select(row => row.SubjectKey));
+        Assert.Equal(["draft:ndt-11111111"], (await EventsAsync()).Select(row => row.SubjectKey));
         Assert.Single(await ExecutionsAsync(flow));
     }
 
@@ -218,15 +220,15 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var flow = await SaveFlowAsync();
 
         await SeedAsync();
-        SetDrafts(Draft("ndt-same-day", captureId: "11111111-aaaa"));
+        SetDrafts(Draft("ndt-same-day", captureId: "ndt-11111111"));
         await ScanAsync();
         await EndTaskAsync(Assert.Single(await DraftTasksAsync()).Id);
         SetDrafts();
         await ScanAsync();
-        SetDrafts(Draft("ndt-same-day", captureId: "22222222-bbbb"));
+        SetDrafts(Draft("ndt-same-day", captureId: "ndt-22222222"));
         await ScanAsync();
 
-        Assert.Equal(["ndt-same-day:11111111-aaaa", "ndt-same-day:22222222-bbbb"], (await EventsAsync()).Select(row => row.SubjectKey));
+        Assert.Equal(["draft:ndt-11111111", "draft:ndt-22222222"], (await EventsAsync()).Select(row => row.SubjectKey));
         Assert.Equal(2, (await ExecutionsAsync(flow)).Count);
     }
 
@@ -235,10 +237,10 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SaveFlowAsync();
         await SeedAsync();
-        SetDrafts(Draft("ndt-by-hand", captured: "2026-11-03"), Draft("ndt-with-id", captured: "", captureId: "33333333-cccc"));
+        SetDrafts(Draft("ndt-by-hand", captured: "2026-11-03"), Draft("ndt-with-id", captured: "", captureId: "ndt-33333333"));
         await ScanAsync();
 
-        Assert.Equal(["ndt-by-hand:2026-11-03", "ndt-with-id:33333333-cccc"], (await EventsAsync()).Select(row => row.SubjectKey));
+        Assert.Equal(["draft:ndt-33333333", "ndt-by-hand:2026-11-03"], (await EventsAsync()).Select(row => row.SubjectKey));
     }
 
     // A vault that is not mounted is no vault with no drafts: its first scan fails, so no marker says the vault was seeded and the drafts
@@ -322,6 +324,151 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Renaming_a_draft_with_a_capture_id_makes_no_new_event_or_task_and_its_waiting_task_follows_it()
+    {
+        var flow = await SaveFlowAsync();
+
+        await SeedAsync();
+        SetDrafts(Draft("ndt-before", captureId: "ndt-44444444"));
+        await ScanAsync();
+        SetDrafts(Draft("ndt-after", captureId: "ndt-44444444"));
+        await ScanAsync();
+
+        var task = Assert.Single(await DraftTasksAsync());
+
+        Assert.Single(await EventsAsync());
+        Assert.Single(await ExecutionsAsync(flow));
+        Assert.Equal((ItemStatus.Open, "ndt-after", "ndt-after"), (task.Status, DraftTasks.DraftNameOf(task), task.Body));
+        Assert.Equal("draft/ndt-after.md", JsonDocument.Parse(task.Data!).RootElement.GetProperty("path").GetString());
+    }
+
+    [Fact]
+    public async Task A_draft_recorded_under_its_name_and_capture_id_is_not_raised_again()
+    {
+        await SaveFlowAsync();
+        await SeedAsync();
+        await RecordAsync("ndt-legacy:ndt-55555555");
+        SetDrafts(Draft("ndt-legacy", captureId: "ndt-55555555"));
+        await ScanAsync();
+
+        Assert.Empty(await DraftTasksAsync());
+    }
+
+    [Fact]
+    public async Task A_draft_left_two_days_after_its_task_ended_gets_one_retry_and_after_that_is_only_flagged()
+    {
+        var flow = await SaveFlowAsync();
+
+        await StartedLongAgoAsync();
+        await SeedAsync();
+        SetDrafts(Draft("ndt-left", captureId: "ndt-66666666"));
+        await ScanAsync();
+
+        var first = Assert.Single(await DraftTasksAsync());
+
+        await EndTaskAsync(first.Id);
+        await AgeTaskAsync(first.Id);
+        await ScanAsync();
+        await ScanAsync();
+
+        var tasks = await DraftTasksAsync();
+        var retry = tasks.Single(task => task.Id != first.Id);
+
+        Assert.Equal(2, tasks.Count);
+        Assert.Equal(["draft:ndt-66666666", "draft:ndt-66666666:retry"], (await EventsAsync()).Select(row => row.SubjectKey));
+        Assert.All(tasks, task => Assert.False(ItemData.Has(task.Data, DraftTasks.StuckKey)));
+
+        await EndTaskAsync(retry.Id);
+        await AgeTaskAsync(retry.Id);
+        await ScanAsync();
+        await ScanAsync();
+
+        var flagged = (await DraftTasksAsync()).Single(task => task.Id == retry.Id);
+
+        Assert.Equal(2, (await ExecutionsAsync(flow)).Count);
+        Assert.Equal(tasks.Select(task => task.Id).Order(), ItemData.StringsOf(flagged.Data, DraftTasks.StuckKey).Order());
+        Assert.False(ItemData.Has(flagged.Data, DraftTasks.NotRetriedKey));
+    }
+
+    [Fact]
+    public async Task A_draft_whose_task_ended_before_retries_began_is_flagged_at_once_and_never_retried()
+    {
+        var flow = await SaveFlowAsync();
+
+        await SeedAsync();
+        SetDrafts(Draft("ndt-before-start"));
+        await ScanAsync();
+
+        var first = Assert.Single(await DraftTasksAsync());
+
+        await EndTaskAsync(first.Id);
+        await AgeTaskAsync(first.Id);
+        await ScanAsync();
+        await ScanAsync();
+
+        var flagged = Assert.Single(await DraftTasksAsync());
+
+        Assert.Single(await ExecutionsAsync(flow));
+        Assert.Single(await EventsAsync());
+        Assert.Equal([first.Id], ItemData.StringsOf(flagged.Data, DraftTasks.StuckKey));
+        Assert.True(ItemData.BoolOf(flagged.Data, DraftTasks.NotRetriedKey));
+    }
+
+    [Fact]
+    public async Task The_first_run_records_when_retries_began_and_later_runs_keep_it()
+    {
+        await ScanAsync();
+
+        var first = await StartAsync();
+
+        await ScanAsync();
+
+        Assert.NotNull(first);
+        Assert.Equal(first, await StartAsync());
+    }
+
+    [Fact]
+    public async Task A_task_that_gave_up_is_cancelled_when_its_draft_is_retried()
+    {
+        var flow = await SaveFlowAsync();
+
+        await StartedLongAgoAsync();
+        await SeedAsync();
+        SetDrafts(Draft("ndt-gave-up"));
+        await ScanAsync();
+
+        var first = Assert.Single(await DraftTasksAsync());
+
+        await GiveUpAsync(first.Id);
+        await AgeTaskAsync(first.Id);
+        await ScanAsync();
+
+        var tasks = await DraftTasksAsync();
+
+        Assert.Equal(2, (await ExecutionsAsync(flow)).Count);
+        Assert.Equal(ItemStatus.Cancelled, tasks.Single(task => task.Id == first.Id).Status);
+    }
+
+    [Fact]
+    public async Task A_blocked_task_that_waits_for_a_person_is_not_retried()
+    {
+        var flow = await SaveFlowAsync();
+
+        await StartedLongAgoAsync();
+        await SeedAsync();
+        SetDrafts(Draft("ndt-waits"));
+        await ScanAsync();
+
+        var first = Assert.Single(await DraftTasksAsync());
+
+        await BlockTaskAsync(first.Id, attempts: 0, "Budget exceeded.");
+        await AgeTaskAsync(first.Id);
+        await ScanAsync();
+
+        Assert.Single(await ExecutionsAsync(flow));
+    }
+
+    [Fact]
     public void The_draft_fields_of_a_task_travel_with_a_copy_of_it_and_a_task_without_a_draft_has_none()
     {
         var data = DraftTasks.DataOf("ndt-copy", "draft/ndt-copy.md", "pos", "[[pos-index]]", "chat", "2026-11-01");
@@ -399,7 +546,7 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowTriggerEvents.AsNoTracking()
-            .Where(row => row.Vault == PowerLoomHost.Vault && row.Trigger == FlowTriggers.NewDraft && row.SubjectKey.StartsWith(Prefix)).OrderBy(row => row.SubjectKey).ToListAsync();
+            .Where(row => row.Vault == PowerLoomHost.Vault && row.Trigger == FlowTriggers.NewDraft && (row.SubjectKey.StartsWith(Prefix) || row.SubjectKey.StartsWith("draft:" + Prefix))).OrderBy(row => row.SubjectKey).ToListAsync();
     }
 
     private async Task<List<FlowExecution>> ExecutionsAsync(string flowId)
@@ -442,6 +589,50 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == id).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.Done));
     }
 
+    // As if the vault's first run was long ago, so a task aged past the retry delay still ended after it.
+    private async Task StartedLongAgoAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await VaultSettings.SaveAsync(db, PowerLoomHost.Vault, LeftoverDrafts.StartSetting, new LeftoverDraftsStart(DateTime.UtcNow.AddDays(-30)), CancellationToken.None);
+    }
+
+    private async Task<string?> StartAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await VaultSettings.ReadRawAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), PowerLoomHost.Vault, LeftoverDrafts.StartSetting, CancellationToken.None);
+    }
+
+    private Task GiveUpAsync(string id) => BlockTaskAsync(id, attempts: 3, "Failed 3 times; the last error: boom");
+
+    private async Task BlockTaskAsync(string id, int attempts, string reason)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var held = JsonSerializer.Serialize(new[] { reason });
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.Blocked).SetProperty(item => item.Attempts, attempts).SetProperty(item => item.HeldBy, held));
+    }
+
+    private async Task AgeTaskAsync(string id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        DateTime? longAgo = DateTime.UtcNow - LeftoverDrafts.RetryAfter - TimeSpan.FromHours(1);
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.ClosedAt, longAgo).SetProperty(item => item.UpdatedAt, longAgo.Value));
+    }
+
+    private async Task RecordAsync(string subjectKey)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var raised = new SyncTriggerRaised(PowerLoomHost.Vault, FlowTriggers.NewDraft, subjectKey, new SyncTriggerPayload("", ""));
+
+        await FlowTriggerEvents.RecordAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), raised, FlowTriggerOutcomes.Started, CancellationToken.None);
+    }
+
     private async Task SeedWriterAsync()
     {
         using var scope = host.Host.Services.CreateScope();
@@ -468,9 +659,10 @@ public sealed class NewDraftTriggerTests(PowerLoomHost host) : IAsyncLifetime
 
         await db.FlowExecutions.Where(execution => flows.Contains(execution.FlowId)).ExecuteDeleteAsync();
         await db.Flows.Where(flow => flows.Contains(flow.Id)).ExecuteDeleteAsync();
-        await db.FlowTriggerEvents.Where(row => row.Trigger == FlowTriggers.NewDraft && row.SubjectKey.StartsWith(Prefix)).ExecuteDeleteAsync();
+        await db.FlowTriggerEvents.Where(row => row.Trigger == FlowTriggers.NewDraft && (row.SubjectKey.StartsWith(Prefix) || row.SubjectKey.StartsWith("draft:" + Prefix))).ExecuteDeleteAsync();
         await db.Database.ExecuteSqlAsync($"delete from local_item where vault = {PowerLoomHost.Vault} and kind = 'docs' and data->>'draft' like {Prefix + "%"}");
         await VaultSettings.DeleteAsync(db, PowerLoomHost.Vault, NewDraftTriggers.SeededSetting, CancellationToken.None);
+        await VaultSettings.DeleteAsync(db, PowerLoomHost.Vault, LeftoverDrafts.StartSetting, CancellationToken.None);
         await VaultSettings.SaveIfAbsentAsync(db, PowerLoomHost.Vault, DocsFromDraftsFlow.SeededSetting, true, CancellationToken.None);
         host.Host.Services.GetRequiredService<FakeVaultCapture>().Drafts.Remove(PowerLoomHost.Vault);
         host.Host.Services.GetRequiredService<FakeVaultCapture>().Unmounted.Remove(PowerLoomHost.Vault);

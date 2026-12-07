@@ -1,6 +1,7 @@
 import type { DraftOutcome } from "./DraftOutcome";
 import type { FactProposalInput } from "./FactProposalInput";
 import type { NewWwwRecord } from "./NewWwwRecord";
+import type { WwwRecordUpdate } from "./WwwRecordUpdate";
 import type { Outcome } from "./Outcome";
 import type { ProposedFact } from "./ProposedFact";
 import type { RecordClosingInput } from "./RecordClosingInput";
@@ -22,4 +23,6 @@ export interface CaptureWorkPort {
   proposeFact(vault: string, proposal: FactProposalInput): Promise<Outcome<ProposedFact>>;
   // A What-went-wrong record, stored and appended to the vault's www-log.md; the stored record's id.
   createWwwRecord(record: NewWwwRecord): Promise<Outcome<number>>;
+  /** The updated record's WWW-nnn. */
+  updateWwwRecord(update: WwwRecordUpdate): Promise<Outcome<string>>;
 }

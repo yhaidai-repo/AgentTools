@@ -1,4 +1,4 @@
-import { textSimilarity } from "@powerloom/core";
+import { textSimilarity, type DraftCandidate } from "@powerloom/core";
 import { isLinkEditable, type ScannedNote, type VaultIndex, type WikiLink } from "@powerloom/vault";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
@@ -30,6 +30,7 @@ export function createVaultReviewReadTools(scope: ReviewScope): ToolDefinition<a
     listInvalidLinksTool(scope),
     listLinksTool(scope),
     listBacklinksTool(scope),
+    listWaitingDraftsTool(scope),
   ];
 }
 
@@ -103,6 +104,20 @@ function listBacklinksTool(scope: ReviewScope) {
   });
 }
 
+function listWaitingDraftsTool(scope: ReviewScope) {
+  return defineTool({
+    name: "list_waiting_drafts",
+    annotations: { readOnly: true },
+    description: "Drafts that need a person's verdict: left after the merge was retried or before retries began (with its task ids), or older than 14 days with no merge task open. You never change a draft: report each one.",
+    input: { vault: vaultInput, ...pageInput },
+    handler: async (input) => inVault(scope, input.vault, async () => {
+      const drafts = (await scope.candidates(input.vault)).drafts;
+
+      return pageOf(drafts, input.offset, input.limit, draftLine, "No drafts waiting for a verdict.");
+    }),
+  });
+}
+
 async function inVault(scope: ReviewScope, vault: string, work: (index: VaultIndex) => Promise<ToolText>): Promise<ToolText> {
   if (!scope.hasVault(vault)) {
     return { text: `Unknown vault "${vault}"; this run reviews: ${scope.vaults.join(", ")}.`, isError: true };
@@ -148,6 +163,12 @@ function similarNotes(index: VaultIndex, target: string): string[] {
   const scored = index.notes.map((note) => ({ name: note.name, score: textSimilarity(note.name, target) }));
 
   return scored.filter((entry) => entry.score >= MIN_SUGGESTION_SIMILARITY).sort((a, b) => b.score - a.score).slice(0, SUGGESTIONS).map((entry) => entry.name);
+}
+
+function draftLine(draft: DraftCandidate): string {
+  const tasks = draft.taskIds.length > 0 ? ` · tasks: ${draft.taskIds.join(", ")}` : "";
+
+  return `${draft.path} · "${draft.title}" · ${draft.reason} · captured ${draft.captured || "(no date)"}${tasks}`;
 }
 
 // The first lines after the frontmatter: enough to tell what the target is about.

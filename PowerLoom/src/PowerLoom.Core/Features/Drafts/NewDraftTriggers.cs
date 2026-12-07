@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Domain.Tasks;
@@ -8,9 +9,9 @@ using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Features.Drafts;
 
-// `vault.newDraft` (plan AI, user decision 2026-11-14): one event per draft the scan has not seen. The key is the draft's name and its
-// capture id (`captured` when it has none), so a draft merged and captured again under the same name fires again, even on the same
-// day, and one that waits fires once, appended to or not. Like the other triggers it is always published: a flow that listens runs
+// `vault.newDraft` (plan AI, user decision 2026-11-14): one event per draft the scan has not seen. The key is the draft's capture id
+// (its name and `captured` date when it has none, ItemKeys.VaultDraftKey), so a draft merged and captured again under the same name fires
+// again, even on the same day, and one that waits fires once, appended to, renamed or not. Like the other triggers it is always published: a flow that listens runs
 // (FlowTriggerRuns, one execution per flow, each on a docs task for the draft) and otherwise the event is only recorded. The first scan of a vault seeds the drafts already there as seen, so nothing fires for them.
 // A draft that already has an unfinished docs task (a hand-off made it) is counted as seen too. The scan itself makes no task.
 public sealed class NewDraftTriggers(PowerLoomDbContext db, SyncTriggerPublisher triggers)
@@ -37,12 +38,32 @@ public sealed class NewDraftTriggers(PowerLoomDbContext db, SyncTriggerPublisher
         return raised.Select(published => published.SubjectKey).ToList();
     }
 
-    // The drafts (one event key once) with no event recorded for their key: one query for all of them.
+    // The drafts (one event key once) with no event recorded for them: one query for all of them.
     private async Task<List<VaultDraft>> UnseenAsync(string vault, IReadOnlyList<VaultDraft> drafts, CancellationToken cancellation)
     {
-        var recorded = await FlowTriggerEvents.RecordedAsync(db, vault, FlowTriggers.NewDraft, drafts.Select(KeyOf).ToList(), cancellation);
+        var recorded = await RecordedKeysAsync(vault, drafts, cancellation);
 
-        return drafts.Where(draft => !recorded.Contains(KeyOf(draft))).DistinctBy(KeyOf).ToList();
+        return drafts.Where(draft => !IsRecorded(draft, recorded)).DistinctBy(KeyOf).ToList();
+    }
+
+    // Events recorded before the capture id became the key were keyed `name:captureId`: they are found by their ending.
+    private Task<List<string>> RecordedKeysAsync(string vault, IReadOnlyList<VaultDraft> drafts, CancellationToken cancellation)
+    {
+        var keys = drafts.Select(KeyOf).ToArray();
+        var captureIds = drafts.Select(draft => draft.CaptureId).Where(id => !string.IsNullOrWhiteSpace(id)).ToArray();
+
+        return db.Database.SqlQuery<string>($"""
+            select subject_key as "Value" from flow_trigger_event
+            where vault = {vault} and "trigger" = {FlowTriggers.NewDraft} and (subject_key = any({keys}) or regexp_replace(subject_key, '^.*:', '') = any({captureIds}))
+            """).ToListAsync(cancellation);
+    }
+
+    private static bool IsRecorded(VaultDraft draft, IReadOnlyList<string> recorded)
+    {
+        if (recorded.Contains(KeyOf(draft)))
+            return true;
+
+        return !string.IsNullOrWhiteSpace(draft.CaptureId) && recorded.Any(key => key.EndsWith($":{draft.CaptureId}", StringComparison.Ordinal));
     }
 
     // True when this call seeded.
@@ -57,14 +78,15 @@ public sealed class NewDraftTriggers(PowerLoomDbContext db, SyncTriggerPublisher
         return true;
     }
 
-    // The draft's name and the capture id VaultCapture wrote into it when it created the draft (an append keeps it, a draft captured again after a
-    // merge gets a new one, even on the same day); a draft without one (old or written by hand) is keyed by its `captured` date.
-    private static string KeyOf(VaultDraft draft) => $"{draft.Name}:{(string.IsNullOrWhiteSpace(draft.CaptureId) ? draft.Captured : draft.CaptureId)}";
+    // VaultCapture writes a new capture id into a draft it creates; an append keeps it, a draft captured again after a merge gets a new one.
+    public static string KeyOf(VaultDraft draft) => ItemKeys.VaultDraftKey(draft.CaptureId, draft.Name, draft.Captured);
 
-    private static SyncTriggerRaised EventOf(string vault, VaultDraft draft)
+    public static SyncTriggerRaised EventOf(string vault, VaultDraft draft) => EventOf(vault, draft, KeyOf(draft));
+
+    public static SyncTriggerRaised EventOf(string vault, VaultDraft draft, string subjectKey)
     {
-        var named = new SyncTriggerDraft(draft.Name, draft.Title, draft.Project, draft.Captured, draft.Source, draft.Target, draft.Path);
+        var named = new SyncTriggerDraft(draft.Name, draft.Title, draft.Project, draft.Captured, draft.Source, draft.Target, draft.Path, KeyOf(draft));
 
-        return new SyncTriggerRaised(vault, FlowTriggers.NewDraft, KeyOf(draft), new SyncTriggerPayload(draft.Title, "", Draft: named));
+        return new SyncTriggerRaised(vault, FlowTriggers.NewDraft, subjectKey, new SyncTriggerPayload(draft.Title, "", Draft: named));
     }
 }

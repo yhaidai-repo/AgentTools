@@ -12,6 +12,7 @@ public static class DocsFeature
         services.AddScoped<RecordSources>();
         services.AddScoped<ChatRecords>();
         services.AddScoped<WwwRecords>();
+        services.AddScoped<WwwRecordUpdates>();
         services.AddScoped<CodeRuleNoteStore>();
         services.AddScoped<CodeRules.CodeRules>();
         services.AddScoped<CodeRuleEditor>();

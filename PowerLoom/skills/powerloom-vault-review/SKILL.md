@@ -27,8 +27,9 @@ The rules in your instructions are each vault's `AGENTS.md` (one fact one place,
 5. Check the links of the notes you open (`list_links`): a link whose target no longer means what its line says (renamed scope, moved facts) is repointed to the right note or dropped.
 6. Then `vault_registers` with `awaitingReview` true (and `offset` for the next page), and check each record (see "Records").
 7. Then `list_due_facts` for each vault, and re-check each fact (see "Facts").
-8. Open points only a person can settle → `record_finding` (docs vault notes only; check `vault_registers` first), else the summary. A finding is short: what was found, impact and suggested action (1-2 sentences, at most 300 characters each) and evidence as refs or links (at most 8 entries of 200 characters each).
-9. `write_review_summary`: one line per decision, link fix, record and fact, then what is left for the next run. It is refused while a removed note still has links: fix them first.
+8. Then `list_waiting_drafts`. For each: `read_doc` the draft and look whether its facts are already in a note. Report it with `record_finding` (docs vault only): what is stuck (the task ids when the list gives them, and whether it was retried), the verdict you suggest (merge, retarget or delete, with the reason and the note that already has the facts), and the draft's path in `evidence`, which keeps it off the list while the finding is open. Other vaults: a summary line. Drafts are never yours to change.
+9. Open points only a person can settle → `record_finding` (docs vault notes only; check `vault_registers` first), else the summary. A finding is short: what was found, impact and suggested action (1-2 sentences, at most 300 characters each) and evidence as refs or links (at most 8 entries of 200 characters each).
+10. `write_review_summary`: one line per decision, link fix, record and fact, then what is left for the next run. It is refused while a removed note still has links: fix them first.
 
 ## Records (WWW, KI, OQ)
 Read the whole register (`read_doc`), then search the vault for each open record's id and key words (`search_docs`): feature notes, the other registers, the www-log.

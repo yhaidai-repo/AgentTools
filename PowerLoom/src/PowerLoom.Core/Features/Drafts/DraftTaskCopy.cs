@@ -14,7 +14,7 @@ public static partial class DraftTaskCopy
 
     public static TaskCopy Of(SyncTriggerDraft draft)
     {
-        var data = DraftTasks.DataOf(draft.Name, draft.Path, draft.Project, draft.Target, draft.Source, draft.Captured);
+        var data = DraftTasks.DataOf(draft.Name, draft.Path, draft.Project, draft.Target, draft.Source, draft.Captured, draft.Key);
 
         return new TaskCopy(TitleOf(draft), draft.Name, null, [], FlowTaskData.CreatedBy, data);
     }

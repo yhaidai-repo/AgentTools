@@ -1820,6 +1820,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/www-records/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_www_records_update
+         * @description POST_api_vaults_vault_www_records_update
+         */
+        post: operations["POST_api_vaults_vault_www_records_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/fact-proposals": {
         parameters: {
             query?: never;
@@ -3920,6 +3940,8 @@ export interface components {
             checkedIn?: null | string;
             /** Format: int32 */
             recheckDays?: null | number;
+            note?: null | string;
+            prefix?: null | string;
         };
         AddReviewRequest: {
             vault: string;
@@ -5884,12 +5906,23 @@ export interface components {
             basedOn?: null | string;
             byAgent?: null | boolean;
         };
+        UpdateWwwRecordRequest: {
+            id: string;
+            status?: null | string;
+            resolution?: null | string;
+            preventiveAction?: null | string;
+            appliedAt?: null | string;
+            context?: null | components["schemas"]["RecordWorkContext"];
+        };
         UpdatedPbi: {
             /** Format: int32 */
             adoId: number;
             changed: string[];
             branchType: null | string;
             base: null | string;
+        };
+        UpdatedWwwRecord: {
+            id: string;
         };
         UploadedSkills: {
             names: string[];
@@ -8696,6 +8729,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedWwwRecord"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_www_records_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWwwRecordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatedWwwRecord"];
                 };
             };
             /** @description Bad Request */
