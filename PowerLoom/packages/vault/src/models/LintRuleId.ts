@@ -1,0 +1,16 @@
+export type LintRuleId =
+  | "rules"
+  | "frontmatter-missing"
+  | "field-required"
+  | "field-enum"
+  | "draft-type-outside-draft"
+  | "draft-field-required"
+  | "draft-target-missing"
+  | "link-broken"
+  | "name-duplicate"
+  | "too-long"
+  | "line-citation"
+  | "sensitive"
+  | "build-state-prose"
+  | "hub-link-missing"
+  | "supersede-one-way";

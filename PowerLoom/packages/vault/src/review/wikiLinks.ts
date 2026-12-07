@@ -6,6 +6,10 @@ const FENCE = /^\s*(```|~~~)/;
 // The capture group keeps the code spans in split()'s result, at the odd indexes.
 const INLINE_CODE = /(`[^`]*`)/;
 
+export function isFenceLine(line: string): boolean {
+  return FENCE.test(line);
+}
+
 // Links in fenced code and inline code are examples (e.g. AGENTS.md's templates), not links.
 export function parseWikiLinks(from: string, content: string): WikiLink[] {
   const lines = content.split("\n");
@@ -91,7 +95,7 @@ function mapProse(content: string, onProse: (segment: string, line: number) => s
   let inFence = false;
 
   return content.split("\n").map((line, index) => {
-    if (FENCE.test(line)) {
+    if (isFenceLine(line)) {
       inFence = !inFence;
 
       return line;

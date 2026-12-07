@@ -19,10 +19,6 @@ export function withAuthor(content: string, previous: string | null, author: Not
   return [...lines.slice(0, 1), ...withoutAuthors(lines.slice(1, end)), `authors: [${entries.map((entry) => JSON.stringify(entry)).join(", ")}]`, ...lines.slice(end)].join("\n");
 }
 
-export function hasFrontmatter(content: string): boolean {
-  return frontmatterEnd(content.split("\n")) > 0;
-}
-
 function mergeAuthors(entries: string[], author: NoteAuthor): string[] {
   const others = [...new Set(entries)].filter((entry) => writerOf(entry) !== author.writer);
 

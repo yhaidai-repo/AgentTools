@@ -33,16 +33,22 @@ export class TechWriterWriter implements RunWriter {
   private readonly draft: TechWriterDraft = { edits: [], findings: [], home: null, summary: null };
   private isDraftTask = false;
   private committedNotes = 0;
+  // tools() gets no task: the toolset asks for the context blocks first, which note where write_note lints.
+  private vaultRoot: string | null = null;
+  private mergedDraft: string | null = null;
 
   constructor(private readonly deps: AgentDeps) {}
 
   tools(log: ReadLog): ToolDefinition<any>[] {
-    return createTechWriterTools(this.draft);
+    return createTechWriterTools(this.draft, this.vaultRoot, this.mergedDraft);
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {
     this.isDraftTask = modeOf(task) === "draft";
     const vault = taskVault(this.deps, task);
+
+    this.vaultRoot = vault.root;
+    this.mergedDraft = this.isDraftTask ? (task.data as DraftTaskData).path : null;
 
     return [await techWriterMessage(vault, task, await pbiAcceptanceCriteria(this.deps.db, task)), await dependenciesBlock(this.deps.db, task)].filter(Boolean);
   }

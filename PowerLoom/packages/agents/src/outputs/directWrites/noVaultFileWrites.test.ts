@@ -31,6 +31,7 @@ const FS_WRITERS: Record<string, string> = {
   "PowerLoom/packages/agents/src/sandbox/": "repo snapshots and run branches handed to the sandbox: no vault",
   "PowerLoom/packages/agents/src/userActions/testing/vaultsFolder.ts": "the user action tests' temp vaults root: not a user's vault",
   "PowerLoom/packages/sandbox/src/SandboxClient.ts": "a download from a sandbox into a runner file: no vault",
+  "PowerLoom/packages/vault/src/lint/testVault.ts": "the linter tests' temp vaults: not a user's vault",
   "PowerLoom/scripts/reserve-incomplete-usage.mts": "operator script run by hand against usage files, not the runner",
 };
 

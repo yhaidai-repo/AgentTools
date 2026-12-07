@@ -1,5 +1,12 @@
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
 
+// The note opens with a `---` line and has the closing one.
+export function hasFrontmatter(content: string): boolean {
+  const lines = content.split("\n");
+
+  return lines[0]?.trim() === "---" && lines.some((line, index) => index > 0 && line.trim() === "---");
+}
+
 // The frontmatter's lines without the fences; empty when the note has none.
 export function frontmatterBlock(text: string): string {
   return FRONTMATTER.exec(text)?.[1] ?? "";
