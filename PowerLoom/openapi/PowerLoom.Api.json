@@ -12258,7 +12258,8 @@
         "required": [
           "label",
           "problem",
-          "setUpVaults"
+          "setUpVaults",
+          "outdatedVaults"
         ],
         "type": "object",
         "properties": {
@@ -12272,6 +12273,12 @@
             ]
           },
           "setUpVaults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outdatedVaults": {
             "type": "array",
             "items": {
               "type": "string"

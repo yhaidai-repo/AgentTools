@@ -29,7 +29,7 @@ function echo(runs: string[], changes: Partial<UserAction> = {}): UserAction {
 // A real MCP client over HTTP on a server whose chat agent is the given one and whose vault holds the given actions.
 async function connected(agent: () => AgentDefinition, userActions: Record<string, unknown>, capabilities: ClientCapabilities = {}, more: { deps?: Record<string, unknown>; db?: Record<string, unknown> } = {}) {
   const sessions = new ChatSessions(chatHost(async () => agent(), { userActions, ...more.deps }, more.db));
-  const http = new McpHttpServer({ token: "test", sessions, azureLogin: {} as AzureUserLogin, azureTokenSecret: "test-only", vaults: async () => ["test"] });
+  const http = new McpHttpServer({ token: "test", sessions, azureLogin: {} as AzureUserLogin, azureTokenSecret: "test-only", vaults: async () => ["test"], vaultsRoot: "" });
   const server = (http as unknown as { server: Server }).server;
 
   http.listen(0);

@@ -40,7 +40,7 @@ async function fixture(config: () => Promise<typeof chat | undefined> = async ()
     deps: { forVault: async () => { allocations++; return deps; }, closeAzure: async () => { cleanups++; cleaned.resolve(); } },
   } as unknown as ChatHost;
   const sessions = new ChatSessions(host);
-  const http = new McpHttpServer({ token: "test", sessions, azureLogin: {} as AzureUserLogin, azureTokenSecret: "test-only", vaults: async () => ["test"] });
+  const http = new McpHttpServer({ token: "test", sessions, azureLogin: {} as AzureUserLogin, azureTokenSecret: "test-only", vaults: async () => ["test"], vaultsRoot: "" });
   const server = (http as unknown as { server: Server }).server;
   const disconnected = deferred<void>();
   server.on("request", (_request, response) => response.once("close", () => disconnected.resolve()));

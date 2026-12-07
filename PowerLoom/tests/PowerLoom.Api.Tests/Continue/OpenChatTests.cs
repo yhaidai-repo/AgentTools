@@ -6,6 +6,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Api.Tests.Continue;
 
@@ -43,6 +44,52 @@ public sealed class OpenChatTests(PowerLoomHost host)
         {
             File.Delete(claudeMd);
         }
+    }
+
+    [Fact]
+    public async Task A_vault_set_up_before_this_version_is_configured_again_once_with_only_the_new_steps()
+    {
+        var claudeMd = Path.Combine(host.VaultRoot, "CLAUDE.md");
+        var notePath = Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, "chats", "vault-test-vault.md");
+
+        await ForgetSetupAsync();
+        await File.WriteAllTextAsync(claudeMd, "# Docs vault");
+
+        try
+        {
+            var before = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
+
+            await host.Host.PostJson(new OpenChatRequest(ChatKind.Vault, PowerLoomHost.Vault), "/api/chats").Receive<ChatLink>();
+            var update = await File.ReadAllTextAsync(notePath);
+
+            var after = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
+
+            await host.Host.PostJson(new OpenChatRequest(ChatKind.Vault, PowerLoomHost.Vault), "/api/chats").Receive<ChatLink>();
+            var again = await File.ReadAllTextAsync(notePath);
+
+            Assert.Contains(PowerLoomHost.Vault, before!.OutdatedVaults);
+            Assert.Contains("Invoke-LintHook.ps1", update);
+            Assert.Contains("templates/vault/AGENTS.md", update);
+            Assert.DoesNotContain("VaultUsage/Adapters", update);
+            Assert.DoesNotContain(".obsidian", update);
+            Assert.DoesNotContain(PowerLoomHost.Vault, after!.OutdatedVaults);
+            Assert.Contains(PowerLoomHost.Vault, after.SetUpVaults);
+            Assert.Contains("VaultUsage/Adapters", again);
+            Assert.Contains("Invoke-LintHook.ps1", again);
+        }
+        finally
+        {
+            File.Delete(claudeMd);
+            await ForgetSetupAsync();
+        }
+    }
+
+    private async Task ForgetSetupAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await VaultSettings.DeleteAsync(db, PowerLoomHost.Vault, "chatSetup", CancellationToken.None);
     }
 
     [Fact]

@@ -40,7 +40,7 @@ const sessions = new ChatSessions({
   // PowerLoom's own skills folder is the first one (SKILL_FOLDERS); the commands also edit the user's folders.
   skills: skillCatalogOf(() => skillFoldersOf(db, env.skillFolders, env.userSkillsRoot), (folder) => isWritableSkillFolder(folder, env.skillFolders[0] ?? null, env.userSkillsRoot)),
 });
-const server = new McpHttpServer({ token, sessions, azureLogin, azureTokenSecret: env.azureTokenSecret, vaults: async () => (await readVaults(db)).map((vault) => vault.name) });
+const server = new McpHttpServer({ token, sessions, azureLogin, azureTokenSecret: env.azureTokenSecret, vaultsRoot: env.vaultsRoot, vaults: async () => (await readVaults(db)).map((vault) => vault.name) });
 deps.warmUpAzure((await readVaults(db)).map((vault) => vault.name));
 const sweep = setInterval(() => void closeIdleSessions().catch(error => console.error("MCP session sweep failed:", error)), SWEEP_MS);
 

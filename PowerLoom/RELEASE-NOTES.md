@@ -11,6 +11,12 @@ branch already has. Every release also keeps its own branch "releases/<version>"
 PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Version <version>).
 -->
 
+## 2026-12-07 - Vault checks on your PC
+
+- Vaults you set up before show "Configure again with Claude" in the Vaults dialog: run it once to switch on the new checks.
+- Claude Code is told right after it writes a note that breaks the vault rules, and a vault kept in git refuses a commit that adds rule errors. PowerLoom must be running; otherwise nothing is blocked.
+- The same setup offers to remove rules your vault's AGENTS.md repeats from POWERLOOM.md; it shows the change and waits for your yes.
+
 ## 2026-12-07 - Performance of every service
 
 - Dashboard → Application shows the performance of every PowerLoom service, not only the API: pick API, Management, Flow, Configuration, MCP, agent-runner, the sandbox service, the sandboxes or the browser above the charts.

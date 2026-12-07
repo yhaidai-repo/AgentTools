@@ -4,6 +4,7 @@ import { azureTokenAnswer } from "@powerloom/agents";
 import type { AzureUserLogin } from "@powerloom/azure";
 import type { ChatSessions } from "./ChatSessions";
 import type { ChatSession } from "./models/ChatSession";
+import { vaultLintAnswer } from "./vaultLintAnswer";
 
 const SESSION_HEADER = "mcp-session-id";
 // The vault the session works in (decision MCPQ-005, 2026-10-23): the chat's .mcp.json sends it; the first vault otherwise.
@@ -17,11 +18,14 @@ interface McpHttpOptions {
   azureTokenSecret: string;
   /** The vaults' names, the first being the default. */
   vaults: () => Promise<string[]>;
+  /** Where the vaults' folders are mounted, for `/vault/lint`. */
+  vaultsRoot: string;
 }
 
 // The MCP server's port (decision MCPQ-001, 2026-10-23): streamable HTTP at `/mcp`, loopback only through compose, a
 // bearer token from .env for every call. `GET /azure/token` serves the `az` shim of the sessions' Azure MCP servers,
 // which sends this start's own secret instead (the port is on the PC's loopback, where any process could ask),
+// `POST /vault/lint` the vault's lint hooks on the PC (read only; they send the token and vault of its .mcp.json),
 // `GET /health` compose's health check.
 export class McpHttpServer {
   private readonly server: Server;
@@ -64,6 +68,12 @@ export class McpHttpServer {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/vault/lint") {
+      await this.lint(request, response);
+
+      return;
+    }
+
     if (url.pathname === "/mcp") {
       await this.mcp(request, response);
 
@@ -95,6 +105,27 @@ export class McpHttpServer {
     }
 
     await session.transport.handleRequest(request, response);
+  }
+
+  private async lint(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (!this.authorized(request)) {
+      answer(response, 401, { error: "a bearer token is required (MCP_TOKEN)" });
+
+      return;
+    }
+
+    // No default vault here: the note must be compared with its own vault.
+    const vault = request.headers[VAULT_HEADER] ? await this.vaultOf(request) : null;
+
+    if (!vault) {
+      answer(response, 400, { error: `unknown vault in ${VAULT_HEADER}` });
+
+      return;
+    }
+
+    const { status, body } = await vaultLintAnswer(this.options.vaultsRoot, vault, await readBody(request));
+
+    answer(response, status, body);
   }
 
   // A POST carries a session's message, or the initialize request that opens one.

@@ -1,4 +1,6 @@
-# Turns the vault linter's JSON report for one written note into Claude Code PostToolUse hook output.
+# Turns the vault linter's report for one written note into Claude Code PostToolUse hook output.
+
+. (Join-Path $PSScriptRoot '..' '..' 'LintClient.ps1')
 
 # The note a Write, Edit or MultiEdit call wrote; only Markdown notes are linted.
 function Get-WrittenNotePath {
@@ -13,38 +15,28 @@ function Get-WrittenNotePath {
     return $path
 }
 
-function Get-VaultLintCommand {
-    $repoRoot = Join-Path $PSScriptRoot '..' '..' '..'
-    $tsxName = if ($IsWindows) { 'tsx.cmd' } else { 'tsx' }
-
-    return [pscustomobject]@{
-        Tsx = Join-Path $repoRoot 'node_modules' '.bin' $tsxName
-        Cli = Join-Path $repoRoot 'PowerLoom' 'packages' 'vault' 'src' 'lint' 'cli.ts'
-    }
-}
-
-# The new issues of the note, or $null when the note is in no vault or the linter could not run (exit 2).
+# The new issues of the note, or $null when the note is in no vault PowerLoom can lint.
 function Invoke-VaultLint {
     param([Parameter(Mandatory)][string]$NotePath)
 
-    $command = Get-VaultLintCommand
-    $output = & $command.Tsx $command.Cli check $NotePath --json 2>$null
+    $root = Find-VaultRoot -Folder (Split-Path -Parent $NotePath)
 
-    if ($LASTEXITCODE -gt 1 -or -not $output) {
+    if (-not $root) {
         return $null
     }
 
-    $report = ($output -join "`n") | ConvertFrom-Json
+    $connection = Get-LintConnection -VaultRoot $root
 
-    return @($report.files | ForEach-Object { $_.issues })
-}
+    if (-not $connection) {
+        return $null
+    }
 
-function Format-LintIssue {
-    param([Parameter(Mandatory)][object]$Issue)
+    $path = [IO.Path]::GetRelativePath($root, $NotePath).Replace('\', '/')
+    $content = Get-Content -LiteralPath $NotePath -Raw
 
-    $where = if ($Issue.line) { " line $($Issue.line)" } else { '' }
+    $files = Invoke-LintRequest -Connection $connection -Path $path -Content ([string]$content)
 
-    return "- $($Issue.severity) [$($Issue.rule)]${where}: $($Issue.message)"
+    return @($files | ForEach-Object { $_.issues })
 }
 
 # Errors ask Claude to fix the note (the write already happened); warnings are only added to its context.

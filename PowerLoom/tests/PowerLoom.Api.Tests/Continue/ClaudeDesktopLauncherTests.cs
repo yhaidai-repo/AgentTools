@@ -29,13 +29,26 @@ public sealed class ClaudeDesktopLauncherTests
     [Fact]
     public void Setup_installs_PowerLoom_s_chat_skills_where_Claude_reads_them()
     {
-        var steps = new ClaudeDesktopLauncher().VaultSetupSteps("D:/vault", "D:/tools");
+        var steps = new ClaudeDesktopLauncher().VaultSetupSteps("D:/vault", "D:/tools").Select(step => step.Text).ToList();
         var install = steps.Single(step => step.Contains("D:/tools/PowerLoom/skills/powerloom-delegate-work"));
 
         Assert.Contains("into ~/.claude/skills", install);
         Assert.Contains("D:/tools/PowerLoom/skills/powerloom-one-by-one", install);
         Assert.Contains("ask me before overwriting", install);
-        Assert.True(steps.ToList().IndexOf(install) < steps.ToList().FindIndex(step => step.Contains("status_get")), "the skills are in place before the connection check");
+        Assert.True(steps.IndexOf(install) < steps.FindIndex(step => step.Contains("status_get")), "the skills are in place before the connection check");
+    }
+
+    [Fact]
+    public void Setup_installs_the_vault_lint_hooks_as_the_steps_of_the_current_version()
+    {
+        var launcher = new ClaudeDesktopLauncher();
+        var added = launcher.VaultSetupSteps("D:/vault", "D:/tools").Where(step => step.Since == launcher.SetupVersion).Select(step => step.Text).ToList();
+
+        Assert.Equal(2, added.Count);
+        Assert.Contains("matcher \"Write|Edit|MultiEdit\" and timeout 30", added[0]);
+        Assert.Contains("D:/tools/VaultLint/Adapters/ClaudeCode/Invoke-LintHook.ps1", added[0]);
+        Assert.Contains("D:/tools/VaultLint/Adapters/Git/Install-PreCommitHook.ps1\" -VaultRoot \"D:/vault\"", added[1]);
+        Assert.Contains("only after my yes", added[1]);
     }
 
     [Fact]

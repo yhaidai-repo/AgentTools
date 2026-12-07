@@ -7,6 +7,8 @@
     it never breaks the session.
 #>
 $ErrorActionPreference = 'Stop'
+# Claude Code writes and reads UTF-8; the Windows console default would garble a note's name.
+[Console]::InputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 . (Join-Path $PSScriptRoot 'LintHook.ps1')
 

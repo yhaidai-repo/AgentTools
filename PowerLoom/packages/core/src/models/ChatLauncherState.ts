@@ -4,4 +4,6 @@ export interface ChatLauncherState {
   label: string;
   problem: string | null;
   setUpVaults: string[];
+  /** The set-up vaults whose setup is older than the app's current one. */
+  outdatedVaults: string[];
 }

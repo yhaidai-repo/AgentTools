@@ -15,7 +15,10 @@ public interface IChatLauncher
     Outcome<OpenedChat> Open(ChatRequest request);
 
     // What a chat must set up on the PC so this app works with a new vault (user decision 2026-10-06), as prompt steps.
-    IReadOnlyList<string> VaultSetupSteps(string vaultFolder, string agentTools);
+    IReadOnlyList<VaultSetupStep> VaultSetupSteps(string vaultFolder, string agentTools);
+
+    // The newest `Since` of the steps: a vault set up with an older version is offered the setup again.
+    int SetupVersion { get; }
 
     // Whether the setup chat already left its trace inside the vault folder (the vaults dialog then offers "Reconfigure"
     // instead of "Configure"). An app whose steps are all global leaves none and answers false.

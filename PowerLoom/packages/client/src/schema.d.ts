@@ -4659,6 +4659,7 @@ export interface components {
             label: string;
             problem: null | string;
             setUpVaults: string[];
+            outdatedVaults: string[];
         };
         LinkJobSummary: {
             mailboxId: null | string;
