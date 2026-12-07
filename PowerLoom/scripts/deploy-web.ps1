@@ -18,6 +18,7 @@
 # from the recreation; -RollbackOnFailure, which keeps the running images and goes back to them when a step fails.
 # On the live stack it also installs and starts DevHub, when this install uses it and it is not installed or running
 # (Deployment.DevHubUpdate.ps1): a problem there is one warning, never a failed deployment.
+# An update's recreation also applies PowerLoom's configuration on this PC (Apply-VaultHostSetup.ps1), the same way.
 # No value binds by its position: a stray one fails instead of landing in another parameter.
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -52,6 +53,7 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/Deployment.DevHub.ps1"
 . "$PSScriptRoot/Deployment.DevHubUpdate.ps1"
 . "$PSScriptRoot/Deployment.UpdateSchedule.ps1"
+. "$PSScriptRoot/Deployment.VaultHostSetup.ps1"
 # Chat sessions (the MCP server's runs, stage chat) don't hold the guard: they report their end later and survive a restart.
 $RunningRunsSql = "select id || ' ' || stage || ' ' || coalesce(item_id, '-') || ' since ' || to_char(started_at, 'HH24:MI') from agent_run where outcome = 'running' and stage <> 'chat' order by id"
 
@@ -100,13 +102,22 @@ function Invoke-DevHubUpdate {
 
 # The recreation that ends an update (-RollbackOnFailure is the updater's; -BuildOnly is the update's build step), never a
 # deployment by hand or of another stack. Every updater runs this release's deploy-web.ps1 after moving the checkout, even
-# one from before the task's new registration, so the first update to this release registers the task again here.
-function Request-UpdateTaskRepair {
-    if (-not $RollbackOnFailure -or $BuildOnly -or $ComposeArgs.Count -gt 0) {
-        return
-    }
+# one that was loaded before this release's steps existed, so those steps are started here.
+function Test-EndOfUpdate {
+    return $RollbackOnFailure -and -not $BuildOnly -and $ComposeArgs.Count -eq 0
+}
 
-    Start-UpdateTaskRepair
+# The first update to this release registers the task again here.
+function Request-UpdateTaskRepair {
+    if (Test-EndOfUpdate) {
+        Start-UpdateTaskRepair
+    }
+}
+
+function Update-VaultHostSetup {
+    if (Test-EndOfUpdate) {
+        Invoke-VaultHostSetupSafely
+    }
 }
 
 Set-Location (Join-Path $PSScriptRoot "..")
@@ -127,4 +138,5 @@ Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
     Invoke-PowerLoomDeployment
 }
 
+Update-VaultHostSetup
 Request-UpdateTaskRepair

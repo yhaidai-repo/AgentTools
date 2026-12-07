@@ -95,6 +95,7 @@ $ReleaseBranch = "release"
 . "$PSScriptRoot/Install.Existing.ps1"
 . "$PSScriptRoot/Install.NextSteps.ps1"
 . "$PSScriptRoot/Deployment.ShippedSkills.ps1"
+. "$PSScriptRoot/Deployment.VaultHostSetup.ps1"
 
 # A folder compose mounts into the containers. A whole drive is refused: PowerLoom would get read-write access to all of
 # it, and "E:" (the drive root without its slash) is read by compose as a relative folder (`E::/vaults`, "too many colons").
@@ -448,6 +449,7 @@ function Complete-Installation([string]$api, [string[]]$paths) {
 
     Set-Providers $api
     Register-Updater
+    Invoke-VaultHostSetupSafely
     Show-NextSteps $api
 }
 

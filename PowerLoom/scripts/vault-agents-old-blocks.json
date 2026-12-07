@@ -1,0 +1,123 @@
+[
+  {
+    "name": "WWW format",
+    "parts": [
+      {
+        "marker": "- Log misses and complaints",
+        "old": [
+          [
+            "- Log misses and complaints in [[www-log]] via the global `www-record` skill (fault: Human or Agent)."
+          ]
+        ],
+        "new": [
+          "- Log misses and complaints in [[www-log]]; the format and tool are in `POWERLOOM.md`, \"Vault notes PowerLoom reads\"."
+        ]
+      }
+    ]
+  },
+  {
+    "name": "draft template",
+    "parts": [
+      {
+        "marker": "| New information with no verified home |",
+        "old": [
+          [
+            "| New information with no verified home | Note in `draft/` (template below). Don't merge it into verified notes. |"
+          ]
+        ],
+        "new": [
+          "| New information with no verified home | Note in `draft/` (template in `POWERLOOM.md`, \"Vault notes PowerLoom reads\"). Don't merge it into verified notes. |"
+        ]
+      },
+      {
+        "marker": "Draft template (",
+        "old": [
+          [
+            "",
+            "Draft template (`draft/<unique-name>.md`):",
+            "```yaml",
+            "title: string",
+            "type: draft",
+            "status: draft",
+            "project: <key>",
+            "captured: YYYY-MM-DD",
+            "captureId: <guid>   # written by VaultCapture when it creates the draft; leave it when you edit",
+            "source: \"user message\" | \"spec <id>\" | \"session finding\"",
+            "target: \"[[note]] or folder where it should end up\"",
+            "```",
+            "Body: `## Captured` holds the facts as given (unverified). `## To fill` lists what still needs research. Whoever fills it verifies it, moves it to the target, and deletes the draft."
+          ],
+          [
+            "",
+            "Draft template (`draft/<unique-name>.md`):",
+            "```yaml",
+            "title: string",
+            "type: draft",
+            "status: draft",
+            "project: <key>",
+            "captured: YYYY-MM-DD",
+            "source: \"user message\" | \"spec <id>\" | \"session finding\"",
+            "target: \"[[note]] or folder where it should end up\"",
+            "```",
+            "Body: `## Captured` holds the facts as given (unverified). `## To fill` lists what still needs research. Whoever fills it verifies it, moves it to the target, and deletes the draft."
+          ]
+        ],
+        "new": []
+      }
+    ]
+  },
+  {
+    "name": "closing a question",
+    "parts": [
+      {
+        "marker": "| User answers an open question |",
+        "old": [
+          [
+            "| User answers an open question | Prefix the heading with `[RESOLVED]` (e.g. `## [RESOLVED] OQ-001 …`), set the metadata line to **Resolved**, bump `Updated`, add a short **Decision** block, update the affected notes. Links to that heading (`[[note#OQ-001]]`) break, so point them at the note instead: `[[note]] (OQ-001, resolved)`. |"
+          ]
+        ],
+        "new": [
+          "| User answers an open question | Close the record as `POWERLOOM.md`, \"Vault notes PowerLoom reads\" says, and update the affected notes. |"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "record layout",
+    "parts": [
+      {
+        "marker": "- **Record layout**",
+        "old": [
+          [
+            "- **Record layout** for issues and questions (`KI`, `OQ`, feature-local like `FTQ`): a metadata line right under the title, then labelled blocks. Set both dates on creation. Bump `Updated` on any content change, not on link-only rewrites. WWW records use the field list in [[www-log]].",
+            "  ```",
+            "  ## [RESOLVED] FTQ-001 Title as a question",
+            "  > **Open|Resolved|Fixed** · Blocks/Unblocks … · Created YYYY-MM-DD · Updated YYYY-MM-DD",
+            "",
+            "  **Question** (or **Issue**): 1–3 lines",
+            "  **Default** (open) or **Decision** (who): bullets",
+            "  **Options**: numbered choices (open questions only)",
+            "  ```"
+          ]
+        ],
+        "new": [
+          "- **Record layout** for issues, questions and WWW records: `POWERLOOM.md`, \"Vault notes PowerLoom reads\"."
+        ]
+      }
+    ]
+  },
+  {
+    "name": "follow-up records",
+    "parts": [
+      {
+        "marker": "- A resolved record never holds open parts",
+        "old": [
+          [
+            "- A resolved record never holds open parts. A leftover or follow-up question becomes a **new** record, linked from the resolved one with `Follow-up <ID>` in its metadata line."
+          ]
+        ],
+        "new": []
+      }
+    ]
+  }
+]

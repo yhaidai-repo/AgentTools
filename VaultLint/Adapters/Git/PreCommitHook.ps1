@@ -41,7 +41,11 @@ function Test-ForeignHook {
 
 # What happened, as one line for the setup chat.
 function Install-VaultPreCommitHook {
-    param([Parameter(Mandatory)][string]$VaultRoot, [switch]$Replace)
+    param(
+        [Parameter(Mandatory)][string]$VaultRoot,
+        [switch]$Replace,
+        [string]$ScriptPath = (Join-Path $PSScriptRoot 'Invoke-PreCommit.ps1')
+    )
 
     if (-not (Test-Path -LiteralPath (Join-Path $VaultRoot '.git'))) {
         return "Not installed: $VaultRoot is not a git repository."
@@ -59,18 +63,26 @@ function Install-VaultPreCommitHook {
         return "Not installed: $hookFile holds another hook. Run again with -Replace to overwrite it."
     }
 
-    Write-PreCommitHook -HookFile $hookFile
+    $text = Get-PreCommitHookText -ScriptPath $ScriptPath
+
+    if ((Test-Path -LiteralPath $hookFile) -and (Get-Content -LiteralPath $hookFile -Raw) -ceq $text) {
+        return "Up to date: $hookFile"
+    }
+
+    if ($WhatIfPreference) {
+        return "Would install: $hookFile"
+    }
+
+    Write-PreCommitHook -HookFile $hookFile -Text $text
 
     return "Installed: $hookFile"
 }
 
 function Write-PreCommitHook {
-    param([Parameter(Mandatory)][string]$HookFile)
-
-    $text = Get-PreCommitHookText -ScriptPath (Join-Path $PSScriptRoot 'Invoke-PreCommit.ps1')
+    param([Parameter(Mandatory)][string]$HookFile, [Parameter(Mandatory)][string]$Text)
 
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $HookFile) | Out-Null
-    [IO.File]::WriteAllText($HookFile, $text, [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($HookFile, $Text, [Text.UTF8Encoding]::new($false))
 
     if (-not $IsWindows) {
         chmod +x $HookFile

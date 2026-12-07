@@ -13,9 +13,10 @@ PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Vers
 
 ## 2026-12-07 - Vault checks on your PC
 
-- Vaults you set up before show "Configure again with Claude" in the Vaults dialog: run it once to switch on the new checks.
-- Claude Code is told right after it writes a note that breaks the vault rules, and a vault kept in git refuses a commit that adds rule errors. PowerLoom must be running; otherwise nothing is blocked.
-- The same setup offers to remove rules your vault's AGENTS.md repeats from POWERLOOM.md; it shows the change and waits for your yes.
+- The update itself sets up the checks on this PC: Claude Code is told right after it writes a note that breaks the vault rules, and a vault kept in git refuses a commit that adds rule errors. PowerLoom must be running; otherwise nothing is blocked.
+- A pre-commit hook of your own is left as it is.
+- Rules your vault's AGENTS.md repeats from POWERLOOM.md are removed where you never edited them; the file as it was is kept in the vault's .powerloom-backup folder.
+- The update log lists every change (the lines starting with "Vault setup").
 
 ## 2026-12-07 - Performance of every service
 

@@ -1,6 +1,8 @@
 using System.Net;
 using Alba;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Api.Tests.Probes;
+using PowerLoom.Features.Continue;
 using PowerLoom.Features.Continue.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -47,39 +49,49 @@ public sealed class OpenChatTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_vault_set_up_before_this_version_is_configured_again_once_with_only_the_new_steps()
+    public async Task What_an_update_applies_on_the_PC_never_makes_a_set_up_vault_outdated()
     {
         var claudeMd = Path.Combine(host.VaultRoot, "CLAUDE.md");
-        var notePath = Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, "chats", "vault-test-vault.md");
 
         await ForgetSetupAsync();
         await File.WriteAllTextAsync(claudeMd, "# Docs vault");
 
         try
         {
-            var before = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
+            var launcher = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
 
-            await host.Host.PostJson(new OpenChatRequest(ChatKind.Vault, PowerLoomHost.Vault), "/api/chats").Receive<ChatLink>();
-            var update = await File.ReadAllTextAsync(notePath);
-
-            var after = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
-
-            await host.Host.PostJson(new OpenChatRequest(ChatKind.Vault, PowerLoomHost.Vault), "/api/chats").Receive<ChatLink>();
-            var again = await File.ReadAllTextAsync(notePath);
-
-            Assert.Contains(PowerLoomHost.Vault, before!.OutdatedVaults);
-            Assert.Contains("Invoke-LintHook.ps1", update);
-            Assert.Contains("templates/vault/AGENTS.md", update);
-            Assert.DoesNotContain("VaultUsage/Adapters", update);
-            Assert.DoesNotContain(".obsidian", update);
-            Assert.DoesNotContain(PowerLoomHost.Vault, after!.OutdatedVaults);
-            Assert.Contains(PowerLoomHost.Vault, after.SetUpVaults);
-            Assert.Contains("VaultUsage/Adapters", again);
-            Assert.Contains("Invoke-LintHook.ps1", again);
+            Assert.Contains(PowerLoomHost.Vault, launcher!.SetUpVaults);
+            Assert.DoesNotContain(PowerLoomHost.Vault, launcher.OutdatedVaults);
         }
         finally
         {
             File.Delete(claudeMd);
+        }
+    }
+
+    [Fact]
+    public async Task A_newer_step_that_needs_the_person_makes_the_vault_outdated_until_its_chat_opens()
+    {
+        var newer = new NewerSetupLauncher();
+
+        await ForgetSetupAsync();
+
+        try
+        {
+            using var scope = host.Host.Services.CreateScope();
+            var setUpVaults = scope.ServiceProvider.GetRequiredService<SetUpVaults>();
+
+            var before = await setUpVaults.OutdatedVersionAsync(PowerLoomHost.Vault, newer, CancellationToken.None);
+
+            await setUpVaults.RecordAsync(PowerLoomHost.Vault, newer, CancellationToken.None);
+
+            var after = await setUpVaults.OutdatedVersionAsync(PowerLoomHost.Vault, newer, CancellationToken.None);
+
+            Assert.Equal(1, before);
+            Assert.Null(after);
+        }
+        finally
+        {
             await ForgetSetupAsync();
         }
     }

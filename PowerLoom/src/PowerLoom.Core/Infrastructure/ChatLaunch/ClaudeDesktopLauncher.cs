@@ -12,8 +12,9 @@ public sealed class ClaudeDesktopLauncher : IChatLauncher
     // The claude:// link cuts the prompt at about 14,000 characters (Claude docs, 2026-10-05).
     private const int PromptMax = 14_000;
 
-    // Raise it with every new or changed setup step, and give that step the new number.
-    private const int CurrentSetupVersion = 2;
+    // Raise it only for a new or changed step that needs the person, and give that step the new number: hooks and files
+    // are Apply-VaultHostSetup.ps1's, which updates run. The next number is 3 (2 was recorded for a short while).
+    private const int CurrentSetupVersion = 1;
 
     public string Id => LauncherId;
 
@@ -47,9 +48,7 @@ public sealed class ClaudeDesktopLauncher : IChatLauncher
         return
         [
             new(1, $"Create {vaultFolder}/CLAUDE.md unless it exists, with exactly: \"# Docs vault\", an empty line, \"Follow @AGENTS.md for every change in this folder. Be short.\""),
-            new(1, $"Make sure ~/.claude/settings.json has these two hooks, adding only what is missing: a PostToolUse hook with matcher \"Read|Edit|MultiEdit|Write|Grep|Bash|PowerShell\" running pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultUsage/Adapters/ClaudeCode/Invoke-ClaudeHook.ps1\", and a Stop hook running pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultCapture/Adapters/ClaudeCode/Invoke-ContextLimitHook.ps1\"."),
-            new(2, $"Make sure ~/.claude/settings.json also has a PostToolUse hook with matcher \"Write|Edit|MultiEdit\" and timeout 30 running pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultLint/Adapters/ClaudeCode/Invoke-LintHook.ps1\", adding it only if missing; if a hook already runs Invoke-LintHook.ps1 differently, show me and ask before changing it."),
-            new(2, $"If {vaultFolder} is a git repository, install its pre-commit lint hook: run pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultLint/Adapters/Git/Install-PreCommitHook.ps1\" -VaultRoot \"{vaultFolder}\". It writes .git/hooks/pre-commit only when there is none or it is PowerLoom's own. If it reports another hook, show me that hook and ask; only after my yes run it again with -Replace."),
+            new(1, $"Run pwsh -NoProfile -NonInteractive -File \"{agentTools}/PowerLoom/scripts/Apply-VaultHostSetup.ps1\" -Vaults \"{vaultFolder}\" and tell me what it logged: it adds PowerLoom's hooks to ~/.claude/settings.json, installs the vault's git pre-commit lint hook and removes the old rules AGENTS.md repeats unchanged (PowerLoom's updates run it too). If it reports another pre-commit hook, show me that hook and ask; only after my yes run pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultLint/Adapters/Git/Install-PreCommitHook.ps1\" -VaultRoot \"{vaultFolder}\" -Replace."),
             new(1, ChatSkills.SetupStep(agentTools, "~/.claude/skills")),
             new(1, $"Claude Code asks whether to use the \"powerloom\" MCP server that {vaultFolder}/.mcp.json lists (PowerLoom writes that entry): allow it, then call its status_get tool once; an answer with PowerLoom's state means the vault's chats reach PowerLoom."),
         ];

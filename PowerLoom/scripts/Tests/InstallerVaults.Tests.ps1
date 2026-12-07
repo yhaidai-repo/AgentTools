@@ -4,6 +4,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'Deployment.Host.ps1')
     . (Join-Path $PSScriptRoot '..' 'Install.NextSteps.ps1')
     . (Join-Path $PSScriptRoot '..' 'Install.Existing.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.VaultHostSetup.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -27,6 +28,8 @@ Describe 'Required installer vault outcomes' {
         Mock Get-ServiceTokenHeaders { @{ Authorization = 'Bearer synthetic' } }
         Mock Set-Providers {}
         Mock Register-Updater {}
+        # Never the real one: it edits this PC's settings.
+        Mock Invoke-VaultHostSetupSafely {}
         Mock Show-NextSteps {}
     }
     It 'completes after successful required vault creation' {

@@ -39,16 +39,16 @@ public sealed class ClaudeDesktopLauncherTests
     }
 
     [Fact]
-    public void Setup_installs_the_vault_lint_hooks_as_the_steps_of_the_current_version()
+    public void Setup_runs_the_host_setup_script_instead_of_describing_its_edits()
     {
         var launcher = new ClaudeDesktopLauncher();
-        var added = launcher.VaultSetupSteps("D:/vault", "D:/tools").Where(step => step.Since == launcher.SetupVersion).Select(step => step.Text).ToList();
+        var steps = launcher.VaultSetupSteps("D:/vault", "D:/tools");
+        var run = steps.Single(step => step.Text.Contains("Apply-VaultHostSetup.ps1")).Text;
 
-        Assert.Equal(2, added.Count);
-        Assert.Contains("matcher \"Write|Edit|MultiEdit\" and timeout 30", added[0]);
-        Assert.Contains("D:/tools/VaultLint/Adapters/ClaudeCode/Invoke-LintHook.ps1", added[0]);
-        Assert.Contains("D:/tools/VaultLint/Adapters/Git/Install-PreCommitHook.ps1\" -VaultRoot \"D:/vault\"", added[1]);
-        Assert.Contains("only after my yes", added[1]);
+        Assert.Contains("D:/tools/PowerLoom/scripts/Apply-VaultHostSetup.ps1\" -Vaults \"D:/vault\"", run);
+        Assert.Contains("only after my yes", run);
+        Assert.DoesNotContain(steps, step => step.Text.Contains("VaultUsage/Adapters"));
+        Assert.Equal(launcher.SetupVersion, steps.Max(step => step.Since));
     }
 
     [Fact]

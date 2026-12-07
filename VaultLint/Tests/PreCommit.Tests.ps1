@@ -87,8 +87,9 @@ Describe 'Install-VaultPreCommitHook' {
     }
 
     It 'writes the hook, and rewrites its own' {
+        Install-VaultPreCommitHook -VaultRoot $root -ScriptPath 'C:/old/Invoke-PreCommit.ps1' | Should -Match '^Installed'
         Install-VaultPreCommitHook -VaultRoot $root | Should -Match '^Installed'
-        Install-VaultPreCommitHook -VaultRoot $root | Should -Match '^Installed'
+        Install-VaultPreCommitHook -VaultRoot $root | Should -Match '^Up to date'
 
         Get-Content -LiteralPath $hook -Raw | Should -Match 'Invoke-PreCommit\.ps1'
     }
