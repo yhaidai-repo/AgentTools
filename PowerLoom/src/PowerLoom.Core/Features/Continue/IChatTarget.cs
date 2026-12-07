@@ -13,5 +13,5 @@ public interface IChatTarget
     Task<Outcome<ChatBrief>> BriefAsync(string id, IChatLauncher launcher, CancellationToken cancellation);
 
     // What opening the chat changes, once its link is ready.
-    Task OpenedAsync(string id, CancellationToken cancellation) => Task.CompletedTask;
+    Task OpenedAsync(string id, IChatLauncher launcher, CancellationToken cancellation) => Task.CompletedTask;
 }

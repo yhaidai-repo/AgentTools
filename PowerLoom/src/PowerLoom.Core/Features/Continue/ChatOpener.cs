@@ -55,7 +55,7 @@ public sealed class ChatOpener(IEnumerable<IChatTarget> targets, ChatLaunchers l
         if (!launch.Ok)
             return Outcome<ChatLink>.Failure(launch.Problem);
 
-        await target.OpenedAsync(id, cancellation);
+        await target.OpenedAsync(id, launcher.Value, cancellation);
 
         return Outcome<ChatLink>.Success(new ChatLink(launch.Value.Url, launch.Value.ClipboardText));
     }

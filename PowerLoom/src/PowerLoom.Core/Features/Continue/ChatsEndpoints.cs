@@ -31,7 +31,9 @@ public static class ChatsEndpoints
     {
         var current = await launchers.CurrentAsync(cancellation);
 
-        return new LauncherAvailability(await launchers.LabelAsync(cancellation), current.Ok ? null : current.Problem.Detail, await setUpVaults.NamesAsync(cancellation));
+        var vaults = await setUpVaults.NamesAsync(cancellation);
+
+        return new LauncherAvailability(await launchers.LabelAsync(cancellation), current.Ok ? null : current.Problem.Detail, vaults.SetUp, vaults.Outdated);
     }
 
     // Settings → AI providers: the apps a chat can open in, whether each is connected, and the chosen one.

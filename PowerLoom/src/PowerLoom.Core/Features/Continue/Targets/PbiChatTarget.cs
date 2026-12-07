@@ -70,7 +70,7 @@ public sealed class PbiChatTarget(PowerLoomDbContext db, HostPaths hostPaths, Pb
         return Outcome<ChatBrief>.Success(brief);
     }
 
-    public Task OpenedAsync(string id, CancellationToken cancellation) => PbiDevelopmentStart.StartAsync(db, int.Parse(id), Actor, cancellation);
+    public Task OpenedAsync(string id, IChatLauncher launcher, CancellationToken cancellation) => PbiDevelopmentStart.StartAsync(db, int.Parse(id), Actor, cancellation);
 
     private async Task<IReadOnlyList<ReadFirstLink>> ReadFirstAsync(WorkItem pbi, bool hasDesign, CancellationToken cancellation)
     {

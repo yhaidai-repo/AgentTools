@@ -10,4 +10,8 @@ describe("the label of a vault's setup button", () => {
   it("offers Reconfigure on a vault the agent app already set up", () => {
     assert.equal(configureVaultLabel("Codex", true), "Reconfigure with Codex");
   });
+
+  it("offers Configure again on a set-up vault whose setup is outdated", () => {
+    assert.equal(configureVaultLabel("Claude", true, true), "Configure again with Claude");
+  });
 });
