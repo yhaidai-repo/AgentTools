@@ -17,7 +17,8 @@ const FILE_NAME = new RegExp(CODE_FILE);
 const LINE_NUMBER = /\blines? \d+/gi;
 
 const SENSITIVE: [what: string, pattern: RegExp][] = [
-  ["an IPv4 address", /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d)/g],
+  // Loopback and "any address" (127.x, 0.0.0.0) name this PC, not a host to hide.
+  ["an IPv4 address", /(?<![\w.])(?!127\.|0\.0\.0\.0(?![\d.]))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d)/g],
   ["a GUID", /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi],
   ["a user profile path", /C:[\\/]+Users[\\/]+/gi],
 ];

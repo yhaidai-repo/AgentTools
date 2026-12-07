@@ -8,9 +8,16 @@ export function isInDependencyFolder(path: string): boolean {
   return path.split("/").includes("node_modules");
 }
 
-// Markdown outside the dot folders (.handoff, .trash, .claude, ...) and installed packages.
+// The instruction files hold the rules themselves, with templates and quoted examples: never linted as notes.
+const INSTRUCTION_FILES = ["agents.md", "claude.md", "powerloom.md"];
+
+// Markdown outside the dot folders (.handoff, .trash, .claude, ...), installed packages and the instruction files.
 export function isLintedPath(path: string): boolean {
-  return path.toLowerCase().endsWith(".md") && !isHiddenPath(path) && !isInDependencyFolder(path);
+  return path.toLowerCase().endsWith(".md") && !isHiddenPath(path) && !isInDependencyFolder(path) && !isInstructionFile(path);
+}
+
+function isInstructionFile(path: string): boolean {
+  return INSTRUCTION_FILES.includes(path.toLowerCase());
 }
 
 export function isDraftPath(path: string): boolean {

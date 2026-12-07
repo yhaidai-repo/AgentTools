@@ -67,6 +67,11 @@ describe("frontmatter rules", () => {
     assert.deepEqual(await rulesFor(".handoff/next.md", "[[nowhere]]"), []);
     assert.deepEqual(await rulesFor("shop/data.json", "[[nowhere]]"), []);
   });
+
+  it("never lints the instruction files, which quote the rules", async () => {
+    assert.deepEqual(await rulesFor("AGENTS.md", "Bodies never say \"uncommitted\". [[nowhere]]"), []);
+    assert.deepEqual(await rulesFor("POWERLOOM.md", "Settings at http://127.0.0.1:3130 and 10.1.2.3"), []);
+  });
 });
 
 describe("draft rules", () => {
@@ -141,6 +146,11 @@ describe("warnings", () => {
 
     assert.deepEqual(await rulesFor("shop/a.md", note(body)), ["sensitive", "sensitive", "sensitive"]);
     assert.deepEqual(await rulesFor("shop/a.md", note("version 1.2.3, build 10.1.2.3.4")), []);
+  });
+
+  it("does not take this PC's loopback or any-address for a host", async () => {
+    assert.deepEqual(await rulesFor("shop/a.md", note("open http://127.0.0.1:3130, listen on 0.0.0.0:80")), []);
+    assert.deepEqual(await rulesFor("shop/a.md", note("server 0.0.0.1")), ["sensitive"]);
   });
 
   it("build-state-prose outside draft/", async () => {

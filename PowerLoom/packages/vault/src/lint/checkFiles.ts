@@ -13,7 +13,7 @@ export async function checkFiles(files: string[]): Promise<LintRun> {
   const homeless = files.find((file) => vaultOf(file) === null);
 
   if (homeless) {
-    return { problem: `${homeless} is in no vault (no folder above it has POWERLOOM.md or AGENTS.md)` };
+    return { problem: `${homeless} is in no vault (no folder above it has POWERLOOM.md)` };
   }
 
   const roots = [...new Set(files.map((file) => vaultOf(file)!))];
