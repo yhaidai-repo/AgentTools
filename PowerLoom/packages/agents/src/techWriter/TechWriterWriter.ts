@@ -30,9 +30,10 @@ export class TechWriterWriter implements RunWriter {
   readonly actions = [getVaultRegistersAction];
   commitDraft(): unknown { return this.draft; }
 
-  private readonly draft: TechWriterDraft = { edits: [], findings: [], home: null, summary: null };
+  private readonly draft: TechWriterDraft = { edits: [], findings: [], home: null, closure: null, summary: null };
   private isDraftTask = false;
   private committedNotes = 0;
+  private closedDraft = false;
   // tools() gets no task: the toolset asks for the context blocks first, which note where write_note lints.
   private vaultRoot: string | null = null;
   private mergedDraft: string | null = null;
@@ -71,7 +72,7 @@ export class TechWriterWriter implements RunWriter {
       return [];
     }
 
-    if (this.isDraftTask && this.draft.edits.length === 0) {
+    if (this.isDraftTask && this.draft.edits.length === 0 && !this.draft.closure) {
       return [];
     }
 
@@ -82,14 +83,15 @@ export class TechWriterWriter implements RunWriter {
     const outputs = await this.commitNotes(target.deps.db, target.deps.powerloomUrl, vault, target.task, target.runId);
 
     this.committedNotes = this.draft.edits.length;
+    this.closedDraft = this.draft.closure !== null;
 
     return outputs;
   }
 
   // Settled on what was written, not on what was staged: a draft task is done only once its draft went into at least one
-  // note. A run that asked something waits for it by its hand-off, which the settlement reads.
+  // note, or was closed as superseded by one. A run that asked something waits for it by its hand-off, which the settlement reads.
   settlement(): WriterSettlement | null {
-    return this.isDraftTask && this.committedNotes === 0 ? { kind: "missing", output: "the draft merged into a note (write_note)" } : null;
+    return this.isDraftTask && this.committedNotes === 0 && !this.closedDraft ? { kind: "missing", output: "the draft merged into a note (write_note) or closed as superseded (close_draft)" } : null;
   }
 
   // The commits list the notes written as the run's outputs themselves, so nothing is returned to list twice.
@@ -101,7 +103,8 @@ export class TechWriterWriter implements RunWriter {
     }
 
     const draftName = (task.data as DraftTaskData).draft;
-    const edits = await relinkDraft(vault.root, draftName, this.draft);
+    const home = this.draft.home ?? this.draft.closure?.supersededBy ?? null;
+    const edits = await relinkDraft(vault.root, draftName, { ...this.draft, home });
 
     await requireNoDraftLinks(vault.root, draftName, edits);
     await commitTechWriter(db, vault, task, runId, { ...this.draft, edits }, powerloomUrl);

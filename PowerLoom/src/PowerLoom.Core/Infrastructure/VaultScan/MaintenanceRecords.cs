@@ -13,7 +13,7 @@ public static partial class MaintenanceRecords
     public const string Questions = "questions";
     public const string Facts = "facts";
 
-    private const string WwwLogPath = "www-log.md";
+    public const string WwwLogPath = "www-log.md";
     private const string OpenWwwStatus = "open";
 
     private static readonly (string Suffix, string Kind)[] ProjectRegisters = [("known-issues", Issues), ("open-questions", Questions), ("facts", Facts)];

@@ -20,6 +20,11 @@ export function captureWorkPort(powerloom: PowerLoomClient): CaptureWorkPort {
 
       return data ? { ok: true, value: data.id } : powerloomFailure(error, response);
     },
+    async updateWwwRecord({ vault, ...update }) {
+      const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/www-records/update", { params: { path: { vault } }, body: update });
+
+      return data ? { ok: true, value: data.id ?? update.id } : powerloomFailure(error, response);
+    },
     async saveFactSettings(vault, settings) {
       const { data, error, response } = await powerloom.PUT("/api/vaults/{vault}/fact-settings", { params: { path: { vault } }, body: settings });
 

@@ -17,7 +17,7 @@ export { VaultIndex } from "./review/VaultIndex";
 export { listVaults } from "./review/vaultFolders";
 export { isHiddenPath, isLinkEditable, isProtectedNote } from "./review/protectedNotes";
 export { linkKey, parseWikiLinks, replaceWikiLinks, withRecordLinksResolved } from "./review/wikiLinks";
-export { frontmatterBlock, hasFrontmatter, noteTitle, withFrontmatterField } from "./review/noteText";
+export { frontmatterBlock, frontmatterValue, hasFrontmatter, noteTitle, withFrontmatterField } from "./review/noteText";
 export { USE_KINDS, isUse, readUsageEvents } from "./review/usageLog";
 export type { ScannedNote } from "./models/ScannedNote";
 export type { VaultUsageEvent } from "./models/VaultUsageEvent";

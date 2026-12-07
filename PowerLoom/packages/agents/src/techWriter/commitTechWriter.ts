@@ -25,9 +25,9 @@ export async function commitTechWriter(db: PowerLoomDb, vault: TaskVault, task: 
 
   const findingIds = await insertFindings(powerloomUrl, task, runId, draft.findings);
 
-  await saveSummary(db, task, draft);
+  await saveSummary(db, task, { ...draft, summary: summaryWithClosure(draft) });
 
-  return saveOutputs(db, runId, [...draft.edits.map((edit) => edit.path), `${data.path} removed`, ...findingIds]);
+  return saveOutputs(db, runId, [...draft.edits.map((edit) => edit.path), removalOutput(data.path, draft), ...findingIds]);
 }
 
 // An actualize task (from the vault review, user decision 2026-10-03) or a request (the user's docs task, 2026-10-15):
@@ -56,6 +56,21 @@ async function writeNotes(db: PowerLoomDb, vault: TaskVault, task: ItemRow, runI
       await db.insert(vaultNoteWrite).values({ vault: vault.name, path: edit.path, runId, action: previous === null ? "created" : "updated" });
     }
   }
+}
+
+// A draft closed as superseded is deleted on the run's word, so the task's result keeps the note and the reason.
+function summaryWithClosure(draft: TechWriterDraft): string | null {
+  if (!draft.closure) {
+    return draft.summary;
+  }
+
+  const closed = `Closed ${draft.closure.path} as superseded by ${draft.closure.supersededBy}: ${draft.closure.reason}`;
+
+  return [closed, draft.summary].filter(Boolean).join("\n\n");
+}
+
+function removalOutput(path: string, draft: TechWriterDraft): string {
+  return draft.closure ? `${path} removed (superseded by ${draft.closure.supersededBy})` : `${path} removed`;
 }
 
 // The run's last message becomes the task's resolution: the result its page shows.

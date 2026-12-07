@@ -47,8 +47,11 @@ public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, PowerLo
     // A fact takes its re-check date from the period the chat gave, else the vault's; it has no text, only the claim.
     private async Task<Outcome<NewRegisterRecord>> NewRecordAsync(string vault, AddRegisterRecordRequest request, CancellationToken cancellation)
     {
+        if (request.Kind == MaintenanceRecords.Facts && (request.Note is not null || request.Prefix is not null))
+            return Outcome<NewRegisterRecord>.Failure(Problem.Invalid("a fact goes into the project's facts register: send no note or prefix."));
+
         if (request.Kind != MaintenanceRecords.Facts)
-            return Outcome<NewRegisterRecord>.Success(new NewRegisterRecord(request.Project, request.Kind, request.Title, request.Text, request.Default ?? [], request.Options ?? [], request.Context));
+            return Outcome<NewRegisterRecord>.Success(new NewRegisterRecord(request.Project, request.Kind, request.Title, request.Text, request.Default ?? [], request.Options ?? [], request.Context, Note: request.Note, Prefix: request.Prefix));
 
         var shape = FactShape.ProblemOf(request.Title, request.CheckedIn, request.RecheckDays);
 

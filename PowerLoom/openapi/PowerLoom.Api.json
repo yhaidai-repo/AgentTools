@@ -4183,6 +4183,58 @@
         }
       }
     },
+    "/api/vaults/{vault}/www-records/update": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.Records.WwwRecordsEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_www_records_update",
+        "description": "POST_api_vaults_vault_www_records_update",
+        "operationId": "POST_api_vaults_vault_www_records_update",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWwwRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatedWwwRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/fact-proposals": {
       "post": {
         "tags": [
@@ -9227,6 +9279,18 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prefix": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17423,6 +17487,51 @@
           }
         }
       },
+      "UpdateWwwRecordRequest": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resolution": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preventiveAction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordWorkContext"
+              }
+            ]
+          }
+        }
+      },
       "UpdatedPbi": {
         "required": [
           "adoId",
@@ -17453,6 +17562,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdatedWwwRecord": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
           }
         }
       },

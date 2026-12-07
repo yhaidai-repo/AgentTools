@@ -19,4 +19,10 @@ public static class WwwRecordsEndpoints
     {
         return (await records.AddAsync(vault, request, cancellation)).ToResult();
     }
+
+    [WolverinePost("/api/vaults/{vault}/www-records/update")]
+    public static async Task<Results<Ok<UpdatedWwwRecord>, ProblemHttpResult>> Update(string vault, UpdateWwwRecordRequest request, WwwRecordUpdates updates, CancellationToken cancellation)
+    {
+        return (await updates.UpdateAsync(vault, request, cancellation)).ToResult();
+    }
 }

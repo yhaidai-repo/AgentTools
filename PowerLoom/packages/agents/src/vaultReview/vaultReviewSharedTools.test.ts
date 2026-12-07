@@ -33,7 +33,7 @@ const FEATURE = "# Export\n\nThe export header is written again since PBI 4711 (
 const FIX_QUOTE = "The export header is written again since PBI 4711";
 const LIMITS: ReviewLimits = { maxNotesPerRun: 5, maxLinkFixesPerRun: 5, maxRecordsPerRun: 1, maxFactsPerRun: 5 };
 const REMOVED_TOOLS = ["close_record", "list_notes", "list_open_records", "read_note", "search_vault"];
-const KEPT_REVIEW_TOOLS = ["keep_record", "keep_note", "remove_note", "request_actualization", "fix_link", "fact_holds", "fact_stale", "fact_unchecked", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "list_due_facts", "write_review_summary"];
+const KEPT_REVIEW_TOOLS = ["keep_record", "keep_note", "remove_note", "request_actualization", "fix_link", "fact_holds", "fact_stale", "fact_unchecked", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "list_waiting_drafts", "list_due_facts", "write_review_summary"];
 const SHARED_TOOLS = ["register_close", "vault_registers", "vault_notes", "read_doc", "search_docs", "list_docs"];
 const CLOSE_KI_001 = { vault: "work", path: REGISTER, id: "KI-001", status: "fixed", decision: "Fixed in PBI 4711 (commit abc1234).", evidence: [{ path: "shop/export.md", quote: FIX_QUOTE }] };
 

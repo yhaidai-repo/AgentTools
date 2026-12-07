@@ -12,4 +12,7 @@ export interface RegisterRecordInput {
   checkedIn?: string;
   /** Facts: days until the claim is re-checked; the vault's period when left out. */
   recheckDays?: number;
+  /** A feature note that takes the question or issue under its own prefix, instead of the project's register. */
+  note?: string;
+  prefix?: string;
 }

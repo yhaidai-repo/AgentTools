@@ -16,6 +16,10 @@ public static class TaskEnding
 {
     public const string Actor = "agent-runner";
 
+    // Blocked because its failed attempts ran out, not because it waits for something a person settles.
+    public static bool HasGivenUp(LocalItem task) =>
+        task.Status == ItemStatus.Blocked && task.Attempts > 0 && ItemData.StringsOfList(task.HeldBy).Any(reason => reason.StartsWith(GivenUpPrefix(task.Attempts), StringComparison.Ordinal));
+
     // The task's row is locked until the end is written, history and released dependents included. A task that is no longer in
     // progress, or whose later run was handed out again, is left alone (`Applied` false); null when the task doesn't exist.
     public static async Task<TaskEnded?> EndAsync(PowerLoomDbContext db, string taskId, TaskEndKind kind, string? reason, int maxFailures, long? runId, CancellationToken cancellation)
@@ -74,12 +78,14 @@ public static class TaskEnding
         return [];
     }
 
+    private static string GivenUpPrefix(int attempts) => $"Failed {attempts} times;";
+
     private static async Task<List<string>> CountFailureAsync(PowerLoomDbContext db, LocalItem task, string error, int maxFailures, long? runId, CancellationToken cancellation)
     {
         task.Attempts++;
 
         if (task.Attempts >= maxFailures)
-            return await BlockAsync(db, task, $"Failed {task.Attempts} times; the last error: {error}", Actor, runId, cancellation);
+            return await BlockAsync(db, task, $"{GivenUpPrefix(task.Attempts)} the last error: {error}", Actor, runId, cancellation);
 
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, Actor, runId, cancellation);
 

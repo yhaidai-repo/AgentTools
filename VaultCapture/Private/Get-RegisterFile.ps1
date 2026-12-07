@@ -6,6 +6,101 @@ $script:RegisterKinds = @{
     facts     = @{ Suffix = 'facts'; Prefix = 'FACT'; Label = 'Fact'; Creatable = $true }
 }
 
+# Id prefixes the vault rules keep for their own records: no feature note takes them.
+$script:ReservedPrefixes = @('KI', 'OQ', 'WWW', 'FACT', 'CASE', 'RV', 'GR')
+
+# Where a new record goes: the project's register, or the feature note the input names with its own prefix.
+function Resolve-RecordTarget {
+    param(
+        [Parameter(Mandatory)][object]$Vault,
+        [Parameter(Mandatory)][object]$InputObject
+    )
+
+    if ($InputObject.note) {
+        return Resolve-FeatureNoteFile -Vault $Vault -InputObject $InputObject
+    }
+
+    if ($InputObject.prefix) {
+        return [pscustomobject]@{ Error = 'prefix goes with note: a project register numbers its own records.' }
+    }
+
+    return Resolve-RegisterFile -Vault $Vault -Project $InputObject.project -Kind $InputObject.kind
+}
+
+function Resolve-FeatureNoteFile {
+    param(
+        [Parameter(Mandatory)][object]$Vault,
+        [Parameter(Mandatory)][object]$InputObject
+    )
+
+    $problem = Get-FeatureRecordError -InputObject $InputObject
+    if ($problem) {
+        return [pscustomobject]@{ Error = $problem }
+    }
+
+    $project = [string]$InputObject.project
+    $path = Join-Path $Vault.Root ([string]$InputObject.note)
+    try { Assert-VaultFilePath -Root $Vault.Root -Path $path -ScopeRoot (Join-Path $Vault.Root $project) }
+    catch { return [pscustomobject]@{ Error = $_.Exception.Message } }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        return [pscustomobject]@{ Error = "there is no note '$($InputObject.note)' in the vault." }
+    }
+
+    $label = $script:RegisterKinds[[string]$InputObject.kind].Label
+
+    return [pscustomobject]@{ Path = $path; Root = $Vault.Root; Project = $project; Kind = $InputObject.kind; Exists = $true; Prefix = [string]$InputObject.prefix; Label = $label; FeatureNote = $true; Error = $null }
+}
+
+function Get-FeatureRecordError {
+    param([Parameter(Mandatory)][object]$InputObject)
+
+    $project = [string]$InputObject.project
+    $note = [string]$InputObject.note
+    if ($InputObject.kind -notin @('questions', 'issues')) {
+        return 'a feature note takes questions and issues only.'
+    }
+
+    if ($project -in @('', '.', '..') -or $project -match '[\\/:\x00-\x1f]') {
+        return 'project must be one vault folder name.'
+    }
+
+    if ([string]$InputObject.prefix -cnotmatch '\A[A-Z]{2,8}\z') {
+        return 'a feature note needs its own prefix of 2-8 capital letters, e.g. FTQ.'
+    }
+
+    if ($InputObject.prefix -cin $script:ReservedPrefixes) {
+        return "prefix '$($InputObject.prefix)' is reserved ($($script:ReservedPrefixes -join ', '))."
+    }
+
+    if (-not $note.StartsWith("$project/", [StringComparison]::Ordinal) -or -not $note.EndsWith('.md', [StringComparison]::OrdinalIgnoreCase)) {
+        return "note is a .md note of the project, e.g. $project/orders/orders-questions.md."
+    }
+
+    $registers = @($script:RegisterKinds.Values | ForEach-Object { "$project/$project-$($_.Suffix).md" })
+    if ($note -in $registers) {
+        return 'note is a project register: send no note or prefix for it.'
+    }
+
+    return $null
+}
+
+# The records the next id follows: the register's own, or for a feature prefix every note of the project (ids are never reused).
+function Get-NumberedRecordList {
+    param(
+        [Parameter(Mandatory)][object]$Register,
+        [Parameter(Mandatory)][AllowEmptyString()][AllowEmptyCollection()][string[]]$Lines
+    )
+
+    if (-not $Register.FeatureNote) {
+        return Get-RegisterRecordList -Lines $Lines -Prefix $Register.Prefix
+    }
+
+    $notes = Get-ChildItem -LiteralPath (Join-Path $Register.Root $Register.Project) -Filter '*.md' -File -Recurse
+    $projectLines = @($notes | ForEach-Object { Get-Content -LiteralPath $_.FullName })
+
+    return Get-RegisterRecordList -Lines $projectLines -Prefix $Register.Prefix
+}
+
 function Resolve-RegisterFile {
     param(
         [Parameter(Mandatory)][object]$Vault,
@@ -29,7 +124,7 @@ function Resolve-RegisterFile {
         return [pscustomobject]@{ Error = "project '$Project' has no $($kindInfo.Suffix) register." }
     }
 
-    return [pscustomobject]@{ Path = $path; Root = $Vault.Root; Project = $Project; Kind = $Kind; Exists = $exists; Prefix = $kindInfo.Prefix; Label = $kindInfo.Label; Error = $null }
+    return [pscustomobject]@{ Path = $path; Root = $Vault.Root; Project = $Project; Kind = $Kind; Exists = $exists; Prefix = $kindInfo.Prefix; Label = $kindInfo.Label; FeatureNote = $false; Error = $null }
 }
 
 # Records as the vault rules lay them out ("## [RESOLVED] OQ-001 Title" + "> **Status** · …"), and the older layout with

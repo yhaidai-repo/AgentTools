@@ -28,7 +28,7 @@ async function makeVault(files: Record<string, string> = {}): Promise<string> {
 }
 
 function writeNoteIn(root: string, mergedDraft: string | null = null) {
-  const draft: TechWriterDraft = { edits: [], findings: [], home: null, summary: null };
+  const draft: TechWriterDraft = { edits: [], findings: [], home: null, summary: null, closure: null };
   const tool = createTechWriterTools(draft, root, mergedDraft).find((candidate) => candidate.name === "write_note")!;
   const write = (path: string, body: string) => tool.handler({ path, content: note(body), takesDraftPlace: false });
 

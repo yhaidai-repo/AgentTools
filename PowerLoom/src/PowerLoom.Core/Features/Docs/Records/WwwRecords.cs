@@ -11,7 +11,7 @@ namespace PowerLoom.Features.Docs.Records;
 public sealed class WwwRecords(PowerLoomDbContext db, IMessageBus bus)
 {
     private static readonly string[] Kinds = ["complaint", "notice"];
-    private static readonly string[] Faults = ["Human", "Agent"];
+    private static readonly string[] Faults = ["Human", "Agent", "Human, Agent"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<Outcome<CreatedWwwRecord>> AddAsync(string vault, CreateWwwRecordRequest request, CancellationToken cancellation)
@@ -33,7 +33,7 @@ public sealed class WwwRecords(PowerLoomDbContext db, IMessageBus bus)
     private async Task<string?> ProblemOfAsync(string vault, CreateWwwRecordRequest request, CancellationToken cancellation)
     {
         if (!Kinds.Contains(request.Kind) || !Faults.Contains(request.Fault))
-            return $"Kind is one of {string.Join(", ", Kinds)} and fault one of {string.Join(", ", Faults)}.";
+            return $"Kind is one of {string.Join(", ", Kinds)} and fault one of {string.Join(" | ", Faults)}.";
 
         return await RecordContextValidation.ProblemAsync(request.Context, vault, db, cancellation);
     }

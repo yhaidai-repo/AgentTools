@@ -28,7 +28,7 @@ describe("TechWriterWriter.commit", () => {
 
     assert.deepEqual(await writer.commit(draftTarget(deps)), []);
     assert.deepEqual(calls, []);
-    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the draft merged into a note (write_note)" });
+    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the draft merged into a note (write_note) or closed as superseded (close_draft)" });
   });
 
   it("merges nothing while it waits for what it asked, instead of counting a staged, unwritten note as merged", async () => {
@@ -40,6 +40,6 @@ describe("TechWriterWriter.commit", () => {
 
     assert.deepEqual(await writer.commit(draftTarget(deps, [{ intent: "ask", toItemId: "Q-1-002" }])), []);
     assert.deepEqual(calls, []);
-    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the draft merged into a note (write_note)" });
+    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the draft merged into a note (write_note) or closed as superseded (close_draft)" });
   });
 });

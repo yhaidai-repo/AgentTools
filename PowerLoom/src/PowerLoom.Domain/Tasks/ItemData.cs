@@ -70,6 +70,9 @@ public static class ItemData
         return document.RootElement.TryGetProperty(property, out var value) && value.ValueKind != JsonValueKind.Null;
     }
 
+    // A column that is a JSON list of strings itself, e.g. held_by.
+    public static List<string> StringsOfList(string? json) => json is null ? [] : JsonSerializer.Deserialize<List<string>>(json) ?? [];
+
     public static bool AsksPermission(string? data) => PermissionKeys.Any(key => Has(data, key));
 
     public static bool? BoolOf(string? data, string property)

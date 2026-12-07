@@ -1,6 +1,7 @@
 import { localItem, vaultReviewDecision, type PowerLoomDb } from "@powerloom/db";
 import { isLinkEditable, isProtectedNote, maintenanceRecords, type MaintenanceRecord, type ScannedNote, type VaultIndex } from "@powerloom/vault";
 import { and, eq, gte, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { draftCandidates } from "./draftCandidates";
 import { readDueFacts } from "./vaultPage/dueFacts";
 import type { DueFacts } from "./models/DueFacts";
 import type { SettleableRecord } from "./models/SettleableRecord";
@@ -30,13 +31,14 @@ export async function reviewCandidates(db: PowerLoomDb, index: VaultIndex, optio
     unlinked: reviewable.filter((note) => index.linksTo(note.path).length === 0),
     deadLinks: index.deadLinks().filter((link) => isLinkEditable(link.from)),
     records: openRecords(index).filter((record) => !settledRecord(record)),
+    drafts: await draftCandidates(db, index, options),
   };
 }
 
 export function candidateCount(candidates: VaultReviewCandidates): number {
   const notes = new Set([...candidates.stale, ...candidates.unlinked].map((note) => note.path));
 
-  return notes.size + candidates.deadLinks.length + candidates.records.length;
+  return notes.size + candidates.deadLinks.length + candidates.records.length + candidates.drafts.length;
 }
 
 // The facts the review re-checks in one run: past their re-check date, most overdue first, at most `limit`. A fact the

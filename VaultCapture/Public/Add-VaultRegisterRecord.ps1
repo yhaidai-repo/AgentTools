@@ -9,7 +9,7 @@ function Add-VaultRegisterRecord {
     )
 
     $vaultInfo = Resolve-CaptureVault -Name $InputObject.vault -Vaults (Get-CaptureVault -Config $Config)
-    $register = if ($vaultInfo) { Resolve-RegisterFile -Vault $vaultInfo -Project $InputObject.project -Kind $InputObject.kind } else { $null }
+    $register = if ($vaultInfo) { Resolve-RecordTarget -Vault $vaultInfo -InputObject $InputObject } else { $null }
     $errors = @(Get-RegisterInputError -InputObject $InputObject -VaultInfo $vaultInfo -Register $register)
     if ($errors) {
         return New-RegisterResult -Errors $errors
@@ -32,7 +32,7 @@ function Add-RegisterLine {
         $file = New-FactRegisterFile -Project $Register.Project -Date $date
     }
 
-    $id = Get-NextRegisterId -Records @(Get-RegisterRecordList -Lines $file.Lines -Prefix $Register.Prefix) -Prefix $Register.Prefix
+    $id = Get-NextRegisterId -Records @(Get-NumberedRecordList -Register $Register -Lines $file.Lines) -Prefix $Register.Prefix
     $record = if ($Register.Kind -eq 'facts') { ConvertTo-FactLine -InputObject $InputObject -Id $id -Date $date } else { ConvertTo-RegisterLine -InputObject $InputObject -Id $id -Label $Register.Label -Date $date }
 
     Write-DraftFile -Path $Register.Path -Root $Register.Root -ScopeRoot (Split-Path -Parent $Register.Path) -Lines (@($file.Lines) + '' + $record) -NewLine $file.NewLine

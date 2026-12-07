@@ -7,4 +7,6 @@ export interface DraftTaskData {
   target: string;
   source: string;
   captured: string;
+  /** The draft's identity across renames; empty on an older task. */
+  draftKey?: string;
 }

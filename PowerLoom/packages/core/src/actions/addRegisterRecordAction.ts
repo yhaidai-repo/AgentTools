@@ -9,7 +9,7 @@ import { recordContextFields, recordContextInput } from "./recordContext";
 // record_finding for a chat (stage 5, MCPQ-008): the user is here to say yes, so the record goes into the register at once.
 export const addRegisterRecordAction: Action<Omit<RegisterRecordInput, "text"> & { text?: string; vault: string }, { id: string }> = {
   name: "register.add",
-  description: "Record something only a person can settle in a project's register: an open question (business rule, missing spec, docs vs code), a known issue (a likely defect) or a fact (a short claim proven right), in the vault rules' format. Check vault_registers first so it isn't recorded twice. Show the user the record (title, text, defaults, options; for a fact the claim, where it was checked and the re-check period) and add it after their yes. If the record isn't clearly about one project, ask the user which project and register it goes to before writing. Without the user's yes in this conversation, propose a fact with fact_propose instead.",
+  description: "Record something only a person can settle in a project's register: an open question (business rule, missing spec, docs vs code), a known issue (a likely defect) or a fact (a short claim proven right), in the vault rules' format. Check vault_registers first so it isn't recorded twice. Show the user the record (title, text, defaults, options; for a fact the claim, where it was checked and the re-check period) and add it after their yes. If the record isn't clearly about one project, ask the user which project and register it goes to before writing. Without the user's yes in this conversation, propose a fact with fact_propose instead. A question or issue of one feature may go into its feature note: give note and its own prefix.",
   input: z.object({
     context: recordContextInput,
     vault: vaultInput,
@@ -21,6 +21,8 @@ export const addRegisterRecordAction: Action<Omit<RegisterRecordInput, "text"> &
     options: z.array(oneLineInput).default([]).describe("Questions: the possible answers"),
     checkedIn: oneLineInput.optional().describe("Facts: where the claim was checked, a file, symbol or note"),
     recheckDays: z.number().int().min(1).max(MAX_RECHECK_DAYS).optional().describe(`Facts: days until the claim is re-checked; the vault's period (${DEFAULT_RECHECK_DAYS} days unless set) when left out`),
+    note: oneLineInput.optional().describe("Questions or issues of one feature: the existing feature note that takes the record, e.g. shop/orders/orders-questions.md; left out: the project's register"),
+    prefix: z.string().regex(/^[A-Z]{2,8}$/, "2-8 capital letters").optional().describe("With note: the feature's own id prefix, e.g. FTQ; never KI, OQ, WWW, FACT, CASE, RV or GR"),
   }),
   async run(context, input) {
     const { vault, text, ...record } = input;

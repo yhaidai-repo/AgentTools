@@ -26,8 +26,8 @@ public static partial class WwwLog
         var rows = new (string Metric, int Count)[]
         {
             ("Not as planned (total records)", records.Count),
-            ("Fault: Human", CountField(records, "Fault", "Human")),
-            ("Fault: Agent", CountField(records, "Fault", "Agent")),
+            ("Fault: Human", CountFault(records, "Human")),
+            ("Fault: Agent", CountFault(records, "Agent")),
             ("Status: open", CountField(records, "Status", "open")),
             ("Status: resolved", CountField(records, "Status", "resolved")),
             ("Preventive action applied", applied),
@@ -36,6 +36,23 @@ public static partial class WwwLog
         var table = string.Join("\n", new[] { "| Metric | Count |", "|---|---|" }.Concat(rows.Select(row => $"| {row.Metric} | {row.Count} |")));
 
         return StatsBlock().Replace(text, $"<!-- stats:start -->\n{table}\n<!-- stats:end -->", 1);
+    }
+
+    // The log with one record's named lines set (added when the record lacks one), its `Updated` date bumped and the statistics recalculated.
+    public static string Update(string logText, string recordText, IReadOnlyList<(string Name, string Value)> fields, DateOnly today)
+    {
+        var eol = logText.Contains("\r\n") ? "\r\n" : "\n";
+        var dated = UpdatedDate().Replace(recordText, match => $"{match.Groups[1].Value}{today:yyyy-MM-dd}", 1);
+        var updated = fields.Aggregate(dated, (record, field) => WithField(record, field.Name, OneLine(field.Value), eol));
+
+        return WithStats(logText.Replace(recordText, updated, StringComparison.Ordinal));
+    }
+
+    private static string WithField(string record, string name, string value, string eol)
+    {
+        var line = new Regex($"^- {Regex.Escape(name)}:[^\r\n]*", RegexOptions.Multiline);
+
+        return line.IsMatch(record) ? line.Replace(record, _ => $"- {name}: {value}", 1) : $"{record.TrimEnd()}{eol}- {name}: {value}";
     }
 
     private static int LastRecordNumber(string logText)
@@ -81,12 +98,19 @@ public static partial class WwwLog
         return records.Count(record => string.Equals(Field(record, name), value, StringComparison.OrdinalIgnoreCase));
     }
 
+    // A shared fault ("Human, Agent") counts in both totals.
+    private static int CountFault(IEnumerable<string> records, string party) =>
+        records.Count(record => Field(record, "Fault").Split(',', StringSplitOptions.TrimEntries).Contains(party, StringComparer.OrdinalIgnoreCase));
+
     private static bool IsFilled(string value) => value is not ("" or Empty or "-");
 
     private static string OrEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? Empty : OneLine(value);
 
     // A record field is one list line.
     private static string OneLine(string value) => LineBreaks().Replace(value.Trim(), " ");
+
+    [GeneratedRegex(@"^(- Created: [^·\r\n]*· Updated: )[^\r\n]*", RegexOptions.Multiline)]
+    private static partial Regex UpdatedDate();
 
     [GeneratedRegex(@"^## WWW-(\d+)\b", RegexOptions.Multiline)]
     private static partial Regex RecordHeading();

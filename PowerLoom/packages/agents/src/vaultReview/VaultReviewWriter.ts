@@ -81,7 +81,7 @@ export class VaultReviewWriter implements RunWriter {
       const candidates = await scope.candidates(vault);
       const { facts, totalDue } = await scope.dueFacts(vault);
 
-      return `- ${vault}: ${candidates.stale.length} stale, ${candidates.unlinked.length} unlinked, ${candidates.deadLinks.length} dead link(s), ${candidates.records.length} open record(s) (${candidateCount(candidates)} in all); ${totalDue} fact(s) due for a re-check, ${facts.length} offered this run`;
+      return `- ${vault}: ${candidates.stale.length} stale, ${candidates.unlinked.length} unlinked, ${candidates.deadLinks.length} dead link(s), ${candidates.records.length} open record(s), ${candidates.drafts.length} waiting draft(s) (${candidateCount(candidates)} in all); ${totalDue} fact(s) due for a re-check, ${facts.length} offered this run`;
     }));
     const docsVault = this.context.deps.docsVaultName;
     const caps = [
@@ -92,7 +92,7 @@ export class VaultReviewWriter implements RunWriter {
     ];
 
     return [
-      "Review the vault: decide each stale or unlinked note (keep, remove, actualize), fix invalid links, and close or keep each open WWW/KI/OQ record, and re-check each due fact. Pull the candidates with the list tools and vault_registers (awaitingReview).",
+      "Review the vault: decide each stale or unlinked note (keep, remove, actualize), fix invalid links, and close or keep each open WWW/KI/OQ record, and re-check each due fact, and report each waiting draft. Pull the candidates with the list tools and vault_registers (awaitingReview).",
       `<review>\nVaults: ${scope.vaults.join(", ")}\nReview period: ${scope.options.staleDays} days (unused this long = stale)\n${caps.join("\n")}\n</review>`,
       `<candidates>\n${counts.join("\n")}\n</candidates>`,
       `<findings>\n${docsVault ? `Findings go to the registers of the ${docsVault} vault only; for notes of other vaults, put open points in the summary.` : "No register is available: put open points in the summary."}\n</findings>`,

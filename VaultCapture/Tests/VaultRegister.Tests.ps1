@@ -184,3 +184,49 @@ Describe 'Register lock' {
         Test-Path -LiteralPath $lock | Should -BeTrue
     }
 }
+
+Describe 'Add-VaultRegisterRecord to a feature note' {
+    BeforeEach {
+        $vaultRoot = New-RegisterVault
+        $config = [pscustomobject]@{ vaults = @([IO.Path]::GetFullPath($vaultRoot)) }
+        $vaultName = Split-Path -Leaf $vaultRoot
+        $featureRoot = Join-Path $vaultRoot 'pos' 'orders'
+
+        New-Item -ItemType Directory -Path $featureRoot -Force | Out-Null
+        @('# Orders questions') | Set-Content (Join-Path $featureRoot 'orders-questions.md')
+        @('## FTQ-004 Earlier one') | Set-Content (Join-Path $featureRoot 'orders-older.md')
+
+        function New-FeatureRecord([string]$Prefix, [string]$Note = 'pos/orders/orders-questions.md', [string]$Kind = 'questions') {
+            [pscustomobject]@{ vault = $vaultName; project = 'pos'; kind = $Kind; title = 'Which rate?'; text = 'Two exist.'; note = $Note; prefix = $Prefix }
+        }
+    }
+
+    It 'appends to the note under its own prefix, numbered across the project' {
+        $result = Add-VaultRegisterRecord -InputObject (New-FeatureRecord 'FTQ') -Config $config
+
+        $result.ok | Should -BeTrue
+        $result.id | Should -Be 'FTQ-005'
+        Get-Content (Join-Path $featureRoot 'orders-questions.md') | Should -Contain '## FTQ-005 Which rate?'
+    }
+
+    It 'refuses the reserved prefix <_>' -ForEach @('KI', 'OQ', 'WWW', 'FACT', 'CASE', 'RV', 'GR') {
+        $result = Add-VaultRegisterRecord -InputObject (New-FeatureRecord $_) -Config $config
+
+        $result.ok | Should -BeFalse
+        "$($result.errors)" | Should -Match 'reserved'
+    }
+
+    It 'refuses a missing note, a register, a note of no project, a fact and a prefix without a note' {
+        $refused = @(
+            (New-FeatureRecord 'FTQ' -Note 'pos/orders/none.md'),
+            (New-FeatureRecord 'FTQ' -Note 'pos/pos-open-questions.md'),
+            (New-FeatureRecord 'FTQ' -Note 'pos/../other.md'),
+            (New-FeatureRecord 'FTQ' -Kind 'facts'),
+            (New-FeatureRecord 'FTQ' -Note '')
+        )
+
+        foreach ($record in $refused) {
+            (Add-VaultRegisterRecord -InputObject $record -Config $config).ok | Should -BeFalse
+        }
+    }
+}
