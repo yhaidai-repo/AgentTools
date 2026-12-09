@@ -22,4 +22,9 @@ public sealed class ScheduleFireStore(PowerLoomDbContext db)
     {
         return GlobalSettings.SaveAsync(db, KeyPrefix + key, occurrence, cancellation);
     }
+
+    public Task ForgetAsync(string key, CancellationToken cancellation)
+    {
+        return db.Configs.Where(row => row.Key == KeyPrefix + key).ExecuteDeleteAsync(cancellation);
+    }
 }
