@@ -15,6 +15,11 @@ public static class ReadAzureLegacy
     // True when something changed, so the caller saves the upgraded settings.
     public static bool Upgrade(ReadAzureSettings settings)
     {
+        if (settings.Version >= ReadAzureSettings.CurrentVersion)
+            return false;
+
+        settings.Version = ReadAzureSettings.CurrentVersion;
+
         var removedKinds = RemovedKinds.Count(kind => settings.EnabledKinds.Remove(kind));
         var removedResources = settings.Resources.RemoveAll(resource => RemovedKinds.Contains(resource.Kind));
         var accounts = settings.Resources.Where(IsCosmosAccount).ToList();

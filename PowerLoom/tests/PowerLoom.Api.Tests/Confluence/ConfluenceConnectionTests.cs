@@ -45,6 +45,31 @@ public sealed class ConfluenceConnectionTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task The_saved_token_is_never_sent_to_another_site_and_is_reused_for_the_same_one_written_differently()
+    {
+        var factory = host.Host.Services.GetRequiredService<FakeConfluenceClientFactory>();
+
+        try
+        {
+            await host.Host.PutJson(new SaveConfluenceRequest(false, Site, "sam@x.io", "token-bound-to-site"), Connection).Receive<SavedConfluence>();
+
+            var other = await host.Host.PostJson(new TestConfluenceRequest("https://other.example.invalid", "sam@x.io", null), $"{Connection}/test").Receive<ConfluenceCheck>();
+
+            Assert.False(other!.Ok);
+            Assert.NotEqual("token-bound-to-site", factory.LastChecked?.ApiToken);
+
+            var same = await host.Host.PostJson(new TestConfluenceRequest(" HTTPS://ORG.example.invalid/ ", "sam@x.io", null), $"{Connection}/test").Receive<ConfluenceCheck>();
+
+            Assert.True(same!.Ok);
+            Assert.Equal("token-bound-to-site", factory.LastChecked!.ApiToken);
+        }
+        finally
+        {
+            await DeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_failed_test_is_an_answer_with_the_reason_and_the_form_values_are_not_saved()
     {
         var factory = host.Host.Services.GetRequiredService<FakeConfluenceClientFactory>();

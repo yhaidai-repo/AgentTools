@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using PowerLoom.Common.Extensions;
 using PowerLoom.ConfluenceIntegration.Features.Connection.Models;
 using PowerLoom.ConfluenceIntegration.Settings;
 using PowerLoom.Contracts;
@@ -19,7 +20,7 @@ public static class ConfluenceConnectionEndpoints
     [WolverinePut("/api/vaults/{vault}/confluence/connection")]
     public static async Task<Results<Ok<SavedConfluence>, ProblemHttpResult>> Save(string vault, SaveConfluenceRequest request, ConfluenceSettingsStore store, CancellationToken cancellation)
     {
-        var settings = new ConfluenceSettings { Enabled = request.Enabled, Site = request.Site.Trim(), Email = request.Email.Trim(), ApiToken = await TokenOfAsync(vault, request.ApiToken, store, cancellation) };
+        var settings = new ConfluenceSettings { Enabled = request.Enabled, Site = request.Site.Trim(), Email = request.Email.Trim(), ApiToken = await TokenOfAsync(vault, request.Site, request.ApiToken, store, cancellation) };
         var problem = settings.Enabled ? settings.ProblemOf(vault) : null;
 
         if (problem is not null)
@@ -33,17 +34,19 @@ public static class ConfluenceConnectionEndpoints
     [WolverinePost("/api/vaults/{vault}/confluence/connection/test")]
     public static async Task<Ok<ConfluenceCheck>> Test(string vault, TestConfluenceRequest request, ConfluenceSettingsStore store, ConfluenceConnectionChecker checker, CancellationToken cancellation)
     {
-        var settings = new ConfluenceSettings { Site = request.Site.Trim(), Email = request.Email.Trim(), ApiToken = await TokenOfAsync(vault, request.ApiToken, store, cancellation) };
+        var settings = new ConfluenceSettings { Site = request.Site.Trim(), Email = request.Email.Trim(), ApiToken = await TokenOfAsync(vault, request.Site, request.ApiToken, store, cancellation) };
 
         return TypedResults.Ok(await checker.CheckAsync(settings, cancellation));
     }
 
-    // The form's token, or the one that applies to the vault when the field is empty.
-    private static async Task<string> TokenOfAsync(string vault, string? given, ConfluenceSettingsStore store, CancellationToken cancellation)
+    // The form's token, or the one that applies to the vault when the field is empty and the form names its site: a saved token never goes to another site.
+    private static async Task<string> TokenOfAsync(string vault, string site, string? given, ConfluenceSettingsStore store, CancellationToken cancellation)
     {
         if (!string.IsNullOrWhiteSpace(given))
             return given.Trim();
 
-        return (await store.ReadEffectiveAsync(vault, cancellation)).ApiToken;
+        var effective = await store.ReadEffectiveAsync(vault, cancellation);
+
+        return effective.Site.IsSameUrlAs(site) ? effective.ApiToken : "";
     }
 }
