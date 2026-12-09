@@ -5,10 +5,17 @@ import type { ActionResult } from "@powerloom/ui";
 import { rerunSelectedRuns } from "@powerloom/ui/server";
 import { revalidatePath } from "next/cache";
 import { runFlowAction } from "@/lib/actionContext";
+import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 
 export async function rerunSelected(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const result = await rerunSelectedRuns(getDb(), form, (adoId, itemId) => runFlowAction(rerunTaskAction, { adoId, itemId }));
+  const vault = await currentVault();
+
+  if (!vault) {
+    return { ok: false, message: "Choose a vault first." };
+  }
+
+  const result = await rerunSelectedRuns(getDb(), form, vault, (adoId, itemId) => runFlowAction(rerunTaskAction, { adoId, itemId }));
 
   revalidatePath("/", "layout");
 

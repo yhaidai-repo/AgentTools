@@ -12,9 +12,38 @@ type Input = Record<string, unknown>;
 const WHERE_TO_ALLOW = "A person allows more vaults in Configuration → Agents → Other vaults for chats.";
 
 // What every vault shares stays out of the check (user decision 2026-12-03): agents, skills, PowerLoom's status, logs,
-// telemetry and dead letters belong to no vault.
-const GLOBAL_PREFIXES = ["agent.", "skill.", "deadletter."];
-const GLOBAL_ACTIONS = new Set(["status.get", "logs.read", "performance.read", "telemetry.logs", "traces.list", "trace.get"]);
+// telemetry and dead letters belong to no vault. Listed by exact name, so a new action is never global by its prefix.
+// agent.run is not global: it names a task of a vault.
+const GLOBAL_ACTIONS = new Set([
+  "agent.clearLimit",
+  "agent.create",
+  "agent.delete",
+  "agent.framework",
+  "agent.get",
+  "agent.global",
+  "agent.list",
+  "agent.pause",
+  "agent.saveFramework",
+  "agent.saveGlobal",
+  "agent.update",
+  "skill.create",
+  "skill.folders.save",
+  "skill.get",
+  "skill.list",
+  "skill.remove",
+  "skill.restore",
+  "skill.save",
+  "deadletter.discard",
+  "deadletter.discardAll",
+  "deadletter.list",
+  "deadletter.replay",
+  "status.get",
+  "logs.read",
+  "performance.read",
+  "telemetry.logs",
+  "traces.list",
+  "trace.get",
+]);
 
 /** Whether a chat's call of the action is held to its vaults: it takes a vault, or addresses a vault's records by id. */
 export function isVaultScoped(action: Action<unknown, unknown>): boolean {
@@ -43,8 +72,9 @@ export async function checkVaultAccess(db: PowerLoomDb, action: Action<unknown, 
   return refused === undefined ? { ok: true, value: named } : { ok: false, error: refusalOf(refused, access.allowed) };
 }
 
-function isGlobal(name: string): boolean {
-  return GLOBAL_ACTIONS.has(name) || GLOBAL_PREFIXES.some((prefix) => name.startsWith(prefix));
+/** Whether the action is one every vault shares, listed by its exact name. */
+export function isGlobal(name: string): boolean {
+  return GLOBAL_ACTIONS.has(name);
 }
 
 // A record that decides the vault (a child PBI's parent) leaves it to the action.
