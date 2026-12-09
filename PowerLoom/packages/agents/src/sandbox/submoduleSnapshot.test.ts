@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { restoreSnapshotOf, snapshotOf, workspaceSnapshot } from "./repoSnapshot";
+import { surveySubmodules } from "./submoduleArchives";
 import { recordSubmoduleNotes } from "./submoduleNotes";
 import { tarMembersOf } from "./tarMembersOf";
 
@@ -124,6 +125,24 @@ describe("snapshotOf with submodules", () => {
     assert.deepEqual(snapshot.submodules.empty, ["libs/other"]);
     assert.deepEqual(snapshot.submodules.copies.map((copy) => copy.path), ["libs/shared"]);
     assert.deepEqual((await tarMembersOf(snapshot.tar)).filter((file) => file.startsWith("libs/other/")), []);
+  });
+
+  it("screens a submodule once, and again when its screened tree is gone from the git dir", async () => {
+    const clone = join(cacheRoot, "orders-api");
+    const first = (await surveySubmodules(clone)).copies[0]!;
+    const second = (await surveySubmodules(clone)).copies[0]!;
+
+    assert.equal(second.tree, first.tree);
+
+    const object = join(first.gitDir, "objects", first.tree.slice(0, 2), first.tree.slice(2));
+
+    rmSync(object, { force: true });
+
+    const third = (await surveySubmodules(clone)).copies[0]!;
+
+    assert.equal(third.tree, first.tree);
+    assert.deepEqual(third.leftOut, first.leftOut);
+    assert.ok(existsSync(object));
   });
 
   it("pins the commit the clone's checkout names", async () => {

@@ -1,12 +1,17 @@
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import { containsSecret, isSecretFileName, MAX_SCANNED_BYTES } from "../secrets/secretPatterns";
+import { rememberBounded } from "./rememberBounded";
 
 // A copy of a repo for the sandbox carries its files without git data; a worktree also leaves out installed packages. The folders of the
 // agents' own tools (.planning is GSD's plan, .claude GSD's tools) are copied file by file, without any file that holds a secret, and never
 // through a symbolic link.
 const NEVER_COPIED_INSIDE = [".git", "node_modules"];
 const CHECKED_FOLDERS = [".planning", ".claude"];
+
+const VERDICT_CACHE_SIZE = 2000;
+
+const verdicts = new Map<string, boolean>();
 
 export interface RepoMembers {
   /** What goes into the tar, as `./`-prefixed paths from the root: its entries, and the checked folders file by file. */
@@ -88,10 +93,26 @@ function isSafeFile(root: string, path: string): boolean {
   }
 
   const full = join(root, path);
+  const stat = lstatSync(full);
 
-  if (lstatSync(full).size > MAX_SCANNED_BYTES) {
+  if (stat.size > MAX_SCANNED_BYTES) {
     return false;
   }
 
-  return !containsSecret(readFileSync(full, "latin1"));
+  return !holdsSecret(full, stat);
+}
+
+function holdsSecret(full: string, stat: Stats): boolean {
+  const key = `${full}:${stat.size}:${stat.mtimeMs}`;
+  const known = verdicts.get(key);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const verdict = containsSecret(readFileSync(full, "latin1"));
+
+  rememberBounded(verdicts, key, verdict, VERDICT_CACHE_SIZE);
+
+  return verdict;
 }

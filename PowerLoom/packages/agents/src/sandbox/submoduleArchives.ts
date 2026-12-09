@@ -6,12 +6,18 @@ import { promisify } from "node:util";
 import { git, gitShellConfig } from "@agenttools/runtime";
 import type { SubmoduleCopy } from "./models/SubmoduleCopy";
 import type { SubmoduleSurvey } from "./models/SubmoduleSurvey";
+import { rememberBounded } from "./rememberBounded";
 import { filesToLeaveOut, screenedTree } from "./submoduleScreen";
 
 const run = promisify(execFile);
 const GITLINK_MODE = "160000";
 const SUBMODULE_PATH_LINE = /^submodule\.(.+)\.path (.+)$/;
 const GIT_FILE_POINTER = /^gitdir:\s*(.+?)\s*$/m;
+const SCREENING_CACHE_SIZE = 32;
+
+type Screening = Pick<SubmoduleCopy, "leftOut" | "tree">;
+
+const screenings = new Map<string, Screening>();
 
 // The submodules of a cached clone that are initialised there, with the commit its checkout pins: their contents go into a
 // sandbox copy, read from the clone's own submodule git dir. Nothing is fetched (a missing object is a submodule left empty,
@@ -66,9 +72,29 @@ async function copyOf(cloneDir: string, path: string): Promise<SubmoduleCopy | n
     return null;
   }
 
-  const leftOut = await filesToLeaveOut(gitDir, commit);
+  return { path, commit, gitDir, ...(await screeningOf(gitDir, commit)) };
+}
 
-  return { path, commit, gitDir, leftOut, tree: await screenedTree(gitDir, commit, leftOut) };
+async function screeningOf(gitDir: string, commit: string): Promise<Screening> {
+  const key = `${gitDir}@${commit}`;
+  const cached = screenings.get(key);
+
+  if (cached && (await hasObject(gitDir, cached.tree))) {
+    remember(key, cached);
+
+    return cached;
+  }
+
+  const leftOut = await filesToLeaveOut(gitDir, commit);
+  const screening = { leftOut, tree: await screenedTree(gitDir, commit, leftOut) };
+
+  remember(key, screening);
+
+  return screening;
+}
+
+function remember(key: string, screening: Screening): void {
+  rememberBounded(screenings, key, screening, SCREENING_CACHE_SIZE);
 }
 
 // The git dir of an initialised submodule: its `.git` is a file naming the clone's `.git/modules/<name>`, or a folder of its own.
@@ -94,9 +120,13 @@ async function pinnedCommit(cloneDir: string, path: string): Promise<string | nu
   return entry?.split(/\s+/)[1] ?? null;
 }
 
-async function hasCommit(gitDir: string, commit: string): Promise<boolean> {
+function hasCommit(gitDir: string, commit: string): Promise<boolean> {
+  return hasObject(gitDir, `${commit}^{commit}`);
+}
+
+async function hasObject(gitDir: string, object: string): Promise<boolean> {
   try {
-    await run("git", ["--git-dir", gitDir, "cat-file", "-e", `${commit}^{commit}`], { env: plainGitEnv() });
+    await run("git", ["--git-dir", gitDir, "cat-file", "-e", object], { env: plainGitEnv() });
 
     return true;
   } catch {

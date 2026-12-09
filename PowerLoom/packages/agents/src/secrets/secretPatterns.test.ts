@@ -41,6 +41,17 @@ describe("secret text", () => {
   });
 });
 
+describe("scrubSecrets on long dotted text", () => {
+  it("finishes fast on a text of 40,000 characters of a.a.a", () => {
+    for (const text of ["a.".repeat(20_000), "A_".repeat(20_000), "a-".repeat(20_000), "A_".repeat(20_000) + "TOKEN"]) {
+      const started = performance.now();
+
+      scrubSecrets(text);
+      assert.ok(performance.now() - started < 200);
+    }
+  });
+});
+
 describe("secret file names", () => {
   it("knows the files that keep sign-ins, but not example env files", () => {
     for (const name of [".env", ".env.local", "id.key", "cert.pem", "appsettings.Production.json", "secrets.json", ".credentials.json", "settings.local.json", ".mcp.json", ".npmrc", "nuget.config", "NuGet.Config", "auth.json"]) {
