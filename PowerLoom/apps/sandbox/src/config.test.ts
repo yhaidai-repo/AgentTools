@@ -33,6 +33,11 @@ describe("mongoLocalConfigFromEnv", () => {
     assert.equal(config.network, null);
   });
 
+  it("reads the memory limit from the env it is given", () => {
+    assert.equal(mongoLocalConfigFromEnv("token", { MONGO_LOCAL_MEMORY_MB: "2048" }).memoryMb, 2048);
+    assert.equal(mongoLocalConfigFromEnv("token", {}).memoryMb, 1024);
+  });
+
   it("reads its own variables, not the SQL ones", () => {
     const config = mongoLocalConfigFromEnv("token", { MONGO_LOCAL_IMAGE: "mongo:8.0", MONGO_LOCAL_PORT_FIRST: "30000", MONGO_LOCAL_PORT_LAST: "30009", SQL_LOCAL_PORT_FIRST: "14330" });
 

@@ -1,4 +1,5 @@
 import type Docker from "dockerode";
+import { labelValueOf } from "../sqllocal/sqlLocalNames";
 import { RestoreQueue } from "../docker/RestoreQueue";
 import type { Readiness } from "../sqllocal/models/Readiness";
 import type { SqlHostAddress } from "../sqllocal/models/SqlHostAddress";
@@ -11,7 +12,7 @@ import type { MongoConnection } from "./models/MongoConnection";
 import type { MongoInstance } from "./models/MongoInstance";
 import type { MongoLocalConfig } from "./models/MongoLocalConfig";
 import { MongoContainers } from "./MongoContainers";
-import { MONGO_PORT, MONGO_USER, REPLICA_SET, containerNameOf } from "./mongoLocalNames";
+import { MONGO_PORT, MONGO_USER, REPLICA_SET } from "./mongoLocalNames";
 import { mongoPasswordOf } from "./mongoSecrets";
 import { MongoSession } from "./MongoSession";
 
@@ -111,7 +112,7 @@ export class MongoLocalService {
   }
 
   private exclusive<T>(instance: SqlInstanceName, work: () => Promise<T>): Promise<T> {
-    return this.queue.run(containerNameOf(this.config.ownerPrefix, instance), work);
+    return this.queue.run(labelValueOf(instance), work);
   }
 
   private sessionOf(instance: MongoInstance): MongoSession {

@@ -19,8 +19,8 @@ describe("provisioning", () => {
     const container = docker.containers[0];
 
     assert.equal(outcome.ok, true);
-    assert.deepEqual([...docker.volumes.keys()], ["powerloom-mongo-data-shop-main"]);
-    assert.equal(docker.volumes.get("powerloom-mongo-data-shop-main")?.[MONGO_LOCAL_LABEL], "shop/main");
+    assert.deepEqual([...docker.volumes.keys()], ["powerloom-mongo2-data-4-shop-main"]);
+    assert.equal(docker.volumes.get("powerloom-mongo2-data-4-shop-main")?.[MONGO_LOCAL_LABEL], "shop/main");
     assert.equal(container.name, CONTAINER);
     assert.equal(container.options?.Image, "mongo-image:test");
     assert.equal(container.options?.Labels?.[MONGO_LOCAL_LABEL], "shop/main");
@@ -29,7 +29,7 @@ describe("provisioning", () => {
     assert.deepEqual(container.options?.HostConfig?.RestartPolicy, { Name: "unless-stopped" });
     assert.equal(container.options?.HostConfig?.Memory, 1024 * 1024 * 1024);
     assert.deepEqual(container.options?.HostConfig?.PortBindings, { "27017/tcp": [{ HostIp: "127.0.0.1", HostPort: "27100" }] });
-    assert.deepEqual(container.options?.HostConfig?.Mounts?.map((mount) => [mount.Source, mount.Target]), [["powerloom-mongo-data-shop-main", "/data/db"]]);
+    assert.deepEqual(container.options?.HostConfig?.Mounts?.map((mount) => [mount.Source, mount.Target]), [["powerloom-mongo2-data-4-shop-main", "/data/db"]]);
   });
 
   it("starts mongod as a one-node replica set with a key file", async () => {
@@ -94,7 +94,7 @@ describe("provisioning", () => {
     assert.match(failure.reason, /still starting/);
     assert.equal(docker.execs.some((call) => call.argv.join(" ").includes("replSetInitiate")), false);
     assert.deepEqual(docker.removedContainers, [CONTAINER]);
-    assert.deepEqual([...docker.volumes.keys()], ["powerloom-mongo-data-shop-main"]);
+    assert.deepEqual([...docker.volumes.keys()], ["powerloom-mongo2-data-4-shop-main"]);
 
     docker.responder = () => ({});
 
@@ -281,13 +281,13 @@ describe("start, stop and remove", () => {
     await service.provision(INSTANCE);
     await service.remove(INSTANCE, true);
 
-    assert.deepEqual(docker.removedVolumes, ["powerloom-mongo-data-shop-main"]);
+    assert.deepEqual(docker.removedVolumes, ["powerloom-mongo2-data-4-shop-main"]);
   });
 
   it("does not remove a volume that does not carry the instance's label", async () => {
     const { docker, service } = await provisionedMongoFixture();
 
-    docker.volumes.set("powerloom-mongo-data-shop-main", { [MONGO_LOCAL_LABEL]: "someone/else" });
+    docker.volumes.set("powerloom-mongo2-data-4-shop-main", { [MONGO_LOCAL_LABEL]: "someone/else" });
     await service.remove(INSTANCE, true);
 
     assert.deepEqual(docker.removedVolumes, []);
@@ -300,9 +300,98 @@ describe("the owner prefix", () => {
 
     await service.provision(INSTANCE);
 
-    assert.equal(docker.containers[0].name, "wtit-powerloom-mongo-shop-main");
-    assert.deepEqual([...docker.volumes.keys()], ["wtit-powerloom-mongo-data-shop-main"]);
+    assert.equal(docker.containers[0].name, "wtit-powerloom-mongo2-4-shop-main");
+    assert.deepEqual([...docker.volumes.keys()], ["wtit-powerloom-mongo2-data-4-shop-main"]);
     assert.equal(docker.containers[0].options?.Labels?.["wtit-powerloom.mongo-local"], "shop/main");
     assert.equal((await mongoLocalFixture().service.list("")).length, 0);
+  });
+});
+
+describe("instances whose vault and name read alike", () => {
+  const FIRST = { vault: "a-b", name: "c" };
+  const SECOND = { vault: "a", name: "b-c" };
+  const labelsOf = (instance: { vault: string; name: string }) => ({ [MONGO_LOCAL_LABEL]: `${instance.vault}/${instance.name}`, [MONGO_LOCAL_VAULT_LABEL]: instance.vault });
+
+  it("gives each its own container and volume and its own password", async () => {
+    const { docker, service } = mongoLocalFixture();
+
+    const first = await service.provision(FIRST);
+    const second = await service.provision(SECOND);
+
+    assert.equal(first.ok && second.ok, true);
+    assert.equal(new Set(docker.containers.map((container) => container.name)).size, 2);
+    assert.equal(docker.volumes.size, 2);
+    assert.notEqual(first.ok && first.value.password, second.ok && second.value.password);
+  });
+
+  it("keeps the data of one apart from the other after the first is removed without its volume", async () => {
+    const { docker, service } = mongoLocalFixture();
+
+    await service.provision(FIRST);
+    await service.remove(FIRST, false);
+    await service.provision(SECOND);
+
+    const mounts = docker.containers.map((container) => container.options?.HostConfig?.Mounts?.[0]?.Source);
+
+    assert.deepEqual([...docker.volumes.keys()].length, 2);
+    assert.notEqual(mounts[mounts.length - 1], "powerloom-mongo2-data-3-a-b-c");
+  });
+
+  it("finds, stops and removes an instance created under the legacy name, with the password it always had", async () => {
+    const { docker, service } = mongoLocalFixture();
+    const legacy = "powerloom-mongo-shop-main";
+
+    docker.add(legacy, labelsOf(INSTANCE));
+    docker.volumes.set("powerloom-mongo-data-shop-main", labelsOf(INSTANCE));
+
+    const connection = await service.connection(INSTANCE);
+    const stopped = await service.setRunning(INSTANCE, false);
+    const removed = await service.remove(INSTANCE, true);
+
+    assert.equal(connection.ok && connection.value.host, legacy);
+    assert.equal(connection.ok && connection.value.password, mongoPasswordOf(TOKEN, legacy));
+    assert.equal(stopped.ok && stopped.value.state, "exited");
+    assert.equal(removed.ok, true);
+    assert.deepEqual(docker.stoppedContainers, [legacy]);
+    assert.deepEqual(docker.removedContainers, [legacy]);
+    assert.deepEqual(docker.removedVolumes, ["powerloom-mongo-data-shop-main"]);
+  });
+
+  it("trusts a running legacy container by its legacy name", async () => {
+    const { docker, service } = mongoLocalFixture();
+
+    docker.add("powerloom-mongo-shop-main", labelsOf(INSTANCE));
+
+    assert.deepEqual((await service.provisionedHosts()).map((entry) => entry.host), ["powerloom-mongo-shop-main"]);
+  });
+
+  it("picks up the legacy volume of the same instance again", async () => {
+    const { docker, service } = mongoLocalFixture();
+
+    docker.volumes.set("powerloom-mongo-data-shop-main", labelsOf(INSTANCE));
+    await service.provision(INSTANCE);
+
+    assert.deepEqual([...docker.volumes.keys()], ["powerloom-mongo-data-shop-main"]);
+    assert.equal(docker.containers[0].options?.HostConfig?.Mounts?.[0]?.Source, "powerloom-mongo-data-shop-main");
+  });
+
+  it("does not mount a legacy volume that carries another instance's labels", async () => {
+    const { docker, service } = mongoLocalFixture();
+
+    docker.volumes.set("powerloom-mongo-data-a-b-c", labelsOf(SECOND));
+    await service.provision(FIRST);
+
+    assert.equal(docker.containers[0].options?.HostConfig?.Mounts?.[0]?.Source, "powerloom-mongo2-data-3-a-b-c");
+  });
+
+  it("refuses with 409 to mount an existing volume that does not carry the instance's label", async () => {
+    const { docker, service } = mongoLocalFixture();
+
+    docker.volumes.set("powerloom-mongo2-data-4-shop-main", labelsOf({ vault: "other", name: "main" }));
+
+    const failure = failureOf(await service.provision(INSTANCE));
+
+    assert.equal(failure.status, 409);
+    assert.equal(docker.containers.length, 0);
   });
 });

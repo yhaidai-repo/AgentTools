@@ -1,3 +1,4 @@
+import { StringDecoder } from "node:string_decoder";
 import type { SessionOutput } from "@powerloom/sandbox";
 import type { TtyProcess } from "../models/TtyProcess";
 import { OutputBuffer } from "./OutputBuffer";
@@ -10,7 +11,10 @@ const POLL_MS = 100;
 // yield for more, or less when the process exits.
 export class ExecSession {
   private readonly output = new OutputBuffer(BUFFER_CHARS);
+  private readonly decoder = new StringDecoder("utf8");
+  // Set once the exit code is known, so a read never sees a process as ended without it.
   private ended = false;
+  private finishing: Promise<void> | null = null;
   private exit: number | null = null;
 
   constructor(
@@ -18,8 +22,11 @@ export class ExecSession {
     readonly command: string,
     private readonly process: TtyProcess,
   ) {
-    process.stream.on("data", (chunk: Buffer) => this.output.append(chunk.toString("utf8")));
-    process.stream.once("end", () => void this.finish());
+    process.stream.on("data", (chunk: Buffer) => this.output.append(this.decoder.write(chunk)));
+    process.stream.once("end", () => {
+      this.output.append(this.decoder.end());
+      void this.finish();
+    });
     process.stream.once("close", () => void this.finish());
     process.stream.once("error", () => void this.finish());
   }
@@ -55,17 +62,19 @@ export class ExecSession {
     }
   }
 
-  private async finish(): Promise<void> {
-    if (this.ended) {
-      return;
-    }
+  private finish(): Promise<void> {
+    this.finishing ??= this.readExitCode();
 
-    this.ended = true;
+    return this.finishing;
+  }
 
+  private async readExitCode(): Promise<void> {
     try {
       this.exit = await this.process.exitCode();
     } catch {
       this.exit = null;
     }
+
+    this.ended = true;
   }
 }

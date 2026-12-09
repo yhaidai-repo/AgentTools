@@ -10,6 +10,8 @@ namespace PowerLoom.Features.Tasks.Schedules;
 // same as a flow's schedule skips it while the previous scheduled execution runs.
 public static class CreateScheduledTaskHandler
 {
+    public static string LockKeyOf(int scheduleId) => $"task-schedule-claim:{scheduleId}";
+
     public static async Task Handle(CreateScheduledTask message, TaskScheduling scheduling, ScheduleFireStore fires, PowerLoomDbContext db, ILogger<CreateScheduledTask> logger, CancellationToken cancellation)
     {
         var schedule = await db.TaskSchedules.SingleOrDefaultAsync(row => row.Id == message.ScheduleId, cancellation);
@@ -21,7 +23,7 @@ public static class CreateScheduledTaskHandler
             return;
         }
 
-        if (!await TryClaimAsync(message, fires, cancellation))
+        if (!await TryClaimAsync(message, fires, db, cancellation))
         {
             logger.LogInformation("task-schedule {ScheduleId}: the run of {Occurrence:u} was made already", message.ScheduleId, message.Occurrence);
 
@@ -33,23 +35,37 @@ public static class CreateScheduledTaskHandler
         logger.LogInformation("task-schedule {ScheduleId} ({Name}): {Result}", schedule.Id, schedule.Name, result);
     }
 
-    // A person's "Create now" has no occurrence and always goes on.
-    private static async Task<bool> TryClaimAsync(CreateScheduledTask message, ScheduleFireStore fires, CancellationToken cancellation)
+    // A person's "Create now" has no occurrence and always goes on. Deliveries of one schedule claim one at a time, so of two for the
+    // same occurrence the second finds it recorded.
+    private static async Task<bool> TryClaimAsync(CreateScheduledTask message, ScheduleFireStore fires, PowerLoomDbContext db, CancellationToken cancellation)
     {
         if (message.Occurrence is null)
         {
             return true;
         }
 
-        var key = ScheduleKeys.LineOf(message.ScheduleId);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({LockKeyOf(message.ScheduleId)}, 0))", cancellation);
+
+        var isNew = await RecordIfNewAsync(message.ScheduleId, message.Occurrence.Value, fires, cancellation);
+
+        await transaction.CommitAsync(cancellation);
+
+        return isNew;
+    }
+
+    private static async Task<bool> RecordIfNewAsync(int scheduleId, DateTimeOffset occurrence, ScheduleFireStore fires, CancellationToken cancellation)
+    {
+        var key = ScheduleKeys.LineOf(scheduleId);
         var recorded = await fires.LastFiredAsync(cancellation);
 
-        if (recorded.TryGetValue(key, out var last) && last >= message.Occurrence)
+        if (recorded.TryGetValue(key, out var last) && last >= occurrence)
         {
             return false;
         }
 
-        await fires.RecordAsync(key, message.Occurrence.Value, cancellation);
+        await fires.RecordAsync(key, occurrence, cancellation);
 
         return true;
     }

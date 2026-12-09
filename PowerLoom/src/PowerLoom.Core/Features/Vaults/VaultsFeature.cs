@@ -14,6 +14,7 @@ public static class VaultsFeature
         services.AddSingleton<VaultNotes>();
         services.AddSingleton<McpConnectionFile>();
         services.AddSingleton<CodexConfigFile>();
+        services.AddSingleton<GitIgnoreFile>();
         services.AddSingleton<VaultInitializer>();
         services.AddScoped<VaultReviewSchedule>();
         services.AddScoped<WorkHoursSettingsStore>();

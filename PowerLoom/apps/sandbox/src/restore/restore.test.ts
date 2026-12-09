@@ -80,3 +80,20 @@ test("an addition outside the repo, of a non-project or with a strange id or ver
     assert.equal(additionSteps("/work/app", [addition]).ok, false, JSON.stringify(addition));
   }
 });
+
+test("an addition whose normalized project path starts with a dash is refused", () => {
+  assert.equal(additionSteps("/work/app", [{ project: "./-x.csproj", id: "Polly" }]).ok, false);
+});
+
+test("a credential covers its own sub-paths but not look-alike hosts or sibling paths", () => {
+  const sources = [
+    { name: "own", url: "https://pkgs.dev.azure.com/acme/_packaging/team/nuget/v3/index.json" },
+    { name: "lookalike", url: "https://pkgs.dev.azure.com.evil.io/acme/index.json" },
+    { name: "sibling", url: "https://pkgs.dev.azure.com/acme-other/index.json" },
+  ];
+  const bare = [{ urlPrefixes: ["https://pkgs.dev.azure.com/acme"], username: "u", password: "p" }];
+
+  assert.equal(nugetCredentialEnv(sources, bare).length, 1);
+  assert.match(nugetCredentialEnv(sources, bare)[0], /^NuGetPackageSourceCredentials_own=/);
+  assert.equal(nugetCredentialEnv(sources, credentials).length, 1);
+});

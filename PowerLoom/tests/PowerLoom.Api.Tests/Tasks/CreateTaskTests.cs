@@ -24,6 +24,8 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     private const int PlanningAdoId = 64719;
     private const int ImplementAdoId = 64723;
     private const int FixNoteAdoId = 64725;
+    private const int OnePerPbiAdoId = 648790;
+    private const int LockedPbiAdoId = 648791;
 
     [Fact]
     public async Task Research_without_a_PBI_is_a_goal_for_any_research_agent_on_the_chosen_repos()
@@ -62,6 +64,35 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Equal(($"RT-{AdoId}-001", AdoId), (created.Id, created.PbiId));
         Assert.Equal((ItemKinds.Refinement, "agent:*", (int?)AdoId), (task.Kind, task.Assignee, task.PbiId));
         Assert.Contains($"RT-{AdoId}-001 is still open on PBI-{AdoId}.", second);
+    }
+
+    [Fact]
+    public async Task Tasks_of_a_one_per_PBI_type_made_at_once_make_only_one()
+    {
+        await SeedPbiAsync(OnePerPbiAdoId);
+
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => PostStatusAsync(Request("refinement", pbi: OnePerPbiAdoId.ToString()))));
+
+        Assert.Equal(1, statuses.Count(status => status == 200));
+        Assert.Equal(5, statuses.Count(status => status == 409));
+        Assert.Equal(1, await CountOfAsync(ItemKinds.Refinement, OnePerPbiAdoId));
+    }
+
+    // A creation waits for whoever holds the PBI's one-per-type lock, so its check and its insert are not interleaved with another's.
+    [Fact]
+    public async Task A_one_per_PBI_task_waits_while_another_creation_of_that_type_on_the_PBI_is_in_progress()
+    {
+        await SeedPbiAsync(LockedPbiAdoId);
+
+        await using var held = await HeldAdvisoryLock.TakeAsync(host, TaskCreation.OpenTaskLockKey(LockedPbiAdoId, ItemKinds.Refinement));
+
+        var creating = PostStatusAsync(Request("refinement", pbi: LockedPbiAdoId.ToString()));
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(creating));
+
+        await held.ReleaseAsync();
+
+        Assert.Equal(200, await creating);
     }
 
     [Fact]
@@ -377,6 +408,24 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         });
 
         return await result.ReadAsTextAsync();
+    }
+
+    private async Task<int> PostStatusAsync(CreateTaskRequest request)
+    {
+        var result = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(request).ToUrl("/api/tasks");
+            scenario.IgnoreStatusCode();
+        });
+
+        return result.Context.Response.StatusCode;
+    }
+
+    private async Task<int> CountOfAsync(string kind, int pbiId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.CountAsync(item => item.Kind == kind && item.PbiId == pbiId);
     }
 
     private async Task SeedRepoAsync(string id, string name)

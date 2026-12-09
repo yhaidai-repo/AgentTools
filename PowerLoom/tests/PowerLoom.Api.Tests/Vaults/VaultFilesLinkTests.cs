@@ -28,7 +28,6 @@ public sealed class VaultFilesLinkTests : IDisposable
         Assert.Throws<UnauthorizedAccessException>(() => Files.FolderOfExists(Vault, path));
         Assert.Throws<UnauthorizedAccessException>(() => Files.FilesIn(Vault, "project/alias"));
         Assert.Throws<UnauthorizedAccessException>(() => Files.DeleteFolderIfEmpty(Vault, "project/alias"));
-        Files.DeleteLockFile(Vault, path);
         links.AssertOutsideUntouched();
     }
 

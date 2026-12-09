@@ -209,6 +209,35 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(ItemStatus.Open, (await LoadAsync(question)).Status);
     }
 
+    // The scope is read before the entry task's row is locked; whatever ended the execution while the call waited for the lock decides.
+    [Fact]
+    public async Task An_execution_cancelled_while_the_Coordinator_waits_for_the_entry_lock_resolves_nothing()
+    {
+        var started = await StartAsync();
+        var worker = await SeedWorkerTaskAsync(started, ItemStatus.Open);
+        var question = await SeedQuestionAsync(started, worker);
+
+        using var holderScope = host.Host.Services.CreateScope();
+        var holder = holderScope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await using var transaction = await holder.Database.BeginTransactionAsync();
+
+        await holder.Database.ExecuteSqlAsync($"select 1 from local_item where id = {started.EntryId} for update");
+
+        var resolving = ResolveAsync(started.RunId, new CoordinatorResolveRequest(question, CoordinatorActions.Answer, Why, "30 days"));
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(resolving));
+
+        await holder.Database.ExecuteSqlAsync($"update flow_execution set status = 'cancelled', finished_at = now() where id = {started.ExecutionId}");
+        await transaction.CommitAsync();
+
+        var (status, detail) = await resolving;
+
+        Assert.Equal(403, status);
+        Assert.Contains("no running Coordinator of an Auto orchestrated flow execution", detail);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(question)).Status);
+    }
+
     // Scoped from stored data alone: another execution's item, a worker's run, an ended or an earlier run of the entry get nothing.
     [Fact]
     public async Task Only_the_latest_running_run_of_the_entry_resolves_and_only_what_waits_in_its_own_execution()

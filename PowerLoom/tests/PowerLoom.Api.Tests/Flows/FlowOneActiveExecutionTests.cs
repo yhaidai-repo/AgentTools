@@ -252,7 +252,7 @@ public sealed class FlowOneActiveExecutionTests(PowerLoomHost host) : IAsyncLife
 
     private Task CancelAsync(string executionId)
     {
-        return PostAsync<FlowExecutionView>($"/api/flow-executions/{executionId}/cancel", new { });
+        return PostAsync<FlowExecutionView>($"/api/flow-executions/{executionId}/cancel", new { vault = PowerLoomHost.Vault });
     }
 
     private async Task<T> PostAsync<T>(string url, object body)

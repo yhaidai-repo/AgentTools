@@ -129,7 +129,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var build = await HandOffAsync(execution.Id, plan, "build", Building);
 
         await AdvanceAsync(execution.Id);
-        await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/cancel", new { });
+        await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/cancel", new { vault = PowerLoomHost.Vault });
 
         Assert.Equal((ItemStatus.Done, ItemStatus.Cancelled), ((await LoadTaskAsync(plan.Id)).Status, (await LoadTaskAsync(build.Id)).Status));
 
@@ -150,7 +150,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         await host.Host.Scenario(scenario =>
         {
-            scenario.Delete.Url($"/api/flows/{flow.Id}");
+            scenario.Delete.Url($"/api/flows/{flow.Id}?vault={PowerLoomHost.Vault}");
             scenario.StatusCodeShouldBeOk();
         });
 
@@ -289,7 +289,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var flow = await SaveFlowAsync("Start over PBI", Linear(), approval: "ask");
         var first = await RunAsync(flow.Id, PbiTarget());
 
-        await PostAsync<FlowExecutionView>($"/api/flow-executions/{first.Id}/cancel", new { });
+        await PostAsync<FlowExecutionView>($"/api/flow-executions/{first.Id}/cancel", new { vault = PowerLoomHost.Vault });
         await SaveFlowAsync("Start over PBI", Linear(), flow.Id, "auto");
 
         var second = await PostAsync<FlowExecutionView>($"/api/flow-executions/{first.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault));
@@ -464,7 +464,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var plan = Assert.Single(await TasksOfAsync(execution.Id));
 
         await SetStatusAsync(plan.Id, ItemStatus.InProgress);
-        await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/cancel", new { });
+        await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/cancel", new { vault = PowerLoomHost.Vault });
 
         var rerun = await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault));
 
@@ -502,7 +502,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(1, await StartedOverCountAsync(done.Id));
         Assert.Empty(await ReRunsOfAsync(done.Id));
 
-        await PostAsync<FlowExecutionView>($"/api/flow-executions/{second.Id}/cancel", new { });
+        await PostAsync<FlowExecutionView>($"/api/flow-executions/{second.Id}/cancel", new { vault = PowerLoomHost.Vault });
 
         Assert.Contains($"{second.Id}", await RefusedAsync($"/api/flow-executions/{done.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault, ["plan"]), 409));
     }

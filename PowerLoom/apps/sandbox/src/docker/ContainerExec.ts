@@ -1,12 +1,10 @@
-import { PassThrough, type Duplex, type Writable } from "node:stream";
+import { PassThrough, type Writable } from "node:stream";
 import type Docker from "dockerode";
 import type { ExecOptions } from "../models/ExecOptions";
 import type { ExecResult } from "../models/ExecResult";
 import type { TtyProcess } from "../models/TtyProcess";
 import { SANDBOX_USER } from "./sandboxContainerOptions";
-
-const EXIT_POLL_MS = 25;
-const EXIT_WAIT_MS = 5_000;
+import { ended, exitCodeOf, sendStdin } from "./execStreams";
 
 // Runs processes in one sandbox container as its user (never root), through the Docker API's exec.
 export class ContainerExec {
@@ -52,18 +50,6 @@ export class ContainerExec {
   }
 }
 
-// The stream of a process that prints nothing can end before the process has (Docker Desktop on Windows): the exit code is read once Docker says it stopped.
-async function exitCodeOf(exec: Docker.Exec): Promise<number> {
-  let inspected = await exec.inspect();
-
-  for (let waited = 0; inspected.Running && waited < EXIT_WAIT_MS; waited += EXIT_POLL_MS) {
-    await new Promise((resolve) => setTimeout(resolve, EXIT_POLL_MS));
-    inspected = await exec.inspect();
-  }
-
-  return inspected.ExitCode ?? -1;
-}
-
 function collector(chunks: Buffer[], onChunk?: (chunk: Buffer) => void): PassThrough {
   const target = new PassThrough();
 
@@ -73,38 +59,4 @@ function collector(chunks: Buffer[], onChunk?: (chunk: Buffer) => void): PassThr
   });
 
   return target;
-}
-
-// Closing our side of the stream is the process's end of input.
-function sendStdin(stream: Duplex, stdin: ExecOptions["stdin"]): void {
-  if (stdin === undefined) {
-    return;
-  }
-
-  if (Buffer.isBuffer(stdin)) {
-    stream.end(stdin);
-
-    return;
-  }
-
-  stdin.pipe(stream);
-}
-
-function ended(stream: Duplex, deadlineMs: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const deadline = setTimeout(() => stream.destroy(new Error(`the process didn't end within ${deadlineMs} ms`)), deadlineMs);
-    const finish = (error?: Error) => {
-      clearTimeout(deadline);
-
-      if (error) {
-        reject(error);
-      } else {
-        resolve();
-      }
-    };
-
-    stream.once("end", () => finish());
-    stream.once("close", () => finish());
-    stream.once("error", finish);
-  });
 }

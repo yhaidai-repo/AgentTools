@@ -22,6 +22,23 @@ Callers send it through `createPowerLoomClient` and `withServiceToken` (`@powerl
 `POWERLOOM_SERVICE_TOKEN` from the environment; call sites do not handle it. Browser code never calls the API (it calls its own
 app's `/api/*` routes), so no secret reaches a browser.
 
+## Person token
+
+The service token is shared by every caller, so `X-PowerLoom-Actor: human` on its own proves nothing: an agent-facing caller
+(agent-runner, mcp) could send it and answer a permission question or a proposal, or send a mail reply, as a person. The API
+therefore accepts the actor `human` only together with `X-PowerLoom-Person-Token: <token>` (`POWERLOOM_PERSON_TOKEN` in `.env`,
+API setting `ServiceToken__PersonValue`), compared in constant time. Without it the request has no actor and the guards refuse
+it (`403`); any other actor value passes through unchanged. One place decides: `PersonActors`, used by the close endpoint and the
+mail reply endpoints.
+
+`scripts/install.ps1` and `scripts/deploy-web.ps1` generate the token like the service token (32 random bytes, hex, never
+printed). Compose passes it to the API and to the person-facing apps only: web, flow and config. Agent-runner and mcp do not get
+it. `withServiceToken` and `createPowerLoomClient` (`@powerloom/client`) add the header to a call whose actor is `human` when
+the environment has the token; server-side only, so no secret reaches a browser.
+
+**Rollout:** while `POWERLOOM_PERSON_TOKEN` is empty, the API logs a warning at start and keeps trusting the actor header.
+Deploy the API and the apps together (`deploy-web.ps1 -WithApi`) so both sides have the token.
+
 ## Rollout switch
 
 `POWERLOOM_SERVICE_TOKEN_ENFORCE=false` in `.env` (API setting `ServiceToken__Enforce`, default `true`) lets every write through

@@ -113,7 +113,7 @@ public sealed class WorkerHandOffTests(PowerLoomHost host) : IAsyncLifetime
     {
         var held = await HoldAsync(RunConfigs.Ask);
 
-        await host.Host.Scenario(scenario => scenario.Post.Url($"/api/flow-executions/{held.ExecutionId}/cancel"));
+        await host.Host.Scenario(scenario => scenario.Post.Json(new { vault = PowerLoomHost.Vault }).ToUrl($"/api/flow-executions/{held.ExecutionId}/cancel"));
 
         var hold = await LoadAsync(held.Hold);
         var late = await CloseAsync(held.Hold, AnswerOf("Approve"), FactProposalGuard.Person);

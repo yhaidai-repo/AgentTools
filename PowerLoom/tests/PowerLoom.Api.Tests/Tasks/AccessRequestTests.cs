@@ -1,5 +1,6 @@
 using System.Net;
 using Alba;
+using PowerLoom.Features.Tasks.AccessRequests;
 using PowerLoom.Features.Tasks.AccessRequests.Models;
 using PowerLoom.Persistence.Enums;
 
@@ -48,6 +49,52 @@ public sealed class AccessRequestTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task Requests_for_one_resource_made_at_once_make_one_task()
+    {
+        var seed = new StatusEndpointSeed(host, 64134);
+
+        await seed.SeedPbiAsync();
+
+        try
+        {
+            var requests = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => PostDirectAsync(ConcurrentRequest(64134))));
+
+            Assert.Single(requests.Select(request => request.Id).Distinct());
+            Assert.Equal(1, requests.Count(request => request.Created));
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
+    // A request waits for whoever holds the resource's lock, so its check and its insert are not interleaved with another's.
+    [Fact]
+    public async Task A_request_waits_while_another_request_for_the_same_resource_is_in_progress()
+    {
+        var seed = new StatusEndpointSeed(host, 64135);
+
+        await seed.SeedPbiAsync();
+
+        try
+        {
+            await using var held = await HeldAdvisoryLock.TakeAsync(host, AccessRequestWriter.LockKeyOf(PowerLoomHost.Vault, "sql", "locked-resource"));
+
+            var requesting = PostDirectAsync(ConcurrentRequest(64135, "locked-resource"));
+
+            Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(requesting));
+
+            await held.ReleaseAsync();
+
+            Assert.True((await requesting).Created);
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_task_with_a_malformed_form_is_refused()
     {
         var seed = new StatusEndpointSeed(host, 64132);
@@ -81,6 +128,16 @@ public sealed class AccessRequestTests(PowerLoomHost host)
 
         Assert.True(created.Created);
         Assert.StartsWith("HT-64133-", created.Id);
+    }
+
+    private async Task<AccessRequested> PostDirectAsync(object body) => (await host.Host.PostJson(body, "/api/access-requests").Receive<AccessRequested>())!;
+
+    private static object ConcurrentRequest(int pbiId, string resource = "shared-resource")
+    {
+        var accessRequest = new { kind = "sql", resource };
+        var data = new { why = "refused", form = System.Text.Json.JsonSerializer.Deserialize<object>(Form), accessRequest };
+
+        return new { vault = PowerLoomHost.Vault, pbiId, kind = "sql", resource, title = $"Access to {resource}", body = "fix it", data };
     }
 
     private static object Request(StatusEndpointSeed seed, string resource)

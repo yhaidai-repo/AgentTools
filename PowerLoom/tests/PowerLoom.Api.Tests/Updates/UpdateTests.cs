@@ -394,6 +394,53 @@ public sealed class UpdateTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(before!.RunsInProgress + 1, after!.RunsInProgress);
     }
 
+    // Each report and the user's request read the stored update, change it and save it back; they wait for each other (the lock), so
+    // one never saves over what the other just wrote.
+    [Fact]
+    public async Task A_request_waits_while_another_change_of_the_update_is_in_progress()
+    {
+        await ReportCheckAsync(2);
+
+        await using var held = await HeldAdvisoryLock.TakeAsync(host, UpdateCoordinator.LockKey);
+
+        var requesting = host.Host.PostJson(new { }, RequestPath).Receive<UpdateStatus>();
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(requesting));
+
+        await held.ReleaseAsync();
+
+        Assert.Equal(UpdatePhase.Requested, (await requesting)!.Phase);
+    }
+
+    [Fact]
+    public async Task A_check_report_waits_while_another_change_of_the_update_is_in_progress()
+    {
+        await using var held = await HeldAdvisoryLock.TakeAsync(host, UpdateCoordinator.LockKey);
+
+        var reporting = ReportCheckAsync(2);
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(reporting));
+
+        await held.ReleaseAsync();
+        await reporting;
+
+        Assert.True((await host.Host.GetAsJson<UpdateStatus>(StatusPath))!.Available);
+    }
+
+    [Fact]
+    public async Task A_progress_report_waits_while_another_change_of_the_update_is_in_progress()
+    {
+        await using var held = await HeldAdvisoryLock.TakeAsync(host, UpdateCoordinator.LockKey);
+
+        var reporting = ReportProgressAsync(UpdatePhase.Failed, "The pull failed.");
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(reporting));
+
+        await held.ReleaseAsync();
+
+        Assert.Equal(UpdatePhase.Failed, (await reporting)!.Phase);
+    }
+
     private async Task<UpdateInstruction?> ReportCheckAsync(int behind)
     {
         var report = new UpdateCheckReport("release", Current, behind == 0 ? Current : Latest, behind, null, null, behind == 0 ? [] : Notes);

@@ -25,8 +25,11 @@ public static class SettleTaskEndpoint
 
     private static Problem? ProblemOf(SettleTaskRequest request)
     {
+        if (request.RunId is null)
+            return Problem.Invalid("A settlement names its run, so a task handed out again for a later run is left alone.");
+
         if (request.Kind is SettleKind.Rerun or SettleKind.Partial)
-            return request is { RunId: not null, PartialResults: >= 0 } && (request.Kind is SettleKind.Rerun || request.PartialResults > 0) ? null : Problem.Invalid("A partial result's settlement names its run and how many came in a row (a rerun may count none).");
+            return request is { PartialResults: >= 0 } && (request.Kind is SettleKind.Rerun || request.PartialResults > 0) ? null : Problem.Invalid("A partial result's settlement says how many came in a row (a rerun may count none).");
 
         return request.Ids.Count > 0 ? null : Problem.Invalid("A settlement names the items it waits for or that are closed.");
     }

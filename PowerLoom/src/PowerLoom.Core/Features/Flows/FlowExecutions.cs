@@ -114,14 +114,17 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (!started.Ok)
             return StartOverFailure(started.Problem);
 
+        // The start over has committed: the old execution's runs stop even when the caller drops before the new one is going.
+        var warnings = await StopRunningStepsAsync(execution, CancellationToken.None);
+
         await GetGoingAsync(started.Value, graph, cancellation);
 
-        return Outcome<StartOverResult>.Success(new StartOverResult(started.Value, await StopRunningStepsAsync(execution, cancellation)));
+        return Outcome<StartOverResult>.Success(new StartOverResult(started.Value, warnings));
     }
 
-    public async Task<Outcome<CancelResult>> CancelAsync(string id, CancellationToken cancellation)
+    public async Task<Outcome<CancelResult>> CancelAsync(string id, string vault, CancellationToken cancellation)
     {
-        var execution = await db.FlowExecutions.SingleOrDefaultAsync(row => row.Id == id, cancellation);
+        var execution = await db.FlowExecutions.SingleOrDefaultAsync(row => row.Id == id && row.Vault == vault, cancellation);
 
         if (execution is null)
             return Outcome<CancelResult>.Failure(Problem.NotFound($"Execution {id} doesn't exist."));
@@ -134,10 +137,12 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         execution.Status = FlowStatuses.Cancelled;
         execution.FinishedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellation);
-        await CancelWaitingTasksAsync(id, cancellation);
 
         // The cancel has committed: a caller that drops now must not leave a stopped run's step blocked, so the rest runs to its own limits.
         var finishing = CancellationToken.None;
+
+        await CancelWaitingTasksAsync(id, finishing);
+
         var stopped = await runStops.StopAsync(id, finishing);
 
         await CancelSettledTasksAsync(id, finishing);

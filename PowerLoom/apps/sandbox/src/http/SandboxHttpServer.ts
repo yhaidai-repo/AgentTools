@@ -58,6 +58,13 @@ function isStoppedContainer(error: unknown): boolean {
 }
 
 function answerError(response: ServerResponse, error: unknown): void {
+  if (response.headersSent) {
+    console.error("sandbox request failed after its answer began:", error);
+    response.destroy();
+
+    return;
+  }
+
   const message = error instanceof Error ? error.message : String(error);
 
   if (error instanceof BadRequest || error instanceof SyntaxError) {
@@ -73,8 +80,5 @@ function answerError(response: ServerResponse, error: unknown): void {
   }
 
   console.error("sandbox request failed:", error);
-
-  if (!response.headersSent) {
-    sendProblem(response, 500, message);
-  }
+  sendProblem(response, 500, message);
 }

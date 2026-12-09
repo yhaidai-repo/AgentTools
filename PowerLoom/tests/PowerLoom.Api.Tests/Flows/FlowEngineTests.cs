@@ -139,7 +139,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
         Assert.Equal([("a", a.Id, "done", 1, Builder, Building), ("b", b.Id, "done", 1, Builder, Building), ("c", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // The contract with packages/agents: the task an agent's hand-off makes for a called node carries the node's key, so it
@@ -192,7 +192,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         // The user cancels the next execution on the PBI: its waiting agent task is cancelled as a person would.
         var (cancelling, _) = await RunAsync(flow.Id, PbiTarget());
         var waiting = Assert.Single(await TasksOfAsync(cancelling.Id));
-        var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{cancelling.Id}/cancel").Receive<FlowExecutionView>();
+        var cancelled = await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{cancelling.Id}/cancel").Receive<FlowExecutionView>();
         var task = await LoadTaskAsync(waiting.Id);
 
         Assert.Equal("cancelled", cancelled!.Status);
@@ -216,7 +216,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.NotEqual(OpenRefinement, refinement.Id);
         Assert.Equal(($"agent:{Refiner}", ItemKinds.Refinement, $"Refine PBI-{AdoId} again"), (refinement.Assignee, refinement.Kind, refinement.Title));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Single(await TasksOfAsync(execution.Id));
         Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
         Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
     }
@@ -386,7 +386,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains($"{taken.Id} (flow \"Take it\") is still active on task FT-70411-104: a task has one active flow execution at a time", await RefusedAsync(flow.Id, TaskTarget("FT-70411-104"), 409));
         Assert.Equal(1, await ExecutionCountAsync(flow.Id));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{taken.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{taken.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // The model a person chose (data.runModel) is not one of the claim's markers, so the claim rewrites runConfig and leaves the model.
@@ -435,8 +435,8 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("running", heldForOther), (otherStart.Status, otherStart.ItemId));
         Assert.Equal(($"agent:{Builder}", ItemStatus.Open, "[]", otherStart.Id), (taken.Assignee, taken.Status, taken.HeldBy, taken.FlowExecutionId));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{otherStart.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{otherStart.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -469,7 +469,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal((execution.Id, "plan", $"{execution.Id}:plan", false, "user"), (task.FlowExecutionId, Text(data, "flowNodeId"), Text(data, "key"), data.TryGetProperty("doneWhen", out _), Text(data, "createdBy")));
         Assert.Equal([("plan", task.Id, "open", 0, Builder, Planning), ("build", null, "pending", 0, Builder, Building), ("review", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // The Run dialog's repo picker: the new task carries the catalogue names, so implementation can find the repo.
@@ -498,7 +498,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
             Assert.Equal([repoName], JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()));
 
-            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+            await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
         }
         finally
         {
@@ -525,8 +525,8 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("running", ItemKinds.Planning, (int?)null), (forNewTask.Status, created.Kind, created.PbiId));
         Assert.Matches("^DT-[0-9]+$", created.Id);
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{forNewTask.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{forNewTask.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -543,7 +543,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal("running", execution.Status);
         Assert.Equal(("FT-70411-107", $"agent:{Refiner}", ItemKinds.Refinement, (int?)null), (refinement.Id, refinement.Assignee, refinement.Kind, refinement.PbiId));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // The run config the flow sets on each node's task (PowerLoom Flow, I2; node calls, user decision 2026-11-08): approval
@@ -558,7 +558,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(("ask", Building, Building), RunConfigOf(plan));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // Approval belongs to the flow (user decision 2026-11-09, replacing the one that moved it to the task): every execution of it,
@@ -622,7 +622,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Empty(await OpenDependenciesAsync(behindReview));
         Assert.Empty(await RefusalsOfAsync(behindReview.Id));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // A review that asked for changes: the implementation task reads it itself (readsReview, set on the node's task) so its
@@ -648,7 +648,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Empty(await RefusalsOfAsync(implementation.Id));
         Assert.Equal([$"{review} asked for changes: changes: archive after 30 days"], await RefusalsOfAsync(other.Id));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -664,7 +664,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.True(JsonDocument.Parse(build.Data!).RootElement.GetProperty("readsReview").GetBoolean());
         Assert.False(JsonDocument.Parse(plan.Data!).RootElement.TryGetProperty("readsReview", out _));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -682,7 +682,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("ask", Building, Building), RunConfigOf(task));
         Assert.False(JsonDocument.Parse(task.Data!).RootElement.GetProperty("runConfig").TryGetProperty("nextStep", out _));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // Stage 3b tracer: an orchestrated flow whose only node is its entry (no worker it may call yet) is saved, runs on a task and finishes
@@ -804,7 +804,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
         Assert.Equal([((int?)3, (string?)"task"), (null, null), (null, null)], execution.Definition.Edges.Select(edge => (edge.MaxCalls, edge.Mode)));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // A flow saved as fixed runs as one saved without a kind always has: both start nodes of a fan-in start with the execution.
@@ -842,7 +842,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await AdvanceAsync(running.Id);
 
         var stillRunning = await TasksOfAsync(running.Id);
-        var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{running.Id}/cancel").Receive<FlowExecutionView>();
+        var cancelled = await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{running.Id}/cancel").Receive<FlowExecutionView>();
         var next = await RunAndCancelAsync(flow.Id, PbiTarget());
 
         Assert.Equal((2, 3), (edited!.Version, refixed!.Version));
@@ -1011,7 +1011,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var (execution, _) = await RunAsync(flowId, input);
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
         return execution;
     }
@@ -1067,7 +1067,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var (execution, _) = await RunAsync(flow.Id, target);
         var other = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "b");
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
         return other;
     }
@@ -1082,7 +1082,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(ItemStatus.Open, (await LoadTaskAsync(OpenRefinement)).Status);
         Assert.Equal((ItemKinds.Refinement, AdoId, $"agent:{Refiner}"), (refinement.Kind, refinement.PbiId, refinement.Assignee));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -1140,14 +1140,22 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private async Task SettleWaitingAsync(string taskId, string waitedFor)
     {
+        long runId;
+
         using (var scope = host.Host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
             await db.LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.InProgress));
+
+            var run = new AgentRun { PbiId = AdoId, ItemId = taskId, Stage = "research", Outcome = RunOutcome.Running, StartedAt = DateTime.UtcNow };
+
+            db.AgentRuns.Add(run);
+            await db.SaveChangesAsync();
+            runId = run.Id;
         }
 
-        await host.Host.Scenario(scenario => scenario.Post.Json(new { kind = "wait", ids = new[] { waitedFor } }).ToUrl($"/api/tasks/{taskId}/settle"));
+        await host.Host.Scenario(scenario => scenario.Post.Json(new { kind = "wait", runId, ids = new[] { waitedFor } }).ToUrl($"/api/tasks/{taskId}/settle"));
     }
 
     private async Task<List<string>> OpenDependenciesAsync(string taskId)

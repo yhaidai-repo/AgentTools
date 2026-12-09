@@ -3,9 +3,14 @@ import { describe, it } from "node:test";
 import { createPowerLoomClient } from "./createPowerLoomClient";
 import { serviceTokenHeaders, withServiceToken } from "./serviceToken";
 
-function recordingFetch(seen: { authorization?: string | null }): typeof fetch {
+type Seen = { authorization?: string | null; personToken?: string | null };
+
+function recordingFetch(seen: Seen): typeof fetch {
   return (async (input: Request | string | URL, init?: RequestInit) => {
-    seen.authorization = input instanceof Request ? input.headers.get("authorization") : new Headers(init?.headers).get("authorization");
+    const headers = input instanceof Request ? input.headers : new Headers(init?.headers);
+
+    seen.authorization = headers.get("authorization");
+    seen.personToken = headers.get("x-powerloom-person-token");
 
     return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -13,7 +18,7 @@ function recordingFetch(seen: { authorization?: string | null }): typeof fetch {
 
 describe("the service token", () => {
   it("is sent as a bearer header by the generated client on a write", async () => {
-    const seen: { authorization?: string | null } = {};
+    const seen: Seen = {};
     const client = createPowerLoomClient("http://api", recordingFetch(seen), "secret-token");
 
     await client.POST("/api/records", { body: { kind: "www", sourceId: "1" } as never });
@@ -22,7 +27,7 @@ describe("the service token", () => {
   });
 
   it("is sent by a plain fetch call too", async () => {
-    const seen: { authorization?: string | null } = {};
+    const seen: Seen = {};
 
     await withServiceToken(recordingFetch(seen), "secret-token")("http://api/api/bugs", { method: "POST", body: "{}" });
 
@@ -40,12 +45,54 @@ describe("the service token", () => {
   });
 
   it("sends no header when there is no token, and keeps an Authorization the call set", async () => {
-    const seen: { authorization?: string | null } = {};
+    const seen: Seen = {};
 
     await withServiceToken(recordingFetch(seen), "")("http://api/x", { method: "POST" });
     assert.equal(seen.authorization, null);
 
     await withServiceToken(recordingFetch(seen), "secret-token")("http://api/x", { method: "POST", headers: { authorization: "Bearer other" } });
     assert.equal(seen.authorization, "Bearer other");
+  });
+
+  describe("the person token", () => {
+    function withPersonToken(token: string | undefined, run: () => Promise<void>): Promise<void> {
+      if (token) {
+        process.env.POWERLOOM_PERSON_TOKEN = token;
+      } else {
+        delete process.env.POWERLOOM_PERSON_TOKEN;
+      }
+
+      return run().finally(() => {
+        delete process.env.POWERLOOM_PERSON_TOKEN;
+      });
+    }
+
+    it("is sent with a call that acts as human", () =>
+      withPersonToken("person-secret", async () => {
+        const seen: Seen = {};
+        const client = createPowerLoomClient("http://api", recordingFetch(seen), "secret-token");
+
+        await client.POST("/api/mail/replies", { params: { header: { "X-PowerLoom-Actor": "human" } }, body: { taskId: "T", text: "x" } as never });
+
+        assert.equal(seen.personToken, "person-secret");
+      }));
+
+    it("is not sent with a call of another actor", () =>
+      withPersonToken("person-secret", async () => {
+        const seen: Seen = {};
+
+        await withServiceToken(recordingFetch(seen), "secret-token")("http://api/x", { method: "POST", headers: { "x-powerloom-actor": "agent:coder" } });
+
+        assert.equal(seen.personToken, null);
+      }));
+
+    it("is not sent when the caller has none, as in the agent-runner and the MCP server", () =>
+      withPersonToken(undefined, async () => {
+        const seen: Seen = {};
+
+        await withServiceToken(recordingFetch(seen), "secret-token")("http://api/x", { method: "POST", headers: { "x-powerloom-actor": "human" } });
+
+        assert.equal(seen.personToken, null);
+      }));
   });
 });

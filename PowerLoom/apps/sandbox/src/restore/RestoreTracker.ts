@@ -1,3 +1,4 @@
+import { StringDecoder } from "node:string_decoder";
 import type { PackageCacheSize, RestoreProgress, RestoreStepNow, RestoreStepResult } from "@powerloom/sandbox";
 import type { CacheCount } from "../models/CacheCount";
 import { lastOutputLine } from "./lastOutputLine";
@@ -17,6 +18,7 @@ export class RestoreTracker {
   private step: RestoreStepNow | null = null;
   private readonly ended: Omit<RestoreStepResult, "output">[] = [];
   private outputTail = "";
+  private decoder = new StringDecoder("utf8");
   private measure: CacheMeasure | null = null;
   private baseline: CacheCount | null = null;
 
@@ -38,10 +40,11 @@ export class RestoreTracker {
   stepStarted(label: string): void {
     this.step = { number: this.ended.length + 1, label, startedAt: new Date().toISOString() };
     this.outputTail = "";
+    this.decoder = new StringDecoder("utf8");
   }
 
   printed(chunk: Buffer): void {
-    this.outputTail = (this.outputTail + chunk.toString("utf8")).slice(-OUTPUT_TAIL_CHARS);
+    this.outputTail = (this.outputTail + this.decoder.write(chunk)).slice(-OUTPUT_TAIL_CHARS);
   }
 
   stepEnded(result: RestoreStepResult): void {

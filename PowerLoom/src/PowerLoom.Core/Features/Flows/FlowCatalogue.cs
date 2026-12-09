@@ -52,7 +52,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
             return Failure(problem);
 
         if (await db.Flows.AnyAsync(flow => flow.Vault == input.Vault && flow.Name == name && flow.Id != input.Id, cancellation))
-            return Failure(Problem.Conflict($"Vault {input.Vault} already has a flow named \"{name}\"."));
+            return Failure(NameTaken(input.Vault, name));
 
         if (row is null)
             row = db.Flows.Add(new Flow { Id = await ItemIds.NextGlobalAsync(db, IdPrefix, cancellation), Vault = input.Vault, Version = 1, CreatedAt = DateTime.UtcNow }).Entity;
@@ -68,10 +68,26 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         row.Description = description;
         row.UpdatedAt = DateTime.UtcNow;
 
-        await db.SaveChangesAsync(cancellation);
-
-        return Outcome<Flow>.Success(row);
+        return await StoreAsync(row, cancellation);
     }
+
+    private async Task<Outcome<Flow>> StoreAsync(Flow row, CancellationToken cancellation)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellation);
+
+            return Outcome<Flow>.Success(row);
+        }
+        catch (DbUpdateException error) when (FlowNameConflicts.IsNameTaken(error))
+        {
+            db.ChangeTracker.Clear();
+
+            return Failure(NameTaken(row.Vault, row.Name));
+        }
+    }
+
+    private static Problem NameTaken(string vault, string name) => Problem.Conflict($"Vault {vault} already has a flow named \"{name}\".");
 
     // A fixed flow keeps its loops (WithKeptLoops). The edges of an orchestrated flow are what its entry node may call, not calls in order,
     // so it has no loops: neither the ones it had as a fixed flow nor any sent with it, and no round limit ever applies to its workers.
@@ -150,9 +166,9 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
     }
 
     // The position isn't part of the definition: no version bump, and the update time (the saved time the app shows) stays.
-    public async Task<Outcome<Flow>> MoveAsync(string id, FlowPosition position, CancellationToken cancellation)
+    public async Task<Outcome<Flow>> MoveAsync(string id, string vault, FlowPosition position, CancellationToken cancellation)
     {
-        var row = await db.Flows.SingleOrDefaultAsync(flow => flow.Id == id, cancellation);
+        var row = await db.Flows.SingleOrDefaultAsync(flow => flow.Id == id && flow.Vault == vault, cancellation);
 
         if (row is null)
             return Failure(Problem.NotFound($"Flow {id} doesn't exist any more."));
@@ -165,17 +181,17 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
     }
 
     // Takes the flow's finished executions with it (cascade); a running one keeps the flow.
-    public async Task<Outcome<string>> DeleteAsync(string id, CancellationToken cancellation)
+    public async Task<Outcome<string>> DeleteAsync(string id, string vault, CancellationToken cancellation)
     {
-        var flow = await db.Flows.SingleOrDefaultAsync(row => row.Id == id, cancellation);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        var flow = await LockAsync(id, vault, cancellation);
 
         if (flow is null)
             return Outcome<string>.Failure(Problem.NotFound($"Flow {id} doesn't exist any more."));
 
         if (await db.FlowExecutions.AnyAsync(execution => execution.FlowId == id && execution.Status == FlowStatuses.Running, cancellation))
             return Outcome<string>.Failure(Problem.Conflict($"Flow {id} has a running execution; cancel it first."));
-
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
         await db.StatusHistories.Where(row => row.EntityKind == EntityKind.FlowExecution && db.FlowExecutions.Any(execution => execution.FlowId == id && execution.Id == row.EntityId)).ExecuteDeleteAsync(cancellation);
 
@@ -184,6 +200,14 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         await transaction.CommitAsync(cancellation);
 
         return Outcome<string>.Success(flow.Name);
+    }
+
+    // An execution starting for the flow needs a share of its row, so it waits for the delete or is seen by the check that follows the lock.
+    private async Task<Flow?> LockAsync(string id, string vault, CancellationToken cancellation)
+    {
+        var rows = await db.Flows.FromSql($"select * from flow where id = {id} and vault = {vault} for update").ToListAsync(cancellation);
+
+        return rows.SingleOrDefault();
     }
 
     public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt, row.Trigger, row.Approval, MailFilterJson.Parse(row.TriggerFilter), row.Description, FlowScheduleJson.Parse(row.Schedule));

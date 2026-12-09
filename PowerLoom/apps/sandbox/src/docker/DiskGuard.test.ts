@@ -122,6 +122,18 @@ describe("DiskGuard", () => {
     assert.match(reasons[0] ?? "", /the measurement took longer than \d+ ms/);
   });
 
+  it("does not start another measurement while a timed-out one is still running", async () => {
+    let started = 0;
+    const hung = { recheck: () => { started++; return new Promise(() => undefined); }, unknown: (reason: string): DiskReading => ({ kind: "unknown", reason }) } as unknown as DiskWatch;
+    const guard = new DiskGuard(hung, async () => undefined, EVERY_MS, EVERY_MS, 60_000);
+
+    guard.watch();
+    await pause(EVERY_MS * 8);
+    guard.unwatch();
+
+    assert.equal(started, 1);
+  });
+
   it("tries a stop it decided again without measuring, until the sandbox is gone", async () => {
     const { watch, measured } = disk(OVER, UNDER);
     let attempts = 0;

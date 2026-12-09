@@ -15,6 +15,7 @@ namespace PowerLoom.Features.Updates;
 public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvider clock, ReplacedEditsStore replacedEdits)
 {
     public const string Key = "update";
+    public const string LockKey = "update-record";
 
     // Chat sessions report their end later and survive a restart, so an update doesn't wait for them (as deploy-web.ps1).
     private const string ChatStage = "chat";
@@ -49,7 +50,52 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         if (invalid is not null)
             return Outcome<UpdateInstruction>.Failure(invalid);
 
+        var (record, _) = await ChangeAsync(stored => ApplyCheck(stored, report), cancellation);
+
+        return Outcome<UpdateInstruction>.Success(InstructionOf(record));
+    }
+
+    public async Task<Outcome<UpdateStatus>> RequestAsync(UpdateRequest? request, CancellationToken cancellation)
+    {
+        var (record, refusal) = await ChangeAsync(stored => ApplyRequest(stored, request), cancellation);
+
+        if (refusal is not null)
+            return Outcome<UpdateStatus>.Failure(refusal);
+
+        return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
+    }
+
+    public async Task<Outcome<UpdateStatus>> ReportProgressAsync(UpdateProgressReport report, CancellationToken cancellation)
+    {
+        if (report.Phase == UpdatePhase.Requested)
+            return Outcome<UpdateStatus>.Failure(Problem.Invalid("Only the web requests an update."));
+
+        var (record, _) = await ChangeAsync(stored => ApplyProgress(stored, report), cancellation);
+
+        return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
+    }
+
+    // The updater's reports and the user's request each read the stored update, change it and save it; one at a time, so a change is
+    // never saved over what another wrote meanwhile. A refusal saves nothing.
+    private async Task<(UpdateRecord Record, Problem? Refusal)> ChangeAsync(Func<UpdateRecord, Problem?> change, CancellationToken cancellation)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({LockKey}, 0))", cancellation);
+
         var record = await ReadAsync(cancellation);
+        var refusal = change(record);
+
+        if (refusal is null)
+            await SaveAsync(record, cancellation);
+
+        await transaction.CommitAsync(cancellation);
+
+        return (record, refusal);
+    }
+
+    private Problem? ApplyCheck(UpdateRecord record, UpdateCheckReport report)
+    {
         var installsOffer = IsOfferInstalled(record, report);
 
         if (report.Problem is null)
@@ -62,32 +108,25 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
         }
 
         SettleStalePhase(record, installsOffer);
-        await SaveAsync(record, cancellation);
 
-        return Outcome<UpdateInstruction>.Success(InstructionOf(record));
+        return null;
     }
 
-    public async Task<Outcome<UpdateStatus>> RequestAsync(UpdateRequest? request, CancellationToken cancellation)
+    private Problem? ApplyRequest(UpdateRecord record, UpdateRequest? request)
     {
-        var record = await ReadAsync(cancellation);
         var refusal = RequestRefusal(record) ?? ChoiceRefusal(record, request?.Install);
 
         if (refusal is not null)
-            return Outcome<UpdateStatus>.Failure(refusal);
+            return refusal;
 
         record.Install = ChosenNames(request?.Install);
         MoveTo(record, UpdatePhase.Requested, null);
-        await SaveAsync(record, cancellation);
 
-        return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
+        return null;
     }
 
-    public async Task<Outcome<UpdateStatus>> ReportProgressAsync(UpdateProgressReport report, CancellationToken cancellation)
+    private Problem? ApplyProgress(UpdateRecord record, UpdateProgressReport report)
     {
-        if (report.Phase == UpdatePhase.Requested)
-            return Outcome<UpdateStatus>.Failure(Problem.Invalid("Only the web requests an update."));
-
-        var record = await ReadAsync(cancellation);
         var finishesUpdate = record.Phase == UpdatePhase.Updating && report.Phase == UpdatePhase.Idle;
 
         MoveTo(record, report.Phase, Shorten(report.Message));
@@ -97,9 +136,7 @@ public sealed partial class UpdateCoordinator(PowerLoomDbContext db, TimeProvide
             MarkOfferedReleaseInstalled(record);
         }
 
-        await SaveAsync(record, cancellation);
-
-        return Outcome<UpdateStatus>.Success(await StatusAsync(record, cancellation));
+        return null;
     }
 
     private async Task<UpdateStatus> StatusAsync(UpdateRecord record, CancellationToken cancellation)

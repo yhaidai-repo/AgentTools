@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Models;
@@ -23,8 +22,7 @@ public sealed class DocsFromDraftsFlow(PowerLoomDbContext db, FlowCatalogue cata
 
     private const string Agent = "tech-writer";
     private const string Kind = "docs";
-    private const string UniqueViolation = "23505";
-    private const string NameConstraint = "flow_vault_name_key";
+    private const int ConflictStatus = 409;
 
     private static readonly ConcurrentDictionary<string, byte> WarnedVaults = new();
 
@@ -68,19 +66,16 @@ public sealed class DocsFromDraftsFlow(PowerLoomDbContext db, FlowCatalogue cata
     {
         var node = new FlowNodeInput("start", FlowNodeTypes.Agent, Agent, Kind, "Merge the draft", 1, new FlowPosition(0, 0));
 
-        try
-        {
-            var saved = await catalogue.SaveAsync(new FlowInput(null, vault, Name, new FlowDefinitionInput([node], []), FlowTriggers.NewDraft, RunConfigs.Auto), cancellation);
+        var saved = await catalogue.SaveAsync(new FlowInput(null, vault, Name, new FlowDefinitionInput([node], []), FlowTriggers.NewDraft, RunConfigs.Auto), cancellation);
 
-            return saved.Ok ? Made(vault) : Refused(vault, saved.Problem!.Detail);
-        }
-        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: UniqueViolation, ConstraintName: NameConstraint })
-        {
-            db.ChangeTracker.Clear();
+        if (saved.Ok)
+            return Made(vault);
 
-            return true;
-        }
+        return IsNameTaken(saved.Problem!) || Refused(vault, saved.Problem!.Detail);
     }
+
+    // The only conflict a save of this flow can meet: another save made the flow first.
+    private static bool IsNameTaken(Problem problem) => problem.Status == ConflictStatus;
 
     private static bool Made(string vault)
     {

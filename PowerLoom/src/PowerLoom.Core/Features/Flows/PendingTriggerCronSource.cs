@@ -12,7 +12,7 @@ namespace PowerLoom.Features.Flows;
 // An event is recorded before its message is published, so a lost message leaves it pending and a message that died mid-run leaves a
 // stale `running` claim; the Wolverine outbox is not used (hand-opened transactions around SQL), and this also covers a dead-lettered
 // message. Waiting events have their own cap: one can wait for days on a person, and must not crowd out that recovery.
-public sealed class PendingTriggerCronSource(IServiceScopeFactory scopes, IOptions<FlowTriggerOptions> options) : ICronSource
+public sealed class PendingTriggerCronSource(IServiceScopeFactory scopes, IOptions<FlowTriggerOptions> options, ILogger<PendingTriggerCronSource> logger) : ICronSource
 {
     public const string Cron = "* * * * *";
 
@@ -28,7 +28,7 @@ public sealed class PendingTriggerCronSource(IServiceScopeFactory scopes, IOptio
         var lost = await LostAsync(db, cancellation);
         var due = await DueWaitingAsync(db, cancellation);
 
-        return lost.Concat(due).Select(EntryOf).ToList();
+        return lost.Concat(due).Select(EntryOf).OfType<CronEntry>().ToList();
     }
 
     private static Task<List<SweptTriggerEvent>> LostAsync(PowerLoomDbContext db, CancellationToken cancellation)
@@ -60,10 +60,31 @@ public sealed class PendingTriggerCronSource(IServiceScopeFactory scopes, IOptio
             .ToListAsync(cancellation);
     }
 
-    private static CronEntry EntryOf(SweptTriggerEvent row)
+    private CronEntry? EntryOf(SweptTriggerEvent row)
     {
-        var payload = JsonSerializer.Deserialize<SyncTriggerPayload>(row.Payload, Json)!;
+        var payload = ReadablePayloadOf(row);
 
-        return new CronEntry($"trigger-event:{row.Id}", Cron, new SyncTriggerRaised(row.Vault, row.Trigger, row.SubjectKey, payload));
+        return payload is null ? null : new CronEntry($"trigger-event:{row.Id}", Cron, new SyncTriggerRaised(row.Vault, row.Trigger, row.SubjectKey, payload));
+    }
+
+    private SyncTriggerPayload? ReadablePayloadOf(SweptTriggerEvent row)
+    {
+        try
+        {
+            var payload = JsonSerializer.Deserialize<SyncTriggerPayload>(row.Payload, Json);
+
+            if (payload is null)
+            {
+                logger.LogWarning("trigger event {Event}: its payload is empty, so the sweep skips it", row.Id);
+            }
+
+            return payload;
+        }
+        catch (JsonException error)
+        {
+            logger.LogWarning(error, "trigger event {Event}: its payload can't be read, so the sweep skips it", row.Id);
+
+            return null;
+        }
     }
 }

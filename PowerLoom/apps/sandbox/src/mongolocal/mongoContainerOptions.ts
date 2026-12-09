@@ -3,7 +3,7 @@ import type { SqlInstanceName } from "../sqllocal/models/SqlInstanceName";
 import { labelValueOf } from "../sqllocal/sqlLocalNames";
 import type { MongoContainerSpec } from "./models/MongoContainerSpec";
 import type { MongoLocalConfig } from "./models/MongoLocalConfig";
-import { DATA_FOLDER, MONGO_PORT, MONGO_USER, REPLICA_SET, containerNameOf, dataVolumeOf, hostPortLabelKeyOf, labelKeyOf, vaultLabelKeyOf } from "./mongoLocalNames";
+import { DATA_FOLDER, MONGO_PORT, MONGO_USER, REPLICA_SET, containerNameOf, hostPortLabelKeyOf, labelKeyOf, vaultLabelKeyOf } from "./mongoLocalNames";
 import { mongoKeyFileOf, mongoPasswordOf } from "./mongoSecrets";
 
 export const MB = 1024 * 1024;
@@ -33,7 +33,7 @@ export function mongoContainerOptions(config: MongoLocalConfig, instance: SqlIns
       Memory: spec.memoryMb * MB,
       MemorySwap: spec.memoryMb * MB,
       ...(spec.hostPort === null ? {} : { PortBindings: { [`${MONGO_PORT}/tcp`]: [{ HostIp: LOOPBACK, HostPort: String(spec.hostPort) }] } }),
-      Mounts: [{ Type: "volume", Source: dataVolumeOf(config.ownerPrefix, instance), Target: DATA_FOLDER }],
+      Mounts: [{ Type: "volume", Source: spec.volume, Target: DATA_FOLDER }],
     },
   };
 }

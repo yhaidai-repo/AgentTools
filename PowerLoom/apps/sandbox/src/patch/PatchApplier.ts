@@ -26,9 +26,9 @@ export class PatchApplier {
       writes.value.forEach((write) => planned.set(write.path, write.content));
     }
 
-    await this.write(planned);
+    const written = await this.write(planned);
 
-    return { ok: true, value: operations.map(changeOf) };
+    return written.ok ? { ok: true, value: operations.map(changeOf) } : written;
   }
 
   private async plan(operation: PatchOperation, planned: Map<string, string | null>): Promise<Outcome<PlannedWrite[]>> {
@@ -49,10 +49,23 @@ export class PatchApplier {
     return planUpdate(operation, current);
   }
 
-  private async write(planned: Map<string, string | null>): Promise<void> {
-    for (const [path, content] of planned) {
-      await (content === null ? this.files.remove(path) : this.files.write(path, content));
+  // New and changed files first, removals last: a move whose target cannot be written keeps its source.
+  private async write(planned: Map<string, string | null>): Promise<Outcome<never[]>> {
+    const entries = [...planned];
+    const ordered = [...entries.filter(([, content]) => content !== null), ...entries.filter(([, content]) => content === null)];
+    const done: string[] = [];
+
+    for (const [path, content] of ordered) {
+      try {
+        await (content === null ? this.files.remove(path) : this.files.write(path, content));
+      } catch (error) {
+        return failedWrite(path, error, done);
+      }
+
+      done.push(path);
     }
+
+    return { ok: true, value: [] };
   }
 }
 
@@ -135,6 +148,12 @@ function changeOf(operation: PatchOperation): FileChange {
   }
 
   return { path: operation.path, op: operation.kind };
+}
+
+function failedWrite(path: string, error: unknown, done: string[]): Outcome<never[]> {
+  const applied = done.length > 0 ? `already written or removed: ${done.join(", ")}` : "nothing was written";
+
+  return failure(path, `it could not be written (${error instanceof Error ? error.message : String(error)}); the patch is partly applied, ${applied}`);
 }
 
 function failure<T>(path: string, reason: string): Outcome<T> {

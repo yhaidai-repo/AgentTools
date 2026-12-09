@@ -472,6 +472,28 @@ Describe 'The service token' {
         $output | Should -Not -BeLike "*$token*"
     }
 
+    It 'gives the person token its own generated value, kept on the next run and never printed' {
+        Set-Content -Path $EnvFile -Value "POWERLOOM_SERVICE_TOKEN=service`nPOWERLOOM_PERSON_TOKEN=   # the apps' key`n" -NoNewline
+
+        $output = Initialize-PersonToken $EnvFile 6>&1 | Out-String
+        $first = Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_PERSON_TOKEN'
+        Initialize-PersonToken $EnvFile | Out-Null
+
+        $first | Should -Match '^[0-9a-f]{64}$'
+        $first | Should -Not -Be 'service'
+        $output | Should -Not -BeLike "*$first*"
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_PERSON_TOKEN' | Should -Be $first
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_SERVICE_TOKEN' | Should -Be 'service'
+    }
+
+    It 'adds the person token to an .env from before it existed' {
+        Set-Content -Path $EnvFile -Value "POWERLOOM_SERVICE_TOKEN=service`n" -NoNewline
+
+        Initialize-PersonToken $EnvFile | Out-Null
+
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_PERSON_TOKEN' | Should -Match '^[0-9a-f]{64}$'
+    }
+
     It 'becomes the bearer header of a script, none without a token' {
         Set-Content -Path $EnvFile -Value "POWERLOOM_SERVICE_TOKEN=abc`n" -NoNewline
         (Get-ServiceTokenHeaders $EnvFile).Authorization | Should -Be 'Bearer abc'

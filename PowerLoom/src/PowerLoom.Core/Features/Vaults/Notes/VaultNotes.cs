@@ -55,17 +55,10 @@ public sealed class VaultNotes(VaultFiles files, VaultNoteGuard guard, TrashFold
         if (!held.Ok)
             return Outcome<NoteChanged>.Failure(held.Problem);
 
-        Outcome<NoteChanged> result;
-
         using (held.Value)
         {
-            result = await change(path);
+            return await change(path);
         }
-
-        if (removes)
-            files.DeleteLockFile(vault, path);
-
-        return result;
     }
 
     private async Task<Outcome<NoteChanged>> WriteChangedAsync(string vault, string path, string content, bool createOnly, CancellationToken cancellation)

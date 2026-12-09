@@ -2,6 +2,8 @@ import { posix } from "node:path";
 import { WORKSPACE, type BackgroundRequest, type BackgroundStarted, type CommandRequest, type CommandResult, type SessionOutput, type SessionStartRequest, type StdinRequest } from "@powerloom/sandbox";
 import { workspacePath } from "../files/workspacePath";
 import type { Outcome } from "../models/Outcome";
+import type { TtyProcess } from "../models/TtyProcess";
+import type { ExecSession } from "../sessions/ExecSession";
 import type { SessionRegistry } from "../sessions/SessionRegistry";
 import { cutOutput } from "../sessions/cutOutput";
 import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, LOGIN_SHELL_FLAGS, MAX_COMMAND_CHARS, OUTPUT_DIR, PLAIN_SHELL_FLAGS, withFolderReport } from "./commandScripts";
@@ -76,18 +78,18 @@ export class CommandRunner {
 
   async startSession(request: SessionStartRequest): Promise<Outcome<SessionOutput>> {
     const cwd = await this.workingFolder(request.cwd, true);
-    const slot = this.sessions.canStart();
 
     if (!cwd.ok) {
       return cwd;
     }
 
+    const slot = this.sessions.reserve();
+
     if (!slot.ok) {
       return slot;
     }
 
-    const process = await this.exec.startTty(["bash", "-lc", request.command], cwd.value);
-    const session = this.sessions.add(request.command, process);
+    const session = await this.openSession(request.command, () => this.exec.startTty(["bash", "-lc", request.command], cwd.value));
 
     this.guard.watch();
 
@@ -97,11 +99,12 @@ export class CommandRunner {
   /** A process that outlives the call, in a terminal of its own; read it with writeStdin (empty chars), stop it with stopBackground. */
   async startBackground(request: BackgroundRequest): Promise<Outcome<BackgroundStarted>> {
     const cwd = await this.workingFolder(request.cwd, true);
-    const slot = this.sessions.canStart();
 
     if (!cwd.ok) {
       return cwd;
     }
+
+    const slot = this.sessions.reserve();
 
     if (!slot.ok) {
       return slot;
@@ -110,8 +113,7 @@ export class CommandRunner {
     const number = ++this.count;
     const outputFile = posix.join(OUTPUT_DIR, `bg-${number}.log`);
     const pgidFile = posix.join(OUTPUT_DIR, `bg-${number}.pgid`);
-    const process = await this.exec.startTty(["bash", "-c", BACKGROUND_SCRIPT, "bash", request.command, outputFile, pgidFile, this.worktreeRoot ?? ""], cwd.value, request.env);
-    const session = this.sessions.add(request.command, process);
+    const session = await this.openSession(request.command, () => this.exec.startTty(["bash", "-c", BACKGROUND_SCRIPT, "bash", request.command, outputFile, pgidFile, this.worktreeRoot ?? ""], cwd.value, request.env));
 
     this.guard.watch();
     this.background.set(session.id, pgidFile);
@@ -156,6 +158,17 @@ export class CommandRunner {
   closeSessions(): void {
     this.sessions.closeAll();
     this.background.clear();
+  }
+
+  // Fills the slot `reserve` took; a terminal that doesn't open gives it back.
+  private async openSession(command: string, start: () => Promise<TtyProcess>): Promise<ExecSession> {
+    try {
+      return this.sessions.add(command, await start());
+    } catch (error) {
+      this.sessions.release();
+
+      throw error;
+    }
   }
 
   // Where a command runs, as long as the workspace is under its disk cap: measured now for a process that keeps running (a session, a background one), when due for a one-shot call.

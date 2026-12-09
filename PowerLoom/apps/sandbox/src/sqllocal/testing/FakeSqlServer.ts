@@ -25,6 +25,7 @@ export class FakeSqlServer {
   unpackError: string | null = null;
   restoreError: string | null = null;
   backupError: string | null = null;
+  metaWriteError: string | null = null;
   chownRuns: { user: string | undefined; folder: string }[] = [];
 
   readonly respond = (call: ExecCall): ExecReply => {
@@ -62,6 +63,10 @@ export class FakeSqlServer {
 
     if (script.includes("for meta in")) {
       return { stdout: this.listBackups() };
+    }
+
+    if (script.includes("cat >") && this.metaWriteError) {
+      return { exitCode: 1, stderr: this.metaWriteError };
     }
 
     if (script.includes("cat >")) {

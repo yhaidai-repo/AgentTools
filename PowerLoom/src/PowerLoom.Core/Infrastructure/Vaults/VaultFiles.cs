@@ -126,19 +126,6 @@ public class VaultFiles(VaultRoots roots)
 
     public bool FolderOfExists(string vault, string relativePath) => Directory.Exists(Path.GetDirectoryName(FileOf(vault, relativePath)));
 
-    // Only for a note that is gone (trashed or deleted), after its lock is released: a lock file of a note that stays is never unlinked.
-    public void DeleteLockFile(string vault, string relativePath)
-    {
-        try
-        {
-            File.Delete(NoteLock.LockFileOf(FileOf(vault, relativePath)));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // Another writer holds it right now; the file stays, as an unused lock does.
-        }
-    }
-
     private void RequireVaultFolder(string vault)
     {
         if (!FolderExists(vault))

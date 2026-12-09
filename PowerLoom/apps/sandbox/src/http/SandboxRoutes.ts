@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { FEED_CREDENTIALS_HEADER, PACKAGE_ADDITIONS_HEADER, PACKAGE_HOSTS_HEADER, type FeedCredential, type PackageAddition } from "@powerloom/sandbox";
+import { FEED_CREDENTIALS_HEADER, PACKAGE_ADDITIONS_HEADER, PACKAGE_HOSTS_HEADER } from "@powerloom/sandbox";
 import { BadRequest } from "./BadRequest";
 import type { SandboxRegistry } from "../docker/SandboxRegistry";
 import type { Sandbox } from "../docker/Sandbox";
@@ -8,7 +8,7 @@ import type { RestoreOptions } from "../models/RestoreOptions";
 import type { MongoLocalRoutes } from "../mongolocal/MongoLocalRoutes";
 import type { SqlLocalRoutes } from "../sqllocal/SqlLocalRoutes";
 import { readJson, sendJson, sendProblem } from "./httpIo";
-import { backgroundRequest, commandRequest, editRequest, openRequest, patchText, readFileRequest, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
+import { backgroundRequest, commandRequest, editRequest, feedCredentialsOf, openRequest, packageAdditionsOf, packageHostsOf, patchText, readFileRequest, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
 
 const DEFAULT_EXPORT_BYTES = 256 * 1024 * 1024;
 
@@ -50,7 +50,7 @@ export class SandboxRoutes {
 
   async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "http://sandbox");
-    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    const parts = pathPartsOf(url);
 
     if (parts[0] === "sql-local") {
       return this.sqlLocal.handle(request, response, parts, url);
@@ -154,24 +154,36 @@ function siblingsOf(url: URL): string[] {
 // A restore's feed sign-ins, package hosts and package additions; each empty when its header isn't sent.
 function restoreOptions(request: IncomingMessage): RestoreOptions {
   return {
-    credentials: headerJson<FeedCredential[]>(request, FEED_CREDENTIALS_HEADER) ?? [],
-    hosts: headerJson<string[]>(request, PACKAGE_HOSTS_HEADER) ?? [],
-    additions: headerJson<PackageAddition[]>(request, PACKAGE_ADDITIONS_HEADER) ?? [],
+    credentials: headerJson(request, FEED_CREDENTIALS_HEADER, feedCredentialsOf, []),
+    hosts: headerJson(request, PACKAGE_HOSTS_HEADER, packageHostsOf, []),
+    additions: headerJson(request, PACKAGE_ADDITIONS_HEADER, packageAdditionsOf, []),
   };
 }
 
-// A restore's header holding base64 JSON; null when it isn't sent.
-function headerJson<T>(request: IncomingMessage, name: string): T | null {
+// A restore's header holding base64 JSON, checked by `read`; `none` when it isn't sent.
+function headerJson<T>(request: IncomingMessage, name: string, read: (value: unknown) => T, none: T): T {
   const header = request.headers[name];
 
   if (typeof header !== "string" || header.length === 0) {
-    return null;
+    return none;
   }
 
+  return read(parsedHeader(header, name));
+}
+
+function parsedHeader(header: string, name: string): unknown {
   try {
-    return JSON.parse(Buffer.from(header, "base64").toString("utf8")) as T;
+    return JSON.parse(Buffer.from(header, "base64").toString("utf8"));
   } catch {
     throw new BadRequest(`The ${name} header is not base64 JSON`);
+  }
+}
+
+function pathPartsOf(url: URL): string[] {
+  try {
+    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    throw new BadRequest("The path has a malformed percent escape");
   }
 }
 

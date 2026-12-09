@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Repos;
@@ -55,6 +56,8 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     public static readonly IReadOnlyList<UserTaskType> Types = TaskActions.All.Select(action => action.Kind).Concat(TaskActions.SystemKinds).Where(Rules.ContainsKey).Select(kind => Rules[kind]).ToList();
 
+    public static string OpenTaskLockKey(int pbiId, string kind) => $"open-task:{pbiId}:{kind}";
+
     public async Task<Outcome<CreatedTask>> CreateAsync(NewTask task, CancellationToken cancellation)
     {
         var types = await TypesAsync(cancellation);
@@ -62,6 +65,8 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
         if (type is null)
             return Outcome<CreatedTask>.Failure(UnknownType(task, types));
+
+        await using var ownTransaction = await LockOneOpenTaskAsync(task, type, cancellation);
 
         var problem = await TypeProblemAsync(task, type, cancellation) ?? (IsFlowTask(task) ? null : await OpenTaskProblemAsync(task, type, cancellation));
 
@@ -73,7 +78,24 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         db.LocalItems.Add(new LocalItem { Id = id, Kind = type.Kind, PbiId = task.PbiId, Vault = task.Vault, Title = task.Title.Trim(), Status = StatusOf(task), Assignee = AssigneeOf(task), Body = task.Description.Trim(), Data = DataOf(task, type), HeldBy = HeldByOf(task), Priority = (short?)task.Priority });
         await db.SaveChangesAsync(cancellation);
 
+        if (ownTransaction is not null)
+            await ownTransaction.CommitAsync(cancellation);
+
         return Outcome<CreatedTask>.Success(new CreatedTask(id, task.PbiId));
+    }
+
+    // The open-task check and the insert must not interleave with another creation of the type on the PBI: the advisory lock holds
+    // until the transaction ends, the caller's when there is one.
+    private async Task<IDbContextTransaction?> LockOneOpenTaskAsync(NewTask task, UserTaskType type, CancellationToken cancellation)
+    {
+        if (IsFlowTask(task) || task.PbiId is null || !type.OnePerPbi)
+            return null;
+
+        var ownTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellation) : null;
+
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({OpenTaskLockKey(task.PbiId.Value, type.Kind)}, 0))", cancellation);
+
+        return ownTransaction;
     }
 
     private static bool IsFlowTask(NewTask task) => task.ForFlow || task.HeldFor is not null;

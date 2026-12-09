@@ -142,7 +142,7 @@ export class SqlContainers {
       return found;
     }
 
-    await this.docker.getContainer(containerNameOf(this.config.ownerPrefix, instance)).remove({ force: true, v: false });
+    await this.removeContainerIfPresent(instance);
 
     if (withVolumes) {
       const { ownerPrefix } = this.config;
@@ -302,6 +302,17 @@ export class SqlContainers {
     const bytes = inspected.HostConfig?.Memory ?? 0;
 
     return bytes > 0 ? Math.round(bytes / MB) : this.config.memoryMb;
+  }
+
+  // Another remove, or the user, can take the container away between the lookup and this call.
+  private async removeContainerIfPresent(instance: SqlInstanceName): Promise<void> {
+    try {
+      await this.docker.getContainer(containerNameOf(this.config.ownerPrefix, instance)).remove({ force: true, v: false });
+    } catch (error) {
+      if (!isNotFound(error)) {
+        throw error;
+      }
+    }
   }
 
   private async removeVolumeOf(instance: SqlInstanceName, name: string): Promise<void> {

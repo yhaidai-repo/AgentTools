@@ -498,6 +498,16 @@ Describe 'The service token at a deployment' {
         $text.IndexOf('Initialize-ServiceToken (Get-DeploymentEnvFile)') | Should -BeLessThan $text.IndexOf('    Assert-ComposeProject')
     }
 
+    It 'also generates the person token in deploy-web.ps1 and install.ps1, before compose reads the file' {
+        $deploy = Get-Content -Raw (Join-Path $PSScriptRoot '..' 'deploy-web.ps1')
+        $install = Get-Content -Raw (Join-Path $PSScriptRoot '..' 'install.ps1')
+
+        $deploy.IndexOf('Initialize-PersonToken (Get-DeploymentEnvFile)') | Should -BeGreaterThan 0
+        $deploy.IndexOf('Initialize-PersonToken (Get-DeploymentEnvFile)') | Should -BeLessThan $deploy.IndexOf('    Assert-ComposeProject')
+        $install.IndexOf("`nInitialize-PersonToken `$EnvFile") | Should -BeGreaterThan 0
+        $install.IndexOf("`nInitialize-PersonToken `$EnvFile") | Should -BeLessThan $install.IndexOf("`nStart-Stack")
+    }
+
     It 'is generated before install.ps1 starts the stack' {
         $text = Get-Content -Raw (Join-Path $PSScriptRoot '..' 'install.ps1')
 

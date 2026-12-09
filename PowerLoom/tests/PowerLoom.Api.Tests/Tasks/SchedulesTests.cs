@@ -1,6 +1,7 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using PowerLoom.Features.Tasks.Schedules;
 using PowerLoom.Features.Tasks.Schedules.Models;
 using PowerLoom.Infrastructure.Scheduling;
@@ -39,6 +40,35 @@ public sealed class SchedulesTests(PowerLoomHost host)
         Assert.DoesNotContain("doneWhen", task.Data);
         Assert.Equal($"{task.Id} still waits; no new task", second!.Result);
         Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"task-schedule:{saved.Id}" && entry.Message is CreateScheduledTask created && created.ScheduleId == saved.Id);
+    }
+
+    [Fact]
+    public async Task Deliveries_of_one_occurrence_made_at_once_create_one_task()
+    {
+        var saved = await host.Host.PutJson(TypedInput("research"), "/api/task-schedules").Receive<SavedSchedule>();
+        var occurrence = new DateTimeOffset(2026, 12, 7, 6, 0, 0, TimeSpan.Zero);
+
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => HandleAsync(new CreateScheduledTask(saved!.Id, occurrence))));
+
+        Assert.Equal(1, await TasksOfScheduleAsync(saved!.Id));
+    }
+
+    // A tick's claim waits for whoever holds the schedule's lock, so its check of the recorded occurrence and its record are not interleaved.
+    [Fact]
+    public async Task A_delivery_waits_while_another_delivery_of_the_schedule_is_in_progress()
+    {
+        var saved = await host.Host.PutJson(TypedInput("research"), "/api/task-schedules").Receive<SavedSchedule>();
+
+        await using var held = await HeldAdvisoryLock.TakeAsync(host, CreateScheduledTaskHandler.LockKeyOf(saved!.Id));
+
+        var handling = HandleAsync(new CreateScheduledTask(saved.Id, new DateTimeOffset(2026, 12, 8, 6, 0, 0, TimeSpan.Zero)));
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(handling));
+
+        await held.ReleaseAsync();
+        await handling;
+
+        Assert.Equal(1, await TasksOfScheduleAsync(saved.Id));
     }
 
     [Fact]
@@ -100,6 +130,21 @@ public sealed class SchedulesTests(PowerLoomHost host)
 
         db.Repos.Add(new Repo { Id = id, AdoProject = "Proj", Name = name, RemoteUrl = "https://x", Vault = PowerLoomHost.Vault });
         await db.SaveChangesAsync();
+    }
+
+    private async Task HandleAsync(CreateScheduledTask message)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        await CreateScheduledTaskHandler.Handle(message, services.GetRequiredService<TaskScheduling>(), services.GetRequiredService<ScheduleFireStore>(), services.GetRequiredService<PowerLoomDbContext>(), services.GetRequiredService<ILogger<CreateScheduledTask>>(), CancellationToken.None);
+    }
+
+    private async Task<int> TasksOfScheduleAsync(int scheduleId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.FromSql($"select * from local_item where (data->>'scheduleId')::int = {scheduleId}").CountAsync();
     }
 
     private async Task<LocalItem> LoadAsync(string id)

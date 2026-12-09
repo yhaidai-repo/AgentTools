@@ -56,6 +56,27 @@ public sealed class SettleTaskTests(PowerLoomHost host)
         Assert.Equal((ItemStatus.InProgress, "[]"), ((await seed.LoadTaskAsync("001")).Status, (await seed.LoadTaskAsync("001")).HeldBy));
     }
 
+    [Theory]
+    [InlineData("wait", 64117)]
+    [InlineData("release", 64118)]
+    [InlineData("budget", 64119)]
+    public async Task A_settlement_that_names_no_run_is_refused_and_leaves_the_task_alone(string kind, int adoId)
+    {
+        var seed = new StatusEndpointSeed(host, adoId);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress);
+        await seed.AddRunAsync("001");
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { kind, ids = new[] { "Q-1" } }).ToUrl($"/api/tasks/{seed.Id("001")}/settle");
+            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+        });
+
+        Assert.Equal((ItemStatus.InProgress, "[]"), ((await seed.LoadTaskAsync("001")).Status, (await seed.LoadTaskAsync("001")).HeldBy));
+    }
+
     [Fact]
     public async Task A_wait_without_a_reason_says_waiting_for_the_items()
     {
@@ -63,7 +84,10 @@ public sealed class SettleTaskTests(PowerLoomHost host)
 
         await seed.SeedPbiAsync();
         await seed.AddTaskAsync("001", ItemStatus.InProgress);
-        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", ids = new[] { "Q-9" } });
+
+        var runId = await seed.AddRunAsync("001");
+
+        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", runId, ids = new[] { "Q-9" } });
 
         Assert.Equal("""["Waiting for Q-9"]""", (await seed.LoadTaskAsync("001")).HeldBy);
     }
@@ -93,7 +117,10 @@ public sealed class SettleTaskTests(PowerLoomHost host)
 
         await seed.SeedPbiAsync();
         await seed.AddTaskAsync("001", ItemStatus.InProgress, data: """{"dependsOn":["Q-1"]}""");
-        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "budget", ids = new[] { "Q-1", "Q-4" } });
+
+        var runId = await seed.AddRunAsync("001");
+
+        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "budget", runId, ids = new[] { "Q-1", "Q-4" } });
 
         var task = await seed.LoadTaskAsync("001");
 
@@ -110,16 +137,17 @@ public sealed class SettleTaskTests(PowerLoomHost host)
         await seed.SeedPbiAsync();
         await seed.AddTaskAsync("001", ItemStatus.Blocked, heldBy: """["by a person"]""");
 
-        var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", ids = new[] { "Q-1" } });
+        var runId = await seed.AddRunAsync("001");
+        var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", runId, ids = new[] { "Q-1" } });
 
         await host.Host.Scenario(scenario =>
         {
-            scenario.Post.Json(new { kind = "wait", ids = Array.Empty<string>() }).ToUrl($"/api/tasks/{seed.Id("001")}/settle");
+            scenario.Post.Json(new { kind = "wait", runId, ids = Array.Empty<string>() }).ToUrl($"/api/tasks/{seed.Id("001")}/settle");
             scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
         });
         await host.Host.Scenario(scenario =>
         {
-            scenario.Post.Json(new { kind = "wait", ids = new[] { "Q-1" } }).ToUrl("/api/tasks/AT-64115-404/settle");
+            scenario.Post.Json(new { kind = "wait", runId, ids = new[] { "Q-1" } }).ToUrl("/api/tasks/AT-64115-404/settle");
             scenario.StatusCodeShouldBe(HttpStatusCode.NotFound);
         });
 

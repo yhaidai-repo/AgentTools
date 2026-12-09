@@ -176,13 +176,13 @@ public sealed class VaultNotesEndpointsTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task Trash_leaves_no_lock_file_behind()
+    public async Task Trash_keeps_the_lock_file_because_another_writer_may_hold_it()
     {
         await Post("write", new NoteContentRequest("notes-api/residue/gone.md", "x"));
 
         await Post("trash", new NotePathRequest("notes-api/residue/gone.md"));
 
-        Assert.False(File.Exists(NoteLock.LockFileOf(FileOf("notes-api/residue/gone.md"))));
+        Assert.True(File.Exists(NoteLock.LockFileOf(FileOf("notes-api/residue/gone.md"))));
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class VaultNotesEndpointsTests(PowerLoomHost host)
         Assert.True(first.Changed);
         Assert.False(again.Changed);
         Assert.False(File.Exists(FileOf("draft/notes-api-draft.md")));
-        Assert.False(File.Exists(NoteLock.LockFileOf(FileOf("draft/notes-api-draft.md"))));
+        Assert.True(File.Exists(NoteLock.LockFileOf(FileOf("draft/notes-api-draft.md"))));
     }
 
     [Fact]

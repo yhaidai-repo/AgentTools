@@ -183,3 +183,21 @@ describe("flowWorkPort.runFlow", () => {
     assert.equal(legacy.ok && "kind" in legacy.value.definition, false);
   });
 });
+
+describe("flowWorkPort.deleteFlow, moveFlow and cancelFlowExecution", () => {
+  it("send the vault, so PowerLoom refuses an id of another vault", async () => {
+    const sent: { url: string; options: any }[] = [];
+    const refusing = (method: string) => async (url: string, options: unknown) => (sent.push({ url: `${method} ${url}`, options }), { error: { detail: "gone" }, response: { status: 404 } });
+    const client = { DELETE: refusing("DELETE"), PUT: refusing("PUT"), POST: refusing("POST") } as unknown as PowerLoomClient;
+    const port = flowWorkPort(client);
+
+    await port.deleteFlow("FL-1", "work");
+    await port.moveFlow("FL-1", "work", at);
+    await port.cancelFlowExecution("FX-1", "work");
+
+    assert.deepEqual(sent.map((call) => call.url), ["DELETE /api/flows/{id}", "PUT /api/flows/{id}/position", "POST /api/flow-executions/{id}/cancel"]);
+    assert.deepEqual(sent[0].options.params.query, { vault: "work" });
+    assert.equal(sent[1].options.body.vault, "work");
+    assert.equal(sent[2].options.body.vault, "work");
+  });
+});

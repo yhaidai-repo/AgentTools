@@ -123,20 +123,20 @@ describe("the flow actions", () => {
   it("delete, run and cancel through PowerLoom and pass its refusal on", async () => {
     const calls: unknown[] = [];
     const powerloom = {
-      deleteFlow: async (id: string) => (calls.push(["delete", id]), { ok: true, value: "Plan" }),
+      deleteFlow: async (id: string, vault: string) => (calls.push(["delete", id, vault]), { ok: true, value: "Plan" }),
       runFlow: async (id: string, vault: string, target: unknown) => (calls.push(["run", id, vault, target]), { ok: false, error: "Task GT-007 isn't open." }),
-      cancelFlowExecution: async (id: string) => (calls.push(["cancel", id]), { ok: true, value: { id, status: "cancelled" } }),
+      cancelFlowExecution: async (id: string, vault: string) => (calls.push(["cancel", id, vault]), { ok: true, value: { id, status: "cancelled" } }),
     };
     const context = { powerloom } as unknown as ActionContext;
 
-    const deleted = await deleteFlowAction.run(context, { id: "FL-001" });
+    const deleted = await deleteFlowAction.run(context, { id: "FL-001", vault: "work" });
     const refused = await runFlowAction.run(context, runFlowAction.input.parse({ id: "FL-001", vault: "work", target: { kind: "task", itemId: "GT-007" } }));
-    const cancelled = await cancelFlowExecutionAction.run(context, { id: "FX-001" });
+    const cancelled = await cancelFlowExecutionAction.run(context, { id: "FX-001", vault: "work" });
 
     assert.deepEqual(deleted, { ok: true, value: { id: "FL-001", name: "Plan" } });
     assert.deepEqual(refused, { ok: false, error: "Task GT-007 isn't open." });
     assert.deepEqual(cancelled, { ok: true, value: { id: "FX-001", status: "cancelled" } });
-    assert.deepEqual(calls, [["delete", "FL-001"], ["run", "FL-001", "work", { kind: "task", itemId: "GT-007" }], ["cancel", "FX-001"]]);
+    assert.deepEqual(calls, [["delete", "FL-001", "work"], ["run", "FL-001", "work", { kind: "task", itemId: "GT-007" }], ["cancel", "FX-001", "work"]]);
     assert.equal(runFlowAction.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "task" } }).success, false);
     assert.equal(runFlowAction.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "pbi", pbiId: 7 } }).success, false);
     assert.equal(runFlowAction.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it" } }).success, false);
@@ -242,14 +242,14 @@ describe("the flow actions", () => {
 
   it("move a flow's group through PowerLoom, with a finite position and nothing else", async () => {
     const calls: unknown[] = [];
-    const context = { powerloom: { moveFlow: async (id: string, position: unknown) => (calls.push([id, position]), { ok: true, value: { id, version: 3, position } }) } } as unknown as ActionContext;
+    const context = { powerloom: { moveFlow: async (id: string, vault: string, position: unknown) => (calls.push([id, vault, position]), { ok: true, value: { id, version: 3, position } }) } } as unknown as ActionContext;
 
-    const moved = await moveFlowAction.run(context, moveFlowAction.input.parse({ id: "FL-001", position: { x: 120.5, y: -40 } }));
+    const moved = await moveFlowAction.run(context, moveFlowAction.input.parse({ id: "FL-001", vault: "work", position: { x: 120.5, y: -40 } }));
 
     assert.deepEqual(moved, { ok: true, value: { id: "FL-001", version: 3, position: { x: 120.5, y: -40 } } });
-    assert.deepEqual(calls, [["FL-001", { x: 120.5, y: -40 }]]);
-    assert.equal(moveFlowAction.input.safeParse({ id: "FL-001", position: { x: Number.POSITIVE_INFINITY, y: 0 } }).success, false);
-    assert.equal(moveFlowAction.input.safeParse({ id: "FL-001", position: { x: 1 } }).success, false);
+    assert.deepEqual(calls, [["FL-001", "work", { x: 120.5, y: -40 }]]);
+    assert.equal(moveFlowAction.input.safeParse({ id: "FL-001", vault: "work", position: { x: Number.POSITIVE_INFINITY, y: 0 } }).success, false);
+    assert.equal(moveFlowAction.input.safeParse({ id: "FL-001", vault: "work", position: { x: 1 } }).success, false);
   });
 
   it("let the task and run lists narrow to a flow or an execution, both optional and never blank", () => {
