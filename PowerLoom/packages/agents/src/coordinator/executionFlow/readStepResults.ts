@@ -4,8 +4,10 @@ import type { StepResult } from "./models/StepResult";
 
 const LINE_MAX = 300;
 
+export const FIRST_LINE = String.raw`\S[^\n]*`;
+
 // The first line that holds something, cut in the query: the result's whole body is never loaded for a line.
-const firstLine = sql<string | null>`left((regexp_match(${runResult.body}, '\S[^\n]*'))[1], ${LINE_MAX})`;
+export const firstLine = sql<string | null>`left((regexp_match(${runResult.body}, ${FIRST_LINE}))[1], ${LINE_MAX})`;
 
 /** The latest top-level run of each task (a worker's agent session is no run of the task) with the first line of its result, in one query. */
 export async function readStepResults(db: PowerLoomDb, taskIds: readonly string[]): Promise<Map<string, StepResult>> {

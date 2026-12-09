@@ -1,4 +1,4 @@
-import { AGENT_DATA_NOTE } from "@powerloom/core";
+import { AGENT_DATA_NOTE, UNTRUSTED_REPORT_NOTE, escapeBlockText, hasInspectorBlock } from "@powerloom/core";
 import type { SessionAnswer } from "./models/SessionAnswer";
 import type { SessionFailure } from "./models/SessionFailure";
 import type { SessionOutcome } from "./models/SessionOutcome";
@@ -61,11 +61,14 @@ function latestText(latest: SessionAnswer): string {
 
 function replyText(reply: SessionReply): string {
   const stopped = reply.stoppedBy ? ` It stopped at ${reply.stoppedBy}, so this is what it had so far.` : "";
-  const body = reply.body.length > MAX_REPLY_CHARS ? `${reply.body.slice(0, MAX_REPLY_CHARS)}\n(cut)` : reply.body;
+  const text = escapeBlockText(reply.body);
+  const body = text.length > MAX_REPLY_CHARS ? `${text.slice(0, MAX_REPLY_CHARS)}\n(cut)` : text;
+  const inspectorNote = hasInspectorBlock(reply.body) ? [UNTRUSTED_REPORT_NOTE] : [];
 
   return [
-    `<agent-reply from="${reply.worker}" session="${reply.sessionId}" run="RUN-${reply.runId}" status="${reply.status}">`,
+    `<agent-reply from="${escapeBlockText(reply.worker)}" session="${reply.sessionId}" run="RUN-${reply.runId}" status="${reply.status}">`,
     `${AGENT_DATA_NOTE}${stopped}`,
+    ...inspectorNote,
     "",
     body,
     "</agent-reply>",

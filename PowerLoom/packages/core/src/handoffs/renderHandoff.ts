@@ -80,15 +80,18 @@ export function handoffChatSection(context: HandoffContext): string | null {
 }
 
 function incomingElement(handoff: HandoffView): string {
-  const attributes = `from="${handoff.from.taskId}" agent="${handoff.from.agent}"${runAttribute(handoff.from.runId)} intent="${handoff.intent}" gate="${handoff.gate}"`;
+  const attributes = `from="${asData(handoff.from.taskId)}" agent="${asData(handoff.from.agent)}"${runAttribute(handoff.from.runId)} intent="${handoff.intent}" gate="${handoff.gate}"`;
+  const refs = refsLines(handoff.package.refs).map(asData);
 
-  return [`<handoff ${attributes}>`, handoff.package.body, ...refsLines(handoff.package.refs), "</handoff>"].join("\n");
+  return [`<handoff ${attributes}>`, AGENT_DATA_NOTE, asData(handoff.package.body), ...refs, "</handoff>"].join("\n");
 }
 
 function outcomeElement(handoff: HandoffView): string {
   const attributes = `item="${handoff.toItemId}" intent="${handoff.intent}" gate="${handoff.gate}" status="${handoff.targetStatus}"`;
 
-  return [`<handoff-outcome ${attributes}>`, handoff.targetResolution ?? "(no answer)", "</handoff-outcome>"].join("\n");
+  const resolution = handoff.targetResolution === null ? "(no answer)" : asData(handoff.targetResolution);
+
+  return [`<handoff-outcome ${attributes}>`, resolution, "</handoff-outcome>"].join("\n");
 }
 
 function previousElement(previous: PreviousResult | null): string[] {

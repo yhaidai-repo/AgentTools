@@ -25,9 +25,16 @@ export async function askForBuildApproval(deps: AgentDeps, context: OutsideAcces
   return { id: asked.id };
 }
 
+export function codeSpan(text: string): string {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longestRun + 1);
+
+  return `${fence} ${text} ${fence}`;
+}
+
 // The paths are the agent's own text: each is shown as one JSON string, so a newline or a control character in a name can't pass for task text.
-function approvalTask(context: OutsideAccessContext, subject: BuildApprovalSubject): HumanTaskData {
-  const files = subject.files.map((file) => `- \`${JSON.stringify(file).slice(1, -1).replaceAll("`", "\u0060")}\``).join("\n");
+export function approvalTask(context: OutsideAccessContext, subject: BuildApprovalSubject): HumanTaskData {
+  const files = subject.files.map((file) => `- ${codeSpan(JSON.stringify(file).slice(1, -1))}`).join("\n");
 
   return {
     why: `${context.agentId} wants DevHub to build ${subject.branch} of ${subject.repo} at ${subject.sha} on this PC. The branch exists only in PowerLoom's runner and changes files that decide what a build or an agent runs.`,
