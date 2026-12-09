@@ -20,8 +20,9 @@ namespace PowerLoom.MailIntegration.Features.Sync;
 //   3. the New mail events: one per matching flow, de-duplicated by mailbox, message id and flow (the event's subject key), with the mail
 //      kept for the flow's task (`mail_message.eml`) before the event goes out; only for a trusted sender the mailbox's provider verified
 //      (TrustedAddresses.CheckInboundAsync), else the mail is handled like one no flow matched;
-//   4. the link job, only for a mail of the vault's link job (LinkJob: its mailbox and subjects) that may name a work item: ADO work item
-//      links in the mail sync those PBIs and raise New PBI (IMailLinkJob). The New mail filters of the flows are separate from it.
+//   4. the link job, only for a mail of the vault's link job (LinkJob: its mailbox and subjects) that may name a work item and comes from a
+//      trusted sender (the same check as step 3): ADO work item links in the mail sync those PBIs and raise New PBI (IMailLinkJob). The New
+//      mail filters of the flows are separate from it.
 // The expected failures (the mailbox refusing the fetch, the link job failing in a way a retry can fix) come back as a problem; ADO not
 // being configured is not a failure. Unexpected exceptions are the caller's to record.
 public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher triggers, IMailLinkJob linkJob, TrustedAddresses trusted, AdminMailNotifier adminNotifier, ILogger<MailHandling> logger)
@@ -56,9 +57,12 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
 
         await ledger.DescribeAsync(row, parsed, cancellation);
         await adminNotifier.NotifyAsync(vault, mailbox, mail, message, parsed, cancellation);
-        await RaiseEventsAsync(vault, mailbox, mail, message, parsed, row, eml, rules.Flows, cancellation);
 
-        var linked = await RunLinkJobAsync(vault, mailbox, mail, parsed, rules.LinkJob, cancellation);
+        var senderTrust = new Lazy<Task<bool>>(() => SenderIsTrustedAsync(vault, mailbox, mail, message, cancellation));
+
+        await RaiseEventsAsync(vault, mailbox, mail, parsed, row, eml, rules.Flows, senderTrust, cancellation);
+
+        var linked = await RunLinkJobAsync(vault, mailbox, mail, parsed, rules.LinkJob, senderTrust, cancellation);
 
         if (linked.Ok)
             await ledger.SettleAsync(row, cancellation);
@@ -100,14 +104,14 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
         return MimeMessage.Load(stream);
     }
 
-    private async Task RaiseEventsAsync(string vault, MailboxConnection mailbox, MailRef mail, MimeMessage message, ParsedMail parsed, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
+    private async Task RaiseEventsAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, Lazy<Task<bool>> senderTrust, CancellationToken cancellation)
     {
         var matching = MailTriggerFlows.Matching(flows, mailbox.Id, parsed);
 
         if (matching.Count == 0)
             return;
 
-        if (!await SenderIsTrustedAsync(vault, mailbox, mail, message, cancellation))
+        if (!await senderTrust.Value)
             return;
 
         await ledger.KeepCopyAsync(row, eml, cancellation);
@@ -119,13 +123,13 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
         logger.LogDebug("mail {MessageId} is about {Subject}", mail.MessageId, parsed.Subject);
     }
 
-    // Every New mail flow fires only for a trusted sender the mailbox's provider verified (user decision 2026-11-28), whatever its filter.
+    // Every New mail flow and the link job run only for a trusted sender the mailbox's provider verified (user decision 2026-11-28), whatever the filter.
     private async Task<bool> SenderIsTrustedAsync(string vault, MailboxConnection mailbox, MailRef mail, MimeMessage message, CancellationToken cancellation)
     {
         var trust = await trusted.CheckInboundAsync(message, mailbox, cancellation);
 
         if (!trust.Trusted)
-            logger.LogInformation("mail {MessageId} in {Mailbox} of {Vault} starts no flow: {Reason}", mail.MessageId, mailbox.Name, vault, trust.Reason);
+            logger.LogInformation("mail {MessageId} in {Mailbox} of {Vault} starts no flow and no link job: {Reason}", mail.MessageId, mailbox.Name, vault, trust.Reason);
 
         return trust.Trusted;
     }
@@ -138,10 +142,17 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
     }
 
     // Success(true): the link job ran. Success(false): it did not apply or ADO is not configured. Failure: a retry can fix it.
-    private async Task<Outcome<bool>> RunLinkJobAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, LinkJob job, CancellationToken cancellation)
+    private async Task<Outcome<bool>> RunLinkJobAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, LinkJob job, Lazy<Task<bool>> senderTrust, CancellationToken cancellation)
     {
         if (!parsed.MayNameWorkItems || !job.Reads(mailbox.Id, parsed.Subject))
             return Outcome<bool>.Success(false);
+
+        if (!await senderTrust.Value)
+        {
+            logger.LogInformation("mail {MessageId} in {Mailbox}: link job skipped: the sender is not trusted", mail.MessageId, mailbox.Name);
+
+            return Outcome<bool>.Success(false);
+        }
 
         var request = new PbiImportRequest(ImportSource, $"{mailbox.Id}:{mail.MessageId}", parsed.Subject, parsed.From, mail.ReceivedAt.ToString("O"), null, parsed.Html, parsed.Text, null);
         var imported = await linkJob.ImportAsync(vault, request, cancellation);

@@ -58,6 +58,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
 
         await _kit.ChooseLinkJobAsync(connection.Id);
+        await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
 
         var withLinks = mailbox.Add("Sprint Planning: please look", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a> <a href="https://dev.azure.com/org/proj/_workitems/edit/{StartedPbi}">another</a>""");
@@ -83,6 +84,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         var asked = Ado().WorkItems.Count;
 
         await _kit.ChooseLinkJobAsync(connection.Id);
+        await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("Lunch?", "pat@vendor.test", "see https://example.com/page/_other/1", DateTimeOffset.UtcNow);
         await _kit.SyncAsync();
@@ -100,6 +102,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Microsoft365);
 
         await _kit.ChooseLinkJobAsync(connection.Id);
+        await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("Backlog Refinement look", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a>""");
         await _kit.SyncAsync();
@@ -155,6 +158,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         var (_, otherMailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
 
         await _kit.ChooseLinkJobAsync(chosen.Id);
+        await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
         AddLinkedMail(otherMailbox);
         await _kit.SyncAsync();
@@ -166,6 +170,42 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         await _kit.SyncAsync();
 
         Assert.Equal($"{chosen.Id}:{read.MessageId}", Assert.Single(await ImportsAsync()).SourceRef);
+    }
+
+    [Fact]
+    public async Task A_link_mail_from_an_untrusted_sender_imports_nothing()
+    {
+        await ConfigureAdoAsync();
+        Ado().WorkItems.Add(WorkItemMapperTests.Item(LinkedPbi, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"From a mail","System.State":"New"}"""));
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+
+        await _kit.ChooseLinkJobAsync(connection.Id);
+        await _kit.SyncAsync();
+        AddLinkedMail(mailbox);
+        await _kit.SyncAsync();
+
+        Assert.Empty(await ImportsAsync());
+        Assert.False(await ExistsAsync(LinkedPbi));
+        Assert.Equal(MailStatuses.Handled, Assert.Single(await _kit.MessagesAsync(connection.Id)).Status);
+    }
+
+    [Fact]
+    public async Task A_link_mail_from_a_trusted_sender_imports()
+    {
+        await ConfigureAdoAsync();
+        Ado().WorkItems.Add(WorkItemMapperTests.Item(LinkedPbi, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"From a mail","System.State":"New"}"""));
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+
+        await _kit.ChooseLinkJobAsync(connection.Id);
+        await _kit.TrustAsync("pat@vendor.test");
+        await _kit.SyncAsync();
+        AddLinkedMail(mailbox);
+        await _kit.SyncAsync();
+
+        Assert.Single(await ImportsAsync());
+        Assert.True(await ExistsAsync(LinkedPbi));
     }
 
     [Fact]
@@ -192,6 +232,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         var (_, otherMailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
 
         await _kit.ChooseLinkJobAsync(chosen.Id);
+        await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
         await host.Host.Scenario(scenario =>
         {

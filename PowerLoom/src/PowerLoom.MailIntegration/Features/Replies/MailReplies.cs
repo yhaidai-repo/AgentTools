@@ -49,7 +49,7 @@ public sealed class MailReplies(MailReplyTargets targets, MailReplyClaims claims
         if (taken is not null)
             return Refused(taken);
 
-        var answered = await ClaimAlsoAnsweredAsync(alsoAnswered, cancellation);
+        var answered = await ClaimAlsoAnsweredOrReleaseAsync(target.Value, taskId, actor, alsoAnswered);
 
         // Not the request's token from here on: a caller who leaves mid-send must not leave a sent reply unrecorded.
         var check = await DeliverAsync(target.Value, reply.Value);
@@ -66,27 +66,42 @@ public sealed class MailReplies(MailReplyTargets targets, MailReplyClaims claims
         return Outcome<SentMailReply>.Success(AnswerOf(check));
     }
 
-    private async Task<List<AnsweredMail>> ClaimAlsoAnsweredAsync(IReadOnlyList<string> taskIds, CancellationToken cancellation)
+    // The main claim is already taken: an unexpected failure here gives it back, so the mail stays answerable.
+    private async Task<List<AnsweredMail>> ClaimAlsoAnsweredOrReleaseAsync(MailReplyTarget main, string taskId, string actor, IReadOnlyList<string> alsoAnswered)
+    {
+        try
+        {
+            return await ClaimAlsoAnsweredAsync(alsoAnswered);
+        }
+        catch
+        {
+            await SettleClaimAsync(main.MailId, taskId, actor, new MailServerCheck(false, "The other mails could not be claimed."));
+
+            throw;
+        }
+    }
+
+    private async Task<List<AnsweredMail>> ClaimAlsoAnsweredAsync(IReadOnlyList<string> taskIds)
     {
         var claimed = new List<AnsweredMail>();
 
         foreach (var taskId in taskIds)
         {
-            claimed.AddRange(await ClaimMailOfAsync(taskId, cancellation));
+            claimed.AddRange(await ClaimMailOfAsync(taskId));
         }
 
         return claimed;
     }
 
     // The task's mail once claimed; nothing when it can't be.
-    private async Task<AnsweredMail[]> ClaimMailOfAsync(string taskId, CancellationToken cancellation)
+    private async Task<AnsweredMail[]> ClaimMailOfAsync(string taskId)
     {
-        var target = await targets.TargetAsync(taskId, cancellation);
+        var target = await targets.TargetAsync(taskId, CancellationToken.None);
 
         if (!target.Ok)
             return [];
 
-        var taken = await claims.ClaimAsync(target.Value.MailId, cancellation);
+        var taken = await claims.ClaimAsync(target.Value.MailId, CancellationToken.None);
 
         return taken is null ? [new AnsweredMail(target.Value.MailId, taskId)] : [];
     }
