@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NO_DIFF_PROGRAMS, RUNNER_GIT_CONFIG } from "../shell/runnerGitConfig";
 import { guardedRepoEnv } from "./repoGuards";
-import { GitCommandError } from "./GitCommandError";
+import { exitCodeOf, GitCommandError } from "./GitCommandError";
 import { withGitNetworkRetry } from "./gitNetworkRetry";
 import type { GitRetryPolicy } from "../models/GitRetryPolicy";
 
@@ -37,9 +37,10 @@ async function gitOnce(args: string[], cwd: string | undefined, config: string[]
 }
 
 function commandError(args: string[], error: unknown, timeoutMs: number): GitCommandError {
-  const failure = error as { killed?: boolean; stderr?: string };
+  const failure = error as { killed?: boolean; stderr?: string; code?: unknown };
+  const exitCode = typeof failure.code === "number" ? failure.code : null;
 
-  return new GitCommandError(describeFailure(args, error, timeoutMs), failure.stderr ?? "", failure.killed === true);
+  return new GitCommandError(describeFailure(args, error, timeoutMs), failure.stderr ?? "", failure.killed === true, exitCode);
 }
 
 // A diff, log or show may run the textconv or external diff program a repo's config or attributes name.
@@ -54,7 +55,7 @@ export async function gitOrEmpty(args: string[], cwd?: string): Promise<string> 
     return await git(args, cwd);
   } catch (error) {
     // git grep exits with 1 when nothing matches.
-    if (String(error).includes("exit code 1")) {
+    if (exitCodeOf(error) === 1) {
       return "";
     }
 

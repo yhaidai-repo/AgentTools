@@ -97,7 +97,7 @@ function isMissing(error: unknown): boolean {
 function isInside(root: string, path: string): boolean {
   const fromRoot = relative(root, path);
 
-  return fromRoot === "" || (!fromRoot.startsWith("..") && !isAbsolute(fromRoot) && !fromRoot.startsWith(`..${sep}`));
+  return fromRoot === "" || !(fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot));
 }
 
 function denied(toolName: string, target: string): ToolPolicyDecision {
