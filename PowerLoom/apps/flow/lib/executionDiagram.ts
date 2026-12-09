@@ -2,22 +2,23 @@ import { storedLoopsOf } from "@powerloom/core/src/flowLoops";
 import { entryNodeOf, permissionsOf } from "@powerloom/core/src/flowPermissions";
 import { flowKindOf } from "@powerloom/core/src/models/FlowKind";
 import type { FlowLoop } from "@powerloom/core/src/models/FlowLoop";
+import type { FlowPermission } from "@powerloom/core/src/models/FlowPermission";
 import type { Area } from "@/models/Area";
 import type { DiagramCard } from "@/models/DiagramCard";
 import type { DiagramConnector } from "@/models/DiagramConnector";
 import type { DiagramLayout } from "@/models/DiagramLayout";
 import type { DiagramLoopChip } from "@/models/DiagramLoopChip";
-import type { SavedDefinition, SavedEdge } from "@/models/FlowDefinition";
+import type { SavedDefinition, SavedEdge, SavedNode } from "@/models/FlowDefinition";
 import { diagramLoopChipPlace, diagramRouteOf } from "./diagramRoutes";
 import { LOOP_CHIP_SIZE } from "./loopChipRoom";
 import { topologicalOrder } from "./stations";
 
-// The diagram of an execution card on the Executions page: a fixed left-to-right layout in the order the flow runs its
-// steps, independent of the editor's saved positions. A step sits one column after the latest step that feeds it, so
-// steps that run in parallel stack in one column, each column centred on the tallest. The connections run as the canvas's
-// do (lib/diagramRoutes); the diagram grows only by what a loop's arc and chip, or a lane past the cards, reach beyond them.
-// An orchestrated flow has no order: its entry stands first, every other agent together in the column after it, and only the entry's
-// calls are drawn, dashed.
+// The diagram of an execution card on the Executions page: every step stands where the editor saved it (its `position`), fixed
+// and orchestrated flows alike. A step without a saved position is placed by the fallback layout: a step sits one column after
+// the latest step that feeds it, steps that run in parallel stack in one column, each column centred on the tallest, and the
+// columns start to the right of the positioned cards. The connections run as the canvas's do (lib/diagramRoutes); the diagram
+// grows only by what a loop's arc and chip, or a lane past the cards, reach beyond them. An orchestrated flow draws what its
+// entry may call, the entry's own calls dashed and the calls between workers as saved.
 
 export const CARD_WIDTH = 156;
 export const CARD_HEIGHT = 66;
@@ -72,11 +73,27 @@ function columnCards(column: readonly string[], x: number, height: number, agent
 }
 
 function cardsOf(definition: SavedDefinition): DiagramCard[] {
-  const columns = diagramColumnsOf(definition);
+  const positioned = positionedCardsOf(definition);
+
+  return [...positioned, ...unpositionedCardsOf(definition, positioned)];
+}
+
+function positionedCardsOf(definition: SavedDefinition): DiagramCard[] {
+  return definition.nodes.filter(hasPosition).map((node) => ({ nodeId: node.id, agentId: node.agent, x: node.position.x, y: node.position.y }));
+}
+
+function hasPosition(node: SavedNode): node is SavedNode & { position: { x: number; y: number } } {
+  return node.position !== undefined && node.position !== null;
+}
+
+function unpositionedCardsOf(definition: SavedDefinition, positioned: readonly DiagramCard[]): DiagramCard[] {
+  const placed = new Set(positioned.map((card) => card.nodeId));
+  const columns = diagramColumnsOf(definition).map((column) => column.filter((nodeId) => !placed.has(nodeId))).filter((column) => column.length > 0);
   const height = Math.max(0, ...columns.map((column) => columnHeight(column.length)));
+  const left = positioned.length === 0 ? 0 : Math.max(...positioned.map((card) => card.x + CARD_WIDTH)) + COLUMN_GAP;
   const agents = new Map(definition.nodes.map((node) => [node.id, node.agent]));
 
-  return columns.flatMap((column, index) => columnCards(column, columnX(index), height, agents));
+  return columns.flatMap((column, index) => columnCards(column, left + columnX(index), height, agents));
 }
 
 /** The connections and the loop chips, routed past the cards where they stand. */
@@ -86,7 +103,7 @@ function drawingOf(definition: SavedDefinition, cards: readonly DiagramCard[]): 
   return { connectors: drawnEdgesOf(definition).flatMap((edge) => connectorOf(edge, areas)), loops: storedLoopsOf(definition).flatMap((loop) => loopChipOf(loop, definition.edges, areas)) };
 }
 
-// A fixed flow draws its edges as saved. An orchestrated flow draws what its entry may call, each as an optional call from the node it leaves, as the canvas does.
+// A fixed flow draws its edges as saved. An orchestrated flow draws what its entry may call: the entry's own calls as optional calls, the calls between workers as saved.
 function drawnEdgesOf(definition: SavedDefinition): readonly SavedEdge[] {
   if (flowKindOf(definition) !== "orchestrated") {
     return definition.edges;
@@ -94,7 +111,17 @@ function drawnEdgesOf(definition: SavedDefinition): readonly SavedEdge[] {
 
   const entry = entryNodeOf(definition);
 
-  return entry === null ? [] : permissionsOf(definition, entry.id).map((permission): SavedEdge => ({ id: permission.edgeId, from: permission.from, to: permission.node.id, kind: "optional" }));
+  return entry === null ? [] : permissionsOf(definition, entry.id).flatMap((permission) => permissionEdgeOf(definition, permission));
+}
+
+function permissionEdgeOf(definition: SavedDefinition, permission: FlowPermission): SavedEdge[] {
+  const saved = definition.edges.find((edge) => edge.id === permission.edgeId);
+
+  if (saved === undefined) {
+    return [];
+  }
+
+  return [permission.from === entryNodeOf(definition)?.id ? { ...saved, kind: "optional" } : saved];
 }
 
 function connectorOf(edge: SavedEdge, areas: ReadonlyMap<string, Area>): DiagramConnector[] {

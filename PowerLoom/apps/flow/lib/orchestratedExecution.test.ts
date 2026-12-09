@@ -59,9 +59,9 @@ describe("an orchestrated execution's steps and diagram", () => {
     assert.deepEqual(topologicalOrder(definition), ["coordinate", "build", "review", "audit"]);
   });
 
-  it("draws the entry, every other agent in one column after it, and what the entry may call, dashed, each from the node its edge leaves", () => {
+  it("draws the entry, every other agent in one column after it, and what the entry may call, the entry's own calls dashed and a worker's as saved, each from the node its edge leaves", () => {
     assert.deepEqual(diagramColumnsOf(definition), [["coordinate"], ["build", "review", "audit"]]);
-    assert.deepEqual(diagramLayoutOf(definition).connectors.map((connector) => [connector.id, connector.from, connector.to, connector.kind]), [["e1", "coordinate", "build", "optional"], ["e2", "coordinate", "review", "optional"], ["e3", "review", "build", "optional"]]);
+    assert.deepEqual(diagramLayoutOf(definition).connectors.map((connector) => [connector.id, connector.from, connector.to, connector.kind]), [["e1", "coordinate", "build", "optional"], ["e2", "coordinate", "review", "optional"], ["e3", "review", "build", "required"]]);
   });
 
   it("reads a worker without a task as one that may be called while it runs, and as without a task afterwards", () => {

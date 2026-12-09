@@ -3,13 +3,18 @@ import { describe, it } from "node:test";
 import type { SavedDefinition, SavedNode } from "@/models/FlowDefinition";
 import { CARD_HEIGHT, CARD_WIDTH, diagramColumnsOf, diagramLayoutOf } from "./executionDiagram";
 
-function node(id: string, x = 0): SavedNode {
-  return { id, type: "agent", agent: `${id}-agent`, kind: "k", title: id, runs: 1, position: { x, y: 0 } };
+function node(id: string, x = 0, y = 0): SavedNode {
+  return { id, type: "agent", agent: `${id}-agent`, kind: "k", title: id, runs: 1, position: { x, y } };
 }
 
-// Saved right to left and out of run order: the diagram ignores the editor's positions.
+function unpositioned(id: string): SavedNode {
+  const { position: _position, ...bare } = node(id);
+
+  return bare as SavedNode;
+}
+
 const fanOutIn: SavedDefinition = {
-  nodes: [node("review", 0), node("build", 300), node("test", 600), node("plan", 900)],
+  nodes: [unpositioned("review"), unpositioned("build"), unpositioned("test"), unpositioned("plan")],
   edges: [
     { id: "e1", from: "plan", to: "build", kind: "required" },
     { id: "e2", from: "plan", to: "test", kind: "optional" },
@@ -19,8 +24,8 @@ const fanOutIn: SavedDefinition = {
 };
 
 describe("diagramColumnsOf", () => {
-  it("puts the steps left to right in the order the flow runs them, not where the editor saved them", () => {
-    const chain: SavedDefinition = { nodes: [node("c"), node("b"), node("a")], edges: [{ id: "e1", from: "a", to: "b", kind: "required" }, { id: "e2", from: "b", to: "c", kind: "required" }] };
+  it("orders the columns by the flow's run order", () => {
+    const chain: SavedDefinition = { nodes: [unpositioned("c"), unpositioned("b"), unpositioned("a")], edges: [{ id: "e1", from: "a", to: "b", kind: "required" }, { id: "e2", from: "b", to: "c", kind: "required" }] };
 
     assert.deepEqual(diagramColumnsOf(chain), [["a"], ["b"], ["c"]]);
   });
@@ -36,8 +41,8 @@ describe("diagramColumnsOf", () => {
   });
 
   it("keeps steps no edge orders in the first column and survives a loop back", () => {
-    const loose: SavedDefinition = { nodes: [node("a"), node("b")], edges: [] };
-    const loop: SavedDefinition = { nodes: [node("a"), node("b")], edges: [{ id: "e1", from: "a", to: "b", kind: "required" }, { id: "e2", from: "b", to: "a", kind: "optional" }] };
+    const loose: SavedDefinition = { nodes: [unpositioned("a"), unpositioned("b")], edges: [] };
+    const loop: SavedDefinition = { nodes: [unpositioned("a"), unpositioned("b")], edges: [{ id: "e1", from: "a", to: "b", kind: "required" }, { id: "e2", from: "b", to: "a", kind: "optional" }] };
 
     assert.deepEqual(diagramColumnsOf(loose), [["a", "b"]]);
     assert.deepEqual(diagramColumnsOf(loop), [["a"], ["b"]]);
@@ -79,6 +84,58 @@ describe("diagramLayoutOf", () => {
     assert.equal(e2?.to, "test");
     assert.ok(e2?.path.startsWith(`M${(plan?.x ?? 0) + CARD_WIDTH},${(plan?.y ?? 0) + CARD_HEIGHT / 2} C`));
     assert.ok(e2?.path.endsWith(`${test?.x},${(test?.y ?? 0) + CARD_HEIGHT / 2}`));
+  });
+
+  it("places a node at its saved position, the cards shifted together", () => {
+    const layout = diagramLayoutOf({ nodes: [node("a", 500, 300), node("b", 900, 340)], edges: [] });
+    const a = layout.cards.find((card) => card.nodeId === "a");
+    const b = layout.cards.find((card) => card.nodeId === "b");
+
+    assert.equal(a?.x, 0);
+    assert.equal(a?.y, 0);
+    assert.equal(b?.x, 400);
+    assert.equal(b?.y, 40);
+  });
+
+  it("places an orchestrated flow's nodes at their positions, not in one column", () => {
+    const orchestrated: SavedDefinition = {
+      kind: "orchestrated",
+      nodes: [{ ...node("lead", 0, 0), entry: true }, node("build", 300, 0), node("review", 600, 200)],
+      edges: [{ id: "e1", from: "lead", to: "build", kind: "required" }, { id: "e2", from: "build", to: "review", kind: "required" }],
+    };
+    const layout = diagramLayoutOf(orchestrated);
+    const spot = (nodeId: string) => layout.cards.find((card) => card.nodeId === nodeId);
+
+    assert.deepEqual([spot("lead")?.x, spot("lead")?.y], [0, 0]);
+    assert.deepEqual([spot("build")?.x, spot("build")?.y], [300, 0]);
+    assert.deepEqual([spot("review")?.x, spot("review")?.y], [600, 200]);
+  });
+
+  it("draws a worker edge from card to card with its own kind", () => {
+    const orchestrated: SavedDefinition = {
+      kind: "orchestrated",
+      nodes: [{ ...node("lead", 0, 0), entry: true }, node("build", 300, 0), node("review", 600, 0)],
+      edges: [{ id: "e1", from: "lead", to: "build", kind: "required" }, { id: "e2", from: "build", to: "review", kind: "required" }],
+    };
+    const layout = diagramLayoutOf(orchestrated);
+    const build = layout.cards.find((card) => card.nodeId === "build");
+    const review = layout.cards.find((card) => card.nodeId === "review");
+    const worker = layout.connectors.find((connector) => connector.id === "e2");
+
+    assert.equal(layout.connectors.find((connector) => connector.id === "e1")?.kind, "optional");
+    assert.equal(worker?.kind, "required");
+    assert.ok(worker?.path.startsWith(`M${(build?.x ?? 0) + CARD_WIDTH},${(build?.y ?? 0) + CARD_HEIGHT / 2} C`));
+    assert.ok(worker?.path.endsWith(`${review?.x},${(review?.y ?? 0) + CARD_HEIGHT / 2}`));
+  });
+
+  it("lays a node without a position out in the columns to the right of the positioned cards", () => {
+    const mixed: SavedDefinition = { nodes: [node("a", 0, 0), unpositioned("b"), unpositioned("c")], edges: [{ id: "e1", from: "b", to: "c", kind: "required" }] };
+    const layout = diagramLayoutOf(mixed);
+    const spot = (nodeId: string) => layout.cards.find((card) => card.nodeId === nodeId);
+
+    assert.equal(spot("a")?.x, 0);
+    assert.ok((spot("b")?.x ?? 0) >= CARD_WIDTH);
+    assert.ok((spot("c")?.x ?? 0) > (spot("b")?.x ?? 0));
   });
 
   it("is empty for a flow without steps", () => {
