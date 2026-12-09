@@ -64,16 +64,27 @@ public sealed class DeadLettersRetentionTests(PowerLoomHost host) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task A_dry_run_reports_the_rows_due_and_deletes_nothing()
+    public async Task A_preview_reports_the_rows_due_and_deletes_nothing()
     {
         await AddAsync(ageDays: 40, count: 3);
         await AddAsync(ageDays: 6, count: 1);
 
-        var result = await CleanAsync(dryRun: true);
+        var result = await CleanAsync(dryRun: false, preview: true);
 
         Assert.Equal("3 rows", result.Note);
         Assert.All(result.Actions, action => Assert.False(action.Deleted));
         Assert.Equal(4, await SeededRowsAsync());
+    }
+
+    [Fact]
+    public async Task The_vault_dry_run_setting_does_not_keep_the_rows()
+    {
+        await AddAsync(ageDays: 40, count: 2);
+
+        var result = await CleanAsync(dryRun: true);
+
+        Assert.Equal("2 rows", result.Note);
+        Assert.Equal(0, await SeededRowsAsync());
     }
 
     [Fact]
@@ -119,10 +130,10 @@ public sealed class DeadLettersRetentionTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal(2, await SeededRowsAsync());
     }
 
-    private async Task<CleanerResult> CleanAsync(bool dryRun)
+    private async Task<CleanerResult> CleanAsync(bool dryRun, bool preview = false)
     {
         using var scope = host.Host.Services.CreateScope();
-        var context = new CleanupContext(Vault, new CleanupSettings { DryRun = dryRun }, DateTimeOffset.UtcNow);
+        var context = new CleanupContext(Vault, new CleanupSettings { DryRun = dryRun }, DateTimeOffset.UtcNow, preview);
         var cleaner = scope.ServiceProvider.GetServices<IArtefactCleaner>().Single(cleaner => cleaner is DeadLettersCleaner);
 
         return await cleaner.CleanAsync(context, CancellationToken.None);

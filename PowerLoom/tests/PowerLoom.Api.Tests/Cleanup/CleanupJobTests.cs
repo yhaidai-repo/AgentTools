@@ -58,8 +58,9 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         Assert.True(Directory.Exists(BacklogPath(ClosedFolder)));
         Assert.True(File.Exists(trashed));
         Assert.Equal([($"powerloom-run-{oldRun}", true)], devHub.Deletes);
-        Assert.Equal(2, await RunEventRowsAsync(oldRun));
-        Assert.Contains(await LogRowsAsync(), row => row.Resource == ClosedPbiFoldersCleaner.StoreName && row.Target == ClosedFolder && row.Outcome == CleanupLog.Planned && row.Request == "dry-run");
+        Assert.Equal(0, await RunEventRowsAsync(oldRun));
+        Assert.DoesNotContain(await LogRowsAsync(), row => row.Request == "dry-run");
+        Assert.Contains(await LogRowsAsync(), row => row.Resource == RunEventsCleaner.StoreName && row.Outcome == CleanupLog.Ok && row.Request == "delete");
 
         devHub.Deletes.Clear();
         await SaveSettingsAsync(dryRun: false);

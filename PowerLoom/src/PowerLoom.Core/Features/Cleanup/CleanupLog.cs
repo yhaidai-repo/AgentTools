@@ -4,22 +4,23 @@ using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Features.Cleanup;
 
-// Every removal, dry-run candidate and failure is a `data_access` row of kind `cleanup`: the dashboard sums the freed
-// bytes from them, and the log says what went where and when.
+// Every removal and failure is a `data_access` row of kind `cleanup`: the dashboard sums the freed bytes from them, and
+// the log says what went where and when. A dry-run candidate is only in the report, never a row.
 public sealed class CleanupLog(PowerLoomDbContext db)
 {
     public const string Kind = "cleanup";
     public const string Actor = "cleanup";
-    public const string Planned = "planned";
     public const string Ok = "ok";
     public const string Failed = "failed";
 
     public async Task WriteAsync(string vault, DateTimeOffset at, IReadOnlyList<CleanupAction> actions, int durationMs, CancellationToken cancellation)
     {
-        db.DataAccesses.AddRange(actions.Select(action => RowOf(vault, at, action, durationMs)));
+        db.DataAccesses.AddRange(actions.Where(IsLogged).Select(action => RowOf(vault, at, action, durationMs)));
 
         await db.SaveChangesAsync(cancellation);
     }
+
+    private static bool IsLogged(CleanupAction action) => action.Deleted || action.Error is not null;
 
     private static DataAccess RowOf(string vault, DateTimeOffset at, CleanupAction action, int durationMs) => new()
     {
@@ -38,11 +39,5 @@ public sealed class CleanupLog(PowerLoomDbContext db)
         DurationMs = durationMs,
     };
 
-    private static string OutcomeOf(CleanupAction action)
-    {
-        if (action.Error is not null)
-            return Failed;
-
-        return action.Deleted ? Ok : Planned;
-    }
+    private static string OutcomeOf(CleanupAction action) => action.Error is not null ? Failed : Ok;
 }
