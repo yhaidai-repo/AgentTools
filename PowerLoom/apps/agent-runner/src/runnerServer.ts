@@ -79,7 +79,7 @@ export class RunnerServer {
 
   // Synchronous: nothing is awaited between this reading and taking a slot, so two callers can't both take the last one.
   private slotStatusUnder(limit: number): ParallelSlotStatus {
-    const maintenance = Boolean(this.maintenance?.owner());
+    const maintenance = this.maintenance?.isClosed() ?? false;
     const freeSlots = maintenance ? 0 : Math.max(0, limit - this.running.size - this.sessionRuns);
 
     return { maxParallelRuns: limit, runningTasks: this.running.size, sessionRuns: this.sessionRuns, freeSlots, maintenance };
@@ -112,7 +112,7 @@ export class RunnerServer {
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.method === "GET" && request.url === "/health") {
-      answer(response, 200, { ok: true, ...(await this.slots()), maintenanceOwner: this.maintenance?.owner() ?? null });
+      answer(response, 200, { ok: true, ...(await this.slots()), maintenanceOwner: this.maintenance?.ownerLabel() ?? null });
 
       return;
     }
@@ -309,7 +309,7 @@ export class RunnerServer {
     // Lowering the limit never stops a running task: it only keeps new ones waiting until enough have ended.
     const limit = await this.maxParallelRuns();
 
-    if (this.maintenance?.owner()) {
+    if (this.maintenance?.isClosed()) {
       answer(response, 409, { error: "deployment maintenance; retry the job later" });
       return;
     }

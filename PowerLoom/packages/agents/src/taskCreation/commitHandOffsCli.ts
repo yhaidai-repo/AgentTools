@@ -16,7 +16,7 @@ interface CommitRequest {
 
 async function main(): Promise<void> {
   const { commits } = JSON.parse(readFileSync(process.argv[2], "utf8")) as { commits: CommitRequest[] };
-  const { db, pool } = createDb();
+  const { db, pool } = createDb(undefined, { statementTimeoutMs: 0 });
 
   try {
     const answers = await Promise.all(commits.map((commit) => answerOf(db, commit)));
