@@ -46,7 +46,7 @@ public sealed partial class DevSecretsFiles
     // The UI writes both files as plain JSON: a file with comments or trailing commas (which the AppHost and the scripts
     // accept) would lose them silently, so a change is refused until the file is edited by hand.
     public string? CommentsRefusal() =>
-        new[] { ManifestPath, MapPath }.Where(HasCommentsOrTrailingCommas).Select(Path.GetFileName).FirstOrDefault() is { } name
+        new[] { ManifestPath, MapPath }.Where(File.Exists).Where(HasCommentsOrTrailingCommas).Select(Path.GetFileName).FirstOrDefault() is { } name
             ? $"{name} has comments or trailing commas: saving from the UI would drop them. Edit the file by hand."
             : null;
 

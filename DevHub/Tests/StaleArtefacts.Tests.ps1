@@ -179,3 +179,28 @@ Describe 'Select-Worktrees' {
         }
     }
 }
+
+Describe 'Remove-WorktreeCandidate' {
+    BeforeAll {
+        $script = Join-Path $PSScriptRoot '..' 'Remove-StaleArtefacts.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script, [ref] $null, [ref] $null)
+        $function = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Remove-WorktreeCandidate' }, $true)
+
+        . ([scriptblock]::Create($function.Extent.Text))
+    }
+
+    It 'removes a worktree through its main repo, found with one parent step from the common git dir' {
+        $repo = Join-Path $TestDrive 'main-repo'
+        $worktree = Join-Path $TestDrive 'main-repo-wt'
+
+        New-Item -ItemType Directory -Path $repo | Out-Null
+        & git -C $repo init -b main --quiet
+        & git -C $repo -c user.name=Tests -c user.email=tests@example.invalid commit --allow-empty -m fixture --quiet --no-gpg-sign
+        & git -C $repo worktree add $worktree -b feature/1-x --quiet
+
+        Remove-WorktreeCandidate ([pscustomobject] @{ Path = $worktree })
+
+        Test-Path -LiteralPath $worktree | Should -BeFalse
+        Test-Path -LiteralPath $repo | Should -BeTrue
+    }
+}

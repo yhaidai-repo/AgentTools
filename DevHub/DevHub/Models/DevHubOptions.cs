@@ -40,6 +40,9 @@ public sealed class DevHubOptions
     // How long the AppHost's start, one resource command and the wait for ready resources may each take.
     public int StartTimeoutSeconds { get; set; } = 300;
 
+    // How long one of the tool's PowerShell scripts may run before its process tree is killed.
+    public int ScriptTimeoutSeconds { get; set; } = 60;
+
     public int PollMilliseconds { get; set; } = 2000;
 
     // How long a stop waits for the AppHost of a start that did not finish to show itself before it sweeps for it.

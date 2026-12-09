@@ -99,10 +99,29 @@ function Get-PatchState([string] $PatchPath) {
     return "conflict"
 }
 
-function Set-SkipWorktree([string[]] $Files, [bool] $Enabled) {
+function Set-SkipWorktree([System.IO.FileInfo] $Patch, [bool] $Enabled) {
     $flag = if ($Enabled) { "--skip-worktree" } else { "--no-skip-worktree" }
 
-    git -C $Repo update-index $flag -- @Files
+    git -C $Repo update-index $flag -- @(Get-PatchedFiles $Patch.FullName)
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "git update-index $flag failed for $($Patch.Name)"
+    }
+}
+
+function Invoke-GitApply([System.IO.FileInfo] $Patch) {
+    git -C $Repo apply $Patch.FullName
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "git apply failed for $($Patch.Name)"
+    }
+}
+
+function Test-PatchForRepo([string] $PatchPath) {
+    # Patches of several repos share the folder; a patch belongs to the repo that has all its files.
+    $missing = @(Get-PatchedFiles $PatchPath | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Repo $_)) })
+
+    return $missing.Count -eq 0
 }
 
 $PatchDir = Resolve-PatchDir $PatchDir
@@ -115,22 +134,15 @@ if (-not (Test-Path -LiteralPath $PatchDir)) {
 
 $patches = @(Get-ChildItem -LiteralPath $PatchDir -Filter *.patch | Sort-Object Name)
 
+$patches | Where-Object { -not (Test-PatchForRepo $_.FullName) } | ForEach-Object { Write-Host "$($_.Name): not for this repo, skipped" }
+$patches = @($patches | Where-Object { Test-PatchForRepo $_.FullName })
+
 if ($Release) {
-    $patches | ForEach-Object { Set-SkipWorktree @(Get-PatchedFiles $_.FullName) $false }
+    $patches | ForEach-Object { Set-SkipWorktree $_ $false }
     Write-Host "Released $($patches.Count) patch(es): git sees their files again."
 
     return
 }
-
-function Test-PatchForRepo([string] $PatchPath) {
-    # Patches of several repos share the folder; a patch belongs to the repo that has all its files.
-    $missing = @(Get-PatchedFiles $PatchPath | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Repo $_)) })
-
-    return $missing.Count -eq 0
-}
-
-$patches | Where-Object { -not (Test-PatchForRepo $_.FullName) } | ForEach-Object { Write-Host "$($_.Name): not for this repo, skipped" }
-$patches = @($patches | Where-Object { Test-PatchForRepo $_.FullName })
 
 $states = $patches | ForEach-Object { [pscustomobject]@{ Patch = $_; State = Get-PatchState $_.FullName } }
 $conflicts = @($states | Where-Object State -eq "conflict")
@@ -141,7 +153,7 @@ if ($conflicts.Count -gt 0) {
     throw "Nothing was applied: update or remove the $($conflicts.Count) patch(es) above."
 }
 
-$states | Where-Object State -eq "pending" | ForEach-Object { git -C $Repo apply $_.Patch.FullName }
-$patches | ForEach-Object { Set-SkipWorktree @(Get-PatchedFiles $_.FullName) $true }
+$states | Where-Object State -eq "pending" | ForEach-Object { Invoke-GitApply $_.Patch }
+$states | ForEach-Object { Set-SkipWorktree $_.Patch $true }
 
 $states | ForEach-Object { Write-Host "$($_.Patch.Name): $(if ($_.State -eq 'pending') { 'applied' } else { 'already applied' }), hidden from git" }
