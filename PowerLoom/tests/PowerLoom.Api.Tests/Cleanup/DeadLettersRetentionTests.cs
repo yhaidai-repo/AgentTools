@@ -50,11 +50,11 @@ public sealed class DeadLettersRetentionTests(PowerLoomHost host) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task A_real_run_removes_the_dead_letters_older_than_the_default_30_days_and_keeps_the_newer_ones()
+    public async Task A_real_run_removes_the_dead_letters_older_than_the_default_7_days_and_keeps_the_newer_ones()
     {
         await AddAsync(ageDays: 40, count: 2);
-        await AddAsync(ageDays: 31, count: 1);
-        await AddAsync(ageDays: 10, count: 2);
+        await AddAsync(ageDays: 8, count: 1);
+        await AddAsync(ageDays: 6, count: 2);
 
         var result = await CleanAsync(dryRun: false);
 
@@ -67,7 +67,7 @@ public sealed class DeadLettersRetentionTests(PowerLoomHost host) : IAsyncLifeti
     public async Task A_dry_run_reports_the_rows_due_and_deletes_nothing()
     {
         await AddAsync(ageDays: 40, count: 3);
-        await AddAsync(ageDays: 10, count: 1);
+        await AddAsync(ageDays: 6, count: 1);
 
         var result = await CleanAsync(dryRun: true);
 

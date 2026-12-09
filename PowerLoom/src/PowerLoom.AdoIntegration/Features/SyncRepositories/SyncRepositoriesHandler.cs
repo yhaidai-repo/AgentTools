@@ -1,15 +1,22 @@
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.AdoIntegration.Client.Models;
 using PowerLoom.AdoIntegration.Settings;
+using PowerLoom.Infrastructure.Messaging;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using Wolverine.Runtime.Handlers;
 
 namespace PowerLoom.AdoIntegration.Features.SyncRepositories;
 
 // The catalog mirrors ADO's repos of the organization; `excluded` (the user's enable switch) is never overwritten.
 public static class SyncRepositoriesHandler
 {
+    public static void Configure(HandlerChain chain)
+    {
+        chain.DropFailedRuns();
+    }
+
     public static async Task Handle(SyncRepositories message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, ILogger<SyncRepositories> logger, CancellationToken cancellation)
     {
         var ado = await settings.ReadAdoAsync(message.Vault, cancellation);

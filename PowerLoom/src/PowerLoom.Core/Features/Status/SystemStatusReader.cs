@@ -8,6 +8,7 @@ using PowerLoom.Infrastructure.Health;
 using PowerLoom.Infrastructure.Runner;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Runs;
 
 namespace PowerLoom.Features.Status;
 
@@ -21,6 +22,7 @@ public sealed class SystemStatusReader(
     VaultStatusProbe vaults,
     MessagingStatusProbe messaging,
     RunsStatusProbe runs,
+    SyncFailuresProbe syncFailures,
     SchedulesStatusProbe schedules,
     ScheduledJobsProbe scheduledJobs,
     StalledScheduledTasksProbe stalledTasks,
@@ -42,9 +44,16 @@ public sealed class SystemStatusReader(
         var syncs = await runs.RecentSyncsAsync(cancellation);
         var budgetStatus = await budget.ReadAsync(now, cancellation);
         var outsideReport = OutsideAccessRules.Evaluate(await outside.ReadAsync(now, vault, cancellation));
-        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, syncs, budgetStatus).Concat(outsideReport.Attention).Concat(await ScheduleAttentionAsync(now, vault, cancellation)).Concat(ReplacedEditsAttention.Of(await replacedEdits.ListAsync(cancellation))).ToList();
+        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, budgetStatus).Concat(await SyncFailureAttentionAsync(vault, cancellation)).Concat(outsideReport.Attention).Concat(await ScheduleAttentionAsync(now, vault, cancellation)).Concat(ReplacedEditsAttention.Of(await replacedEdits.ListAsync(cancellation))).ToList();
 
         return new SystemStatus(now, database, tickerStatus, runnerStatus, await confluence.IsConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, await schedules.ReadAsync(now, vault, cancellation), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
+    }
+
+    private async Task<IEnumerable<Attention>> SyncFailureAttentionAsync(string? vault, CancellationToken cancellation)
+    {
+        var streaks = await syncFailures.ReadAsync([JobStages.Sync, JobStages.PullRequests], vault, cancellation);
+
+        return SyncFailureRules.Warnings(streaks);
     }
 
     private async Task<List<Attention>> ScheduleAttentionAsync(DateTimeOffset now, string? vault, CancellationToken cancellation)

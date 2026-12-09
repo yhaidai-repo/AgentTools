@@ -13,7 +13,7 @@ public sealed class LogRetentionStore(PowerLoomDbContext db, IConfiguration conf
     private const int ToolCallDefaultDays = 90;
     private const int DataAccessDefaultDays = 365;
     private const int UnattributedRunEventDefaultDays = 90;
-    private const int DeadLetterDefaultDays = 30;
+    private const int DeadLetterDefaultDays = 7;
 
     public async Task<LogRetention> ReadAsync(CancellationToken cancellation)
     {

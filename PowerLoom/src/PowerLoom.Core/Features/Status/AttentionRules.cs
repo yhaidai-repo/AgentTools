@@ -1,6 +1,4 @@
-using PowerLoom.Persistence.Runs;
 using PowerLoom.Features.Status.Models;
-using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Features.Status;
 
@@ -17,10 +15,9 @@ public static class AttentionRules
     public const string RunsComponent = "agent-runs";
     public const string ReplacedEditsComponent = "replaced-edits";
 
-    private const int SyncFailuresInARow = 3;
     private const decimal BudgetWarningShare = 0.8m;
 
-    public static List<Attention> Evaluate(ComponentState database, TickerStatus ticker, RunnerStatus runner, MessagingStatus messaging, List<RunInProgress> runs, List<SyncRun> syncs, BudgetStatus budget)
+    public static List<Attention> Evaluate(ComponentState database, TickerStatus ticker, RunnerStatus runner, MessagingStatus messaging, List<RunInProgress> runs, BudgetStatus budget)
     {
         var attention = new List<Attention>();
 
@@ -37,21 +34,9 @@ public static class AttentionRules
             attention.Add(new Attention(MessagingComponent, StateLevel.Degraded, $"{messaging.DeadLetters} dead letter(s) ({messaging.DeadLettersLast24h} in the last 24 h)."));
 
         attention.AddRange(runs.Where(run => run.Stuck).Select(run => new Attention(RunsComponent, StateLevel.Degraded, $"{run.TaskId} ({run.AgentId}) is in progress since {run.Since:u}, past its timeout.")));
-        attention.AddRange(SyncFailures(syncs));
         attention.AddRange(BudgetWarnings(budget));
 
         return attention;
-    }
-
-    private static IEnumerable<Attention> SyncFailures(List<SyncRun> syncs)
-    {
-        foreach (var stage in syncs.Select(run => run.Stage).Distinct())
-        {
-            var latest = syncs.Where(run => run.Stage == stage).Take(SyncFailuresInARow).ToList();
-
-            if (latest.Count == SyncFailuresInARow && latest.All(run => run.Outcome == RunOutcome.Failed))
-                yield return new Attention(SyncComponent, StateLevel.Failed, $"The last {SyncFailuresInARow} {Label(stage)} runs failed: {latest[0].Error}");
-        }
     }
 
     private static IEnumerable<Attention> BudgetWarnings(BudgetStatus budget)
@@ -62,6 +47,4 @@ public static class AttentionRules
         foreach (var agent in budget.Agents.Where(agent => agent.DailyLimitUsd > 0 && agent.SpentTodayUsd >= agent.DailyLimitUsd * BudgetWarningShare))
             yield return new Attention(BudgetComponent, StateLevel.Degraded, $"{agent.AgentId} spent {agent.SpentTodayUsd:0.00} USD of its daily {agent.DailyLimitUsd:0.00} USD.");
     }
-
-    private static string Label(string stage) => stage == JobStages.PullRequests ? "pull request check" : "PBI sync";
 }

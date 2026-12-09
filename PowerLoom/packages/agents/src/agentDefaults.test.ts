@@ -7,6 +7,7 @@ import { AGENT_DEFAULTS } from "./agentDefaults";
 import { numberOption } from "./stage";
 import { INTEGRATIONS } from "./agentIntegrationSpecs";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
+import { SCHEDULE_INTEGRATION } from "./workSchedule/scheduleIntegration";
 
 describe("the shipped agents", () => {
   const vaultReview = () => AGENT_DEFAULTS.find((agent) => agent.id === "vault-review")!;
@@ -111,8 +112,8 @@ describe("the Coordinator tools switch", () => {
     const coordinator = AGENT_DEFAULTS.find((agent) => agent.id === "coordinator")!;
     const workers = (coordinator.canStartAgents ?? []).map((id) => AGENT_DEFAULTS.some((agent) => agent.id === id));
 
-    assert.deepEqual(coordinator.capabilities.integrations, { [COORDINATOR_TOOLS_INTEGRATION]: true, coordinatorReviews: true });
-    assert.deepEqual(coordinator.skills, ["powerloom-coordination"]);
+    assert.deepEqual(coordinator.capabilities.integrations, { [COORDINATOR_TOOLS_INTEGRATION]: true, coordinatorReviews: true, [SCHEDULE_INTEGRATION]: true });
+    assert.deepEqual(coordinator.skills, ["powerloom-coordination", "powerloom-scheduling"]);
     assert.deepEqual(coordinator.handles, ["coordination"]);
     assert.deepEqual(workers, [true, true]);
     assert.equal(validateAgent(coordinator).ok, true);

@@ -1,5 +1,7 @@
 using PowerLoom.Contracts;
+using PowerLoom.Infrastructure.Messaging;
 using Wolverine;
+using Wolverine.Runtime.Handlers;
 
 namespace PowerLoom.MailIntegration.Features.Sync;
 
@@ -7,6 +9,11 @@ namespace PowerLoom.MailIntegration.Features.Sync;
 // began is dropped (MailRunLog): that run has done what it asked.
 public static class SyncMailHandler
 {
+    public static void Configure(HandlerChain chain)
+    {
+        chain.DropFailedRuns();
+    }
+
     public static async Task Handle(SyncMail message, Envelope envelope, MailRunLog runLog, MailSync sync, ILogger<SyncMail> logger, CancellationToken cancellation)
     {
         if (!runLog.TryBegin(message.Vault, envelope.SentAt))

@@ -4,7 +4,7 @@ import type { Tone } from "@/models/Tone";
 
 interface StatTileProps {
   label: ReactNode;
-  value: string;
+  value: ReactNode;
   note?: ReactNode;
   /** Good lights the number; warn and error breathe the tile's outline (user decision 2026-10-18). */
   tone?: Tone;

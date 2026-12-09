@@ -1,10 +1,17 @@
 using PowerLoom.GitHubIntegration.Client;
 using PowerLoom.GitHubIntegration.Settings;
+using PowerLoom.Infrastructure.Messaging;
+using Wolverine.Runtime.Handlers;
 
 namespace PowerLoom.GitHubIntegration.Features.SyncPullRequests;
 
 public static class SyncGitHubPullRequestsHandler
 {
+    public static void Configure(HandlerChain chain)
+    {
+        chain.DropFailedRuns();
+    }
+
     public static async Task Handle(SyncGitHubPullRequests message, GitHubSettingsStore settings, IGitHubClientFactory clients, GitHubPullRequestSync sync, ILogger<SyncGitHubPullRequests> logger, CancellationToken cancellation)
     {
         var github = await settings.ReadAsync(message.Vault, cancellation);

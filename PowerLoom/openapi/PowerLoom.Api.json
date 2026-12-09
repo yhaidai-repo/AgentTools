@@ -1265,6 +1265,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-PowerLoom-Person-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1382,6 +1389,43 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/status/pull-request-sync-failures": {
+      "get": {
+        "tags": [
+          "PowerLoom.Features.Status.PullRequestSyncFailuresEndpoint"
+        ],
+        "summary": "GET_api_status_pull_request_sync_failures",
+        "description": "GET_api_status_pull_request_sync_failures",
+        "operationId": "GET_api_status_pull_request_sync_failures",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attention"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -3489,6 +3533,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "vault",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3565,6 +3616,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelFlowExecutionInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -8131,6 +8192,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-PowerLoom-Person-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -8168,6 +8236,13 @@
         "parameters": [
           {
             "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-PowerLoom-Person-Token",
             "in": "header",
             "schema": {
               "type": "string"
@@ -9683,6 +9758,17 @@
           },
           "calibrated": {
             "type": "boolean"
+          }
+        }
+      },
+      "CancelFlowExecutionInput": {
+        "required": [
+          "vault"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
           }
         }
       },
@@ -12592,10 +12678,14 @@
       },
       "MoveFlowInput": {
         "required": [
+          "vault",
           "position"
         ],
         "type": "object",
         "properties": {
+          "vault": {
+            "type": "string"
+          },
           "position": {
             "$ref": "#/components/schemas/FlowPosition"
           }
@@ -17455,6 +17545,9 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.AccessRequests.AccessRequestEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Status.PullRequestSyncFailuresEndpoint"
     },
     {
       "name": "PowerLoom.Features.Status.StatusEndpoint"
