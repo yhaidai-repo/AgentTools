@@ -33,10 +33,14 @@ const taskItemId = sql<string | null>`coalesce(${agentRun.itemId}, (
   select item_id from asker where item_id is not null limit 1
 ))`;
 
+const noBody = sql<string | null>`null`;
+
+const isLiveSession = sql<boolean>`${agentRun.itemId} is null and ${agentRun.parentRunId} is not null`;
+
 // Every run of the tasks carrying the execution's id, a task an agent created inside the execution too, oldest first, with
 // what each run produced (its run_result, the result items it made, its outputs) and its task's estimate; in one query.
 // A worker's agent session has no task: it belongs to the task of the run that asked, so it is listed and costed with it.
-export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string): Promise<FlowExecutionRun[]> {
+export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string, { bodies = true }: { bodies?: boolean } = {}): Promise<FlowExecutionRun[]> {
   const rows = await db
     .select({
       runId: agentRun.id,
@@ -51,8 +55,9 @@ export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string
       endedAt: agentRun.endedAt,
       outputs: agentRun.outputs,
       resultStatus: runResult.status,
-      resultBody: runResult.body,
-      resultItemsBody,
+      resultBody: bodies ? runResult.body : noBody,
+      resultItemsBody: bodies ? resultItemsBody : noBody,
+      isLiveSession,
       estimate: latestEstimate,
     })
     .from(agentRun)

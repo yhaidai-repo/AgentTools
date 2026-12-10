@@ -4,6 +4,7 @@ import type { RunDotsView } from "@/models/RunDotsView";
 import type { StepCardLook } from "@/models/StepCardLook";
 import { isOptionalNotCalled, OPTIONAL_NOT_CALLED_WORDS } from "./optionalSteps";
 import { uncalledWorkerWords } from "./orchestratedSteps";
+import { hasLiveSession, liveSessionWords } from "./runCountWords";
 import { stepTone } from "./stepLooks";
 import type { ExecutionView, RunView } from "./views";
 
@@ -38,7 +39,7 @@ export function stepCardLook(stepStatus: string | undefined, executionStatus: Ex
   const words = waitsForApproval ? APPROVAL_WORDS : wordsOf(stepStatus, tone);
   const line = isUncalled ? uncalledWorkerWords(executionStatus) : stepLine(words, runs);
 
-  return { tone, line, dimmed: !waitsForApproval && !isWhereItStands(tone, runs) && DIMMED_TONES.includes(tone) };
+  return { tone, line, dimmed: !waitsForApproval && !isWhereItStands(tone, runs) && !hasLiveSession(runs) && DIMMED_TONES.includes(tone) };
 }
 
 function wordsOf(stepStatus: string | undefined, tone: CardTone): string {
@@ -71,7 +72,11 @@ function stepLine(words: string, runs: readonly RunView[]): string {
     return words;
   }
 
-  return `${words} · ${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)}`;
+  const duration = formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000);
+  const sessions = liveSessionWords(runs);
+  const hasOwnRuns = runs.some((run) => !run.isLiveSession);
+
+  return [hasOwnRuns ? words : null, duration, sessions || null].filter(Boolean).join(" · ");
 }
 
 /** The latest runs as dots, oldest first, and how many earlier ones are left out. */

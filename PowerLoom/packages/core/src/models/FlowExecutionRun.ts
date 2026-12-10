@@ -13,6 +13,7 @@ export interface FlowExecutionRun {
   flowNodeId: string | null;
   /** The run that asked, for a worker's agent session (no task of its own: it is listed under the asker's task); null for a task's run. */
   parentRunId: number | null;
+  isLiveSession: boolean;
   outcome: typeof runOutcome.enumValues[number];
   error: string | null;
   startedAt: Date;

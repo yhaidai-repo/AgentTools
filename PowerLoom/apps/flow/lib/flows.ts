@@ -52,13 +52,13 @@ export function getFlow(id: string, vault: string) {
   return readFlow(getDb(), id, vault);
 }
 
-export async function getExecution(id: string, vault: string): Promise<ExecutionView | null> {
+export async function getExecution(id: string, vault: string, { bodies = false }: { bodies?: boolean } = {}): Promise<ExecutionView | null> {
   const db = getDb();
   const execution = await readFlowExecution(db, id, vault);
 
   if (!execution) return null;
 
-  const [flow, runs, bugs, coordinationSignature] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id), readExecutionBugs(db, id), readCoordinationSignature(db, id)]);
+  const [flow, runs, bugs, coordinationSignature] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id, { bodies }), readExecutionBugs(db, id), readCoordinationSignature(db, id)]);
 
   const usage = await loadRunTotals(getUsageStore(), runs.map(({ runId, startedAt }) => ({ id: runId, startedAt })));
   const waitingTitle = await titleOfItem(db, execution.attention.waitingForItemId);
