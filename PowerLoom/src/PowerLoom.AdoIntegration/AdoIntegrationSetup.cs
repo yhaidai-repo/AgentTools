@@ -30,6 +30,7 @@ public static class AdoIntegrationSetup
         builder.Services.AddScoped<IMailLinkJob, MailLinkJob>();
         builder.Services.AddScoped<DiscussionSync>();
         builder.Services.AddScoped<PullRequestSync>();
+        builder.Services.AddScoped<BranchReviewMove>();
         builder.Services.AddScoped<IPullRequestHeads, PullRequestHeads>();
         builder.Services.AddScoped<IRemoteBranches, Features.RemoteBranches.AdoRemoteBranches>();
         builder.Services.AddScoped<BugReferences>();

@@ -1,8 +1,8 @@
+using PowerLoom.AdoIntegration.Client.Models;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using PowerLoom.AdoIntegration.Client.Models;
 
 namespace PowerLoom.AdoIntegration.Client;
 
@@ -14,6 +14,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection, AdoRetr
     private const int BatchLimit = 200;
     private const string SystemComment = "system";
     private const int PullRequestPage = 100;
+    private const int BranchPullRequestLimit = 20;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -77,6 +78,14 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection, AdoRetr
         while (page.Count == PullRequestPage);
 
         return pullRequests;
+    }
+
+    public async Task<IReadOnlyList<AdoPullRequest>> ListBranchPullRequestsAsync(string repoId, string branch, CancellationToken cancellation)
+    {
+        var url = $"{ProjectUrl()}/_apis/git/repositories/{repoId}/pullrequests?searchCriteria.sourceRefName=refs/heads/{Uri.EscapeDataString(branch)}&searchCriteria.status=all&$top={BranchPullRequestLimit}&{ApiVersion}";
+        var body = await RequestAsync<ValueList<PullRequestDto>>(url, null, cancellation);
+
+        return body.Value.Select(ToPullRequest).ToList();
     }
 
     // ADO answers 404 for a pull request that doesn't exist (anymore); null then.
@@ -161,7 +170,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection, AdoRetr
 
         return new AdoPullRequest(dto.PullRequestId, dto.Repository.Id, dto.Repository.Name, dto.Title, dto.Description, dto.IsDraft ?? false,
             dto.CreatedBy?.UniqueName ?? dto.CreatedBy?.DisplayName, dto.SourceRefName, dto.TargetRefName, dto.LastMergeSourceCommit?.CommitId,
-            dto.LastMergeTargetCommit?.CommitId, reviewers, dto.CreationDate, $"{ProjectUrl()}/_git/{Uri.EscapeDataString(dto.Repository.Name)}/pullrequest/{dto.PullRequestId}", dto.Status);
+            dto.LastMergeTargetCommit?.CommitId, reviewers, dto.CreationDate, $"{ProjectUrl()}/_git/{Uri.EscapeDataString(dto.Repository.Name)}/pullrequest/{dto.PullRequestId}", dto.Status, dto.ClosedDate);
     }
 
     public async Task<AdoDownload> DownloadAttachmentAsync(string url, CancellationToken cancellation)
@@ -247,7 +256,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection, AdoRetr
     private sealed record ProjectDto(string Name);
 
     private sealed record PullRequestDto(int PullRequestId, string Title, string? Description, bool? IsDraft, string? CreationDate, string SourceRefName, string TargetRefName,
-        IdentityDto? CreatedBy, RepositoryRefDto Repository, CommitDto? LastMergeSourceCommit, CommitDto? LastMergeTargetCommit, List<ReviewerDto>? Reviewers, string? Status = null);
+        IdentityDto? CreatedBy, RepositoryRefDto Repository, CommitDto? LastMergeSourceCommit, CommitDto? LastMergeTargetCommit, List<ReviewerDto>? Reviewers, string? Status = null, DateTime? ClosedDate = null);
 
     private sealed record IdentityDto(string? UniqueName, string? DisplayName);
 

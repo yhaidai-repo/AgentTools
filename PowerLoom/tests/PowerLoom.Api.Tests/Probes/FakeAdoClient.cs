@@ -72,7 +72,22 @@ public sealed class FakeAdoClient : IAdoClient
         if (Outage is not null)
             throw Outage;
 
-        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(PullRequests);
+        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(PullRequests.Where(pr => pr.IsActive).ToList());
+    }
+
+    // While set, the branch's pull request list throws it, as the real client does when ADO can't be reached.
+    public AdoRequestException? BranchPullRequestsOutage { get; set; }
+
+    public Task<IReadOnlyList<AdoPullRequest>> ListBranchPullRequestsAsync(string repoId, string branch, CancellationToken cancellation)
+    {
+        if (BranchPullRequestsOutage is not null)
+        {
+            throw BranchPullRequestsOutage;
+        }
+
+        var fromBranch = PullRequests.Where(pr => pr.RepoId == repoId && pr.SourceRef == $"refs/heads/{branch}").OrderByDescending(pr => pr.Id).ToList();
+
+        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(fromBranch);
     }
 
     // While set, the pull request calls (the list and the single read) throw it, as the real client does when ADO fails after its retries.
