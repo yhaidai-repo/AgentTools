@@ -89,11 +89,20 @@ public sealed class RecorderDaemon(ToolSettings settings)
     }
 
     // The models load in the background so the first recording streams at once; a failure shows up on the first use.
-    private void WarmUpEngine() => _ = Task.Run(async () =>
+    private void WarmUpEngine() => _ = Task.Run(LoadModelsAsync);
+
+    private async Task LoadModelsAsync()
     {
-        await _pipeline.EngineAsync();
-        await _pipeline.SpeakerToolsAsync();
-    }).ContinueWith(task => Log.Error("Model load failed", task.Exception!.GetBaseException()), TaskContinuationOptions.OnlyOnFaulted);
+        try
+        {
+            await _pipeline.EngineAsync();
+            await _pipeline.SpeakerToolsAsync();
+        }
+        catch (Exception exception)
+        {
+            Log.Error("Model load failed", exception);
+        }
+    }
 
     private async Task LoopAsync(CancellationToken cancellation)
     {
@@ -101,8 +110,23 @@ public sealed class RecorderDaemon(ToolSettings settings)
 
         while (!quit && !cancellation.IsCancellationRequested)
         {
-            quit = await PollAsync();
+            quit = await TryPollAsync();
             await Task.Delay(PollInterval, CancellationToken.None);
+        }
+    }
+
+    // A failed tick (device missing, bad control file, model failure) is logged and the next tick runs: the hotkey and the control files must keep working.
+    private async Task<bool> TryPollAsync()
+    {
+        try
+        {
+            return await PollAsync();
+        }
+        catch (Exception exception)
+        {
+            Log.Error("Poll failed", exception);
+
+            return false;
         }
     }
 

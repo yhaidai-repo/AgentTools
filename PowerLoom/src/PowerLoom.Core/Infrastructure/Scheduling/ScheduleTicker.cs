@@ -20,7 +20,20 @@ public sealed class ScheduleTicker(IEnumerable<ICronSource> sources, IServiceSco
         {
             var minute = await WaitForNextMinuteAsync(stoppingToken);
 
-            await TickAsync(minute, stoppingToken);
+            await TryTickAsync(minute, stoppingToken);
+        }
+    }
+
+    // One failed tick must not end the service: the schedules would stop until the next restart.
+    private async Task TryTickAsync(DateTimeOffset minute, CancellationToken cancellation)
+    {
+        try
+        {
+            await TickAsync(minute, cancellation);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogError(error, "schedule: the tick of {Minute:u} failed; the next tick runs as usual", minute);
         }
     }
 
@@ -51,11 +64,49 @@ public sealed class ScheduleTicker(IEnumerable<ICronSource> sources, IServiceSco
 
     private async Task PublishAsync(CronEntry entry, DateTimeOffset occurrence, DateTimeOffset minute, TickContext tick, CancellationToken cancellation)
     {
-        if (CronCatchUp.Applies(entry, tick.Fired) && !await TryRecordAsync(entry, occurrence, tick.Fires, cancellation))
+        var recorded = CronCatchUp.Applies(entry, tick.Fired);
+
+        if (recorded && !await TryRecordAsync(entry, occurrence, tick.Fires, cancellation))
             return;
 
         logger.LogInformation("schedule {Key}: {Message}{CatchUp}", entry.Key, entry.Message.GetType().Name, occurrence == minute ? "" : $" (catching up the run of {occurrence:u})");
-        await tick.Bus.PublishAsync(entry.Message);
+
+        if (!await TryPublishAsync(entry, tick.Bus) && recorded)
+            await TryUndoRecordAsync(entry, tick, cancellation);
+    }
+
+    private async Task<bool> TryPublishAsync(CronEntry entry, IMessageBus bus)
+    {
+        try
+        {
+            await bus.PublishAsync(entry.Message);
+
+            return true;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogError(error, "schedule {Key}: the message couldn't be published; the other lines still run", entry.Key);
+
+            return false;
+        }
+    }
+
+    // A message that never went out must not count as run: the previous record comes back, so the next tick catches the occurrence up.
+    private async Task TryUndoRecordAsync(CronEntry entry, TickContext tick, CancellationToken cancellation)
+    {
+        try
+        {
+            await RestoreRecordAsync(entry.Key, tick, cancellation);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogError(error, "schedule {Key}: the record of the unpublished run couldn't be undone; that run is lost", entry.Key);
+        }
+    }
+
+    private static Task RestoreRecordAsync(string key, TickContext tick, CancellationToken cancellation)
+    {
+        return tick.Fired!.TryGetValue(key, out var previous) ? tick.Fires.RecordAsync(key, previous, cancellation) : tick.Fires.ForgetAsync(key, cancellation);
     }
 
     // The occurrence is recorded before its message goes out: a record that can't be written means no message, so the next tick tries

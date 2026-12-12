@@ -52,10 +52,22 @@ public sealed class ResidentHost : IDisposable
 
     private async Task RunDaemonAsync()
     {
-        await Task.Run(() => _daemon.RunAsync(_stopping.Token));
+        await RunDaemonLoggedAsync();
 
         // The loop ended: quit requested (CLI, tray) or another resident process holds the mutex.
         OnUi(() => Application.Current.Shutdown());
+    }
+
+    private async Task RunDaemonLoggedAsync()
+    {
+        try
+        {
+            await Task.Run(() => _daemon.RunAsync(_stopping.Token));
+        }
+        catch (Exception exception)
+        {
+            Log.Error("The recorder daemon stopped on an error", exception);
+        }
     }
 
     private void ShowWindow()
