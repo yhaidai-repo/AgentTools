@@ -5,6 +5,7 @@ using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Api.Tests.Persistence;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Domain.Reviews;
+using PowerLoom.GitHubIntegration.Client;
 using PowerLoom.GitHubIntegration.Features.SyncPullRequests;
 using PowerLoom.GitHubIntegration.Settings;
 using PowerLoom.Persistence;
@@ -54,7 +55,7 @@ public sealed class ReviewSyncClosureGateTests(PowerLoomHost host)
         await db.SaveChangesAsync();
         var expectedClose = scenario != "running";
         var summary = github
-            ? await new GitHubPullRequestSync(db).RunAsync(vault, new GitHubSettings { Enabled = true, Login = "synthetic" }, new FakeGitHubClient(), CancellationToken.None)
+            ? await new GitHubPullRequestSync(db, new GitHubEtags()).RunAsync(vault, new GitHubSettings { Enabled = true, Login = "synthetic" }, new FakeGitHubClient(), CancellationToken.None)
             : await ActivatorUtilities.CreateInstance<PullRequestSync>(scope.ServiceProvider).RunAsync(vault, new AdoSettings { User = "synthetic" }, new PullRequestSettings(), new FakeAdoClient(), null, CancellationToken.None);
         Assert.Contains(expectedClose ? "1 closed" : "0 closed", summary);
         db.ChangeTracker.Clear();
@@ -78,7 +79,7 @@ public sealed class ReviewSyncClosureGateTests(PowerLoomHost host)
             await db.LocalItems.Where(row => row.Id == runningId).ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, ItemStatus.Done));
             // The first check already unlisted the PR; retry must still finish closing its review.
             var retried = github
-                ? await new GitHubPullRequestSync(db).RunAsync(vault, new GitHubSettings { Enabled = true, Login = "synthetic" }, new FakeGitHubClient(), CancellationToken.None)
+                ? await new GitHubPullRequestSync(db, new GitHubEtags()).RunAsync(vault, new GitHubSettings { Enabled = true, Login = "synthetic" }, new FakeGitHubClient(), CancellationToken.None)
                 : await ActivatorUtilities.CreateInstance<PullRequestSync>(scope.ServiceProvider).RunAsync(vault, new AdoSettings { User = "synthetic" }, new PullRequestSettings(), new FakeAdoClient(), null, CancellationToken.None);
             Assert.Contains("1 closed", retried);
             db.ChangeTracker.Clear();

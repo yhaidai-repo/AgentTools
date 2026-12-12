@@ -15,6 +15,7 @@ public static class GitHubIntegrationSetup
     {
         builder.Services.AddHttpClient(HttpClientName);
         builder.Services.AddSingleton<IGitHubClientFactory, GitHubClientFactory>();
+        builder.Services.AddSingleton<GitHubEtags>();
         builder.Services.AddScoped<GitHubSettingsStore>();
         builder.Services.AddScoped<GitHubConnection>();
         builder.Services.AddScoped<GitHubPullRequestSync>();

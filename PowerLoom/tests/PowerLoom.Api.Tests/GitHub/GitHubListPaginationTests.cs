@@ -73,7 +73,7 @@ public sealed class GitHubListPaginationTests(PowerLoomHost host)
             return Answer(Body(page, 100));
         });
         using var http = new HttpClient(handler);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new GitHubClient(http, "synthetic").ListOpenPullRequestsAsync("synthetic", "demo", cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new GitHubClient(http, "synthetic").ListOpenPullRequestsAsync("synthetic", "demo", null, cancellation.Token));
         Assert.Equal(2, handler.Calls);
     }
 
@@ -94,7 +94,7 @@ public sealed class GitHubListPaginationTests(PowerLoomHost host)
         var syncedAt = pr.SyncedAt;
         using var handler = new FakeHandler(page => Answer(Body(page, page <= 20 ? 100 : 1)));
         using var http = new HttpClient(handler);
-        await Assert.ThrowsAsync<GitHubRequestException>(() => new GitHubPullRequestSync(db).RunAsync(vault,
+        await Assert.ThrowsAsync<GitHubRequestException>(() => new GitHubPullRequestSync(db, new GitHubEtags()).RunAsync(vault,
             new GitHubSettings { Enabled = true, Login = "sam", Token = "synthetic" }, new GitHubClient(http, "synthetic"), CancellationToken.None));
         db.ChangeTracker.Clear();
         var preserved = await db.PullRequests.AsNoTracking().Include(row => row.CodeReview).SingleAsync(row => row.Id == pr.Id);
@@ -108,7 +108,7 @@ public sealed class GitHubListPaginationTests(PowerLoomHost host)
 
     private static async Task<int> CountAsync(GitHubClient client, bool repositories) => repositories
         ? (await client.ListRepositoriesAsync(CancellationToken.None)).Count
-        : (await client.ListOpenPullRequestsAsync("synthetic", "demo", CancellationToken.None)).Count;
+        : (await client.ListOpenPullRequestsAsync("synthetic", "demo", null, CancellationToken.None)).Pulls!.Count;
 
     private static string Body(int page, int count, bool repositories = false) => repositories
         ? JsonSerializer.Serialize(Enumerable.Range((page - 1) * 100 + 1, count).Select(number => new { name = $"repo-{number}", owner = new { login = "synthetic" }, clone_url = "https://example.invalid/repo.git", default_branch = "main", archived = false, disabled = false }))

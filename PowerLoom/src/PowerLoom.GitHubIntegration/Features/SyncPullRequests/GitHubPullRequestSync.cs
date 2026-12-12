@@ -16,7 +16,7 @@ namespace PowerLoom.GitHubIntegration.Features.SyncPullRequests;
 // enabled GitHub repos that the token's user wrote, is asked to review or has reviewed. Each gets a review to start by
 // hand (drafts once published); one that left the list closes. Its id is PowerLoom's own (GitHub numbers repeat across
 // repos and could meet Azure DevOps ids): the PR is found by its URL, and a review deleted in PowerLoom stays deleted.
-public sealed class GitHubPullRequestSync(PowerLoomDbContext db)
+public sealed class GitHubPullRequestSync(PowerLoomDbContext db, GitHubEtags etags)
 {
     private const string Actor = "pull-requests";
     private const string UnlistedReason = "The PR was merged or closed on GitHub, you're no longer its author or a reviewer, or its repo is switched off or not checked.";
@@ -24,19 +24,22 @@ public sealed class GitHubPullRequestSync(PowerLoomDbContext db)
     public async Task<string> RunAsync(string vault, GitHubSettings github, IGitHubClient client, CancellationToken cancellation)
     {
         var mine = await MineAsync(vault, github.Login, await PullRequestSettings.ReadAsync(db, vault, cancellation), client, cancellation);
-        var deleted = (await db.DeletedPullRequests.Select(row => row.Id).ToListAsync(cancellation)).ToHashSet();
+        var rows = await LoadRowsAsync(vault, cancellation);
+        var deleted = await DeletedIdsAsync(rows.Values, cancellation);
         var listed = new List<int>();
         var added = 0;
 
         foreach (var (repo, pr) in mine)
         {
-            var upserted = await UpsertAsync(vault, repo, pr, deleted, cancellation);
+            var upserted = await UpsertAsync(vault, repo, pr, rows, deleted, cancellation);
 
             listed.AddRange(upserted is null ? [] : [upserted.Value.Id]);
             added += upserted is { IsNewReview: true } ? 1 : 0;
         }
 
-        var closed = await CloseUnlistedAsync(vault, listed, cancellation);
+        var closed = await CloseUnlistedAsync(rows.Values, listed, cancellation);
+
+        await StampListedAsync(vault, cancellation);
 
         return $"{listed.Count} GitHub PR(s) you review or wrote, {added} new review(s), {closed} closed";
     }
@@ -55,15 +58,47 @@ public sealed class GitHubPullRequestSync(PowerLoomDbContext db)
         var mine = new List<(Repo, GitHubPullRequest)>();
 
         foreach (var repo in repos)
-            mine.AddRange((await client.ListOpenPullRequestsAsync(repo.AdoProject, repo.Name, cancellation)).Where(pr => IsMine(pr, login, reviewed)).Select(pr => (repo, pr)));
+            mine.AddRange((await OpenPullRequestsAsync(vault, repo, client, cancellation)).Where(pr => IsMine(pr, login, reviewed)).Select(pr => (repo, pr)));
 
         return mine;
     }
 
-    // Null when the user deleted the PR's review.
-    private async Task<(int Id, bool IsNewReview)?> UpsertAsync(string vault, Repo repo, GitHubPullRequest pr, HashSet<int> deleted, CancellationToken cancellation)
+    private async Task<IReadOnlyList<GitHubPullRequest>> OpenPullRequestsAsync(string vault, Repo repo, IGitHubClient client, CancellationToken cancellation)
     {
-        var row = await db.PullRequests.Include(entry => entry.CodeReview).SingleOrDefaultAsync(entry => entry.Vault == vault && entry.Origin == PullRequestOrigin.Github && entry.Url == pr.HtmlUrl, cancellation);
+        var repoKey = $"{vault}/{repo.AdoProject}/{repo.Name}";
+        var cached = etags.Find(repoKey);
+        var page = await client.ListOpenPullRequestsAsync(repo.AdoProject, repo.Name, cached?.ETag, cancellation);
+
+        if (page.Pulls is null)
+            return cached?.Pulls ?? throw new GitHubRequestException(502, "GitHub answered 304 for a list that was not cached; sync was stopped before unlisting");
+
+        if (page.ETag is null)
+            etags.Remove(repoKey);
+        else
+            etags.Store(repoKey, new GitHubCachedPullRequests(page.ETag, page.Pulls));
+
+        return page.Pulls;
+    }
+
+    private async Task<Dictionary<string, PullRequest>> LoadRowsAsync(string vault, CancellationToken cancellation)
+    {
+        var rows = await db.PullRequests.Include(entry => entry.CodeReview).Where(entry => entry.Vault == vault && entry.Origin == PullRequestOrigin.Github).ToListAsync(cancellation);
+
+        return rows.GroupBy(entry => entry.Url).ToDictionary(group => group.Key, group => group.First());
+    }
+
+    private async Task<HashSet<int>> DeletedIdsAsync(IEnumerable<PullRequest> rows, CancellationToken cancellation)
+    {
+        var ids = rows.Select(row => row.Id).ToList();
+        var deleted = await db.DeletedPullRequests.Where(row => ids.Contains(row.Id)).Select(row => row.Id).ToListAsync(cancellation);
+
+        return deleted.ToHashSet();
+    }
+
+    // Null when the user deleted the PR's review.
+    private async Task<(int Id, bool IsNewReview)?> UpsertAsync(string vault, Repo repo, GitHubPullRequest pr, Dictionary<string, PullRequest> rows, HashSet<int> deleted, CancellationToken cancellation)
+    {
+        var row = rows.GetValueOrDefault(pr.HtmlUrl);
 
         if (row is not null && deleted.Contains(row.Id))
             return null;
@@ -71,14 +106,16 @@ public sealed class GitHubPullRequestSync(PowerLoomDbContext db)
         var pbis = await BranchPbis.LinkAsync(db, vault, null, pr.HeadRef, cancellation);
 
         row ??= await NewRowAsync(vault, cancellation);
+        rows[pr.HtmlUrl] = row;
         Mirror(row, repo, pr, pbis.Ok ? pbis.Value! : []);
+        StampWhenChanged(row);
 
         var isNewReview = !pr.IsDraft && row.CodeReview is null;
 
         if (isNewReview)
             row.CodeReview = new CodeReview { PrId = row.Id };
 
-        await db.SaveChangesAsync(cancellation);
+        await SaveIfChangedAsync(cancellation);
 
         return (row.Id, isNewReview);
     }
@@ -111,12 +148,31 @@ public sealed class GitHubPullRequestSync(PowerLoomDbContext db)
         row.Url = pr.HtmlUrl;
         row.AdoCreatedAt = pr.CreatedAt;
         row.IsListed = true;
-        row.SyncedAt = DateTime.UtcNow;
     }
 
-    private async Task<int> CloseUnlistedAsync(string vault, List<int> listed, CancellationToken cancellation)
+    // An unchanged run is still a sync: the status page's "last PR sync" reads this column.
+    private async Task StampListedAsync(string vault, CancellationToken cancellation)
     {
-        var gone = await db.PullRequests.Where(row => row.Vault == vault && row.Origin == PullRequestOrigin.Github && (row.IsListed || row.CodeReview != null && row.CodeReview.Status == ReviewStatus.Active) && !listed.Contains(row.Id)).ToListAsync(cancellation);
+        var now = DateTime.UtcNow;
+
+        await db.PullRequests.Where(row => row.Vault == vault && row.Origin == PullRequestOrigin.Github && row.IsListed).ExecuteUpdateAsync(set => set.SetProperty(row => row.SyncedAt, now), cancellation);
+    }
+
+    private void StampWhenChanged(PullRequest row)
+    {
+        if (db.ChangeTracker.HasChanges())
+            row.SyncedAt = DateTime.UtcNow;
+    }
+
+    private async Task SaveIfChangedAsync(CancellationToken cancellation)
+    {
+        if (db.ChangeTracker.HasChanges())
+            await db.SaveChangesAsync(cancellation);
+    }
+
+    private async Task<int> CloseUnlistedAsync(IEnumerable<PullRequest> rows, List<int> listed, CancellationToken cancellation)
+    {
+        var gone = rows.Where(row => (row.IsListed || row.CodeReview is { Status: ReviewStatus.Active }) && !listed.Contains(row.Id)).ToList();
 
         var closed = 0;
         foreach (var pr in gone)

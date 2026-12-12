@@ -11,7 +11,8 @@ public interface IGitHubClient
     /// <summary>Every repo the token can read.</summary>
     Task<IReadOnlyList<GitHubRepository>> ListRepositoriesAsync(CancellationToken cancellation);
 
-    Task<IReadOnlyList<GitHubPullRequest>> ListOpenPullRequestsAsync(string owner, string repo, CancellationToken cancellation);
+    /// <summary>Open pull requests of a repo. With an ETag from an earlier answer, GitHub's 304 comes back as an unchanged page (no list).</summary>
+    Task<GitHubPullRequestPage> ListOpenPullRequestsAsync(string owner, string repo, string? etag, CancellationToken cancellation);
 
     /// <summary>Open pull requests the user has reviewed, as `owner/repo#number`.</summary>
     Task<IReadOnlyList<string>> ListReviewedPullRequestsAsync(string login, CancellationToken cancellation);

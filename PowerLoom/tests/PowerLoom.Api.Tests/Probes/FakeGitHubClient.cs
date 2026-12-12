@@ -18,13 +18,25 @@ public sealed class FakeGitHubClient : IGitHubClient
 
     public List<string> Reviewed { get; set; } = [];
 
+    public Dictionary<string, string> ETags { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<(string Repo, string? ETag)> OpenListRequests { get; } = [];
+
     public Task<string> GetLoginAsync(CancellationToken cancellation) => Answer(Login);
 
     public Task<IReadOnlyList<GitHubRepository>> ListRepositoriesAsync(CancellationToken cancellation) => Answer<IReadOnlyList<GitHubRepository>>(Repositories);
 
-    public Task<IReadOnlyList<GitHubPullRequest>> ListOpenPullRequestsAsync(string owner, string repo, CancellationToken cancellation)
+    public Task<GitHubPullRequestPage> ListOpenPullRequestsAsync(string owner, string repo, string? etag, CancellationToken cancellation)
     {
-        return Answer<IReadOnlyList<GitHubPullRequest>>(Pulls.TryGetValue($"{owner}/{repo}", out var pulls) ? pulls : []);
+        var key = $"{owner}/{repo}";
+        var current = ETags.GetValueOrDefault(key);
+
+        OpenListRequests.Add((key, etag));
+
+        if (etag is not null && etag == current)
+            return Answer(GitHubPullRequestPage.Unchanged(etag));
+
+        return Answer(new GitHubPullRequestPage(Pulls.TryGetValue(key, out var pulls) ? pulls : [], current));
     }
 
     public Task<IReadOnlyList<string>> ListReviewedPullRequestsAsync(string login, CancellationToken cancellation) => Answer<IReadOnlyList<string>>(Reviewed);
