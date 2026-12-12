@@ -96,3 +96,51 @@ describe("the service token", () => {
       }));
   });
 });
+
+describe("the request timeout", () => {
+  const DEFAULT_MS = 40;
+  const ANSWER_MS = 120;
+
+  function slowFetch(): typeof fetch {
+    return ((_input: Request | string | URL, init?: RequestInit) => {
+      const signal = init?.signal ?? (_input instanceof Request ? _input.signal : undefined);
+
+      return new Promise<Response>((resolve, reject) => {
+        const timer = setTimeout(() => resolve(new Response("{}", { headers: { "content-type": "application/json" } })), ANSWER_MS);
+
+        signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(signal.reason);
+        });
+      });
+    }) as typeof fetch;
+  }
+
+  describe("of the generated client", () => {
+    const client = () => createPowerLoomClient("http://api", slowFetch(), "t", DEFAULT_MS);
+
+    it("stops a call with no signal at the default", async () => {
+      await assert.rejects(client().GET("/api/update" as never, {} as never));
+    });
+
+    it("lets a call with a longer signal finish after the default", async () => {
+      const answer = await client().GET("/api/update" as never, { signal: AbortSignal.timeout(2000) } as never);
+
+      assert.equal(answer.response.ok, true);
+    });
+  });
+
+  describe("of a plain fetch", () => {
+    const plain = () => withServiceToken(slowFetch(), "t", DEFAULT_MS);
+
+    it("stops a call with no signal at the default", async () => {
+      await assert.rejects(plain()("http://api/x"));
+    });
+
+    it("lets a call with a longer signal finish after the default", async () => {
+      const answer = await plain()("http://api/x", { signal: AbortSignal.timeout(2000) });
+
+      assert.equal(answer.ok, true);
+    });
+  });
+});

@@ -1,10 +1,9 @@
 "use client";
 
 import { Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type DefaultEdgeOptions, type EdgeTypes, type NodeTypes } from "@xyflow/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import type { VaultIntegrations } from "@powerloom/core/src/models/VaultIntegrations";
-import { confirmDialog } from "@powerloom/ui";
+import { AutoRefresh, confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
 import { isEdgeToggleKey, isPlainClick, withEdgeLabels } from "@/lib/edgeKind";
 import { dimmedChips, workspaceLoops } from "@/lib/loopChips";
@@ -70,7 +69,6 @@ export function Workspace(props: WorkspaceProps) {
 // a drop lands in the pipeline under the pointer, or starts a new one on empty canvas. The search dims the other pipelines
 // and fits the view to the matches.
 function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, scheduleZone, vault, focusFlowId }: WorkspaceProps) {
-  const router = useRouter();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const prefs = useWorkspacePrefs(vault);
   const [query, setQuery] = useState("");
@@ -121,16 +119,6 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, s
       graph.setEdges([...kept]);
     }
   }, [loops.closingEdgeIds, graph.edges]);
-
-  useEffect(() => {
-    if (running.size === 0) {
-      return undefined;
-    }
-
-    const timer = setInterval(() => router.refresh(), RUNNING_REFRESH_MS);
-
-    return () => clearInterval(timer);
-  }, [running.size, router]);
 
   useEffect(() => {
     if (reveal !== null) {
@@ -288,6 +276,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, integrations, s
           </div>
         )}
         {prefs.ready && views.length === 0 && <div className="workspace-empty">Drag an agent here to start a pipeline</div>}
+        <AutoRefresh active={running.size > 0} intervalMs={RUNNING_REFRESH_MS} />
         {runFor && graph.views.has(runFor) && <RunPopover flowId={runFor} anchor={runAnchor} onClose={() => setRunFor(null)} />}
       </div>
     </PipelineContext.Provider>

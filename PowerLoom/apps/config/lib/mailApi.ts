@@ -1,4 +1,4 @@
-import type { PowerLoomClient } from "@powerloom/client";
+import { LONG_REQUEST_TIMEOUT_MS, type PowerLoomClient } from "@powerloom/client";
 import type { ActionResult } from "@powerloom/ui";
 import { field } from "@/lib/formFields";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
@@ -61,14 +61,14 @@ export async function saveLinkJob(vault: string, form: FormData, client: PowerLo
 
 // Asks the mailbox's server with the saved sign-in or password: it signs in and opens its folder, or why not.
 export async function testMailbox(vault: string, id: string, client: PowerLoomClient = powerloom): Promise<ActionResult> {
-  const checked = await client.POST("/api/vaults/{vault}/mail/mailboxes/{id}/test", { params: { path: { vault, id } } });
+  const checked = await client.POST("/api/vaults/{vault}/mail/mailboxes/{id}/test", { params: { path: { vault, id } }, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
   return checked.data ? { ok: checked.data.ok, message: checked.data.message } : powerloomResult(checked, "");
 }
 
 // Sends a test mail to the mailbox's own address over its SMTP settings.
 export async function sendTestMail(vault: string, id: string, client: PowerLoomClient = powerloom): Promise<ActionResult> {
-  const sent = await client.POST("/api/vaults/{vault}/mail/mailboxes/{id}/test-mail", { params: { path: { vault, id } } });
+  const sent = await client.POST("/api/vaults/{vault}/mail/mailboxes/{id}/test-mail", { params: { path: { vault, id } }, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
   return sent.data ? { ok: sent.data.ok, message: sent.data.detail } : powerloomResult(sent, "");
 }

@@ -2,6 +2,7 @@
 
 import type { AdminMailNotice, AdminMailNotices } from "@powerloom/core";
 import { useEffect, useState } from "react";
+import { startChainedPoll } from "./chainedPoll";
 
 const POLL_MS = 60_000;
 
@@ -43,10 +44,6 @@ function pollNotices(onNotices: (notices: AdminMailNotices) => void): () => void
   let isStopped = false;
 
   const poll = async () => {
-    if (document.visibilityState !== "visible") {
-      return;
-    }
-
     const next = await fetchNotices();
 
     if (next && !isStopped) {
@@ -54,12 +51,11 @@ function pollNotices(onNotices: (notices: AdminMailNotices) => void): () => void
     }
   };
 
-  void poll();
-  const timer = setInterval(poll, POLL_MS);
+  const stop = startChainedPoll(poll, POLL_MS);
 
   return () => {
     isStopped = true;
-    clearInterval(timer);
+    stop();
   };
 }
 

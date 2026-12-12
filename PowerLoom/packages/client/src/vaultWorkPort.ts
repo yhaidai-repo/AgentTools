@@ -2,6 +2,7 @@ import type { VaultWorkPort } from "@powerloom/core";
 import { accepted } from "./accepted";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import { powerloomFailure } from "./powerloomFailure";
+import { LONG_REQUEST_TIMEOUT_MS } from "./serviceToken";
 
 export function vaultWorkPort(powerloom: PowerLoomClient): VaultWorkPort {
   return {
@@ -40,7 +41,7 @@ export function vaultWorkPort(powerloom: PowerLoomClient): VaultWorkPort {
       return accepted(await powerloom.POST("/api/vaults/{vault}/cleanup/run", { params: { path: { vault } } }));
     },
     async previewCleanup(vault) {
-      const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/cleanup/preview", { params: { path: { vault } } });
+      const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/cleanup/preview", { params: { path: { vault } }, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
