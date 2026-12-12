@@ -143,8 +143,11 @@ services:
   web:
     <<: *app
     profiles: ["management"]
-    command: ["npm", "run", "start", "-w", "@powerloom/web"]
+    command: ["node", "/app/node_modules/next/dist/bin/next", "start", "-p", "3000"]
+    working_dir: /app/PowerLoom/apps/web
+    mem_limit: 1024m
     environment:
+      NODE_OPTIONS: "--no-network-family-autoselection --max-old-space-size=768"  # replaces the image's NODE_OPTIONS
       DATABASE_URL: *db-url
       VAULT_PATH: ${VAULT_PATH}
       BACKLOG_MOUNT: /vault  # read-only here: "Continue with Claude" waits for the handoff note
@@ -197,8 +200,11 @@ services:
   flow:
     <<: *app
     profiles: ["flow"]
-    command: ["npm", "run", "start", "-w", "@powerloom/flow"]
+    command: ["node", "/app/node_modules/next/dist/bin/next", "start", "-p", "3000"]
+    working_dir: /app/PowerLoom/apps/flow
+    mem_limit: 640m
     environment:
+      NODE_OPTIONS: "--no-network-family-autoselection --max-old-space-size=384"  # replaces the image's NODE_OPTIONS
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # the flow commands write through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
@@ -231,8 +237,11 @@ services:
   config:
     <<: *app
     profiles: ["config"]
-    command: ["npm", "run", "start", "-w", "@powerloom/config"]
+    command: ["node", "/app/node_modules/next/dist/bin/next", "start", "-p", "3000"]
+    working_dir: /app/PowerLoom/apps/config
+    mem_limit: 640m
     environment:
+      NODE_OPTIONS: "--no-network-family-autoselection --max-old-space-size=384"  # replaces the image's NODE_OPTIONS
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # every settings change goes through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
@@ -278,8 +287,11 @@ services:
   mcp:
     <<: *app
     profiles: ["mcp"]
-    command: ["npm", "run", "start", "-w", "@powerloom/mcp"]
+    command: ["node", "--import", "tsx", "src/main.ts"]
+    working_dir: /app/PowerLoom/apps/mcp
+    mem_limit: 640m
     environment:
+      NODE_OPTIONS: "--no-network-family-autoselection --max-old-space-size=384"  # replaces the image's NODE_OPTIONS
       DATABASE_URL: *db-url
       MCP_TOKEN: ${MCP_TOKEN:?set in .env}
       MCP_PORT: "3110"
@@ -509,7 +521,7 @@ services:
         # The skills the image ships: deploy-web.ps1 and install.ps1 point this at the commit's own skills/ (git archive).
         shipped-skills: ${SHIPPED_SKILLS_CONTEXT:-./skills}
     environment:
-      ConnectionStrings__PowerLoom: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__PowerLoom: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Maximum Pool Size=30
       # Writes need this token (Authorization: Bearer); GET, /health and the OAuth return pages stay open. Enforce=false is the
       # rollout switch (POWERLOOM_SERVICE_TOKEN_ENFORCE=false in .env) that lets every write through again.
       ServiceToken__Value: ${POWERLOOM_SERVICE_TOKEN:?set in .env}
