@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -23,11 +24,21 @@ public sealed class GitHubClient(HttpClient http, string token) : IGitHubClient
         return repos.Where(dto => !dto.Disabled).Select(dto => new GitHubRepository(dto.Owner.Login, dto.Name, dto.CloneUrl, dto.DefaultBranch, dto.Archived)).ToList();
     }
 
-    public async Task<IReadOnlyList<GitHubPullRequest>> ListOpenPullRequestsAsync(string owner, string repo, CancellationToken cancellation)
+    public async Task<GitHubPullRequestPage> ListOpenPullRequestsAsync(string owner, string repo, string? etag, CancellationToken cancellation)
     {
-        var pulls = await PagesAsync<PullDto>($"{Api}/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/pulls?state=open", cancellation);
+        var url = $"{Api}/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/pulls?state=open";
+        var first = await FirstPageAsync<PullDto>(url, etag, cancellation);
 
-        return pulls.Select(dto => ToPullRequest(owner, repo, dto)).ToList();
+        if (first.NotModified)
+            return GitHubPullRequestPage.Unchanged(etag!);
+
+        // Only a single-page list is cached: the ETag of page 1 says nothing about changes on later pages.
+        if (first.Items!.Count < PageSize)
+            return new GitHubPullRequestPage(first.Items.Select(dto => ToPullRequest(owner, repo, dto)).ToList(), first.ETag);
+
+        var pulls = await PagesAsync(url, first.Items, 2, cancellation);
+
+        return new GitHubPullRequestPage(pulls.Select(dto => ToPullRequest(owner, repo, dto)).ToList(), null);
     }
 
     public async Task<IReadOnlyList<string>> ListReviewedPullRequestsAsync(string login, CancellationToken cancellation)
@@ -70,12 +81,13 @@ public sealed class GitHubClient(HttpClient http, string token) : IGitHubClient
         return parts.Length >= 2 ? GitHubPullRequestKey.Of(parts[^2], parts[^1], number) : null;
     }
 
-    private async Task<List<T>> PagesAsync<T>(string url, CancellationToken cancellation)
+    private Task<List<T>> PagesAsync<T>(string url, CancellationToken cancellation) => PagesAsync(url, new List<T>(), 1, cancellation);
+
+    private async Task<List<T>> PagesAsync<T>(string url, List<T> all, int firstPage, CancellationToken cancellation)
     {
-        var all = new List<T>();
         var separator = url.Contains('?') ? '&' : '?';
 
-        for (var page = 1; page <= MaxPages; page++)
+        for (var page = firstPage; page <= MaxPages; page++)
         {
             var batch = await RequestAsync<List<T>>($"{url}{separator}per_page={PageSize}&page={page}", cancellation);
 
@@ -93,7 +105,28 @@ public sealed class GitHubClient(HttpClient http, string token) : IGitHubClient
         return all;
     }
 
+    private async Task<(bool NotModified, List<T>? Items, string? ETag)> FirstPageAsync<T>(string url, string? etag, CancellationToken cancellation)
+    {
+        var separator = url.Contains('?') ? '&' : '?';
+
+        using var response = await SendAsync($"{url}{separator}per_page={PageSize}&page=1", etag, cancellation);
+
+        if (response.StatusCode == HttpStatusCode.NotModified && etag is not null)
+            return (true, null, etag);
+
+        var items = await ReadAsync<List<T>>(response, url, cancellation);
+
+        return (false, items, response.Headers.ETag?.ToString());
+    }
+
     private async Task<T> RequestAsync<T>(string url, CancellationToken cancellation)
+    {
+        using var response = await SendAsync(url, null, cancellation);
+
+        return await ReadAsync<T>(response, url, cancellation);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(string url, string? etag, CancellationToken cancellation)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
@@ -102,8 +135,14 @@ public sealed class GitHubClient(HttpClient http, string token) : IGitHubClient
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("PowerLoom", "1.0"));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
 
-        using var response = await http.SendAsync(request, cancellation);
+        if (etag is not null)
+            request.Headers.TryAddWithoutValidation("If-None-Match", etag);
 
+        return await http.SendAsync(request, cancellation);
+    }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, string url, CancellationToken cancellation)
+    {
         if (!response.IsSuccessStatusCode)
             throw new GitHubRequestException((int)response.StatusCode, $"GitHub answered {(int)response.StatusCode} for {new Uri(url).AbsolutePath}: {await MessageOfAsync(response, cancellation)}");
 

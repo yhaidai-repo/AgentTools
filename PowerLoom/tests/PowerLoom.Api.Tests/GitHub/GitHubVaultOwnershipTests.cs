@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Persistence;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Domain.Reviews;
+using PowerLoom.GitHubIntegration.Client;
 using PowerLoom.GitHubIntegration.Client.Models;
 using PowerLoom.GitHubIntegration.Features.SyncPullRequests;
 using PowerLoom.GitHubIntegration.Settings;
@@ -39,7 +40,7 @@ public sealed class GitHubVaultOwnershipTests(PowerLoomHost host)
         var client = new FakeGitHubClient();
         client.Pulls["synthetic/demo"] = [pr];
         var settings = new GitHubSettings { Enabled = true, Login = "sam", Token = "synthetic" };
-        var sync = new GitHubPullRequestSync(db);
+        var sync = new GitHubPullRequestSync(db, new GitHubEtags());
         await sync.RunAsync(a, settings, client, CancellationToken.None);
         var original = await db.PullRequests.AsNoTracking().SingleAsync(row => row.Vault == a);
         if (deleteFirst)
