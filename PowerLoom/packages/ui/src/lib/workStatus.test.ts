@@ -88,6 +88,10 @@ describe("an execution's status pill", () => {
     assert.deepEqual(executionWorkStatus({ tone: "running", label: "running" }), { tone: "running", label: "running" });
   });
 
+  it("reads a queued execution as active, keeping the reason", () => {
+    assert.deepEqual(executionWorkStatus({ tone: "queued", label: "queued", title: "Ready; waits for a free agent slot" }), { tone: "active", label: "queued", title: "Ready; waits for a free agent slot" });
+  });
+
   it("says a waiting execution waits on you, keeping the reason and the link", () => {
     const badge = { tone: "waits", label: "waits for you", title: "Waiting for you: HT-1-001", href: "/tasks/HT-1-001" };
 

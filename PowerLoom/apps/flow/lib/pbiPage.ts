@@ -1,9 +1,11 @@
 import { ATTACHMENT_SUMMARY_COLUMNS, NON_TASK_KINDS, loadChangedAt, parentPbi, readBug, readDescendantItems } from "@powerloom/core";
 import { attachment, flow, flowExecution, localItem, workItem } from "@powerloom/db";
 import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import type { ExecutionBadge } from "@/models/ExecutionBadge";
 import type { PbiExecution } from "@/models/PbiExecution";
 import type { PbiPage } from "@/models/PbiPage";
 import { getDb } from "./db";
+import { loadExecutionBadges } from "./executionBadges";
 import { unlessFlowTablesMissing } from "./flowTables";
 
 // The latest executions on the page; older ones stay on the Executions page.
@@ -67,6 +69,8 @@ function loadExecutions(adoId: number, vault: string): Promise<PbiExecution[] | 
       .orderBy(desc(flowExecution.startedAt), desc(flowExecution.id))
       .limit(EXECUTION_LIMIT);
 
-    return rows.map((row) => ({ ...row, startedAt: row.startedAt.toISOString() }));
+    const badges = await loadExecutionBadges(rows);
+
+    return rows.map((row) => ({ id: row.id, flowName: row.flowName, badge: badges.get(row.id) as ExecutionBadge, startedAt: row.startedAt.toISOString() }));
   });
 }

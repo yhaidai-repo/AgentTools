@@ -18,9 +18,14 @@ describe("executionStatusBadge", () => {
     assert.deepEqual(badge, { tone: "blocked", label: "blocked", title: "provider limit; no free slot" });
   });
 
-  it("says running while an agent works or can start, even with a person's task open", () => {
+  it("says running while an agent works, even with a person's task open", () => {
     assert.equal(executionStatusBadge({ status: "running", attention: { ...idle, runInProgress: true, waitingForItemId: "HT-1-001" } }).label, "running");
-    assert.equal(executionStatusBadge({ status: "running", attention: { ...idle, startable: true, heldReasons: ["provider limit"] } }).label, "running");
+  });
+
+  it("says queued, not running, when work can start but no agent slot is free", () => {
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, startable: true } });
+
+    assert.deepEqual(badge, { tone: "queued", label: "queued", title: "Ready; waits for a free agent slot" });
   });
 
   it("keeps the status of an execution that is over, whatever is left open", () => {

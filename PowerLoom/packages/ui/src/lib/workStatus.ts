@@ -42,6 +42,7 @@ const OUTCOME_LABELS: Record<string, string> = {
 
 const EXECUTION_TONES: Record<string, WorkTone> = {
   running: "running",
+  queued: "active",
   waits: "attention",
   blocked: "attention",
   done: "good",

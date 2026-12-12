@@ -6,11 +6,12 @@ import { taskUrl } from "./webUrl";
 type StatusFacts = Pick<ExecutionView, "status" | "attention">;
 
 const RUNNING: ExecutionBadge = { tone: "running", label: "running" };
+const QUEUED: ExecutionBadge = { tone: "queued", label: "queued", title: "Ready; waits for a free agent slot" };
 
 /**
  * The pill of an execution (user decision 2026-11-11: a blocked execution is not shown as running). While the stored status
- * is running: running when an agent works or can start, else "waits for you" (linked to the person's task) when one is
- * open, else "blocked" with the dispatcher's reasons on hover, or "stalled" when open work has no run, no start and no reason (KI-013). An execution that is over keeps its status.
+ * is running: running when an agent works, queued when work can start but no agent slot is free, else "waits for you"
+ * (linked to the person's task) when one is open, else "blocked" with the dispatcher's reasons on hover, or "stalled" when open work has no run, no start and no reason (KI-013). An execution that is over keeps its status.
  */
 export function executionStatusBadge(execution: StatusFacts): ExecutionBadge {
   if (execution.status !== "running") {
@@ -21,8 +22,12 @@ export function executionStatusBadge(execution: StatusFacts): ExecutionBadge {
 }
 
 function runningBadge(attention: ExecutionAttention): ExecutionBadge {
-  if (attention.runInProgress || attention.startable) {
+  if (attention.runInProgress) {
     return RUNNING;
+  }
+
+  if (attention.startable) {
+    return QUEUED;
   }
 
   if (attention.waitingForItemId !== null) {

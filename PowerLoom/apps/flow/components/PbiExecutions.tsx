@@ -16,7 +16,7 @@ export function PbiExecutions({ executions }: { executions: readonly PbiExecutio
         <div key={execution.id} className="item-row">
           <Link href={executionUrl(execution.id)} className="id">{execution.id}</Link>
           <span className="item-title">{execution.flowName}</span>
-          <StatusBadge tone={execution.status} />
+          <StatusBadge tone={execution.badge.tone} label={execution.badge.label} title={execution.badge.title} />
           <span className="item-state"><TimeAgo date={execution.startedAt} /></span>
         </div>
       ))}

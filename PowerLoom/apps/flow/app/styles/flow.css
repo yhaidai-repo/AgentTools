@@ -312,7 +312,8 @@ div.problems {
   border-style: dashed;
 }
 
-.badge.open {
+.badge.open,
+.badge.queued {
   color: var(--state-ready);
   border-color: color-mix(in srgb, var(--state-ready) 45%, transparent);
 }
