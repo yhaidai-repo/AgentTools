@@ -5,6 +5,8 @@ import type { PreviousRunFacts } from "./models/PreviousRunFacts";
 import type { ReplayReport } from "./models/ReplayReport";
 
 const CLOCK_SLACK_MS = 60_000;
+// Runs that started before the commit journal (migration 20261027082000_AgentCommitJournal) kept outputs without its columns.
+const JOURNAL_SINCE = new Date("2026-10-27T08:20:00Z");
 
 export class PreviousCommitStateError extends Error {}
 
@@ -17,11 +19,18 @@ const STOPS: Record<string, string> = {
   failed: "it failed",
 };
 
+function isLegacyRun(previous: PreviousRun): boolean {
+  const hasOutputs = (previous.outputs?.length ?? 0) > 0;
+  const hasCommitColumns = Boolean(previous.commitStartedAt || previous.commitCompletedAt);
+
+  return hasOutputs && !hasCommitColumns && previous.startedAt.getTime() < JOURNAL_SINCE.getTime();
+}
+
 // The limits the continued run had (its `agent` phase), what it spent (its usage record), and whether it reached its
 // durable commit completion (a trace start phase never proves output persistence).
 export async function loadPreviousRunFacts(usageStore: UsageStore, previous: PreviousRun): Promise<PreviousRunFacts> {
-  if (!previous.commitStartedAt && !previous.commitCompletedAt && previous.outputs?.length) {
-    throw new PreviousCommitStateError(`RUN-${previous.id} has legacy persisted outputs without a commit journal; reconcile them before resuming its drafts`);
+  if (isLegacyRun(previous)) {
+    throw new PreviousCommitStateError(`RUN-${previous.id} started before the commit journal existed and has legacy persisted outputs; reconcile them before resuming its drafts`);
   }
   const { events } = await usageStore.traceQuery({ runIds: [String(previous.id)], types: ["phase"], payloadName: "agent", limit: 1 });
   const agentPhase = events[0]?.payload ?? {};
