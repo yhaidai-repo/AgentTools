@@ -52,6 +52,12 @@ describe("an execution block's Continue", () => {
   });
 });
 
+describe("an execution block's PBI", () => {
+  it("is the execution's own, for the actions of a step's hold", () => {
+    assert.equal(executionBlockOf(row({ pbiId: 7 }), agents, badge, undefined).pbiId, 7);
+  });
+});
+
 describe("an execution block's waiting items", () => {
   const item: PersonItem = { id: "Q-2", kind: "question", status: "open", title: "Which plan?", pbiId: 7, flowExecutionId: null, parentId: "RT-7", updatedAt: "2026-12-10T08:00:00.000Z" };
 

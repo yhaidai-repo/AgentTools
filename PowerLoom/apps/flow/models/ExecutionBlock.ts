@@ -10,6 +10,8 @@ export interface ExecutionBlock {
   id: string;
   flowName: string;
   status: FlowExecutionStatus;
+  /** The PBI the execution runs for; null for one on a task of none. */
+  pbiId: number | null;
   waitsOnYou: boolean;
   /** The execution's pill, the same on every page (lib/executionBadges). */
   badge: ExecutionBadge;

@@ -5,6 +5,7 @@ import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionR
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
 import type { FlowLoopRounds } from "@powerloom/core/src/models/FlowLoopRounds";
 import type { PersonItem } from "@powerloom/core/src/models/PersonItem";
+import type { RetiredFollowUp } from "@powerloom/core/src/models/RetiredFollowUp";
 import type { WorkTotals } from "@powerloom/ui";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import type { ExecutionProgress } from "@/models/ExecutionProgress";
@@ -82,6 +83,8 @@ export interface ExecutionView {
   attention: ExecutionAttention;
   /** The open fact proposals of the execution (core's FlowExecution.factsToConfirm): they need your answer and hold nothing; left out: none. */
   factsToConfirm?: PersonItem[];
+  /** The agents' own follow-up tasks the execution cancelled because its steps do their work (core's FlowExecution.retiredFollowUps); read for the execution page alone. */
+  retiredFollowUps?: RetiredFollowUp[];
   /** The title of the item attention.waitingForItemId names, for the card's header; null or left out without one. */
   waitingTitle?: string | null;
   /** Changes when one of the execution's agent sessions or items does (core's readCoordinationSignature); read for the execution page alone. */
@@ -111,6 +114,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, usag
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
     attention: execution.attention,
     factsToConfirm: execution.factsToConfirm,
+    retiredFollowUps: execution.retiredFollowUps,
   };
 }
 

@@ -16,6 +16,7 @@ import { ExecutionHeader } from "./ExecutionHeader";
 import { ExecutionSteps } from "./ExecutionSteps";
 import { ExecutionWaitingItems } from "./ExecutionWaitingItems";
 import { LinkedExecutions } from "./LinkedExecutions";
+import { RetiredFollowUps } from "./RetiredFollowUps";
 import { useExecutionActions } from "./useExecutionActions";
 
 const POLL_MS = 3000;
@@ -105,6 +106,7 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
       {actions.problem && <div className="problems"><LinkedExecutions text={actions.problem} /></div>}
       {execution.bugs.length > 0 && <ExecutionBugs bugs={execution.bugs} />}
       <ExecutionWaitingItems execution={execution} />
+      <RetiredFollowUps followUps={execution.retiredFollowUps} />
       <ExecutionSteps view={execution} agents={stepAgents} />
       {results}
     </div>

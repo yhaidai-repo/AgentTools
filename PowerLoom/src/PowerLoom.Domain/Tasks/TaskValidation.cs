@@ -85,8 +85,21 @@ public static class TaskValidation
         var open = await TaskDependencies.OpenDependenciesAsync(db, task, waivedExecution, cancellation);
         var refusals = await HandoffGates.RefusalsAsync(db, task, cancellation);
         var waiting = open.Count > 0 ? [$"Waiting for {string.Join(", ", open)}"] : new List<string>();
+        var deadlocks = await DeadlocksAsync(db, task, open, cancellation);
 
-        return [.. waiting, .. refusals];
+        return [.. waiting, .. deadlocks, .. refusals];
+    }
+
+    // A dependency that waits for this task, directly or through others, would never close: the hold names both, and the chain between them.
+    private static async Task<List<string>> DeadlocksAsync(PowerLoomDbContext db, LocalItem task, List<string> open, CancellationToken cancellation)
+    {
+        var circular = await DependencyCycles.ReachingAsync(db, open, [task.Id], cancellation);
+        var reasons = new List<string>();
+
+        foreach (var dependency in circular.Order())
+            reasons.Add(DependencyCycles.DeadlockReason(task.Id, dependency, await DependencyCycles.ChainAsync(db, dependency, task.Id, cancellation)));
+
+        return reasons;
     }
 
     // Findings are vault upkeep for the user, not PBI work, so they hold no agent (user decision 2026-10-02). Neither do fact
@@ -142,7 +155,8 @@ public static class TaskValidation
 
     // Other agents' work is the PBI's open agent tasks of another kind (e.g. design waits for research), whoever takes them. A
     // Management task ignores the tasks of flow executions; a task of an execution ignores that execution's own tasks and waits only
-    // for work outside it (user decision 2026-11-11).
+    // for work outside it (user decision 2026-11-11). Work that itself waits for this task (or, in an execution, for any task of it)
+    // is not waited for: each would wait for the other.
     private static async Task<List<string>> OtherAgentsOpenTasksAsync(PowerLoomDbContext db, string agentId, LocalItem task, CancellationToken cancellation)
     {
         var mine = AgentStages.AssigneeOf(agentId);
@@ -151,7 +165,21 @@ public static class TaskValidation
             .Where(item => item.PbiId == task.PbiId && item.Assignee.StartsWith("agent:") && item.Assignee != mine && item.Kind != task.Kind && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress) && !waived.Contains(item.Id))
             .OrderBy(item => item.Id).ToListAsync(cancellation);
 
-        return others.Select(other => $"Waiting for {AgentStages.WorkerOf(other)}: {other.Id}").ToList();
+        if (others.Count == 0)
+            return [];
+
+        var circular = await DependencyCycles.ReachingAsync(db, others.Select(other => other.Id).ToList(), await AskingTaskIdsAsync(db, task, cancellation), cancellation);
+
+        return others.Where(other => !circular.Contains(other.Id)).Select(other => $"Waiting for {AgentStages.WorkerOf(other)}: {other.Id}").ToList();
+    }
+
+    // The task and, in an execution, the execution's other tasks: work that waits for any of them can't be waited for by the task.
+    private static async Task<List<string>> AskingTaskIdsAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
+    {
+        if (task.FlowExecutionId is not { } executionId)
+            return [task.Id];
+
+        return await db.Database.SqlQuery<string>($"select id as \"Value\" from local_item where flow_execution_id = {executionId}").ToListAsync(cancellation);
     }
 
     // The items a person took off what this task waits for (Remove dependency): the PBI-wide checks leave them out from then on.

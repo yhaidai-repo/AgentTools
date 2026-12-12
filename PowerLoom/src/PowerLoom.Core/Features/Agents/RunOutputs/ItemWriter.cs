@@ -75,22 +75,28 @@ public static class ItemWriter
         var item = known ?? await context.Db.LocalItems.SingleAsync(row => row.Id == itemId, cancellation);
 
         if (spec.Flow is not null)
-            await AddWaitsAsync(context.Db, item, waits, cancellation);
+            await AddWaitsAsync(context, item, waits, cancellation);
 
         await HandoffWriter.WriteAsync(context.Db, spec.Handoff, context.RunId, itemId, cancellation);
 
         return (itemId, false);
     }
 
-    private static async Task AddWaitsAsync(PowerLoomDbContext db, LocalItem item, List<string> waits, CancellationToken cancellation)
+    // A task that already waits for the item (the hand-off's sender waits for the task it hands to) is not waited for in return: each would wait for the other.
+    private static async Task AddWaitsAsync(OutputContext context, LocalItem item, List<string> waits, CancellationToken cancellation)
     {
         var data = JsonNode.Parse(item.Data ?? "{}")!.AsObject();
         var earlier = data["dependsOn"]?.AsArray().Select(node => node!.GetValue<string>()) ?? [];
 
         // A call that joins the task may name it, as one it depends on: waiting for itself, it would never start.
-        data["dependsOn"] = JsonSerializer.SerializeToNode(earlier.Concat(waits).Where(id => id != item.Id).Distinct());
+        var others = waits.Where(id => id != item.Id).ToList();
+        var dropped = await DependencyCycles.ClosingIdsAsync(context.Db, item.Id, others, cancellation);
+
+        await RunOutputLines.AppendAsync(context.Db, context.RunId, dropped.Select(id => DependencyCycles.NotWaitingLine(item.Id, id)).ToList(), cancellation);
+
+        data["dependsOn"] = JsonSerializer.SerializeToNode(earlier.Concat(others.Where(id => !dropped.Contains(id))).Distinct());
         item.Data = data.ToJsonString();
-        await db.SaveChangesAsync(cancellation);
+        await context.Db.SaveChangesAsync(cancellation);
     }
 
     private static async Task AutoAnswerAsync(OutputContext context, ItemSpec spec, LocalItem item, CancellationToken cancellation)

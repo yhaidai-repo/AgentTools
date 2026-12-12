@@ -15,7 +15,7 @@ function block(changes: Partial<ExecutionBlock> = {}): ExecutionBlock {
 }
 
 function base(): ExecutionBlock {
-  return { id: "FX-1", flowName: "Flow", status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "RT-9", url: "/tasks/RT-9" }, targetTitle: "Research it", targetDeleted: false, startedOverAs: null, startedAt: STARTED, lastChangeAt: LAST_CHANGE, waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
+  return { id: "FX-1", flowName: "Flow", pbiId: null, status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "RT-9", url: "/tasks/RT-9" }, targetTitle: "Research it", targetDeleted: false, startedOverAs: null, startedAt: STARTED, lastChangeAt: LAST_CHANGE, waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
 }
 
 describe("ExecutionBlockView", () => {

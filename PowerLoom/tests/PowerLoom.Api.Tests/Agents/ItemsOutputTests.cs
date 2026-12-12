@@ -212,6 +212,35 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         Assert.Equal(1, await CountAsync($"select count(*) from local_item where pbi_id = {adoId} and kind = 'planning'"));
     }
 
+    // P43: a sender that waits for the task it hands to must not be waited for in return.
+    [Fact]
+    public async Task A_hand_off_joining_a_task_that_the_sender_waits_on_does_not_add_the_circle()
+    {
+        var (runId, parent) = await SeedAsync(780120);
+        var (otherRun, otherParent) = await SeedAsync(780121, "RT");
+
+        try
+        {
+            var node = Agent(null, 780120, parent, "planning", "DT", []) with { Waits = [parent], Flow = FlowOf("circle-node-key", [], null) };
+            var created = IdsOf(await PostAsync(runId, Step(runId, "node", Items(node))));
+
+            await DbAsync(db => db.LocalItems.Where(row => row.Id == otherParent).ExecuteUpdateAsync(set => set.SetProperty(row => row.Data, $$"""{"dependsOn":["{{created[0]}}"]}""")));
+
+            var joiner = node with { Waits = [otherParent], Handoff = new ItemHandoffSpec(otherParent, "other", "agent", "continue", "none", "Goal", Element(new { results = Array.Empty<string>(), items = Array.Empty<string>(), notes = Array.Empty<string>() })) };
+            var joined = await PostAsync(otherRun, Step(otherRun, "join", Items(joiner)));
+
+            Assert.Equal(created, IdsOf(joined));
+            Assert.Equal([parent], DependsOn(await LoadAsync(created[0])));
+            Assert.Contains($"Not waiting for {otherParent}: {otherParent} already waits for {created[0]}, so they would wait on each other", await TextAsync($"select outputs from agent_run where id = {otherRun}"));
+        }
+        finally
+        {
+            await ForgetAsync(780120);
+            await ForgetAsync(780121);
+            await DbAsync(db => db.WorkItems.Where(row => row.AdoId == 780120 || row.AdoId == 780121).ExecuteDeleteAsync());
+        }
+    }
+
     // A call that joins the node's task may name that task by alias, as one it depends on or one that asked: waiting for itself, it
     // would never start.
     [Fact]

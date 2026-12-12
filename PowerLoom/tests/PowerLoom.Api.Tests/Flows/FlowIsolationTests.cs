@@ -159,6 +159,34 @@ public sealed class FlowIsolationTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal([$"Waiting for flow-researcher: {other}", $"Waiting for researcher: {management}"], reasons);
     }
 
+    // FX-236 (2026-12-07, P43): the planning step of an execution waited for an agent's refinement follow-up that itself waited for the step.
+    [Fact]
+    public async Task A_flow_task_does_not_wait_for_outside_work_that_waits_for_it_but_still_waits_for_other_outside_work()
+    {
+        await AddTaskAsync("RT-55001-F1", ItemKinds.Refinement, "agent:flow-refiner", ItemStatus.Done, flowExecution: Execution);
+
+        var planning = await AddTaskAsync("DT-55001-F1", ItemKinds.Planning, "agent:flow-planner", ItemStatus.Open, flowExecution: Execution);
+        var followUp = await AddTaskAsync("RT-55001-M2", ItemKinds.Refinement, "agent:refiner", ItemStatus.Open, data: $$"""{"createdBy":"agent","dependsOn":["{{planning}}"]}""");
+
+        Assert.Empty(await WaitingAsync(planning));
+
+        await SetDataAsync(followUp, """{"createdBy":"agent"}""");
+
+        Assert.Equal([$"Waiting for refiner: {followUp}"], await WaitingAsync(planning));
+    }
+
+    // The skip reaches through a chain: the outside task waits for another task of the execution, which waits for the asking one.
+    [Fact]
+    public async Task A_flow_task_does_not_wait_for_outside_work_that_waits_for_another_task_of_its_execution()
+    {
+        var research = await AddTaskAsync("AT-55001-F4", ItemKinds.Research, "agent:flow-researcher", ItemStatus.Open, flowExecution: Execution);
+        var planning = await AddTaskAsync("DT-55001-F4", ItemKinds.Planning, "agent:flow-planner", ItemStatus.Open, flowExecution: Execution);
+
+        await AddTaskAsync("RT-55001-M4", ItemKinds.Refinement, "agent:refiner", ItemStatus.Open, data: $$"""{"dependsOn":["{{research}}"]}""");
+
+        Assert.Empty(await WaitingAsync(planning));
+    }
+
     // Leak 5: the PBI's status was derived from all its tasks, flow tasks included.
     [Fact]
     public async Task A_flow_task_never_moves_the_PBI_status_but_the_same_task_in_Management_does()
@@ -207,9 +235,11 @@ public sealed class FlowIsolationTests(PowerLoomHost host) : IAsyncLifetime
 
     private Task DeleteTasksAsync() => WithDbAsync(db => db.LocalItems.Where(item => item.PbiId == Pbi).ExecuteDeleteAsync());
 
-    private async Task<string> AddTaskAsync(string id, string kind, string assignee, ItemStatus status, string? flowExecution = null)
+    private Task SetDataAsync(string taskId, string data) => WithDbAsync(db => db.LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Data, data)));
+
+    private async Task<string> AddTaskAsync(string id, string kind, string assignee, ItemStatus status, string? flowExecution = null, string? data = null)
     {
-        var data = flowExecution is null ? "{}" : """{"flowNodeId":"n1"}""";
+        data ??= flowExecution is null ? "{}" : """{"flowNodeId":"n1"}""";
 
         await WithDbAsync(async db =>
         {

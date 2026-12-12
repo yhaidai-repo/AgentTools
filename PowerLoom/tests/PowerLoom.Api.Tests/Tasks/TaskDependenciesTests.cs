@@ -23,6 +23,9 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
     private const string PlainQuestion = "Q-63005-002";
     private const string AfterFact = "DT-63005-001";
     private const string AfterBoth = "DT-63005-002";
+    private const string First = "DT-63006-001";
+    private const string Second = "DT-63006-002";
+    private const string Third = "DT-63006-003";
 
     [Fact]
     public async Task A_task_waits_for_its_open_dependencies_and_starts_once_they_close()
@@ -70,6 +73,76 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
         {
             await DeleteAsync(FactProposal, PlainQuestion, AfterFact, AfterBoth);
         }
+    }
+
+    // P43: tasks that wait for each other never start; the hold names both.
+    [Fact]
+    public async Task A_task_in_a_circle_of_two_is_held_with_a_deadlock_reason_naming_both()
+    {
+        try
+        {
+            await SeedCircleAsync(First, Second);
+
+            Assert.Equal([$"Waiting for {Second}", $"Deadlock: {First} waits for {Second}, and {Second} waits for {First}"], await ReasonsOfAsync(First));
+            Assert.Equal([$"Waiting for {First}", $"Deadlock: {Second} waits for {First}, and {First} waits for {Second}"], await ReasonsOfAsync(Second));
+        }
+        finally
+        {
+            await DeleteAsync(First, Second, Third);
+        }
+    }
+
+    [Fact]
+    public async Task A_task_in_a_circle_of_three_names_the_chain()
+    {
+        try
+        {
+            await SeedCircleAsync(First, Second, Third);
+
+            Assert.Equal([$"Waiting for {Second}", $"Deadlock: {First} waits for {Second}, and {Second} waits for {First} through {Third}"], await ReasonsOfAsync(First));
+        }
+        finally
+        {
+            await DeleteAsync(First, Second, Third);
+        }
+    }
+
+    [Fact]
+    public async Task A_task_waiting_on_a_chain_that_does_not_come_back_has_no_deadlock_reason()
+    {
+        try
+        {
+            await SeedChainAsync(First, Second, Third);
+
+            Assert.Equal([$"Waiting for {Second}"], await ReasonsOfAsync(First));
+        }
+        finally
+        {
+            await DeleteAsync(First, Second, Third);
+        }
+    }
+
+    // Each task waits for the next, and the last for the first.
+    private async Task SeedCircleAsync(params string[] ids)
+    {
+        await SeedWaitsAsync(ids.Select((id, index) => (id, (string?)ids[(index + 1) % ids.Length])));
+    }
+
+    // Each task waits for the next; the last waits for nothing.
+    private async Task SeedChainAsync(params string[] ids)
+    {
+        await SeedWaitsAsync(ids.Select((id, index) => (id, index + 1 < ids.Length ? ids[index + 1] : null)));
+    }
+
+    private async Task SeedWaitsAsync(IEnumerable<(string Id, string? WaitsFor)> tasks)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        foreach (var (id, waitsFor) in tasks)
+            db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Design, Vault = PowerLoomHost.Vault, Title = $"Task {id}", Status = ItemStatus.Open, Assignee = "agent:design", Data = waitsFor is null ? null : $$"""{"dependsOn":["{{waitsFor}}"]}""", HeldBy = "[]" });
+
+        await db.SaveChangesAsync();
     }
 
     private async Task SeedFactProposalCaseAsync()

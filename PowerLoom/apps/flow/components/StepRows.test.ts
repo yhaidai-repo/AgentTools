@@ -63,3 +63,23 @@ describe("why a step is held", () => {
     assert.doesNotMatch(renderToStaticMarkup(createElement(AgentStepRow, { step: agent() })), /step-held/);
   });
 });
+
+describe("a deadlock hold", () => {
+  const deadlock = "Deadlock: RT-1 waits for RT-2, and RT-2 waits for RT-1";
+  const drawnStep = (heldReasons: string[]) => renderWithRouter(createElement(AgentStepRow, { step: agent({ heldReasons }), pbiId: 7 }));
+
+  it("offers to remove the dependency and to delete the other task", () => {
+    const html = drawnStep([deadlock]);
+
+    assert.match(html, /Deadlock: RT-1 waits for RT-2, and RT-2 waits for RT-1/);
+    assert.match(html, />Remove dependency</);
+    assert.match(html, />Delete RT-2</);
+  });
+
+  it("offers nothing for any other hold", () => {
+    const html = drawnStep(["Waiting for RT-2", "Budget exceeded: $5.95 of $5.00"]);
+
+    assert.doesNotMatch(html, /Remove dependency/);
+    assert.doesNotMatch(html, /Delete /);
+  });
+});

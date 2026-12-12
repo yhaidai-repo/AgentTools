@@ -539,7 +539,7 @@ export class AgentToolset {
     const assignable = this.flowWorkers?.creatableKinds() ?? assignableTypesOf(this.task, agent.canAssign);
     const hasCreateTask = assignable.length > 0;
     const flow = flowMarkersOf(this.task);
-    const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
+    const loopGuard: LoopGuard = (kind, earlierKinds) => loopRefusalOf(deps.db, flow, kind, earlierKinds);
     const workerGuard = this.flowWorkers ?? undefined;
     const joinGuard: JoinGuard = (kind) => joinedOpenTaskOf(deps.db, flow, kind);
     const actionContext = this.docsActionContext(run);

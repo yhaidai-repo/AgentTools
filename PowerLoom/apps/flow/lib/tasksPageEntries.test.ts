@@ -6,7 +6,7 @@ import type { TaskOutsideFlow } from "@/models/TaskOutsideFlow";
 import { tasksPageEntries } from "./tasksPageEntries";
 
 function block(id: string): ExecutionBlock {
-  return { id, flowName: "F", status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "", url: "" }, targetTitle: null, targetDeleted: false, startedOverAs: null, startedAt: "", lastChangeAt: "", waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
+  return { id, flowName: "F", pbiId: null, status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "", url: "" }, targetTitle: null, targetDeleted: false, startedOverAs: null, startedAt: "", lastChangeAt: "", waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
 }
 
 function task(id: string): TaskOutsideFlow {

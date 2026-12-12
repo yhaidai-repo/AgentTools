@@ -14,8 +14,8 @@ import { StatusBadge } from "./StatusBadge";
 export function ExecutionBlockView({ block, defaultOpen, agentLabels }: { block: ExecutionBlock; defaultOpen: boolean; agentLabels: readonly (readonly [string, string])[] }) {
   return (
     <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} agentLabels={agentLabels} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.lastChangeAt} label="Last activity" />}>
-      {block.waitingFor.map((item) => <StepRow key={item.key} step={item} />)}
-      {block.steps.map((step) => <StepRow key={step.key} step={step} />)}
+      {block.waitingFor.map((item) => <StepRow key={item.key} step={item} pbiId={block.pbiId} />)}
+      {block.steps.map((step) => <StepRow key={step.key} step={step} pbiId={block.pbiId} />)}
     </BlockFold>
   );
 }
@@ -44,6 +44,6 @@ function BlockTitle({ block }: { block: ExecutionBlock }) {
   return <span className="task-block-title"><Link href={block.target.url} title={block.target.label}>{block.targetTitle ?? block.target.label}</Link></span>;
 }
 
-function StepRow({ step }: { step: BlockStep }) {
-  return step.type === "agent" ? <AgentStepRow step={step} /> : <HumanStepItem step={step} />;
+function StepRow({ step, pbiId }: { step: BlockStep; pbiId: number | null }) {
+  return step.type === "agent" ? <AgentStepRow step={step} pbiId={pbiId} /> : <HumanStepItem step={step} />;
 }

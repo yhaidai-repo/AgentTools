@@ -37,6 +37,8 @@ public sealed class RemoveDependencyTests(PowerLoomHost host) : IAsyncLifetime
     private const string OtherAgentTask = "AT-63901-013";
     private const string CoordinatorHeld = "XT-63901-014";
     private const string Failed = "XT-63901-015";
+    private const string Deadlocked = "XT-63901-016";
+    private const string DeadlockPartner = "XT-63901-017";
     private const string Agent = "fr148-agent";
     private const string FailureReason = $"Failed 3 times; the last error: {PersonTask} was not found";
     private const string CoordinatorSentence = ". The Coordinator was started 3 times for each and no run finished with it.";
@@ -211,6 +213,27 @@ public sealed class RemoveDependencyTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Empty(removed.DependsOn);
     }
 
+    // P43: a task blocked because the item it wanted to wait for already waits for it was never given the wait, so only the hold names it.
+    [Fact]
+    public async Task A_task_blocked_by_a_deadlock_hold_opens_again_when_the_other_item_is_removed()
+    {
+        await SeedAsync();
+        await SeedDeadlockAsync();
+
+        try
+        {
+            var removed = await RemoveAsync(Deadlocked, DeadlockPartner);
+
+            Assert.Equal("open", removed.Status);
+            Assert.Empty(removed.HeldBy);
+            Assert.Equal(ItemStatus.Open, (await ItemAsync(Deadlocked)).Status);
+        }
+        finally
+        {
+            await DeleteAsync(Deadlocked, DeadlockPartner);
+        }
+    }
+
     [Fact]
     public async Task The_answer_shows_what_still_holds_the_task()
     {
@@ -237,6 +260,23 @@ public sealed class RemoveDependencyTests(PowerLoomHost host) : IAsyncLifetime
         await TaskRerun.ReopenAsync(db, task, startOver: false, CancellationToken.None);
 
         Assert.Empty(ItemData.StringsOf((await ItemAsync(HeldForPerson)).Data, ItemData.WaivedItemsKey));
+    }
+
+    private async Task SeedDeadlockAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = Deadlocked, Kind = ItemKinds.Implement, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Blocked, Assignee = "agent:implement", HeldBy = HeldBy(DependencyCycles.DeadlockReason(Deadlocked, DeadlockPartner, [])) });
+        db.LocalItems.Add(new LocalItem { Id = DeadlockPartner, Kind = ItemKinds.Planning, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Plan", Status = ItemStatus.Open, Assignee = "agent:planning", Data = $$$"""{"dependsOn":["{{{Deadlocked}}}"]}""", HeldBy = "[]" });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task DeleteAsync(params string[] ids)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => ids.Contains(item.Id)).ExecuteDeleteAsync();
     }
 
     private async Task<string> RefusalAsync(string taskId, string dependencyId)

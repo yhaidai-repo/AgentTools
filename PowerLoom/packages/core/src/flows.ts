@@ -16,6 +16,7 @@ import type { FlowExecutionBug } from "./models/FlowExecutionBug";
 import type { FlowExecutionStep } from "./models/FlowExecutionStep";
 import type { ExecutionAttention } from "./models/ExecutionAttention";
 import type { PersonItem } from "./models/PersonItem";
+import type { RetiredFollowUp } from "./models/RetiredFollowUp";
 
 // Flows and their executions are saved through PowerLoom (the Flows feature); the Flow app reads them here, as the web
 // reads its pages. A row's definition is parsed with the one schema, so a page never sees a shape the API didn't write.
@@ -70,7 +71,12 @@ export async function readFlowExecution(db: PowerLoomDb, id: string, vault: stri
   const tasks = await readExecutionTasks(db, [row.id]);
   const events = await readStartEvents(db, [row]);
 
-  return executionOf(row, tasks.get(row.id) ?? [], events.get(row.triggerEventId ?? 0) ?? null);
+  return { ...executionOf(row, tasks.get(row.id) ?? [], events.get(row.triggerEventId ?? 0) ?? null), retiredFollowUps: await readRetiredFollowUps(db, row.id) };
+}
+
+// The tasks the execution cancelled as its steps' work done twice (the engine writes `retiredBy` when it cancels one); a person's delete takes one off the list.
+async function readRetiredFollowUps(db: PowerLoomDb, executionId: string): Promise<RetiredFollowUp[]> {
+  return db.select({ id: localItem.id, title: localItem.title }).from(localItem).where(and(sql`${localItem.data}->>'retiredBy' = ${executionId}`, ne(localItem.status, "deleted"))).orderBy(localItem.id);
 }
 
 /** What an execution started from: its flow, the flow's version and the definition snapshot. */
@@ -127,6 +133,7 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     startedBy: startedByOf(event),
     attention,
     factsToConfirm: openFactProposalsOf(tasks),
+    retiredFollowUps: [],
   };
 }
 

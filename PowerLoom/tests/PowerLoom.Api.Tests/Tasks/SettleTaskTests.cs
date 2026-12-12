@@ -38,6 +38,88 @@ public sealed class SettleTaskTests(PowerLoomHost host)
         Assert.Empty(await seed.PbiHistoryActorsAsync());
     }
 
+    // P43: a wait for an item that waits for the task would make each wait for the other.
+    [Fact]
+    public async Task A_wait_for_an_item_that_already_waits_for_the_task_writes_no_wait_and_blocks_the_task_with_the_deadlock_reason()
+    {
+        var seed = new StatusEndpointSeed(host, 64120);
+
+        try
+        {
+            await seed.SeedPbiAsync();
+            await seed.AddTaskAsync("001", ItemStatus.InProgress);
+            await seed.AddTaskAsync("002", ItemStatus.Open, data: $$"""{"dependsOn":["{{seed.Id("001")}}"]}""");
+
+            var runId = await seed.AddRunAsync("001");
+            var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", runId, ids = new[] { seed.Id("002") } });
+            var task = await seed.LoadTaskAsync("001");
+
+            Assert.True(settled.Applied);
+            Assert.Equal(ItemStatus.Blocked, task.Status);
+            Assert.DoesNotContain(seed.Id("002"), task.Data ?? "");
+            Assert.Equal($$"""["Deadlock: {{seed.Id("001")}} waits for {{seed.Id("002")}}, and {{seed.Id("002")}} waits for {{seed.Id("001")}}"]""", task.HeldBy);
+            Assert.Contains($"Not waiting for {seed.Id("002")}: {seed.Id("002")} already waits for {seed.Id("001")}, so they would wait on each other", await seed.RunOutputsAsync(runId));
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_wait_for_two_items_writes_only_the_one_that_does_not_wait_for_the_task()
+    {
+        var seed = new StatusEndpointSeed(host, 64121);
+
+        try
+        {
+            await seed.SeedPbiAsync();
+            await seed.AddTaskAsync("001", ItemStatus.InProgress);
+            await seed.AddTaskAsync("002", ItemStatus.Open, data: $$"""{"dependsOn":["{{seed.Id("001")}}"]}""");
+            await seed.AddTaskAsync("003", ItemStatus.Open);
+
+            var runId = await seed.AddRunAsync("001");
+
+            await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", runId, ids = new[] { seed.Id("002"), seed.Id("003") } });
+
+            var task = await seed.LoadTaskAsync("001");
+
+            Assert.Equal(ItemStatus.Open, task.Status);
+            Assert.Contains($"\"dependsOn\": [\"{seed.Id("003")}\"]", task.Data);
+            Assert.Equal($$"""["Waiting for {{seed.Id("003")}}"]""", task.HeldBy);
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_budget_stop_leaves_out_an_item_that_already_waits_for_the_task()
+    {
+        var seed = new StatusEndpointSeed(host, 64122);
+
+        try
+        {
+            await seed.SeedPbiAsync();
+            await seed.AddTaskAsync("001", ItemStatus.InProgress);
+            await seed.AddTaskAsync("002", ItemStatus.Open, data: $$"""{"dependsOn":["{{seed.Id("001")}}"]}""");
+
+            var runId = await seed.AddRunAsync("001");
+
+            await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "budget", runId, ids = new[] { seed.Id("002") } });
+
+            var task = await seed.LoadTaskAsync("001");
+
+            Assert.Equal(ItemStatus.InProgress, task.Status);
+            Assert.DoesNotContain(seed.Id("002"), task.Data ?? "");
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
     [Fact]
     public async Task A_late_settlement_of_an_earlier_run_leaves_the_task_handed_out_again()
     {

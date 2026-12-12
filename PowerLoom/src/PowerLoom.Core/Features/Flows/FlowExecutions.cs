@@ -192,6 +192,8 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (claim is not null)
             return FlowStart.Failed(claim);
 
+        await FlowFollowUps.RetireAsync(db, execution, runGraph.StepNodes.Select(node => node.Kind!).Distinct().ToList(), itemId!, cancellation);
+
         if (ownTransaction is not null)
             await ownTransaction.CommitAsync(cancellation);
 
@@ -418,7 +420,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
             return Failure(steps.Problem);
 
         foreach (var task in steps.Value)
-            await TaskRerun.ReopenAsync(db, task, input.StartOver, cancellation);
+            await ReopenStepAsync(seen, task, input.StartOver, cancellation);
 
         if (seen.Status != FlowStatuses.Running)
             FlowExecutionHistory.Add(db, seen.Id, seen.Status, FlowStatuses.Running, FlowExecutionHistory.HumanActor);
@@ -427,6 +429,12 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         await transaction.CommitAsync(cancellation);
 
         return Outcome<FlowExecution>.Success(seen);
+    }
+
+    private async Task ReopenStepAsync(FlowExecution seen, LocalItem task, bool startOver, CancellationToken cancellation)
+    {
+        await TaskRerun.ReopenAsync(db, task, startOver, cancellation);
+        await FlowFollowUps.RetireAsync(db, seen, [task.Kind], task.Id, cancellation);
     }
 
     // Tracked, since TaskRerun changes them: the steps the caller named for a done execution, the blocked ones for a running one, the stopped ones for the others.

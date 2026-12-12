@@ -19,10 +19,10 @@ export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | 
  * still change its mind (the commit refuses the same hand-back as a backstop): the call that goes another round past the loop's
  * maximum, and a hand-back and a hand-on out of the loop in the same run (`earlierKinds`: what the run noted before). Null when it may be made.
  */
-export async function loopRefusalOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string, earlierKinds: readonly string[], isHandOff = false): Promise<string | null> {
+export async function loopRefusalOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string, earlierKinds: readonly string[]): Promise<string | null> {
   const snapshot = flow ? await readExecutionSnapshot(db, flow.flowExecutionId) : null;
 
-  if (isHandOff && flow && snapshot && isHandOffToOwnStep(snapshot.definition, flow, kind)) {
+  if (flow && snapshot && isCallToOwnStep(snapshot.definition, flow, kind)) {
     return SELF_HANDOFF_REFUSAL;
   }
 
@@ -70,9 +70,9 @@ export function nodeKeyOf(executionId: string, nodeId: string, round: number | n
   return flowTaskKey(executionId, nodeId, round);
 }
 
-// A hand-off to the kind of the step it is made from, with no call edge to that kind: it would make a second task for the same
+// A hand-off or task_create to the kind of the step it is made from, with no call edge to that kind: it would make a second task for the same
 // agent next to the step, which the dispatcher could start at once.
-function isHandOffToOwnStep(definition: FlowDefinition, flow: FlowMarkers, kind: string): boolean {
+function isCallToOwnStep(definition: FlowDefinition, flow: FlowMarkers, kind: string): boolean {
   const ownNode = definition.nodes.find((node) => node.id === flow.flowNodeId);
 
   return ownNode?.type === "agent" && ownNode.kind === kind && callNodeFor(definition, flow.flowNodeId, kind) === null;

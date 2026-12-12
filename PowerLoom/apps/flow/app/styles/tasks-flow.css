@@ -290,6 +290,13 @@ button.execution-row:hover .execution-row-chevron {
   color: var(--warn);
 }
 
+/* The ways out of a deadlock hold, after its text. */
+.flow-tasks .deadlock-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 8px;
+}
+
 .flow-tasks .step-time {
   grid-column: 5 / 7;
   font-size: 12px;

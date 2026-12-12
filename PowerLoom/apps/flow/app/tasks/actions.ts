@@ -1,6 +1,6 @@
 "use server";
 
-import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm, submitFindingFromForm } from "@powerloom/core";
+import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, removeTaskDependencyAction, saveTaskNotesFromForm, setTaskPriorityFromForm, submitFindingFromForm } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -56,6 +56,20 @@ export async function deleteItemServerAction(adoId: number | null, itemId: strin
 
   revalidatePath("/", "layout");
   redirect("/tasks");
+}
+
+// A person takes one item off what a task waits for (a deadlock's way out on the grid): the task goes on without it.
+export async function removeDependencyAction(adoId: number | null, itemId: string, dependencyId: string): Promise<ActionResult> {
+  const removed = await runFlowAction(removeTaskDependencyAction, { adoId, itemId, dependencyId });
+
+  return changed(removed.ok ? { ok: true, message: `${itemId} no longer waits for ${dependencyId}.` } : { ok: false, message: removed.error });
+}
+
+// The soft delete of deleteItemServerAction, staying on the page the person is on.
+export async function deleteItemInPlaceAction(adoId: number | null, itemId: string): Promise<ActionResult> {
+  const deleted = await runFlowAction(deleteItemAction, { adoId, itemId });
+
+  return changed(deleted.ok ? { ok: true, message: `${itemId} deleted.` } : { ok: false, message: deleted.error });
 }
 
 function changed(result: ActionResult): ActionResult {

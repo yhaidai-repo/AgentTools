@@ -15,7 +15,7 @@ function step(isTaskDeleted: boolean): AgentBlockStep {
 }
 
 function block(targetDeleted: boolean): ExecutionBlock {
-  return { id: "FX-1", flowName: "Flow", status: "cancelled", waitsOnYou: false, badge: { tone: "cancelled", label: "cancelled" }, target: { kind: "task", label: "RT-9", url: "/tasks/RT-9" }, targetTitle: targetDeleted ? null : "Research it", targetDeleted, startedOverAs: null, startedAt: "2026-11-17T00:00:00Z", lastChangeAt: "", waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
+  return { id: "FX-1", flowName: "Flow", pbiId: null, status: "cancelled", waitsOnYou: false, badge: { tone: "cancelled", label: "cancelled" }, target: { kind: "task", label: "RT-9", url: "/tasks/RT-9" }, targetTitle: targetDeleted ? null : "Research it", targetDeleted, startedOverAs: null, startedAt: "2026-11-17T00:00:00Z", lastChangeAt: "", waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
 }
 
 describe("a deleted task on the Tasks page", () => {

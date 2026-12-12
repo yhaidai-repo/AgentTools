@@ -40,7 +40,7 @@ public static class TaskSettling
         switch (request.Kind)
         {
             case SettleKind.Budget:
-                await KeepDependenciesAsync(db, task, request.Ids, cancellation);
+                await KeepDependenciesAsync(db, task, request, cancellation);
                 break;
             case SettleKind.Wait:
                 await WaitAsync(db, task, request, cancellation);
@@ -57,23 +57,56 @@ public static class TaskSettling
         }
     }
 
-    private static Task KeepDependenciesAsync(PowerLoomDbContext db, LocalItem task, List<string> ids, CancellationToken cancellation)
+    private static async Task KeepDependenciesAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
     {
-        task.Data = ItemDataEdits.WithDependsOn(task.Data, ids);
+        var waitable = await WaitableIdsAsync(db, task, request, cancellation);
 
-        return db.SaveChangesAsync(cancellation);
+        task.Data = ItemDataEdits.WithDependsOn(task.Data, waitable.Kept);
+        await db.SaveChangesAsync(cancellation);
     }
 
     private static async Task WaitAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
     {
-        var named = string.Join(", ", request.Ids);
+        var waitable = await WaitableIdsAsync(db, task, request, cancellation);
+
+        if (waitable.Kept.Count == 0 && waitable.Dropped.Count > 0)
+        {
+            await BlockAsDeadlockedAsync(db, task, waitable.Dropped, cancellation);
+
+            return;
+        }
+
+        var named = string.Join(", ", waitable.Kept);
         var waiting = string.IsNullOrWhiteSpace(request.Reason) ? $"Waiting for {named}" : $"{request.Reason}: waiting for {named}";
 
         await RunOutputLines.AppendAsync(db, request.RunId ?? 0, [waiting], cancellation);
 
-        task.Data = ItemDataEdits.WithDependsOn(task.Data, request.Ids);
+        task.Data = ItemDataEdits.WithDependsOn(task.Data, waitable.Kept);
         task.HeldBy = JsonSerializer.Serialize(new[] { waiting });
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, TaskEnding.Actor, null, cancellation);
+    }
+
+    // An item that already waits for the task (directly or through others) is not written: the task and it would wait for each other and
+    // neither would start. The run says so for each one it leaves out.
+    private static async Task<WaitableIds> WaitableIdsAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
+    {
+        var dropped = await DependencyCycles.ClosingIdsAsync(db, task.Id, request.Ids, cancellation);
+
+        await RunOutputLines.AppendAsync(db, request.RunId ?? 0, dropped.Select(id => DependencyCycles.NotWaitingLine(task.Id, id)).ToList(), cancellation);
+
+        return new WaitableIds(request.Ids.Where(id => !dropped.Contains(id)).ToList(), dropped);
+    }
+
+    // Nothing is left to wait for, and nothing would ever start the task: it is blocked and the hold names the circle.
+    private static async Task BlockAsDeadlockedAsync(PowerLoomDbContext db, LocalItem task, List<string> dropped, CancellationToken cancellation)
+    {
+        var reasons = new List<string>();
+
+        foreach (var id in dropped)
+            reasons.Add(DependencyCycles.DeadlockReason(task.Id, id, await DependencyCycles.ChainAsync(db, id, task.Id, cancellation)));
+
+        task.HeldBy = JsonSerializer.Serialize(reasons);
+        await ItemStatusChange.SetAsync(db, task, ItemStatus.Blocked, TaskEnding.Actor, null, cancellation);
     }
 
     // Everything the run named to wait for is closed already: the task goes back to open without a hold, so the dispatcher starts it

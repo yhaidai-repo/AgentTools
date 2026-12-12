@@ -14,7 +14,7 @@ namespace PowerLoom.Features.Tasks.RemoveDependency;
 // one nobody will close, would hold it forever. It leaves `data.dependsOn` and the access anchors and joins `data.waivedItems`,
 // since the PBI-wide checks (open items for the person, other agents' open tasks) would hold the task for it again at the next
 // dispatch. A hand-off gate (HandoffGates) and a flow predecessor the task depends on stay, since removing them would start the
-// task without the approval or the flow's order. The wait holds that list the item lose it (WaitHold; every other hold stays),
+// task without the approval or the flow's order. The wait holds that list the item lose it (WaitHold), as does the deadlock hold that names it (every other hold stays),
 // and a blocked task left with no hold is open again.
 public static class TaskDependencyRemoval
 {
@@ -115,9 +115,9 @@ public static class TaskDependencyRemoval
     }
 
     // "Waiting for AT-1, Q-1" without Q-1 is "Waiting for AT-1"; a wait hold that listed only the item goes.
-    private static string? WithoutItem(string reason, string dependencyId) => Lists(reason, dependencyId) ? WaitHold.Of(reason)!.Without(dependencyId) : reason;
+    private static string? WithoutItem(string reason, string dependencyId) => Lists(reason, dependencyId) ? WaitHold.Of(reason)?.Without(dependencyId) : reason;
 
-    private static bool Lists(string reason, string itemId) => WaitHold.Of(reason)?.Ids.Contains(itemId) == true;
+    private static bool Lists(string reason, string itemId) => WaitHold.Of(reason)?.Ids.Contains(itemId) == true || DependencyCycles.DeadlockDependencyOf(reason) == itemId;
 
     private static string WithoutWaitFor(string? data, string dependencyId)
     {

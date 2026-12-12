@@ -6,6 +6,7 @@ import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { decideSettlement } from "../generic/settleTask";
 import { createdTaskOutputs } from "./commitCreatedTasks";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import { loopRefusalOf } from "./flowCalls";
 import { fakeFlowDb, itemsOf } from "./fakeFlowDb";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -82,7 +83,7 @@ describe("a hand-off inside a flow execution", () => {
   it("refuses a hand-off to the sender's own step in the tool, and still takes a question that makes the step wait and run again", async () => {
     const { db } = fakeFlowDb({ definition });
     const noted: CreatedTask[] = [];
-    const tool = createHandOffTool(["refinement", "research"], noted, noDuplicates, new ReadLog("n"), LIMITS, (kind, earlier, isHandOff) => loopRefusalOf(db, { flowExecutionId: "FX-001", flowNodeId: "right" }, kind, earlier, isHandOff));
+    const tool = createHandOffTool(["refinement", "research"], noted, noDuplicates, new ReadLog("n"), LIMITS, (kind, earlier) => loopRefusalOf(db, { flowExecutionId: "FX-001", flowNodeId: "right" }, kind, earlier));
     const input = {
       to: "refinement", item: "task", intent: "continue", gate: "none", title: "Refine again", package: { body: "Answers", results: [], items: [], notes: [] }, goal: "Refine with the answers.",
       done_when: "The refinement is updated", out_of_scope: null, effort: "lookup", reason: "The answers came in.", evidence: [{ source: "S0", ref: "PBI", note: "n" }], blocking: false, depends_on: [], options: [], steps: [], doc_path: null,
@@ -96,6 +97,28 @@ describe("a hand-off inside a flow execution", () => {
     assert.match(String(refused.text), /a hand-off to yourself is not allowed/);
     assert.deepEqual([other.isError, question.isError, noted.map((task) => task.assignee)], [undefined, undefined, ["research", "user"]]);
     assert.equal(decideSettlement({ outcome: "success", result: null, handoffs: [{ intent: "ask", toItemId: "Q-7-001" }] as never, openWaitingFor: [], writers: [] }).kind, "wait");
+  });
+
+  it("refuses a task_create of the step's own kind with the same message, and takes another kind", async () => {
+    const { db } = fakeFlowDb({ definition });
+    const guard = (kind: string) => loopRefusalOf(db, { flowExecutionId: "FX-001", flowNodeId: "right" }, kind, []);
+    const tool = taskCreateToolOf(["refinement", "research"], [], noDuplicates, new ReadLog("n"), LIMITS, (kind, earlier) => loopRefusalOf(db, { flowExecutionId: "FX-001", flowNodeId: "right" }, kind, earlier));
+    const input = { title: "Refine again", goal: "Refine with the answers.", done_when: "The refinement is updated", out_of_scope: null, effort: "lookup", reason: "The answers came in.", evidence: [{ source: "S0", ref: "PBI", note: "n" }], blocking: false, depends_on: [], doc_path: null };
+
+    const refused = await tool.handler({ ...input, assignee: "refinement" });
+    const other = await tool.handler({ ...input, assignee: "research" });
+
+    assert.equal(refused.isError, true);
+    assert.match(String(refused.text), /a hand-off to yourself is not allowed/);
+    assert.equal(other.isError, undefined);
+    assert.match(String(await guard("refinement")), /a hand-off to yourself is not allowed/);
+    assert.equal(await guard("research"), null);
+  });
+
+  it("takes a task_create of the step's own kind outside a flow", async () => {
+    const { db } = fakeFlowDb({ definition });
+
+    assert.equal(await loopRefusalOf(db, null, "refinement", []), null);
   });
 
   it("sends no hand-off row for a run that used task_create, which has none (PowerLoom joins with the goal as the package)", async () => {

@@ -20,6 +20,7 @@ export function executionBlockOf(row: TaskBlockRow, agents: StepAgents, badge: E
     id: row.id,
     flowName: row.flowName,
     status: row.status,
+    pbiId: row.pbiId,
     waitsOnYou: row.waitsOnYou,
     badge: findingOnlyBadge(row, row.tasks) ?? badge,
     target: targetOf(row),

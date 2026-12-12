@@ -5,6 +5,7 @@ import type { FlowExecutionStep } from "./FlowExecutionStep";
 import type { FlowLoopRounds } from "./FlowLoopRounds";
 import type { FlowStartedBy } from "./FlowStartedBy";
 import type { PersonItem } from "./PersonItem";
+import type { RetiredFollowUp } from "./RetiredFollowUp";
 
 // One run of a flow for a PBI or a task, with the definition snapshot it started from and, per agent node, the task the
 // engine (or an upstream agent) created for it (phase 2).
@@ -41,4 +42,6 @@ export interface FlowExecution {
   attention: ExecutionAttention;
   /** The open fact proposals of the execution: they need the person's answer but never hold it (core's isFactProposal). */
   factsToConfirm: PersonItem[];
+  /** The agents' own follow-up tasks this execution cancelled because its steps do their work; read for one execution's page only, empty in a list. */
+  retiredFollowUps: RetiredFollowUp[];
 }

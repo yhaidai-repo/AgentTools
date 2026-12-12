@@ -142,6 +142,7 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     // The API's view has no tasks: shown as running until the Flow app re-reads it from the database.
     attention: { runInProgress: false, startable: true, waitingForItemId: null, heldReasons: [] },
     factsToConfirm: [],
+    retiredFollowUps: [],
     steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind, ...(step.round != null ? { round: step.round } : {}) })),
     loops: view.loops.map((loop) => ({ entry: loop.entry, nodes: loop.nodes, closingEdge: loop.closingEdge, round: loop.round, max: loop.max, stopReason: loop.stopReason === "exited" || loop.stopReason === "limit-reached" ? loop.stopReason : null })),
   };
