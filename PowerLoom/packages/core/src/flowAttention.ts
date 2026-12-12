@@ -1,3 +1,4 @@
+import { isFactProposal } from "./facts/factProposals";
 import type { FlowTaskRow } from "./flowSteps";
 import { flowApprovalOf, type FlowDefinition } from "./models/FlowDefinition";
 import { flowKindOf } from "./models/FlowKind";
@@ -18,7 +19,7 @@ export function attentionOf(tasks: readonly FlowTaskRow[], isFollowUpForPerson =
     startable: agentTasks.some(isStartable),
     waitingForItemId: waitingFor[0]?.id ?? null,
     waitingFor,
-    heldReasons: [...new Set(agentTasks.filter(isHeld).flatMap(heldReasonsOf))],
+    heldReasons: [...new Set(agentTasks.filter(isHeld).flatMap(taskHeldReasons))],
   };
 
   return { ...attention, isStalled: isStalled(agentTasks, attention) };
@@ -39,7 +40,7 @@ const PERSON_ENDED: readonly string[] = ["cancelled", "dismissed", "deleted"];
 
 function isStalled(agentTasks: readonly FlowTaskRow[], attention: Omit<ExecutionAttention, "isStalled">): boolean {
   const hasOpenWork = agentTasks.some((task) => task.status === "open" || task.status === "in-progress");
-  const hasOpenHold = agentTasks.some((task) => task.status === "open" && heldReasonsOf(task).length > 0);
+  const hasOpenHold = agentTasks.some((task) => task.status === "open" && taskHeldReasons(task).length > 0);
 
   return hasOpenWork && !attention.runInProgress && !attention.startable && attention.waitingForItemId === null && !hasOpenHold;
 }
@@ -73,7 +74,17 @@ function isOpenTask(task: FlowTaskRow): boolean {
 
 const OPEN: readonly string[] = ["open", "in-progress", "blocked", "draft"];
 
+// A fact proposal is vault upkeep: it needs the person's answer (factsToConfirm) but is never what the execution waits for.
 function openPersonItemsOf(tasks: readonly FlowTaskRow[]): PersonItem[] {
+  return openPersonRowsOf(tasks).filter((person) => !isFactProposal(person));
+}
+
+/** The open fact proposals of the execution, oldest id first: they show beside what it waits for and hold nothing. */
+export function openFactProposalsOf(tasks: readonly FlowTaskRow[]): PersonItem[] {
+  return openPersonRowsOf(tasks).filter(isFactProposal);
+}
+
+function openPersonRowsOf(tasks: readonly FlowTaskRow[]): PersonItem[] {
   return tasks.filter((task) => task.assignee === HUMAN && isOpenTask(task)).flatMap((task) => (task.person ? [task.person] : [])).sort(byId);
 }
 
@@ -90,8 +101,8 @@ function isStartable(task: FlowTaskRow): boolean {
   return task.status === "open" && (task.heldBy ?? []).length === 0 && (task.openDependencies ?? []).length === 0;
 }
 
-// The dispatcher's own reasons, and the open items it depends on when it has no reason recorded (the dispatcher holds it without saying).
-function heldReasonsOf(task: FlowTaskRow): string[] {
+/** The dispatcher's own reasons for holding the task, and the open items it depends on when it has no reason recorded (the dispatcher holds it without saying). */
+export function taskHeldReasons(task: Pick<FlowTaskRow, "status" | "heldBy" | "openDependencies">): string[] {
   const reasons = (task.heldBy ?? []).filter((reason) => !reason.startsWith(WAITING_FOR_YOU));
   const dependencies = task.openDependencies ?? [];
 

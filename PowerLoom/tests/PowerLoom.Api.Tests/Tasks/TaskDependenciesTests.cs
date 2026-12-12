@@ -19,6 +19,10 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
     private const string DoneReview = "HT-63004-901";
     private const string AnsweredQuestion = "Q-63004-902";
     private const string AfterDone = "DT-63004-903";
+    private const string FactProposal = "Q-63005-001";
+    private const string PlainQuestion = "Q-63005-002";
+    private const string AfterFact = "DT-63005-001";
+    private const string AfterBoth = "DT-63005-002";
 
     [Fact]
     public async Task A_task_waits_for_its_open_dependencies_and_starts_once_they_close()
@@ -49,6 +53,43 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
         await db.SaveChangesAsync();
 
         Assert.Empty(await ReasonsOfAsync(AfterDone));
+    }
+
+    // A fact proposal is vault upkeep (user decision 2026-12-08, P39): it holds no task, though it is open and named in dependsOn.
+    [Fact]
+    public async Task A_fact_proposal_in_dependsOn_holds_nothing()
+    {
+        try
+        {
+            await SeedFactProposalCaseAsync();
+
+            Assert.Empty(await ReasonsOfAsync(AfterFact));
+            Assert.Equal([$"Waiting for {PlainQuestion}"], await ReasonsOfAsync(AfterBoth));
+        }
+        finally
+        {
+            await DeleteAsync(FactProposal, PlainQuestion, AfterFact, AfterBoth);
+        }
+    }
+
+    private async Task SeedFactProposalCaseAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = FactProposal, Kind = ItemKinds.Question, Vault = PowerLoomHost.Vault, Title = "Add this fact?", Status = ItemStatus.Open, Assignee = "human", Data = """{"fact":{"claim":"A claim"}}""", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = PlainQuestion, Kind = ItemKinds.Question, Vault = PowerLoomHost.Vault, Title = "Which branch?", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = AfterFact, Kind = ItemKinds.Design, Vault = PowerLoomHost.Vault, Title = "After the fact", Status = ItemStatus.Open, Assignee = "agent:design", Data = $$$"""{"dependsOn":["{{{FactProposal}}}"]}""", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = AfterBoth, Kind = ItemKinds.Design, Vault = PowerLoomHost.Vault, Title = "After both", Status = ItemStatus.Open, Assignee = "agent:design", Data = $$$"""{"dependsOn":["{{{FactProposal}}}","{{{PlainQuestion}}}"]}""", HeldBy = "[]" });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task DeleteAsync(params string[] ids)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.LocalItems.Where(item => ids.Contains(item.Id)).ExecuteDeleteAsync();
     }
 
     private async Task<List<string>> ReasonsOfAsync(string taskId)

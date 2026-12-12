@@ -25,7 +25,11 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
     private const int CancelledAdoId = 70612;
     private const int ClosedAdoId = 70613;
     private const int RerunAdoId = 70614;
+    private const int FactsAdoId = 70615;
+    private const int QuestionAdoId = 70616;
     private const string LooseTaskId = "FC-LOOSE-001";
+    private const string ItemIdPrefix = "FC-OPEN-";
+    private const string FactData = """{"fact":{"claim":"A claim"}}""";
 
     private readonly FlowTestAdo _ado = new();
 
@@ -37,7 +41,7 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
         await SeedAgentAsync(db);
         await _ado.EnableAsync(db);
 
-        foreach (var id in new[] { DoneAdoId, CancelledAdoId, ClosedAdoId, RerunAdoId })
+        foreach (var id in new[] { DoneAdoId, CancelledAdoId, ClosedAdoId, RerunAdoId, FactsAdoId, QuestionAdoId })
             await SeedPbiAsync(db, id);
     }
 
@@ -47,6 +51,7 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
         await FlowTestExecutions.CancelActiveAsync(db);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM local_item WHERE id LIKE {ItemIdPrefix + "%"}");
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Worker}");
         await _ado.RestoreAsync(db);
     }
@@ -126,6 +131,34 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Empty(await QuestionsAsync(execution.Id));
     }
 
+    // A fact proposal is vault upkeep (user decision 2026-12-08, P39): it never keeps an execution running, a plain question does.
+    [Fact]
+    public async Task An_execution_finishes_done_while_only_fact_proposals_are_open_and_the_PBI_is_marked_done()
+    {
+        var execution = await RunAsync("Completion facts", NewTaskOn(FactsAdoId));
+
+        await SeedOpenQuestionsAsync(execution.Id, FactsAdoId, ("001", FactData), ("002", FactData));
+        await EndThroughRunnerAsync(execution.ItemId!);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal(FlowStatuses.Done, await ExecutionStatusAsync(execution.Id));
+        Assert.Equal(PipelineStatus.Done, await PbiStatusAsync(FactsAdoId));
+        Assert.Equal(2, await OpenQuestionCountAsync(execution.Id));
+    }
+
+    [Fact]
+    public async Task An_open_plain_question_keeps_the_execution_running()
+    {
+        var execution = await RunAsync("Completion question", NewTaskOn(QuestionAdoId));
+
+        await SeedOpenQuestionsAsync(execution.Id, QuestionAdoId, ("003", FactData), ("004", "{}"));
+        await EndThroughRunnerAsync(execution.ItemId!);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal(FlowStatuses.Running, await ExecutionStatusAsync(execution.Id));
+        Assert.NotEqual(PipelineStatus.Done, await PbiStatusAsync(QuestionAdoId));
+    }
+
     private static void AssertAsksHours(LocalItem question, string executionId, int? pbiId, string taskId)
     {
         using var data = JsonDocument.Parse(question.Data!);
@@ -144,6 +177,24 @@ public sealed class FlowCompletionTests(PowerLoomHost host) : IAsyncLifetime
             db.WorkItems.Add(new WorkItem { AdoId = id, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"Completion PBI {id}", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow });
 
         await db.SaveChangesAsync();
+    }
+
+    private async Task SeedOpenQuestionsAsync(string executionId, int pbiId, params (string Suffix, string Data)[] questions)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        foreach (var (suffix, data) in questions)
+            db.LocalItems.Add(new LocalItem { Id = ItemIdPrefix + suffix, Kind = ItemKinds.Question, PbiId = pbiId, FlowExecutionId = executionId, Vault = PowerLoomHost.Vault, Title = $"Question {suffix}", Status = ItemStatus.Open, Assignee = "human", Data = data, HeldBy = "[]" });
+
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<int> OpenQuestionCountAsync(string executionId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().CountAsync(item => item.FlowExecutionId == executionId && item.Kind == ItemKinds.Question && item.Status == ItemStatus.Open);
     }
 
     private static Task SeedAgentAsync(PowerLoomDbContext db)

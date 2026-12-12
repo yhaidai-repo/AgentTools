@@ -68,6 +68,7 @@ const EXECUTION: FlowExecution = {
   startedBy: null,
   loops: [],
   attention: { runInProgress: false, startable: true, waitingForItemId: null, heldReasons: [] },
+  factsToConfirm: [],
 };
 
 describe("runView", () => {

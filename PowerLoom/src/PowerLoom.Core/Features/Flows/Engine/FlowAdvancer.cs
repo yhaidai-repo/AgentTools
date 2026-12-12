@@ -8,6 +8,7 @@ using PowerLoom.Features.Tasks;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Items;
 using System.Text.Json;
 using Wolverine;
 
@@ -277,7 +278,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, FlowTic
             return;
 
         var nodesDone = graph.StepNodes.All(node => graph.IsOptionalOnly(node.Id) || tasks.Of(node.Id)?.Status == ItemStatus.Done);
-        var nothingOpen = tasks.All.Where(task => !IsFollowUpForPerson(graph, task)).All(task => FlowExecutionTasks.IsClosed(task.Status));
+        var nothingOpen = tasks.All.Where(task => !IsLeftToPerson(graph, task)).All(task => FlowExecutionTasks.IsClosed(task.Status));
 
         if (nodesDone && nothingOpen)
             Finish(execution, FlowStatuses.Done, null);
@@ -285,10 +286,21 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, FlowTic
 
     // An Auto orchestrated execution is done once its entry's task is Done and none of its agent tasks is open (user decision 2026-11-26):
     // its Coordinator resolved what an agent can, and what is still open for a person (a credential, review and push) waits on no agent
-    // task of it any more. It stays open for the person and the entry's result names it.
-    private static bool IsFollowUpForPerson(FlowGraph graph, LocalItem task)
+    // task of it any more. It stays open for the person and the entry's result names it. A fact proposal is vault upkeep, so it never
+    // keeps any execution running (user, 2026-12-07).
+    private static bool IsLeftToPerson(FlowGraph graph, LocalItem task)
     {
-        return graph.Kind == FlowKinds.Orchestrated && graph.Approval == RunConfigs.Auto && task.Assignee == HumanTasks.Assignee;
+        return task.Assignee == HumanTasks.Assignee && (IsAutoOrchestrated(graph) || IsFactProposal(task));
+    }
+
+    private static bool IsAutoOrchestrated(FlowGraph graph)
+    {
+        return graph.Kind == FlowKinds.Orchestrated && graph.Approval == RunConfigs.Auto;
+    }
+
+    private static bool IsFactProposal(LocalItem task)
+    {
+        return task.Kind == ItemKinds.Question && ItemData.Has(task.Data, ItemData.FactProposalKey);
     }
 
     private void Finish(FlowExecution execution, string status, string? error)

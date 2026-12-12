@@ -27,7 +27,7 @@ public static class TaskDependencies
         if (dependencies.Count == 0)
             return [];
 
-        return await db.LocalItems.AsNoTracking()
+        return await db.LocalItems.AsNoTracking().WithoutFactProposals()
             .Where(item => dependencies.Contains(item.Id) && Unsettled.Contains(item.Status) && (waivedExecution == null || item.FlowExecutionId != waivedExecution))
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(cancellation);
     }

@@ -4,6 +4,7 @@ import type { FlowDefinition } from "./FlowDefinition";
 import type { FlowExecutionStep } from "./FlowExecutionStep";
 import type { FlowLoopRounds } from "./FlowLoopRounds";
 import type { FlowStartedBy } from "./FlowStartedBy";
+import type { PersonItem } from "./PersonItem";
 
 // One run of a flow for a PBI or a task, with the definition snapshot it started from and, per agent node, the task the
 // engine (or an upstream agent) created for it (phase 2).
@@ -38,4 +39,6 @@ export interface FlowExecution {
   startedBy: FlowStartedBy | null;
   /** What its open tasks say about it (core's attentionOf): its display state while the stored status is running. */
   attention: ExecutionAttention;
+  /** The open fact proposals of the execution: they need the person's answer but never hold it (core's isFactProposal). */
+  factsToConfirm: PersonItem[];
 }

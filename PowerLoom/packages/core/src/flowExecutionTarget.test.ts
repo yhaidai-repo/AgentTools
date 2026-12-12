@@ -50,7 +50,7 @@ it("reads the PBI of an execution, its own or else its target task's, with the P
 
 async function createTablesAsync(pool: Pool): Promise<void> {
   await pool.query("create table work_item(ado_id integer primary key, title text not null)");
-  await pool.query("create table local_item(id text primary key, kind text not null, status text not null, assignee text, parent_id text, data jsonb, attempts integer not null default 0, held_by jsonb not null default '[]', flow_execution_id text, pbi_id integer, title text not null, created_at timestamptz not null default now())");
+  await pool.query("create table local_item(id text primary key, kind text not null, status text not null, assignee text, parent_id text, data jsonb, attempts integer not null default 0, held_by jsonb not null default '[]', flow_execution_id text, pbi_id integer, title text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now())");
   await pool.query("create table agent_run(id integer primary key, item_id text, outcome text, started_at timestamptz, ended_at timestamptz)");
   await pool.query(`create table flow_execution(id text primary key, flow_id text not null, flow_version integer not null, definition jsonb not null, vault text not null, target_kind text not null,
     pbi_id integer, item_id text, target_pbi_id integer, target_item_id text, trigger_event_id bigint, started_over_from text, status text not null, error text,

@@ -46,10 +46,10 @@ public static class FlowCompletion
 
     private static TimeSpentMarker MarkerOf(FlowExecution execution, int? pbiId) => new(execution.Id, pbiId, execution.ItemId);
 
-    // The same items the engine settles the execution by: findings never hold it.
+    // The same items the engine settles the execution by: findings and fact proposals never hold it.
     private static Task<bool> HasOpenItemsAsync(PowerLoomDbContext db, string executionId, CancellationToken cancellation)
     {
-        return db.LocalItems.AnyAsync(item => item.FlowExecutionId == executionId && item.Kind != ItemKinds.Finding && !FlowExecutionTasks.ClosedStatuses.Contains(item.Status), cancellation);
+        return db.LocalItems.WithoutFactProposals().AnyAsync(item => item.FlowExecutionId == executionId && item.Kind != ItemKinds.Finding && !FlowExecutionTasks.ClosedStatuses.Contains(item.Status), cancellation);
     }
 
     private static async Task MarkDoneAsync(PowerLoomDbContext db, WorkItem? pbi, CancellationToken cancellation)

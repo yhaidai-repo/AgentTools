@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { attentionOf, holdsPersonItemsAsFollowUp } from "./flowAttention";
+import { attentionOf, holdsPersonItemsAsFollowUp, openFactProposalsOf, taskHeldReasons } from "./flowAttention";
 import type { FlowTaskRow } from "./flowSteps";
 import type { PersonItem } from "./models/PersonItem";
 
@@ -177,6 +177,42 @@ describe("attentionOf", () => {
 
     assert.deepEqual(attentionOf(tasks, true).waitingFor, []);
     assert.equal(attentionOf(tasks, true).waitingForItemId, null);
+  });
+});
+
+describe("fact proposals", () => {
+  const fact = (id: string, status: PersonItem["status"] = "open"): PersonItem => ({ ...question(id), status, isFactProposal: true, flowExecutionId: "FX-1" });
+
+  // FX-291 (2026-12-07): a Code Review flow, its review step done, kept running for two fact proposals nobody had to answer.
+  it("does not wait for the open fact proposals once every agent task is done", () => {
+    const tasks = [task("RT-1-001", "done"), personTask(fact("Q-1-037")), personTask(fact("Q-1-038"))];
+
+    const attention = attentionOf(tasks);
+
+    assert.deepEqual(attention.waitingFor, []);
+    assert.equal(attention.waitingForItemId, null);
+    assert.equal(attention.isStalled, false);
+  });
+
+  // FX-235 (2026-12-07): the open human task the implementation step asked is what the execution waits for, not the fact proposal beside it.
+  it("waits for the open human task alone when a fact proposal is open beside it", () => {
+    const humanTask = { ...question("HT-1-002"), kind: "human", flowExecutionId: "FX-1", parentId: "BT-1-001" };
+    const tasks = [task("BT-1-001", "done", { kind: "implementation" }), personTask(humanTask), personTask(fact("Q-1-003"))];
+
+    assert.deepEqual(attentionOf(tasks).waitingFor, [humanTask]);
+  });
+
+  it("lists the open fact proposals apart, oldest id first, and leaves a closed one out", () => {
+    const tasks = [personTask(fact("Q-1-003")), personTask(fact("Q-1-002")), personTask(fact("Q-1-004", "answered"), "answered"), personTask(question("Q-1-005"))];
+
+    assert.deepEqual(openFactProposalsOf(tasks).map((item) => item.id), ["Q-1-002", "Q-1-003"]);
+  });
+});
+
+describe("taskHeldReasons", () => {
+  it("names the budget reason of a blocked task and the open items an open task depends on", () => {
+    assert.deepEqual(taskHeldReasons({ status: "blocked", heldBy: ["Budget exceeded: $5.95 of $5.00"] }), ["Budget exceeded: $5.95 of $5.00"]);
+    assert.deepEqual(taskHeldReasons({ status: "open", heldBy: [], openDependencies: ["XT-1-002"] }), ["Waiting for XT-1-002"]);
   });
 });
 
