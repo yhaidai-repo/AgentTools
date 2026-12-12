@@ -53,10 +53,9 @@ export const getRunEventsAction: Action<RunEventsInput, { total: number; events:
       return { ok: false, error: `${runRef(runId)} isn't in vault ${input.vault}.` };
     }
 
-    const events = (await context.usage.trace(String(runId))).filter((event) => !input.kind || event.type === input.kind);
-    const page = events.slice(input.offset, input.offset + input.limit);
+    const page = await context.usage.traceQuery({ runIds: [String(runId)], types: input.kind ? [input.kind] : undefined, offset: input.offset, limit: input.limit });
 
-    return { ok: true, value: { total: events.length, events: page.map(entryOf) } };
+    return { ok: true, value: { total: page.total, events: page.events.map(entryOf) } };
   },
 };
 

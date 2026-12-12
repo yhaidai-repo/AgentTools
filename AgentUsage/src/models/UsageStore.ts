@@ -1,5 +1,8 @@
 import type { StoredTraceEvent } from "./StoredTraceEvent";
+import type { SubAgentTurnTotals } from "./SubAgentTurnTotals";
 import type { SubscriptionUsage } from "./SubscriptionUsage";
+import type { TracePage } from "./TracePage";
+import type { TraceQuery } from "./TraceQuery";
 import type { UsageLabels } from "./UsageLabels";
 import type { UsageQuery } from "./UsageQuery";
 import type { UsageRecord } from "./UsageRecord";
@@ -23,4 +26,8 @@ export interface UsageStore {
   latestSubscription(provider: string, from: Date): Promise<SubscriptionUsage[]>;
   /** With a sessionId, only the events of that sub-session (the run page loads a large trace session by session). */
   trace(runId: string, sessionId?: string): Promise<StoredTraceEvent[]>;
+  /** The trace events that match, filtered, counted and paged by the store instead of read whole. */
+  traceQuery(query: TraceQuery): Promise<TracePage>;
+  /** The run's sub-agents' turns from its `sub_agent_turn` events, each sub-agent at its latest count, summed by the store. */
+  subAgentTurns(runId: string): Promise<SubAgentTurnTotals>;
 }

@@ -1,6 +1,9 @@
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StoredTraceEvent } from "../models/StoredTraceEvent";
+import type { SubAgentTurnTotals } from "../models/SubAgentTurnTotals";
+import type { TracePage } from "../models/TracePage";
+import type { TraceQuery } from "../models/TraceQuery";
 import type { UsageLabels } from "../models/UsageLabels";
 import type { UsageQuery } from "../models/UsageQuery";
 import type { UsageRecord } from "../models/UsageRecord";
@@ -9,6 +12,7 @@ import type { SubscriptionUsage } from "../models/SubscriptionUsage";
 import type { UsageSpend } from "../models/UsageSpend";
 import type { UsageTotals } from "../models/UsageTotals";
 import { inQuery, labelsMatch, totalsOf } from "./aggregate";
+import { matchesTraceQuery } from "./traceMatch";
 import { budgetCost } from "../budgetCost";
 
 const RECORDS_FILE = "usage.jsonl";
@@ -66,6 +70,26 @@ export class JsonlUsageStore implements UsageStore {
     const matching = events.filter((event) => event.runId === runId && (sessionId === undefined || event.payload.sessionId === sessionId));
 
     return matching.map((event) => ({ ...event, at: new Date(event.at) }));
+  }
+
+  async traceQuery(query: TraceQuery): Promise<TracePage> {
+    const events = (await this.readLines<StoredTraceEvent>(TRACE_FILE)).map((event) => ({ ...event, at: new Date(event.at) }));
+    const matching = [...new Set(query.runIds)].flatMap((runId) => events.filter((event) => event.runId === runId && matchesTraceQuery(event, query)).sort((a, b) => a.seq - b.seq));
+    const start = query.offset ?? 0;
+
+    return { events: matching.slice(start, query.limit === undefined ? undefined : start + query.limit), total: matching.length };
+  }
+
+  async subAgentTurns(runId: string): Promise<SubAgentTurnTotals> {
+    const events = await this.readLines<StoredTraceEvent>(TRACE_FILE);
+    const latest = new Map<string, number>();
+
+    events
+      .filter((event) => event.runId === runId && event.type === "sub_agent_turn")
+      .sort((a, b) => a.seq - b.seq)
+      .forEach((event) => latest.set(String(event.payload.subAgentId), Number(event.payload.turns)));
+
+    return { subAgents: latest.size, turns: [...latest.values()].reduce((total, turns) => total + turns, 0) };
   }
 
   private async readRecords(): Promise<UsageRecord[]> {

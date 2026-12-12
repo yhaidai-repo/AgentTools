@@ -1,13 +1,13 @@
 import type { StoredTraceEvent } from "@agenttools/usage";
 import type { RunPageData, RunRecording, RunSessionTrace } from "@powerloom/core";
 import { MAIN_SESSION_ID } from "@powerloom/core/src/agentRuns/runSessions";
-import { runTurnLimitsOf } from "@powerloom/core/src/agentRuns/runTurnLimits";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
 import { LocalNote } from "../components/LocalNote";
 import { Panel } from "../components/Panel";
 import { CoordinationRecordLists } from "./CoordinationRecordLists";
 import { upperFirst } from "../lib/format";
+import { traceCountLabel } from "../lib/traceCountLabel";
 import { runWorkStatus } from "../lib/workStatus";
 import { runEndPanel } from "../lib/runOutcomes";
 import { outputProducers } from "../lib/sessionLooks";
@@ -23,9 +23,10 @@ import { RunRecordings } from "./RunRecordings";
 import { SessionTraceView } from "./SessionTraceView";
 import { TraceView } from "./TraceView";
 
-// Beyond this many events a run with sub-sessions sends the browser only its main session's events; the others load
-// when opened. The server still reads the whole trace once to build the session tree.
+// Beyond this many events a run with sub-sessions sends the browser only its main session's events; the others load when
+// opened. The server reads no more than this many, the run's last.
 const LARGE_TRACE_EVENTS = 1500;
+const RUN_REFRESH_MS = 10_000;
 
 interface RunDetailProps {
   data: RunPageData;
@@ -49,14 +50,14 @@ interface RunDetailProps {
 export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref, recordings = [] }: RunDetailProps) {
   const { run, task, usage, trace, sessions, conversation } = data;
   const hasSubSessions = sessions.sessions.length > 1;
-  const isLarge = trace.length > LARGE_TRACE_EVENTS;
+  const isLarge = data.totalEvents > LARGE_TRACE_EVENTS;
   const endPanel = runEndPanel(run.outcome);
   const continues = run.continuesRunId ? { id: run.continuesRunId, href: hrefs.run(run.continuesRunId) } : null;
 
   return (
     <>
-      <AutoRefresh active={run.outcome === "running"} />
-      <RunHeader run={run} task={task} usage={usage} turns={runTurnLimitsOf(trace)} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
+      <AutoRefresh active={run.outcome === "running"} intervalMs={RUN_REFRESH_MS} />
+      <RunHeader run={run} task={task} usage={usage} turns={data.turnLimits} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="run-body">
         {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{upperFirst(runWorkStatus(run.outcome).label)}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
         <Panel title="Outputs">
@@ -71,7 +72,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
         {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
         <RunCaptures captures={data.captures} />
         <RunFailureReports reports={data.reports} />
-        <Panel title={<span>Trace <small>{trace.length} events</small></span>}>
+        <Panel title={<span>Trace <small>{traceCountLabel(trace.length, data.totalEvents)}</small></span>}>
           {hasSubSessions ? <SessionTraceView runId={run.id} sessions={sessions.sessions} events={isLarge ? mainEvents(sessions) : sessions.events} complete={!isLarge} continues={continues} loadRunEvents={loadRunEvents} /> : <TraceView events={trace} />}
         </Panel>
       </div>

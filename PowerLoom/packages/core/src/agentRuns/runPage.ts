@@ -8,6 +8,7 @@ import { loadRunOutputs } from "./runOutputs";
 import { loadRunAgentSessions } from "./runAgentSessions";
 import { loadRunCaptures, loadRunFailureReports } from "./runReports";
 import { runSessionsOf } from "./runSessions";
+import { loadRunTraceTail, loadRunTurnLimits } from "./runTraceTail";
 import { splitRunCostBySession } from "./sessionCostShares";
 import { labelSessionModels } from "./sessionModelLabels";
 
@@ -20,20 +21,30 @@ export async function loadRunPage(db: PowerLoomDb, usage: UsageStore, runId: num
   }
 
   const { run, task } = found;
-  const trace = await usage.trace(String(run.id));
-  const runUsage = (await loadRunUsage(usage, run.id)) ?? undefined;
+  const [{ events: trace, total: totalEvents }, turnLimits, runUsage, conversation, outputs, captures, reports, agentSessions] = await Promise.all([
+    loadRunTraceTail(usage, run.id),
+    loadRunTurnLimits(usage, run.id),
+    loadRunUsage(usage, run.id),
+    loadConversationFacts(db, usage, run),
+    loadRunOutputs(db, run),
+    loadRunCaptures(db, run.id),
+    loadRunFailureReports(db, run.id),
+    loadRunAgentSessions(db, usage, run.id),
+  ]);
 
   return {
     run,
     task,
-    usage: runUsage,
+    usage: runUsage ?? undefined,
     trace,
+    totalEvents,
+    turnLimits,
     sessions: splitRunCostBySession(labelSessionModels(runSessionsOf(trace, run.outcome !== "running")), runUsage?.costUsd ?? null),
-    conversation: await loadConversationFacts(db, usage, run),
-    outputs: await loadRunOutputs(db, run),
-    captures: await loadRunCaptures(db, run.id),
-    reports: await loadRunFailureReports(db, run.id),
-    agentSessions: await loadRunAgentSessions(db, usage, run.id),
+    conversation,
+    outputs,
+    captures,
+    reports,
+    agentSessions,
     coordination: runCoordinationRecordOf(task?.data, run.id),
   };
 }

@@ -1,18 +1,19 @@
 import { agentRun } from "@powerloom/db";
-import type { StoredTraceEvent } from "@agenttools/usage";
+import type { StoredTraceEvent, TraceQuery } from "@agenttools/usage";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "../models/AgentDeps";
 
 // A guard only: a task's chain ends at its agent's maxFailures or a budget stop long before this.
 const MAX_CHAIN = 20;
 
-// The trace of a run and of the runs whose conversation it continued, oldest first: what the conversation did, e.g.
-// the docs and pages it read, whichever run read them.
-export async function conversationTrace(deps: AgentDeps, runId: number): Promise<StoredTraceEvent[]> {
-  const runIds = await conversationRunIds(deps, runId);
-  const traces = await Promise.all(runIds.map((id) => deps.usageStore.trace(String(id))));
+// The events of a run and of the runs whose conversation it continued that match each filter, oldest run first, one list
+// per filter: what the conversation did, e.g. the docs and pages it read, whichever run read them. The store reads only
+// the events that match, and the chain is walked once however many filters there are.
+export async function conversationTrace(deps: AgentDeps, runId: number, ...filters: Omit<TraceQuery, "runIds">[]): Promise<StoredTraceEvent[][]> {
+  const runIds = (await conversationRunIds(deps, runId)).map(String);
+  const pages = await Promise.all(filters.map((filter) => deps.usageStore.traceQuery({ ...filter, runIds })));
 
-  return traces.flat();
+  return pages.map((page) => page.events);
 }
 
 async function conversationRunIds(deps: AgentDeps, runId: number): Promise<number[]> {
