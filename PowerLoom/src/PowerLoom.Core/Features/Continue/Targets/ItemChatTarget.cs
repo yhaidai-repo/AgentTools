@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Continue.Models;
@@ -53,7 +54,7 @@ public sealed class ItemChatTarget(PowerLoomDbContext db, HostPaths hostPaths, P
     // what is recorded already.
     private ChatBrief WithProject(ChatBrief brief, LocalItem item)
     {
-        var project = FindingData.Parse(item.Data)?.Project;
+        var project = ProjectOf(item.Data);
 
         if (string.IsNullOrWhiteSpace(project))
             return brief;
@@ -68,6 +69,13 @@ public sealed class ItemChatTarget(PowerLoomDbContext db, HostPaths hostPaths, P
                 $"Read the registers {folder}/{project}-open-questions.md and {folder}/{project}-known-issues.md, and the code the finding cites.",
             ],
         };
+    }
+
+    private static string? ProjectOf(string? data)
+    {
+        var project = data is null ? null : JsonNode.Parse(data)?["project"];
+
+        return project is JsonValue value && value.TryGetValue<string>(out var name) ? name : null;
     }
 
     private static string ItemMarkdown(LocalItem item)
