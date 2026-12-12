@@ -20,12 +20,18 @@ function registerTool(server: McpServer, tool: ToolDefinition<any>): void {
     try {
       const result = await toolCallRequest.run(requestId, () => tool.handler(input as never));
 
-      return { content: [text(result.text), ...imageBlocks(result.images)], isError: result.isError ?? false };
+      const isError = result.isError ?? false;
+
+      return { content: [text(isError ? failureText(tool.name, result.text) : result.text), ...imageBlocks(result.images)], isError };
     } catch (error) {
       // A failing tool is reported to the chat, not thrown: the session goes on and the log shows it.
-      return { content: [text(`Error: ${error instanceof Error ? error.message : String(error)}`)], isError: true };
+      return { content: [text(`Error: ${failureText(tool.name, error instanceof Error ? error.message : String(error))}`)], isError: true };
     }
   });
+}
+
+function failureText(tool: string, message: string): string {
+  return message.trim().length > 0 ? message : `${tool} failed without a message.`;
 }
 
 function text(value: string): Content {

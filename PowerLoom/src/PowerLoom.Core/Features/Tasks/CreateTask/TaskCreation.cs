@@ -47,7 +47,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         [ItemKinds.Planning] = new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
         [ItemKinds.Implement] = new("implement", ItemKinds.Implement, PbiUse.Required, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Test] = new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
-        [ItemKinds.Review] = new("review", ItemKinds.Review, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "XT"),
+        [ItemKinds.Review] = new("review", ItemKinds.Review, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Demonstration] = new("demonstration", ItemKinds.Demonstration, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Docs] = new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
         [ItemKinds.Fix] = new("fix", ItemKinds.Fix, PbiUse.Required, OnePerPbi: false, NoPbiPrefix: "XT"),
@@ -182,7 +182,23 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         if (missing is not null)
             return missing;
 
-        return type.Pbi == PbiUse.None && task.PbiId is not null ? Problem.Invalid($"{AWithArticle(type.Name)} task takes no PBI.") : null;
+        return type.Pbi == PbiUse.None && task.PbiId is not null ? Problem.Invalid($"{AWithArticle(type.Name)} task takes no PBI.") : ReviewTargetProblem(task, type);
+    }
+
+    // A review made here reviews a PBI's work branch or a PC checkout's branch; a flow's review gets its pull request when it is queued.
+    private static Problem? ReviewTargetProblem(NewTask task, UserTaskType type)
+    {
+        if (type.Kind != ItemKinds.Review || IsFlowTask(task) || task.PbiId is not null)
+        {
+            return null;
+        }
+
+        if (task.PcCheckout is null)
+        {
+            return Problem.Invalid("A review task reviews a PBI's work branch or a PC checkout: give pbi or pcCheckout.");
+        }
+
+        return task.Repos.Count == 0 ? Problem.Invalid("A review of a PC checkout without a PBI needs the repo it belongs to: give repos.") : null;
     }
 
     private static Problem? MissingPbiProblem(UserTaskType type, int? pbiId)

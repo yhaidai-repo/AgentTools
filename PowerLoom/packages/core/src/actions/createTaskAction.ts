@@ -47,6 +47,7 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
   input: z.object({
     vault: vaultInput,
     ...taskFields,
+    pbi: taskFields.pbi.describe(`${taskFields.pbi.description}; a review reviews the work branch of the PBI it names, or the branch of its pcCheckout when it names none (then give repos too)`),
     runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review, and a question with a suggested default goes on with it. createTasks: the task types it may create, replacing the agent's own (a person can always be asked). mustHandOff: the task types the run must hand off to itself. Leave it out for a plain task"),
     model: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the model its runs use instead of the agent's own, one of the catalog's (Claude or Codex, any agent). Leave it out to use the agent's model"),
     effort: z.enum(RUN_MODEL_EFFORTS).nullable().default(null).describe("Optional, with model: low, medium, high, xhigh or max; left out, the agent's own effort only when the model is the agent's own, else the SDK's default"),

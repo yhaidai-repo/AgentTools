@@ -351,7 +351,7 @@ const BRANCH_SHA = "b".repeat(40);
 const BASE_SHA = "a".repeat(40);
 const REPO_ROW = { id: "r1", name: "Orders", remoteUrl: "https://example.com/orders.git", defaultBranch: "develop" };
 const NO_PULL_REQUEST = /names no pull request; tick 'Read unpushed branches' in its Config to review the PBI's work branch/;
-const NO_WORK_BRANCH = /names no pull request and its PBI has no work branch yet/;
+const NO_WORK_BRANCH = /names no pull request, no PC checkout, and its PBI has no work branch yet/;
 
 type SetupOptions = { granted?: boolean; workBranch?: string | null; repos?: unknown[]; build?: unknown[]; missingBranch?: boolean; missingBase?: boolean; acquireError?: string; prOrigin?: string; refusal?: string };
 

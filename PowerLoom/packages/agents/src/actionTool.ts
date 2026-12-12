@@ -50,11 +50,15 @@ function toolRunning<I>(action: Action<any, unknown>, name: string, offered: Act
     handler: async (input, call) => {
       const outcome = await runAction(offered, contextOfCall(calling, call), { ...input, ...fixed });
 
-      return outcome.ok ? answerOf(offered as Action<unknown, unknown>, outcome.value) : { text: outcome.error, isError: true };
+      return outcome.ok ? answerOf(offered as Action<unknown, unknown>, outcome.value) : { text: failureText(name, outcome.error), isError: true };
     },
   });
 
   return Object.assign(tool, { [ACTION_OF_TOOL]: action });
+}
+
+function failureText(tool: string, error: string): string {
+  return error.trim().length > 0 ? error : `${tool} failed without a message.`;
 }
 
 /** The action's tool under the action's own name, as agents and chats know it (`ref.read` → `ref_read`). */

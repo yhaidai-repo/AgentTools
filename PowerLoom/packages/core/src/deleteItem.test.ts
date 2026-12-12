@@ -10,4 +10,9 @@ describe("isDeletableItem", () => {
     assert.equal(isDeletableItem({ kind: "test-report", status: "done" }), false);
     assert.equal(isDeletableItem({ kind: "test", status: "in-progress" }), false);
   });
+
+  it("lets a review task without a pull request go, and keeps one of a pull request for its review", () => {
+    assert.equal(isDeletableItem({ kind: "review", status: "blocked", data: { pcCheckout: "D:/repos/x" } }), true);
+    assert.equal(isDeletableItem({ kind: "review", status: "open", data: { prId: 6815 } }), false);
+  });
 });

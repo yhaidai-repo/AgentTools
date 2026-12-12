@@ -23,6 +23,14 @@ public sealed class ItemActionsTests(PowerLoomHost host)
 
     private const int TestedAdoId = 63093;
 
+    private const int ReviewPbiAdoId = 63095;
+
+    private const string ReviewTaskWithoutPr = "P69-001";
+
+    private const string ReviewTaskWithPr = "P69-002";
+
+    private const string ReviewTaskWithoutPrOnAPbi = "P69-003";
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     [Fact]
@@ -75,6 +83,74 @@ public sealed class ItemActionsTests(PowerLoomHost host)
         });
 
         Assert.Equal(ItemStatus.Deleted, (await LoadItemsAsync(TestedAdoId))[$"TT-{TestedAdoId}-001"].Status);
+    }
+
+    [Fact]
+    public async Task A_review_task_is_deleted_until_a_review_of_a_pull_request_stands_behind_it()
+    {
+        await SeedReviewTasksAsync();
+
+        try
+        {
+            var withoutReview = await TryDeleteAsync(ReviewTaskWithoutPr, null);
+            var withReview = await TryDeleteAsync(ReviewTaskWithPr, null);
+            var onAPbi = await TryDeleteAsync(ReviewTaskWithoutPrOnAPbi, ReviewPbiAdoId);
+
+            Assert.Equal(200, withoutReview.Status);
+            Assert.Equal(409, withReview.Status);
+            Assert.Contains($"{ReviewTaskWithPr} is the task of review 9000071: delete the review with review_delete, or cancel the task.", withReview.Body);
+            Assert.Equal(200, onAPbi.Status);
+            Assert.Equal((ItemStatus.Deleted, ItemStatus.Blocked, ItemStatus.Deleted), (await StatusOfAsync(ReviewTaskWithoutPr), await StatusOfAsync(ReviewTaskWithPr), await StatusOfAsync(ReviewTaskWithoutPrOnAPbi)));
+        }
+        finally
+        {
+            await DeleteReviewTasksAsync();
+        }
+    }
+
+    private async Task<(int Status, string Body)> TryDeleteAsync(string itemId, int? adoId)
+    {
+        var response = await host.Host.Scenario(scenario =>
+        {
+            scenario.Delete.Json(new DeleteItemRequest(adoId)).ToUrl($"/api/items/{itemId}");
+            scenario.IgnoreStatusCode();
+        });
+
+        return (response.Context.Response.StatusCode, await response.ReadAsTextAsync());
+    }
+
+    private async Task<ItemStatus> StatusOfAsync(string itemId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().Where(item => item.Id == itemId).Select(item => item.Status).SingleAsync();
+    }
+
+    private async Task SeedReviewTasksAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.WorkItems.Add(new WorkItem { AdoId = ReviewPbiAdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Review tasks PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Development, SyncedAt = DateTime.UtcNow });
+        db.LocalItems.Add(ReviewTask(ReviewTaskWithoutPr, null, """{"pcCheckout":"D:\\pc\\repos\\Tools"}"""));
+        db.LocalItems.Add(ReviewTask(ReviewTaskWithPr, null, """{"prId":9000071,"commit":"abc"}"""));
+        db.LocalItems.Add(ReviewTask(ReviewTaskWithoutPrOnAPbi, ReviewPbiAdoId, "{}"));
+
+        await db.SaveChangesAsync();
+    }
+
+    private static LocalItem ReviewTask(string id, int? pbiId, string data)
+    {
+        return new LocalItem { Id = id, Kind = ItemKinds.Review, PbiId = pbiId, Vault = PowerLoomHost.Vault, Title = "Review it", Status = ItemStatus.Blocked, Assignee = "agent:*", Data = data, HeldBy = "[]" };
+    }
+
+    private async Task DeleteReviewTasksAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.LocalItems.Where(item => item.Id == ReviewTaskWithoutPr || item.Id == ReviewTaskWithPr || item.Id == ReviewTaskWithoutPrOnAPbi).ExecuteDeleteAsync();
+        await db.WorkItems.Where(item => item.AdoId == ReviewPbiAdoId).ExecuteDeleteAsync();
     }
 
     private async Task<DeletedItem?> DeleteAsync(string itemId, int adoId = AdoId)

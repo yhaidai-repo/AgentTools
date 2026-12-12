@@ -26,6 +26,8 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     private const int FixNoteAdoId = 64725;
     private const int OnePerPbiAdoId = 648790;
     private const int LockedPbiAdoId = 648791;
+    private const int ReviewAdoId = 648792;
+    private const string SpacedCheckout = @"D:\pc\repos\Tools Repo\.claude\worktrees\feature x";
 
     [Fact]
     public async Task Research_without_a_PBI_is_a_goal_for_any_research_agent_on_the_chosen_repos()
@@ -243,25 +245,63 @@ public sealed class CreateTaskTests(PowerLoomHost host)
 
     // Implement, review and demonstrate (plan AB, all eight actions): they have no pipeline stage, so they are numbered XT.
     [Fact]
-    public async Task An_implement_task_needs_a_PBI_and_a_review_task_takes_none_a_demonstration_may_have_one()
+    public async Task An_implement_task_needs_a_PBI_and_a_demonstration_may_have_one()
     {
         await SeedPbiAsync(ImplementAdoId);
 
         var implementWithoutPbi = await PostAsync(Request("implement"), 400);
         var implement = await host.Host.PostJson(Request("implement", pbi: ImplementAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
         var secondImplement = await host.Host.PostJson(Request("implement", pbi: ImplementAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
-        var reviewWithPbi = await PostAsync(Request("review", pbi: ImplementAdoId.ToString()), 400);
-        var review = await host.Host.PostJson(Request("review"), "/api/tasks").Receive<CreatedTask>();
         var demonstrationWithoutPbi = await host.Host.PostJson(Request("demonstration"), "/api/tasks").Receive<CreatedTask>();
         var demonstration = await host.Host.PostJson(Request("demonstration", pbi: ImplementAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
 
         Assert.Contains("An implement task needs a PBI.", implementWithoutPbi);
         Assert.Equal(($"XT-{ImplementAdoId}-001", $"XT-{ImplementAdoId}-002"), (implement!.Id, secondImplement!.Id));
-        Assert.Contains("A review task takes no PBI.", reviewWithPbi);
-        Assert.Matches("^XT-[0-9]+$", review!.Id);
         Assert.Matches("^XT-[0-9]+$", demonstrationWithoutPbi!.Id);
         Assert.Equal((ItemKinds.Implement, "agent:*", (int?)ImplementAdoId), ((await LoadAsync(implement.Id)).Kind, (await LoadAsync(implement.Id)).Assignee, (await LoadAsync(implement.Id)).PbiId));
-        Assert.Equal((ItemKinds.Review, ItemKinds.Demonstration), ((await LoadAsync(review.Id)).Kind, (await LoadAsync(demonstration!.Id)).Kind));
+        Assert.Equal(ItemKinds.Demonstration, (await LoadAsync(demonstration!.Id)).Kind);
+    }
+
+    [Fact]
+    public async Task A_review_task_names_the_PBI_whose_work_branch_it_reviews_or_the_PC_checkout_whose_branch_it_reviews()
+    {
+        await SeedPbiAsync(ReviewAdoId);
+        await SeedRepoAsync("r-review", "ReviewRepo");
+
+        var ids = new List<string>();
+
+        try
+        {
+            var withPbi = await host.Host.PostJson(Request("review", pbi: ReviewAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
+            var withCheckout = await host.Host.PostJson(Request("review", repos: ["ReviewRepo"]) with { PcCheckout = SpacedCheckout }, "/api/tasks").Receive<CreatedTask>();
+            var withBoth = await host.Host.PostJson(Request("review", pbi: ReviewAdoId.ToString()) with { PcCheckout = SpacedCheckout }, "/api/tasks").Receive<CreatedTask>();
+
+            ids.AddRange([withPbi!.Id, withCheckout!.Id, withBoth!.Id]);
+
+            var pbiTask = await LoadAsync(withPbi.Id);
+            var checkoutTask = await LoadAsync(withCheckout.Id);
+            var bothTask = await LoadAsync(withBoth.Id);
+
+            Assert.Equal((ItemKinds.Review, (int?)ReviewAdoId, $"XT-{ReviewAdoId}-001"), (pbiTask.Kind, pbiTask.PbiId, pbiTask.Id));
+            Assert.Equal((ItemKinds.Review, (int?)null, SpacedCheckout, "ReviewRepo"), (checkoutTask.Kind, checkoutTask.PbiId, PcCheckoutOf(checkoutTask), ReposOf(checkoutTask).Single()));
+            Assert.Equal(((int?)ReviewAdoId, SpacedCheckout), (bothTask.PbiId, PcCheckoutOf(bothTask)));
+        }
+        finally
+        {
+            await DeleteWorkAsync(ids, ReviewAdoId, "r-review");
+        }
+    }
+
+    [Fact]
+    public async Task A_review_task_with_neither_a_PBI_nor_a_PC_checkout_and_a_checkout_without_a_repo_are_refused_and_create_no_task()
+    {
+        var neither = await PostAsync(Request("review"), 400);
+        var noRepo = await PostAsync(Request("review") with { PcCheckout = SpacedCheckout }, 400);
+        var oneOfEach = await PostAsync(Request("review", repos: ["Nope"]) with { PcCheckout = SpacedCheckout }, 400);
+
+        Assert.Contains("A review task reviews a PBI's work branch or a PC checkout: give pbi or pcCheckout.", neither);
+        Assert.Contains("A review of a PC checkout without a PBI needs the repo it belongs to: give repos.", noRepo);
+        Assert.Contains("Not among the vault's enabled repositories: Nope.", oneOfEach);
     }
 
     // The fix task of a review lists every open comment with its answer: an implementation task may carry a long note.
@@ -374,6 +414,13 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         return data.RootElement.TryGetProperty("runModel", out var model) ? (model.GetProperty("model").GetString(), model.TryGetProperty("effort", out var effort) ? effort.GetString() : null) : null;
     }
 
+    private static List<string> ReposOf(LocalItem task)
+    {
+        using var data = JsonDocument.Parse(task.Data!);
+
+        return data.RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()!).ToList();
+    }
+
     private static string? PcCheckoutOf(LocalItem task)
     {
         using var data = JsonDocument.Parse(task.Data!);
@@ -426,6 +473,16 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.CountAsync(item => item.Kind == kind && item.PbiId == pbiId);
+    }
+
+    private async Task DeleteWorkAsync(List<string> taskIds, int adoId, string repoId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.LocalItems.Where(item => taskIds.Contains(item.Id) || item.PbiId == adoId).ExecuteDeleteAsync();
+        await db.WorkItems.Where(item => item.AdoId == adoId).ExecuteDeleteAsync();
+        await db.Repos.Where(repo => repo.Id == repoId).ExecuteDeleteAsync();
     }
 
     private async Task SeedRepoAsync(string id, string name)
