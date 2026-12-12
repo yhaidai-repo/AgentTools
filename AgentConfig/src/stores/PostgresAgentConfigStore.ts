@@ -108,12 +108,28 @@ export class PostgresAgentConfigStore implements AgentConfigStore {
   async onChange(listener: (change: ConfigChange) => void): Promise<() => Promise<void>> {
     const client = await this.pool.connect();
 
-    client.on("notification", (message) => listener(JSON.parse(message.payload ?? "{}") as ConfigChange));
-    await client.query(`LISTEN ${CHANGE_CHANNEL}`);
+    client.on("error", (error) => console.error("agent config listener:", error.message));
+    client.on("notification", (message) => {
+      const change = parseChange(message.payload);
+
+      if (change) {
+        listener(change);
+      }
+    });
+
+    try {
+      await client.query(`LISTEN ${CHANGE_CHANNEL}`);
+    } catch (error) {
+      client.release(true);
+      throw error;
+    }
 
     return async () => {
-      await client.query(`UNLISTEN ${CHANGE_CHANNEL}`);
-      client.release();
+      try {
+        await client.query(`UNLISTEN ${CHANGE_CHANNEL}`);
+      } finally {
+        client.release();
+      }
     };
   }
 
@@ -152,5 +168,15 @@ export class PostgresAgentConfigStore implements AgentConfigStore {
 
   private async notify(change: ConfigChange): Promise<void> {
     await this.pool.query("SELECT pg_notify($1, $2)", [CHANGE_CHANNEL, JSON.stringify(change)]);
+  }
+}
+
+function parseChange(payload: string | undefined): ConfigChange | null {
+  try {
+    return JSON.parse(payload ?? "{}") as ConfigChange;
+  } catch (error) {
+    console.error("agent config change skipped:", error instanceof Error ? error.message : String(error));
+
+    return null;
   }
 }

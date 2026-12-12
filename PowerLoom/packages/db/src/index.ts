@@ -2,10 +2,13 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";
 import type { PowerLoomDb } from "./models/PowerLoomDb";
+import type { DbOptions } from "./models/DbOptions";
+import { poolSettings } from "./poolSettings";
 
 export * from "./schema";
 export { BLOCKING_SEVERITIES, isBlockingSeverity } from "./reviewSeverities";
 export type { PowerLoomDb } from "./models/PowerLoomDb";
+export type { DbOptions } from "./models/DbOptions";
 export type { PbiSkill } from "./models/PbiSkill";
 export type { EstimateStage } from "./models/EstimateStage";
 export type { VaultFeatures } from "./models/VaultFeatures";
@@ -42,12 +45,15 @@ export type { OpenUatItem } from "./models/OpenUatItem";
 export type { BuildHandOver } from "./models/BuildHandOver";
 export { HAND_OVER_STATES, type HandOverState } from "./models/HandOverState";
 
-export function createDb(url = process.env.DATABASE_URL) {
+export function createDb(url = process.env.DATABASE_URL, options: DbOptions = {}) {
   if (!url) {
     throw new Error("DATABASE_URL is not set");
   }
 
-  const pool = new pg.Pool({ connectionString: url });
+  const pool = new pg.Pool(poolSettings(url, options));
+
+  pool.on("error", (error) => console.error("postgres pool:", error.message));
+
   const db: PowerLoomDb = drizzle(pool, { schema });
 
   return { db, pool };

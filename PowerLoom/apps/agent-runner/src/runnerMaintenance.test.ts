@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -75,7 +75,42 @@ it("malformed persistent leases and invalid owners fail without admitting work o
   const runner = new RunnerServer(async () => { executions++; }, async () => ({}) as never, async () => ({}) as never, {} as never, "synthetic", null, new RunnerMaintenance(file));
   assert.equal((await invoke(runner, "PUT", "/maintenance", { owner: "invalid" })).status, 400);
   await writeFile(file, "broken JSON");
-  assert.equal((await invoke(runner, "POST", "/runs", { taskId: "AT-blocked", agentId: "synthetic" })).status, 500);
+  assert.equal((await invoke(runner, "POST", "/runs", { taskId: "AT-blocked", agentId: "synthetic" })).status, 409);
   assert.equal(executions, 0);
   assert.equal(await readFile(file, "utf8"), "broken JSON");
+});
+
+it("a broken lease keeps maintenance closed and the health answer names it as invalid", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "runner-broken-health-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = join(folder, "lease.json");
+  await writeFile(file, "{\"owner\": 5}");
+  const runner = new RunnerServer(async () => {}, async () => ({}) as never, async () => ({}) as never, {} as never, "synthetic", null, new RunnerMaintenance(file));
+  const health = await invoke(runner, "GET", "/health", null);
+  assert.equal(health.status, 200);
+  assert.equal(health.body.maintenanceOwner, "invalid");
+  assert.equal((await invoke(runner, "POST", "/runs", { taskId: "AT-blocked", agentId: "synthetic" })).status, 409);
+});
+
+it("any valid owner releases a broken lease", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "runner-broken-release-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = join(folder, "lease.json");
+  await writeFile(file, "broken JSON");
+  const maintenance = new RunnerMaintenance(file);
+  assert.equal(maintenance.release(randomUUID()), true);
+  assert.deepEqual(maintenance.owner(), { kind: "none" });
+  await assert.rejects(readFile(file, "utf8"), { code: "ENOENT" });
+});
+
+it("acquire replaces a broken lease, leaves no temp file and refuses a second owner", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "runner-broken-acquire-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = join(folder, "lease.json"), owner = randomUUID();
+  await writeFile(file, "broken JSON");
+  const maintenance = new RunnerMaintenance(file);
+  assert.equal(maintenance.acquire(owner), true);
+  assert.deepEqual(maintenance.owner(), { kind: "held", owner });
+  assert.equal(maintenance.acquire(randomUUID()), false);
+  assert.deepEqual(await readdir(folder), ["lease.json"]);
 });
