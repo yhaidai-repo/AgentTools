@@ -14,6 +14,15 @@ export function heldReasonsOf(step: Pick<StepView, "heldBy"> | undefined): strin
   return (step?.heldBy ?? []).filter((reason) => !reason.startsWith(WAITS_ON_A_PERSON) && !WAITS_ON_TASKS.test(reason));
 }
 
+/** The steps a step's task waits for, as "Refinement (RT-39657-007)" (the step's agent label and its task id); a task no step stands for is its bare id. */
+export function waitsForStepsOf(step: Pick<StepView, "waitsOnTasks"> | undefined, steps: readonly Pick<StepView, "itemId" | "agent">[], labels: ReadonlyMap<string, string>): string[] {
+  return (step?.waitsOnTasks ?? []).map((taskId) => {
+    const waitedOn = steps.find((other) => other.itemId === taskId);
+
+    return waitedOn === undefined ? taskId : `${labels.get(waitedOn.agent) ?? waitedOn.agent} (${taskId})`;
+  });
+}
+
 type GateFacts = Pick<StepView, "awaitsApproval" | "waitsOnPeople" | "personItemsShown">;
 
 /** Why a blocked step's task is blocked (every reason it carries); null while it isn't blocked. */

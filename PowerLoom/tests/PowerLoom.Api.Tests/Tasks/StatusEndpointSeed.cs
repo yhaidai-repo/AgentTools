@@ -44,6 +44,18 @@ public sealed class StatusEndpointSeed(PowerLoomHost host, int adoId)
         await db.SaveChangesAsync();
     }
 
+    // An open question of the person, asked by a task of the PBI (parentNumber) or by no one.
+    public async Task AddQuestionAsync(string number, string? parentNumber = null)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = QuestionId(number), Kind = ItemKinds.Human, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Check", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]", ParentId = parentNumber is null ? null : Id(parentNumber) });
+        await db.SaveChangesAsync();
+    }
+
+    public string QuestionId(string number) => $"Q-{adoId}-{number}";
+
     public async Task SetStatusAsync(string number, ItemStatus status)
     {
         using var scope = host.Host.Services.CreateScope();

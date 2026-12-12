@@ -208,6 +208,14 @@ describe("flowStepsOf", () => {
     assert.deepEqual(flowStepsOf("FX-001", "running", definition, [plan]).map((step) => step.waitsOnPeople), [["Q-1"], undefined, undefined, undefined]);
   });
 
+  it("gives a step the agent tasks its task waits for, not the person's", () => {
+    const plan = task("XT-1-001", "planning", "open", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }, { openDependencies: ["XT-1-002", "Q-1"] });
+    const build = task("XT-1-002", "implementation", "in-progress", { flowExecutionId: "FX-001", flowNodeId: "build", key: "FX-001:build" });
+    const question = task("Q-1", "question", "open", {}, { assignee: "human" });
+
+    assert.deepEqual(flowStepsOf("FX-001", "running", definition, [plan, build, question]).map((step) => step.waitsOnTasks), [["XT-1-002"], undefined, undefined, undefined]);
+  });
+
   it("shows a deleted node task as the node's, and never attributes a deleted agent-created task", () => {
     const tasks = [
       task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }),

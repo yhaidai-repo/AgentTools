@@ -28,6 +28,8 @@ export interface FlowExecutionStep {
   heldBy?: string[];
   /** The open questions and human tasks the step's task waits for (its dependsOn and the dispatcher's "Waiting for …" holds name them), by id; left out while none. The Flow app's read. */
   waitsOnPeople?: string[];
+  /** The agent tasks the step's task waits for (its open dependencies that are not a person's), by id; left out while none. The Flow app's read. */
+  waitsOnTasks?: string[];
   /** The open person items drawn on this step, by id: those its task (or a task under it) asked, and those it waits for that no step asked (core's withPersonItemsShown); left out while none. The Flow app's read. */
   personItemsShown?: string[];
 }

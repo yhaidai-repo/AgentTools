@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DiagramConnector } from "@/models/DiagramConnector";
-import { blockedReasonsOf, gatesBesideCards, gatesOnLines, heldReasonsOf, markerItemOf, personTaskOf } from "./executionMarkers";
+import { blockedReasonsOf, gatesBesideCards, gatesOnLines, heldReasonsOf, markerItemOf, personTaskOf, waitsForStepsOf } from "./executionMarkers";
 
 const line = (id: string, from: string, to: string, kind: DiagramConnector["kind"] = "required"): DiagramConnector => ({ id, kind, from, to, path: "", midpoint: { x: 150, y: 60 }, bounds: { x: 100, y: 40, width: 100, height: 40 } });
 
@@ -104,6 +104,31 @@ describe("markerItemOf", () => {
     assert.equal(markerItemOf({ personItemsShown: ["Q-1-001", "HT-1-002"] }, new Set(["Q-1-001"])), "HT-1-002");
     assert.equal(markerItemOf({ waitsOnPeople: ["Q-1-001"] }), undefined);
     assert.equal(markerItemOf(undefined), undefined);
+  });
+});
+
+// FX-289 (2026-12-07): the Coordinator's dependsOn held the worker's question beside the worker task, so two markers were drawn.
+describe("a Coordinator that waits for a worker (FX-289)", () => {
+  const steps = [{ nodeId: "coordinator", itemId: "XT-39657-001", agent: "coordinator", waitsOnTasks: ["RT-39657-007"] }, { nodeId: "refine", itemId: "RT-39657-007", agent: "refinement", personItemsShown: ["Q-39657-027"] }];
+  const lines = [line("e1", "coordinator", "refine")];
+
+  it("draws one gate, into the worker that asked the question, and none beside the Coordinator", () => {
+    const gates = gatesOnLines(lines, new Map(steps.map((step) => [step.nodeId, step])));
+
+    assert.deepEqual(gates.map((gate) => [gate.nodeId, gate.reviewId]), [["refine", "Q-39657-027"]]);
+    assert.deepEqual([...gatesBesideCards(steps, gates)], []);
+  });
+
+  it("names the step it waits for with its task id", () => {
+    assert.deepEqual(waitsForStepsOf(steps[0], steps, new Map([["refinement", "Refinement"]])), ["Refinement (RT-39657-007)"]);
+  });
+});
+
+describe("waitsForStepsOf", () => {
+  it("gives the bare id of a task no step stands for, and nothing for a step that waits for no task", () => {
+    assert.deepEqual(waitsForStepsOf({ waitsOnTasks: ["XT-9-001"] }, [], new Map()), ["XT-9-001"]);
+    assert.deepEqual(waitsForStepsOf({}, [], new Map()), []);
+    assert.deepEqual(waitsForStepsOf(undefined, [], new Map()), []);
   });
 });
 

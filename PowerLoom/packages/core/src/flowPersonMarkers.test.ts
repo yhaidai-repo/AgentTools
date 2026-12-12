@@ -71,6 +71,14 @@ describe("withPersonItemsShown", () => {
     assert.deepEqual(shownOf(tasks, [waited]).filter(([, shown]) => shown), [["review", ["Q-1-005"]]]);
   });
 
+  // FX-289 (2026-12-07): the Coordinator's dependsOn also held the worker's question, so it was drawn on the Coordinator too.
+  it("shows an item the worker asked on the worker only, though the waiting step's dependsOn still holds it", () => {
+    const asked = personItem("Q-1-027", "T-1");
+    const tasks = [stepTask("T-1", "develop", "open"), stepTask("T-2", "review", "open", { waitsOnPeople: [asked], openDependencies: ["T-1", "Q-1-027"] }), personTask(asked)];
+
+    assert.deepEqual(shownOf(tasks, [asked]).filter(([, shown]) => shown), [["develop", ["Q-1-027"]]]);
+  });
+
   it("shows an item nobody asked and no step waits for on no step", () => {
     const loose = personItem("Q-1-006", "XT-9-001");
 

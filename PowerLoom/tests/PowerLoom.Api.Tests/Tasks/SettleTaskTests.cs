@@ -94,6 +94,41 @@ public sealed class SettleTaskTests(PowerLoomHost host)
         }
     }
 
+    // P45, FX-289: the Coordinator waits for its worker, so the worker's own questions are not waited for a second time.
+    [Fact]
+    public async Task A_wait_for_a_worker_leaves_out_the_questions_the_worker_waits_for_or_asked_and_keeps_the_others()
+    {
+        var seed = new StatusEndpointSeed(host, 64123);
+
+        try
+        {
+            await seed.SeedPbiAsync();
+            await seed.AddTaskAsync("001", ItemStatus.InProgress);
+            await seed.AddTaskAsync("007", ItemStatus.Open, data: $$"""{"dependsOn":["{{seed.QuestionId("027")}}"]}""");
+            await seed.AddTaskAsync("008", ItemStatus.Open);
+            await seed.AddQuestionAsync("027");
+            await seed.AddQuestionAsync("026", "007");
+            await seed.AddQuestionAsync("030");
+
+            var runId = await seed.AddRunAsync("001");
+            var ids = new[] { seed.Id("007"), seed.Id("008"), seed.QuestionId("027"), seed.QuestionId("026"), seed.QuestionId("030") };
+
+            await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", runId, ids });
+
+            var task = await seed.LoadTaskAsync("001");
+            var outputs = await seed.RunOutputsAsync(runId);
+
+            Assert.Contains($"\"dependsOn\": [\"{seed.Id("007")}\", \"{seed.Id("008")}\", \"{seed.QuestionId("030")}\"]", task.Data);
+            Assert.Equal($$"""["Waiting for {{seed.Id("007")}}, {{seed.Id("008")}}, {{seed.QuestionId("030")}}"]""", task.HeldBy);
+            Assert.Contains($"Not waited for directly: {seed.QuestionId("027")} ({seed.Id("007")} waits for it)", outputs);
+            Assert.Contains($"Not waited for directly: {seed.QuestionId("026")} ({seed.Id("007")} asked it)", outputs);
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
     [Fact]
     public async Task A_budget_stop_leaves_out_an_item_that_already_waits_for_the_task()
     {

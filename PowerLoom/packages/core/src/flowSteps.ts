@@ -138,8 +138,16 @@ function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, untasked: FlowSte
   }
 
   const review = awaitedReview(task, tasks);
+  const waitsOnTasks = agentTasksWaitedOn(task, tasks);
 
-  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(inLoop ? { round: roundOfData(task.data) } : {}), ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}), ...(task.heldBy?.length ? { heldBy: task.heldBy } : {}), ...(task.waitsOnPeople?.length ? { waitsOnPeople: task.waitsOnPeople.map((item) => item.id) } : {}) };
+  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(inLoop ? { round: roundOfData(task.data) } : {}), ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}), ...(task.heldBy?.length ? { heldBy: task.heldBy } : {}), ...(task.waitsOnPeople?.length ? { waitsOnPeople: task.waitsOnPeople.map((item) => item.id) } : {}), ...(waitsOnTasks.length ? { waitsOnTasks } : {}) };
+}
+
+// The open dependencies of the task that are agent tasks of the execution: what the step waits for besides people.
+function agentTasksWaitedOn(task: FlowTaskRow, tasks: readonly FlowTaskRow[]): string[] {
+  const agentTaskIds = new Set(tasks.filter((other) => other.assignee !== "human").map((other) => other.id));
+
+  return (task.openDependencies ?? []).filter((id) => agentTaskIds.has(id));
 }
 
 // With approval ask the engine makes a task depend on the review its predecessor handed to a person: until that review

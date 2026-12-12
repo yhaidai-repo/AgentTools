@@ -25,6 +25,8 @@ interface StepCardProps {
   color: string;
   /** The person's task it waits for when no connection carries that marker: shown beside its dots. */
   gateBeside?: string;
+  /** The steps the step's task waits for, named for the hover; empty while none. */
+  waitsFor?: readonly string[];
   /** The step's result on the execution page; left out while it has none. */
   resultHref?: string;
   /** A worker of an orchestrated flow without a task: an agent the entry may call. */
@@ -35,11 +37,11 @@ interface StepCardProps {
 // its colour and its runs as dots, no status words (user decision 2026-11-11): the status and time are the card's tooltip.
 // A held step adds a hollow dot (the reason on hover), a blocked one an amber "!" (its reasons on hover); what it waits for from a
 // person is on its connections, or beside its dots when none can carry it. A click opens the step's task once it has one.
-export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside, resultHref, isUncalled }: StepCardProps) {
+export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside, waitsFor = [], resultHref, isUncalled }: StepCardProps) {
   const router = useRouter();
   const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined, isUncalled);
   const blocked = blockedReasonsOf(step);
-  const title = useLocalText(cardTitle(look.line, blocked));
+  const title = useLocalText(cardTitle(look.line, blocked, waitsFor));
   const taskUrl = step?.taskUrl ?? null;
   const style = { left: card.x, top: card.y, width: CARD_WIDTH, height: CARD_HEIGHT, "--agent-color": color } as CSSProperties;
 
@@ -62,7 +64,7 @@ export function StepCard({ card, step, runs, executionStatus, label, color, gate
       <span className="agent-card-name">{label}</span>
       <span className="agent-card-dots">
         <RunDots runs={runs} />
-        {blocked === null ? <HeldDot reasons={heldReasonsOf(step)} /> : <BlockedMark reasons={blocked} />}
+        {blocked === null ? <HeldDot reasons={heldDotReasons(heldReasonsOf(step), waitsFor)} /> : <BlockedMark reasons={blocked} />}
         {gateBeside && <GateMarker reviewId={gateBeside} />}
         {resultHref && <Link href={resultHref} className="step-result" title="Go to this step's result" aria-label="Go to this step's result" onClick={(event) => event.stopPropagation()}><ResultIcon /></Link>}
       </span>
@@ -90,9 +92,20 @@ function HeldDot({ reasons }: { reasons: string[] }) {
   return <span className="dot held" title={label} aria-label={label} role="img" tabIndex={0} />;
 }
 
-// A blocked card's tooltip says why.
-function cardTitle(line: string, blocked: string[] | null): string {
-  return blocked === null || blocked.length === 0 ? line : `${line}: ${blocked.join("; ")}`;
+// A step that waits for another step says which one on its held dot; the connection, not a status word, is what the card shows.
+function heldDotReasons(held: string[], waitsFor: readonly string[]): string[] {
+  return waitsFor.length === 0 ? held : [...held, waitsText(waitsFor)];
+}
+
+function waitsText(waitsFor: readonly string[]): string {
+  return `Waits for ${waitsFor.join(", ")}`;
+}
+
+// A blocked card's tooltip says why, and a card that waits for other steps says for which.
+function cardTitle(line: string, blocked: string[] | null, waitsFor: readonly string[]): string {
+  const reasons = [...(blocked ?? []), ...(waitsFor.length === 0 ? [] : [waitsText(waitsFor)])];
+
+  return reasons.length === 0 ? line : `${line}: ${reasons.join("; ")}`;
 }
 
 function stepCardClass(tone: string, dimmed: boolean, linked: boolean): string {

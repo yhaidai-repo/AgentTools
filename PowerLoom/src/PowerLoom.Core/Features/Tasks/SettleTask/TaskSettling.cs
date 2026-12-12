@@ -94,7 +94,19 @@ public static class TaskSettling
 
         await RunOutputLines.AppendAsync(db, request.RunId ?? 0, dropped.Select(id => DependencyCycles.NotWaitingLine(task.Id, id)).ToList(), cancellation);
 
-        return new WaitableIds(request.Ids.Where(id => !dropped.Contains(id)).ToList(), dropped);
+        var kept = await WithoutRedundantAsync(db, request, request.Ids.Where(id => !dropped.Contains(id)).ToList(), cancellation);
+
+        return new WaitableIds(kept, dropped);
+    }
+
+    // A task that waits for a worker is woken when it closes, so what the worker waits for or asked is left out and shown on the worker.
+    private static async Task<List<string>> WithoutRedundantAsync(PowerLoomDbContext db, SettleTaskRequest request, List<string> ids, CancellationToken cancellation)
+    {
+        var redundant = await RedundantWaits.DroppedAsync(db, ids, cancellation);
+
+        await RunOutputLines.AppendAsync(db, request.RunId ?? 0, redundant.Select(RedundantWaits.Line).ToList(), cancellation);
+
+        return ids.Where(id => redundant.All(wait => wait.Id != id)).ToList();
     }
 
     // Nothing is left to wait for, and nothing would ever start the task: it is blocked and the hold names the circle.

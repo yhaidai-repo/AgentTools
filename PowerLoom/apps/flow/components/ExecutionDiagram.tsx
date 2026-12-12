@@ -2,7 +2,7 @@
 
 import { agentColorOf } from "@powerloom/ui";
 import { useId } from "react";
-import { gatesBesideCards, gatesOnLines } from "@/lib/executionMarkers";
+import { gatesBesideCards, gatesOnLines, waitsForStepsOf } from "@/lib/executionMarkers";
 import { isUncalledWorker } from "@/lib/orchestratedSteps";
 import type { ExecutionView } from "@/lib/views";
 import type { DiagramLayout } from "@/models/DiagramLayout";
@@ -38,6 +38,7 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
             label={agents.labels.get(card.agentId) ?? card.agentId}
             color={agentColorOf(agents.colors, card.agentId)}
             gateBeside={besideCards.get(card.nodeId)}
+            waitsFor={waitsForStepsOf(steps.get(card.nodeId), view.steps, agents.labels)}
             resultHref={resultHrefOf(view, card.nodeId)}
             isUncalled={isUncalledWorker(view.definition, { nodeId: card.nodeId, itemId: steps.get(card.nodeId)?.itemId ?? null }, runsOf(card.nodeId))}
           />
