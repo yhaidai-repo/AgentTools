@@ -1,4 +1,4 @@
-// A person as people read them: "yaroslav.haidai@approvedadmissions.com" → "Yaroslav Haidai"; "Name <mail>" → "Name".
+// A person as people read them: "jane.doe@example.com" → "Jane Doe"; "Name <mail>" → "Name".
 // Anything else stays as it is.
 export function personName(value: string): string {
   const named = /^(.+?)\s*<[^>]+>$/.exec(value);
