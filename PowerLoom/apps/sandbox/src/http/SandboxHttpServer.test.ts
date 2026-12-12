@@ -59,8 +59,10 @@ function send(port: number, method: string, path: string, headers: Record<string
   });
 }
 
-function realRoutes(): SandboxRoutes {
-  const sandbox = { info: { owner: "o" }, packages: { restore: async () => ({ ok: true, value: "restored" }) } };
+type Restore = (...args: unknown[]) => Promise<unknown>;
+
+function realRoutes(restore: Restore = async () => ({ ok: true, value: "restored" }), signal: AbortSignal = new AbortController().signal): SandboxRoutes {
+  const sandbox = { info: { owner: "o" }, signal, packages: { restore } };
   const registry = { find: () => ({ ok: true, value: sandbox }) } as unknown as SandboxRegistry;
 
   return new SandboxRoutes(registry, {} as SqlLocalRoutes, {} as MongoLocalRoutes);
@@ -118,5 +120,45 @@ describe("SandboxHttpServer", () => {
     });
 
     assert.equal((await send(port, "GET", "/anything")).ended, false);
+  });
+
+  test("a restore is aborted when its caller's connection closes while it runs", async () => {
+    let restoreSignal: AbortSignal | null = null;
+    const port = await started(realRoutes(async (...args) => {
+      restoreSignal = args[4] as AbortSignal;
+
+      return new Promise(() => undefined);
+    }));
+    const sent = request({ host: "127.0.0.1", port, method: "PUT", path: "/sandboxes/s1/restore/repo", headers: { Authorization: `Bearer ${TOKEN}` } });
+
+    sent.on("error", () => undefined);
+    sent.end("tar bytes");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    assert.equal((restoreSignal as AbortSignal | null)?.aborted, false);
+
+    sent.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    assert.equal((restoreSignal as AbortSignal | null)?.aborted, true);
+  });
+
+  test("a restore is aborted when its sandbox is removed, and one that answered is not", async () => {
+    const closing = new AbortController();
+    const signals: AbortSignal[] = [];
+    const port = await started(realRoutes(async (...args) => {
+      signals.push(args[4] as AbortSignal);
+
+      return signals.length === 1 ? { ok: true, value: "restored" } : new Promise(() => undefined);
+    }, closing.signal));
+
+    assert.equal((await send(port, "PUT", "/sandboxes/s1/restore/repo")).status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    assert.equal(signals[0].aborted, false);
+
+    closing.abort();
+
+    assert.equal(signals[0].aborted, true);
   });
 });

@@ -30,6 +30,10 @@ export interface SandboxConfig {
   worktreeVolume: string | null;
   /** Where that volume is mounted on the runner (REPO_CACHE_ROOT), and so in a sandbox. */
   worktreeRoot: string;
+  /** A vault's shared package cache over this many gigabytes is reset (removed, so the vault's next sandbox starts a new one) while no sandbox of its vault is open. */
+  packageCacheMaxGb: number;
+  /** A shared package cache none of whose files was written or read for this many days is removed. */
+  packageCacheIdleDays: number;
   /** The compose project the service runs in, put on its containers so they group with it; null = outside compose. */
   composeProject: string | null;
 }

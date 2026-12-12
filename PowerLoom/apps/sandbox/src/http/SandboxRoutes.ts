@@ -12,7 +12,8 @@ import { backgroundRequest, commandRequest, editRequest, feedCredentialsOf, open
 
 const DEFAULT_EXPORT_BYTES = 256 * 1024 * 1024;
 
-type SandboxAction = (sandbox: Sandbox, request: IncomingMessage, parts: string[], url: URL) => Promise<Outcome<unknown>>;
+// `gone` aborts when the caller's connection closes before the answer is sent.
+type SandboxAction = (sandbox: Sandbox, request: IncomingMessage, parts: string[], url: URL, gone: AbortSignal) => Promise<Outcome<unknown>>;
 
 // The routes under /sandboxes/{id}: the second path part names the action, the rest is its own.
 const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
@@ -29,7 +30,7 @@ const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
     copies: async (sandbox, request, parts) => sandbox.copies.copy(parts[3] ?? "", request),
     repos: async (sandbox, request, parts, url) => sandbox.repos.import(parts[3] ?? "", request, url.searchParams.get("message") || "base"),
     files: async (sandbox, request) => sandbox.files.writeFile(writeFileRequest(await readJson(request))),
-    restore: async (sandbox, request, parts, url) => sandbox.packages.restore(sandbox.info, { repo: parts[3] ?? "", target: url.searchParams.get("target") ?? "", siblings: siblingsOf(url) }, request, restoreOptions(request)),
+    restore: async (sandbox, request, parts, url, gone) => sandbox.packages.restore(sandbox.info, { repo: parts[3] ?? "", target: url.searchParams.get("target") ?? "", siblings: siblingsOf(url) }, request, restoreOptions(request), AbortSignal.any([sandbox.signal, gone])),
   },
   POST: {
     commands: async (sandbox, request) => sandbox.commands.run(commandRequest(await readJson(request))),
@@ -112,12 +113,25 @@ export class SandboxRoutes {
       return sendProblem(response, 404, `No route ${request.method} ${url.pathname}`);
     }
 
-    return sendOutcome(response, await action(sandbox.value, request, parts, url));
+    return sendOutcome(response, await action(sandbox.value, request, parts, url, connectionLost(response)));
   }
 
   private export(sandbox: Sandbox, response: ServerResponse, url: URL): Promise<void> {
     return exportFile(sandbox, response, url);
   }
+}
+
+// The request's own 'close' comes once its body is read, so the lost connection is the response's: closed before it was finished.
+function connectionLost(response: ServerResponse): AbortSignal {
+  const lost = new AbortController();
+
+  response.once("close", () => {
+    if (!response.writableFinished) {
+      lost.abort();
+    }
+  });
+
+  return lost.signal;
 }
 
 // GET /sandboxes/{id}/export?path=…&maxBytes=…: a file of the sandbox's output folder, streamed.
