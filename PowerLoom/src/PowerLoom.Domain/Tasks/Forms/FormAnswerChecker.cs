@@ -21,7 +21,12 @@ public static class FormAnswerChecker
         if (text is { Length: > FormLimits.MaxCommentChars })
             return Failure($"The comment is longer than {FormLimits.MaxCommentChars} characters.");
 
-        var values = ValuesOf(form, answers);
+        var usesOther = UsesOther(form, answers);
+
+        if (usesOther && string.IsNullOrEmpty(text))
+            return Failure("Write your answer in the comment to use Other.");
+
+        var values = ValuesOf(form, answers, usesOther);
 
         return values.Ok ? Outcome<FormAnswer>.Success(new FormAnswer(values.Value, string.IsNullOrEmpty(text) ? null : text, by, at)) : Outcome<FormAnswer>.Failure(values.Problem);
     }
@@ -29,16 +34,18 @@ public static class FormAnswerChecker
     // Whether the answers hold anything the person gave: a value for a field or a comment (a default alone is not an answer).
     public static bool IsEmpty(JsonObject? answers, string? comment) => string.IsNullOrWhiteSpace(comment) && !(answers?.Any(entry => FieldValues.IsFilled(entry.Value)) ?? false);
 
-    private static Outcome<JsonObject> ValuesOf(AnswerForm form, JsonObject? answers)
+    private static bool UsesOther(AnswerForm form, JsonObject? answers) => form.Fields.Any(field => FormAnswers.IsOther(field, answers?[field.Id]));
+
+    private static Outcome<JsonObject> ValuesOf(AnswerForm form, JsonObject? answers, bool usesOther)
     {
         var values = new JsonObject();
-        var problem = form.Fields.Select(field => AddValue(values, field, answers?[field.Id])).FirstOrDefault(found => found is not null);
+        var problem = form.Fields.Select(field => AddValue(values, field, answers?[field.Id], usesOther)).FirstOrDefault(found => found is not null);
 
         return problem is null ? Outcome<JsonObject>.Success(values) : Outcome<JsonObject>.Failure(problem);
     }
 
     // Adds the value to store for a field: the one given, else the default, else none; a required field without one is refused.
-    private static Problem? AddValue(JsonObject values, FormField field, JsonNode? given)
+    private static Problem? AddValue(JsonObject values, FormField field, JsonNode? given, bool usesOther)
     {
         var chosen = given ?? field.Default?.DeepClone();
         var normalized = chosen is null ? null : FieldValues.Normalize(field, chosen);
@@ -48,7 +55,7 @@ public static class FormAnswerChecker
 
         var value = normalized?.Value;
 
-        if (IsRequired(field) && !IsSatisfied(field, value))
+        if (!usesOther && IsRequired(field) && !IsSatisfied(field, value))
             return Problem.Invalid($"\"{field.Label}\" is required.");
 
         if (FieldValues.IsFilled(value))

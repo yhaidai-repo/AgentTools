@@ -5,6 +5,7 @@ export { formAdoId, formLines, formText, readUploads } from "./formFields";
 export { answersFromForm } from "./humanTaskAnswers";
 export { NEW_TASK_VALUES, filesNotAttachedMessage, formApproval, newTaskFromForm, submittedTaskValues } from "./newTaskForm";
 export { isScheduleForm, saveScheduleFromForm } from "./scheduleForm";
+export { OTHER_ANSWER, OTHER_ANSWER_TEXT, isOtherAnswer } from "./otherAnswer";
 export { agentModelByType } from "./agentModelByType";
 export { modelPickerOf } from "./modelPicker";
 export { attachTaskFilesFromForm, editTaskFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm } from "./taskForms";

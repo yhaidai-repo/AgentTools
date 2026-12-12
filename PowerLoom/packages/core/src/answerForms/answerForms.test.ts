@@ -134,6 +134,13 @@ describe("what the next run reads", () => {
     assert.equal(answerTextOf({ why: "w" }), null);
   });
 
+  it("says a buttons field was answered Other with the person's own words in the comment, once", () => {
+    const other = { form: FORM, answer: { values: { decision: "Other" }, comment: "Neither: split it", by: "human", at: "2026-11-12T09:00:00Z" } };
+
+    assert.equal(answerTextOf(other), ["- Approve the plan? → Other (own answer, in the comment)", "- Comment → Neither: split it"].join("\n"));
+    assert.equal(answersViewOf(other)?.answers["Approve the plan?"], "Other (own answer, in the comment)");
+  });
+
   it("lists the fields of a form still to be answered", () => {
     assert.equal(formTextOf({ form: FORM })?.split("\n")[0], "- Approve the plan? (buttons: approve / changes), required");
     assert.equal(formTextOf({ form: FORM })?.split("\n")[3], "- Notify (switch)");

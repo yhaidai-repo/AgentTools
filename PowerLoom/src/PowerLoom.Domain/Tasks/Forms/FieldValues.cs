@@ -51,6 +51,9 @@ public static class FieldValues
         if (value is not JsonValue single || !single.TryGetValue<string>(out var choice))
             return Wrong(field, "needs one of the options");
 
+        if (FormAnswers.IsOther(field, value))
+            return Outcome<JsonNode>.Success(JsonValue.Create(choice)!);
+
         return field.Options.Contains(choice) ? Outcome<JsonNode>.Success(JsonValue.Create(choice)!) : Wrong(field, $"has no option \"{choice}\"; use {string.Join(" / ", field.Options)}");
     }
 

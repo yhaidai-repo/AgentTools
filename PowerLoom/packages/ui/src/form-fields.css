@@ -289,11 +289,11 @@
    form's row of buttons. */
 .answer-fields {
   display: grid;
-  gap: 4px;
+  gap: 12px;
 }
 
 .answer-fields .field {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 
 .answer-chips {

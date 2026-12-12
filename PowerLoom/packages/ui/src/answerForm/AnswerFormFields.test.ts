@@ -69,7 +69,7 @@ describe("AnswerFormFields", () => {
 
 describe("AnswerButtons", () => {
   it("submits the form on each click with the option as the answer", () => {
-    const html = renderToStaticMarkup(createElement(AnswerButtons, { field: field({ id: "pick", label: "Verdict", kind: "buttons", options: ["Approve", "Reject"] }), disabled: false }));
+    const html = renderToStaticMarkup(createElement(AnswerButtons, { field: field({ id: "pick", label: "Verdict", kind: "buttons", options: ["Approve", "Reject"] }), disabled: false, hasComment: false }));
 
     assert.match(html, /<button type="submit" value="Approve" class="secondary" name="answer:pick">Approve<\/button>/);
     assert.match(html, /<button type="submit" value="Reject" class="secondary" name="answer:pick">Reject<\/button>/);
@@ -77,7 +77,7 @@ describe("AnswerButtons", () => {
   });
 
   it("fills only the question's recommended option and says so to a screen reader (KI-027)", () => {
-    const html = renderToStaticMarkup(createElement(AnswerButtons, { field: field({ id: "pick", label: "Your answer", kind: "buttons", options: ["Run the test plan", "Change the test plan first"] }), disabled: false, recommended: "Run the test plan" }));
+    const html = renderToStaticMarkup(createElement(AnswerButtons, { field: field({ id: "pick", label: "Your answer", kind: "buttons", options: ["Run the test plan", "Change the test plan first"] }), disabled: false, hasComment: false, recommended: "Run the test plan" }));
 
     assert.match(html, /value="Run the test plan" title="Recommended" aria-label="Run the test plan \(recommended\)" name="answer:pick">Run the test plan<\/button>/);
     assert.match(html, /value="Change the test plan first" class="secondary" name="answer:pick">Change the test plan first<\/button>/);

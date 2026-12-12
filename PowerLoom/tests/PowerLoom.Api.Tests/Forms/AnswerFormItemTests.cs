@@ -31,6 +31,14 @@ public sealed class AnswerFormItemTests(PowerLoomHost host)
         ]}}
         """;
 
+    private const string RequiredForm = """
+        {"form":{"fields":[
+          {"id":"decision","label":"Approve the plan?","kind":"buttons","options":["approve","changes"]},
+          {"id":"env","label":"Environment","kind":"select","options":["dev","prod"],"required":true},
+          {"id":"why","label":"Why","kind":"text","required":true}
+        ]}}
+        """;
+
     [Fact]
     public async Task A_click_on_the_buttons_field_answers_a_question_and_the_answer_is_stored_with_who_and_when()
     {
@@ -50,6 +58,41 @@ public sealed class AnswerFormItemTests(PowerLoomHost host)
         Assert.True(answer.At > DateTime.UtcNow.AddMinutes(-5));
         Assert.Equal("### 1. Approve the plan?\n\napprove\n\n### 2. Environment\n\nstage", item.Resolution);
         Assert.True(AnswerForms.Has(item.Data));
+    }
+
+    [Fact]
+    public async Task Other_with_a_comment_answers_a_form_whose_fields_are_all_required_and_says_so_in_the_stored_lines()
+    {
+        var seed = new BacklogSeed(host);
+        var question = await SeedAsync(seed, ItemKinds.Question, RequiredForm);
+
+        var closed = await PostCloseAsync(Close(seed, CloseDecision.Answer, """{"decision":"Other"}""") with { Resolution = "Neither: split it first." }, question);
+        var item = await LoadAsync(question);
+        var answer = ItemAnswers.Read(item.Data)!;
+        var lines = FormAnswerText.Lines(AnswerForms.Read(item.Data).Value!, answer);
+
+        Assert.Equal("answered", closed.Status);
+        Assert.Equal("Other", answer.Values["decision"]!.GetValue<string>());
+        Assert.Contains("- Approve the plan? → Other (own answer, in the comment)", lines);
+        Assert.Contains("- Comment → Neither: split it first.", lines);
+        Assert.Contains("### 1. Approve the plan?\n\nOther (own answer, in the comment)", item.Resolution);
+        Assert.EndsWith("### Note\n\nNeither: split it first.", item.Resolution);
+    }
+
+    [Fact]
+    public async Task Other_without_a_comment_is_refused_and_a_required_field_still_counts_without_Other()
+    {
+        var seed = new BacklogSeed(host);
+        var question = await SeedAsync(seed, ItemKinds.Question, RequiredForm);
+
+        var noComment = await RefusedAsync(Close(seed, CloseDecision.Answer, """{"decision":"Other"}"""), question);
+        var blankComment = await RefusedAsync(Close(seed, CloseDecision.Answer, """{"decision":"Other"}""") with { Resolution = "   " }, question);
+        var plainOption = await RefusedAsync(Close(seed, CloseDecision.Answer, """{"decision":"approve"}"""), question);
+
+        Assert.Contains("Write your answer in the comment to use Other", noComment);
+        Assert.Contains("Write your answer in the comment to use Other", blankComment);
+        Assert.Contains("\"Environment\" is required", plainOption);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(question)).Status);
     }
 
     [Fact]

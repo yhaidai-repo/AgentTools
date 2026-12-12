@@ -90,8 +90,7 @@
 
 :where(.ui-views) form.close-item {
   display: grid;
-  gap: 8px;
-  max-width: 720px;
+  gap: 12px;
 }
 
 :where(.ui-views) .text-block {

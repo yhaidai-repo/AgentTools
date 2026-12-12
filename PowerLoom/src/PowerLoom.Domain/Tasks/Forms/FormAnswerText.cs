@@ -34,7 +34,12 @@ public static partial class FormAnswerText
     // A value of several lines (pasted results) continues under its label, indented so the list stays one list.
     public static string Line(string label, string value) => $"- {label} → {value.Trim().ReplaceLineEndings("\n").Replace("\n", "\n  ")}";
 
-    private static string Value(FormField field, FormAnswer answer) => FieldValues.Display(field, answer.Values[field.Id]!);
+    private static string Value(FormField field, FormAnswer answer)
+    {
+        var value = answer.Values[field.Id]!;
+
+        return FormAnswers.IsOther(field, value) ? FormAnswers.OtherText : FieldValues.Display(field, value);
+    }
 
     private static string FencedIfJson(string text) => LooksLikeJson(text) ? $"```json\n{text}\n```" : text;
 
