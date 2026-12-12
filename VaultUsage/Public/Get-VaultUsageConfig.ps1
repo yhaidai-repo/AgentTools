@@ -14,6 +14,24 @@ function Get-VaultUsageConfig {
     return $config
 }
 
+# Caps on what a shell command and its output are scanned for (PA-44-2): the first characters read, and the unique
+# note-like tokens resolved against the disk. The config sets them; a config without them gets these defaults.
+function Get-ScanLimit {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][object]$Config,
+        [Parameter(Mandatory)][ValidateSet('scanLimitChars', 'tokenLimit')][string]$Name
+    )
+
+    if ($Config.$Name) {
+        return [int]$Config.$Name
+    }
+
+    $defaults = @{ scanLimitChars = 65536; tokenLimit = 200 }
+
+    return $defaults[$Name]
+}
+
 function Get-DefaultConfigPath {
     if ($env:VAULT_USAGE_CONFIG) {
         return $env:VAULT_USAGE_CONFIG
