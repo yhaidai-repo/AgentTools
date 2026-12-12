@@ -19,9 +19,9 @@ namespace PowerLoom.Features.Agents.Dispatch;
 // One dispatch at a time (the "dispatch" queue): the agent's open tasks in priority order, each through the validator;
 // a held task keeps its reasons, a valid one is claimed and its run started, up to the agent's batch size and the
 // runner's free slots (one source for the limit: the runner's /health). A task claimed past a slot the runner gave
-// away meanwhile waits on the saga's busy retry, as before. An agent whose provider reached its usage limit starts
-// nothing: its open tasks wait for the reset, held with the reason (added to their other holds), still open and not failed;
-// the agents of other providers dispatch as usual.
+// away meanwhile waits on the saga's busy retry, as before. A task whose provider (its own model's, else its agent's) reached
+// its usage limit starts nothing: it waits for the reset, held with the reason (added to its other holds), still open and not
+// failed; the agent's other tasks and the agents of other providers dispatch as usual.
 public static class DispatchAgentHandler
 {
     public const string Actor = "dispatch";
@@ -60,13 +60,11 @@ public static class DispatchAgentHandler
         }
 
         var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, sagaLiveSince, message.Explicit, cancellation);
-        var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
+        var waiting = await HoldLimitedAsync(db, global, agent, sagaLiveSince, message.Explicit, logger, cancellation);
 
-        if (limit is not null)
+        if (waiting > 0 && waiting >= open)
         {
-            var held = await TaskClaims.HoldAllAsync(db, await OpenAgentTasks.IdsAsync(db, agent.Id, agent.Handles, sagaLiveSince, message.Explicit, cancellation), limit.Reason, cancellation);
-
-            logger.LogInformation("dispatch {Agent}: {Reason}; {Open} open task(s) wait, {Held} newly held", agent.Id, limit.Reason, open, held);
+            logger.LogInformation("dispatch {Agent}: all {Open} open task(s) wait for a provider's usage limit", agent.Id, open);
 
             return;
         }
@@ -88,6 +86,23 @@ public static class DispatchAgentHandler
         await RecheckWhenFinishingAsync(db, bus, agent, message, sagaLiveSince, cancellation);
 
         logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, walk.Started, open);
+    }
+
+    // Each limited provider holds, in one update, the open tasks that run on it; returns how many tasks wait for a limit.
+    private static async Task<int> HoldLimitedAsync(PowerLoomDbContext db, AgentsGlobal global, AgentSummary agent, DateTime sagaLiveSince, bool explicitRun, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    {
+        var waiting = 0;
+
+        foreach (var (provider, limit) in global.LimitedProviders(DateTimeOffset.UtcNow))
+        {
+            var ids = await OpenAgentTasks.IdsOnProviderAsync(db, agent.Id, agent.Handles, sagaLiveSince, explicitRun, provider, agent.Provider, cancellation);
+            var held = await TaskClaims.HoldAllAsync(db, ids, limit.Reason, cancellation);
+
+            logger.LogInformation("dispatch {Agent}: {Reason}; {Waiting} task(s) wait, {Held} newly held", agent.Id, limit.Reason, ids.Count, held);
+            waiting += ids.Count;
+        }
+
+        return waiting;
     }
 
     private static async Task ContinueAsync(IMessageBus bus, DispatchAgent message, DispatchResume? next)

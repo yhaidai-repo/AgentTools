@@ -95,6 +95,28 @@ public static class OpenAgentTasks
         return OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).Select(task => task.Id).ToListAsync(cancellation);
     }
 
+    // The open tasks of this agent that run on `provider`: the ones whose own model (data.runModel) is one of its models, and, when
+    // `provider` is the agent's own, the ones without a model the catalog lists. The filter mirrors ModelProviders.OfTask.
+    public static Task<List<string>> IdsOnProviderAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, string provider, string agentProvider, CancellationToken cancellation)
+    {
+        return OnProvider(db, agentId, handles, sagaLiveSince, explicitRun, provider, agentProvider).Select(task => task.Id).ToListAsync(cancellation);
+    }
+
+    public static Task<int> CountOnProviderAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, string provider, string agentProvider, CancellationToken cancellation)
+    {
+        return OnProvider(db, agentId, handles, sagaLiveSince, explicitRun, provider, agentProvider).CountAsync(cancellation);
+    }
+
+    private static IQueryable<LocalItem> OnProvider(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, string provider, string agentProvider)
+    {
+        var providerModels = ModelProviders.ModelsOf(provider);
+        var knownModels = ModelProviders.KnownModels;
+        var isAgentsProvider = provider == agentProvider;
+        var onProvider = db.LocalItems.FromSql($"select * from local_item where coalesce(data->'runModel'->>'model', '') = any({providerModels}) or ({isAgentsProvider} and not (coalesce(data->'runModel'->>'model', '') = any({knownModels})))");
+
+        return OpenTasks(onProvider, db, agentId, handles, sagaLiveSince, explicitRun);
+    }
+
     // Open tasks of this agent that a pass skipped because their previous run's saga is still alive: one query for the whole pass.
     public static Task<bool> AnyFinishingAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, CancellationToken cancellation)
     {
@@ -112,9 +134,11 @@ public static class OpenAgentTasks
         return OpenTasksOfAgent(heldForReservation, agentId, handles, explicitRun: false).AnyAsync(cancellation);
     }
 
-    private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun)
+    private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun) => OpenTasks(db.LocalItems, db, agentId, handles, sagaLiveSince, explicitRun);
+
+    private static IQueryable<LocalItem> OpenTasks(IQueryable<LocalItem> tasks, PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun)
     {
-        var open = OpenTasksOfAgent(db, agentId, handles, explicitRun).Where(HasNoLiveSaga(db, sagaLiveSince));
+        var open = OpenTasksOfAgent(tasks, agentId, handles, explicitRun).Where(HasNoLiveSaga(db, sagaLiveSince));
 
         return explicitRun ? open : open.Where(RetryBackoff.IsDue(DateTime.UtcNow));
     }
