@@ -29,6 +29,13 @@ describe("missingAnswers", () => {
     assert.deepEqual(missingAnswers(form, data), {});
   });
 
+  it("lets Other with a comment pass a form whose fields are all required, and not without one", () => {
+    const withButtons: AnswerForm = { fields: [...form.fields, field("pick", "buttons", true)] };
+
+    assert.deepEqual(missingAnswers(withButtons, dataOf([["answer:pick", "Other"], ["resolution", "My own answer"]])), {});
+    assert.ok("why" in missingAnswers(withButtons, dataOf([["answer:pick", "Other"], ["resolution", "  "]])));
+  });
+
   it("treats blank text as empty", () => {
     assert.ok("why" in missingAnswers(form, dataOf([["answer:why", "   "]])));
   });

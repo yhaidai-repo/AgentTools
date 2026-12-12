@@ -1,12 +1,7 @@
 import type { AgentResult } from "@powerloom/core/src/models/AgentResult";
-import type { FindingData } from "@powerloom/core/src/models/FindingData";
 import { attachmentRef } from "@powerloom/core/src/attachmentIds";
 import { showsHandoff } from "@powerloom/core/src/tasks/showsHandoff";
 import { isEditableTask, takesPriority } from "@powerloom/core/src/rerunTask";
-import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
-import { formOf } from "@powerloom/core/src/answerForms/formOf";
-import { hasOwnForm } from "../lib/hasOwnForm";
-import { recommendedOf } from "../lib/recommendedOf";
 import { isOpen, takesFiles } from "@powerloom/core/src/tasks/items";
 import Link from "next/link";
 import { MarkdownBlock } from "../components/MarkdownBlock";
@@ -16,13 +11,11 @@ import type { ItemPageData } from "../models/ItemPageData";
 import type { ItemParts } from "../models/ItemParts";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { AttachTaskFilesForm } from "./AttachTaskFilesForm";
-import { CloseItemForm } from "./CloseItemForm";
 import { EditTaskForm } from "./EditTaskForm";
-import { FindingForm } from "./FindingForm";
 import { HandoffSection } from "./HandoffSection";
-import { StepView } from "./HumanTaskContent";
 import { ItemContent } from "./ItemContent";
 import { ItemHeader } from "./ItemHeader";
+import { ItemOpenForms } from "./ItemOpenForms";
 import { PlannedDatesSection } from "./PlannedDatesSection";
 import { TaskEstimateSection } from "./TaskEstimateSection";
 import { TaskNotesForm } from "./TaskNotesForm";
@@ -213,34 +206,7 @@ function Resolution({ detail, hrefs, parts, actions }: ResolutionProps) {
     return null;
   }
 
-  if (item.kind === "finding" && item.status === "in-progress") {
-    return <p className="muted">Being added to the register; reload in a moment.</p>;
-  }
-
-  return isOpen(item) ? <OpenForms item={item} hrefs={hrefs} parts={parts} actions={actions} /> : <ClosedOutcome detail={detail} hrefs={hrefs} />;
-}
-
-function OpenForms({ item, hrefs, parts, actions }: { item: Item; hrefs: TaskHrefs; parts: ItemParts; actions: ItemActions }) {
-  const form = hasOwnForm(item.data) ? formOf(item.data) : null;
-  const steps = isHumanTaskData(item.data) ? item.data.steps : [];
-
-  if (item.kind !== "finding") {
-    return (
-      <>
-        <h2 id="answer">{item.kind === "question" ? "Your answer" : "Close the task"}</h2>
-        <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} recommended={recommendedOf(item.data)} />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <h2 id="answer">Submit to vault</h2>
-      <FindingForm action={actions.submitFinding} adoId={item.pbiId} itemId={item.id} title={item.title} text={item.body ?? ""} data={item.data as FindingData} />
-      <h2>Or close it here</h2>
-      <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} form={form} />
-    </>
-  );
+  return isOpen(item) ? <ItemOpenForms item={item} hrefs={hrefs} close={actions.close} submitFinding={actions.submitFinding} accept={parts.accept} /> : <ClosedOutcome detail={detail} hrefs={hrefs} />;
 }
 
 function ClosedOutcome({ detail, hrefs }: { detail: ItemPageData["detail"]; hrefs: TaskHrefs }) {

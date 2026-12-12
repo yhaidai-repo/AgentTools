@@ -75,22 +75,9 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
   );
 }
 
-// A question and a finding that wait for you link to their section below. A human task has no link: its own "Close the task" section, with Done and
-// Cancel task, is the one place to close it (a second control with the same name in the header was a duplicate).
-function answerLinkLabel(item: Item): string | null {
-  if (taskBucket(item) !== "you") {
-    return null;
-  }
-
-  return item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : null;
-}
-
 export function TaskActions({ item, parts }: { item: Item; parts: ItemParts }) {
-  const answerLabel = answerLinkLabel(item);
-
   return (
     <>
-      {answerLabel && <a className="button" href="#answer">{answerLabel}</a>}
       {parts.continueAction}
       {isStoppableTask(item) && <parts.StopButton adoId={item.pbiId} itemId={item.id} />}
       {(isRerunnableTask(item) || isCancellableTask(item) || isDeletableItem(item)) && (

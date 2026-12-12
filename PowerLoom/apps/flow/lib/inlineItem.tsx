@@ -2,7 +2,7 @@ import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
 import { isOpen } from "@powerloom/core/src/tasks/items";
 import { InlineItem } from "@powerloom/ui";
 import type { ReactNode } from "react";
-import { closeItem } from "@/app/tasks/actions";
+import { closeItem, submitFindingAction } from "@/app/tasks/actions";
 import { currentVault } from "./currentVault";
 import { loadItemPage } from "./itemPage";
 import { taskHrefs } from "./taskHrefs";
@@ -18,5 +18,5 @@ export async function inlineItemOf(itemId: string): Promise<ReactNode> {
     return null;
   }
 
-  return <InlineItem item={item} hrefs={taskHrefs} close={closeItem} accept={ACCEPT_ANY_FILE} />;
+  return <InlineItem item={item} hrefs={taskHrefs} close={closeItem} submitFinding={submitFindingAction} accept={ACCEPT_ANY_FILE} />;
 }

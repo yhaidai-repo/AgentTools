@@ -2,6 +2,7 @@ import type { AnswerForm } from "../models/AnswerForm";
 import type { AnswerValue } from "../models/AnswerValue";
 import type { FormAnswer } from "../models/FormAnswer";
 import type { FormField } from "../models/FormField";
+import { OTHER_ANSWER_TEXT, isOtherAnswer } from "../forms/otherAnswer";
 
 export const COMMENT_LABEL = "Comment";
 
@@ -20,6 +21,10 @@ export function line(label: string, value: string): string {
 
 // The value as the person's words, not JSON.
 export function displayValue(field: FormField, value: AnswerValue): string {
+  if (isOtherAnswer(field, value)) {
+    return OTHER_ANSWER_TEXT;
+  }
+
   if (Array.isArray(value)) {
     return value.join(", ");
   }
