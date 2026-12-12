@@ -46,3 +46,35 @@ describe("renderTestReport's Recording cell", () => {
     assert.equal(linked, plain);
   });
 });
+
+describe("renderTestReport's QA test cases section", () => {
+  const PLANNED = { ref: "TC-41883", title: "Login case", criterion: "AC 1", steps: ["Open"], data: "none", expected: "Shown", state: "planned" as const, blockedBy: null, suiteId: "repo/CASE-023" };
+  const WITH_CASES: TestReport = {
+    ...REPORT,
+    cases: [PLANNED],
+    results: [{ ...RESULT, case: "Login case" }],
+    analysis: [{ kind: "other", about: "TC-39550", detail: "needs a device", evidence: [], resolution: "QA runs it" }],
+    adoTestCases: [{ id: 39550, title: "Device case" }, { id: 41883, title: "Login" }],
+  };
+
+  it("lists each test case with its cases and verdicts, or why it was not run, and counts them in the status", () => {
+    const text = renderTestReport(WITH_CASES, []);
+
+    assert.ok(text.includes("**Status:** complete · 1 of 2 QA test cases run"));
+    assert.ok(text.includes("## QA test cases\n\n- TC-39550 Device case: not run: needs a device\n- TC-41883 Login: CASE-023 pass"));
+  });
+
+  it("does not count a case that is blocked or not run", () => {
+    const text = renderTestReport({ ...WITH_CASES, results: [{ ...RESULT, case: "Login case", verdict: "blocked" }] }, []);
+
+    assert.ok(text.includes("0 of 2 QA test cases run"));
+    assert.ok(text.includes("- TC-41883 Login: CASE-023 blocked"));
+  });
+
+  it("adds nothing for a report without saved test cases", () => {
+    const text = renderTestReport(REPORT, []);
+
+    assert.ok(text.startsWith("**Goal:** Prove the login\n\n**Status:** complete\n\nRan."));
+    assert.ok(!text.includes("QA test cases"));
+  });
+});

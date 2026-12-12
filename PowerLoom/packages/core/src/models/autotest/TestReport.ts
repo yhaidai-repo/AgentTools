@@ -1,3 +1,4 @@
+import type { AdoTestCase } from "./AdoTestCase";
 import type { CaseResult } from "./CaseResult";
 import type { PlannedCase } from "./PlannedCase";
 import type { SuiteChange } from "./SuiteChange";
@@ -21,6 +22,8 @@ export interface TestReport {
   /** Azure DevOps test cases to update by hand, one line each (the agent never writes ADO). */
   adoEdits: string[];
   nextReason: string;
+  /** The PBI's Azure DevOps test cases saved when the report was written; absent when it has none. */
+  adoTestCases?: AdoTestCase[];
   /** build plans and saves cases; regression replays saved ones. Absent in a report written before the suite (build). Filled by the commit. */
   mode?: "build" | "regression";
   suite?: TestReportSuite | null;

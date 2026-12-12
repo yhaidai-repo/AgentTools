@@ -24,7 +24,7 @@ import type { AutotestDraft } from "./models/AutotestDraft";
 import { buildRegressionMessage } from "./regressionMessage";
 import { createReportTool, REPORT_TOOL } from "./reportTool";
 import { buildTaskTestMessage, buildTestMessage } from "./testMessage";
-import type { TestReport } from "@powerloom/core";
+import { loadSavedTestCases, type AdoTestCase, type TestReport } from "@powerloom/core";
 
 type ItemRow = typeof localItem.$inferSelect;
 type WorkItemRow = typeof workItem.$inferSelect;
@@ -50,7 +50,11 @@ export class AutotestWriter implements RunWriter {
   constructor(private readonly context: TaskContext) {}
 
   tools(log: ReadLog): ToolDefinition<any>[] {
-    return [createReportTool(this.draft, log, this.suite)];
+    return [createReportTool(this.draft, log, this.suite, () => this.savedTestCases())];
+  }
+
+  private async savedTestCases(): Promise<AdoTestCase[]> {
+    return this.pbi ? await loadSavedTestCases(this.context.deps.db, this.pbi.adoId) : [];
   }
 
   inputProblem(task: ItemRow): string | null {
