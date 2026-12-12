@@ -30,6 +30,15 @@ export function actionsOffered(view: Pick<ExecutionView, "status" | "startedOver
   return { rerun: !isReplaced && canContinue(view), startOver: !isReplaced, cancel: view.status === "running" };
 }
 
+const NO_ATTENTION: ExecutionView["attention"] = { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] };
+
+/** What a grid line offers without knowing its steps: Stop while it runs, Resume where actionsOffered offers Continue for a stopped one (a done one's Continue picks steps, on the page). */
+export function gridActionsOffered(line: Pick<ExecutionView, "status" | "startedOverAs">): Pick<ActionsOffered, "rerun" | "cancel"> {
+  const offered = actionsOffered({ ...line, steps: [], attention: NO_ATTENTION });
+
+  return { rerun: offered.rerun && line.status !== "done", cancel: offered.cancel };
+}
+
 function canContinue(view: Pick<ExecutionView, "status" | "steps" | "attention">): boolean {
   if (view.status !== "running") {
     return true;

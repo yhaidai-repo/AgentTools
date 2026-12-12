@@ -6,19 +6,20 @@ import type { BlockStep } from "@/models/BlockStep";
 import type { ExecutionBlock } from "@/models/ExecutionBlock";
 import { AgentStepRow } from "./AgentStepRow";
 import { BlockFold } from "./BlockFold";
+import { ExecutionGridActions } from "./ExecutionGridActions";
 import { HumanStepItem } from "./HumanStepItem";
 import { StatusBadge } from "./StatusBadge";
 
 // One execution on the Tasks page: the header leads with the title of what it ran for and labels the flow's execution (FX id and name) small; the rows are its steps.
-export function ExecutionBlockView({ block, defaultOpen }: { block: ExecutionBlock; defaultOpen: boolean }) {
+export function ExecutionBlockView({ block, defaultOpen, agentLabels }: { block: ExecutionBlock; defaultOpen: boolean; agentLabels: readonly (readonly [string, string])[] }) {
   return (
-    <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.lastChangeAt} label="Last activity" />}>
+    <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} agentLabels={agentLabels} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.lastChangeAt} label="Last activity" />}>
       {block.steps.map((step) => <StepRow key={step.key} step={step} />)}
     </BlockFold>
   );
 }
 
-function BlockHeader({ block }: { block: ExecutionBlock }) {
+function BlockHeader({ block, agentLabels }: { block: ExecutionBlock; agentLabels: readonly (readonly [string, string])[] }) {
   const { badge } = block;
 
   return (
@@ -28,6 +29,7 @@ function BlockHeader({ block }: { block: ExecutionBlock }) {
         <span className="task-block-label"><Link href={executionUrl(block.id)} className="task-block-id">{block.id}</Link> {block.flowName}</span>
       </span>
       <StatusBadge tone={badge.tone} label={badge.label} title={badge.title} />
+      <ExecutionGridActions id={block.id} status={block.status} startedOverAs={block.startedOverAs} agentLabels={agentLabels} />
     </>
   );
 }

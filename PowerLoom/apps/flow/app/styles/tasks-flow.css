@@ -15,7 +15,7 @@
    block whatever the title's length. */
 .flow-tasks .task-block-head {
   display: grid;
-  grid-template-columns: var(--task-columns);
+  grid-template-columns: var(--task-columns) 92px;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -103,6 +103,11 @@ button.execution-row:hover .execution-row-chevron {
   font-size: 12px;
   color: var(--faint);
   white-space: nowrap;
+}
+
+.flow-tasks .task-block-head > .grid-actions {
+  grid-column: 7;
+  grid-row: 1;
 }
 
 .flow-tasks .task-block-aside {
@@ -286,7 +291,7 @@ button.execution-row:hover .execution-row-chevron {
 
 @media (max-width: 720px) {
   .flow-tasks .task-block-head {
-    grid-template-columns: 22px minmax(0, 1fr) auto auto;
+    grid-template-columns: 22px minmax(0, 1fr) auto auto auto;
   }
 
   .flow-tasks .task-block-label,

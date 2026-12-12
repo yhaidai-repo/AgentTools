@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
-import { HOW, PICKED_STEPS, START_OVER, actionsOffered, followingOf, isStartOver, itemBlockingContinueOf, rerunGroups, rerunMessage, rerunNodeIds, rerunPlanOf, startOverMessage, stepNamesOf } from "./executionRerun";
+import { HOW, PICKED_STEPS, START_OVER, actionsOffered, followingOf, gridActionsOffered, isStartOver, itemBlockingContinueOf, rerunGroups, rerunMessage, rerunNodeIds, rerunPlanOf, startOverMessage, stepNamesOf } from "./executionRerun";
 import type { ExecutionView, StepView } from "./views";
 
 const at = { x: 0, y: 0 };
@@ -30,6 +30,20 @@ function view(status: ExecutionView["status"], steps: StepView[], extra: Partial
 }
 
 const NO_STEPS = { steps: [] as StepView[], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] as string[] } };
+
+describe("which actions a grid line is offered", () => {
+  it("is Stop while it runs and Resume on a cancelled or failed one, as the page offers them; a done one has neither", () => {
+    assert.deepEqual(gridActionsOffered({ status: "running", startedOverAs: null }), { rerun: false, cancel: true });
+    assert.deepEqual(gridActionsOffered({ status: "cancelled", startedOverAs: null }), { rerun: true, cancel: false });
+    assert.deepEqual(gridActionsOffered({ status: "failed", startedOverAs: null }), { rerun: true, cancel: false });
+    assert.deepEqual(gridActionsOffered({ status: "done", startedOverAs: null }), { rerun: false, cancel: false });
+  });
+
+  it("has nothing for an execution that was re-run, except Stop while it still runs", () => {
+    assert.deepEqual(gridActionsOffered({ status: "cancelled", startedOverAs: "FX-9" }), { rerun: false, cancel: false });
+    assert.deepEqual(gridActionsOffered({ status: "running", startedOverAs: "FX-9" }), { rerun: false, cancel: true });
+  });
+});
 
 describe("which actions an execution is offered", () => {
   it("is Continue and Re-run unless it runs, and Cancel while it runs (Continue only with a stopped step to pick up)", () => {

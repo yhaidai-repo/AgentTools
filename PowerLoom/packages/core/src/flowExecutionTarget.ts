@@ -11,6 +11,11 @@ export function executionPbiId(): SQL<number | null> {
   return sql<number | null>`coalesce(${flowExecution.pbiId}, ${executionTargetTask.pbiId})`;
 }
 
+/** The execution that started this one over (the first, if several did); null while none did. The outer id is named in full, so the subquery never reads it as its own. */
+export function executionStartedOverAs(): SQL<string | null> {
+  return sql<string | null>`(select min(successor.id) from flow_execution successor where successor.started_over_from = "flow_execution"."id")`;
+}
+
 /** Joins the execution's target task (executionTargetTask). */
 export function joinsTargetTask(): SQL | undefined {
   return eq(executionTargetTask.id, flowExecution.itemId);

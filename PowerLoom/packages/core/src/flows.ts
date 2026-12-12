@@ -6,7 +6,7 @@ import { flowLoopRoundsOf } from "./flowLoopRounds";
 import type { RunModel } from "./models/RunModel";
 import { runModelOf } from "./runModel";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
-import { executionPbiId, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "./flowExecutionTarget";
+import { executionPbiId, executionStartedOverAs, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "./flowExecutionTarget";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
@@ -34,13 +34,13 @@ export async function readFlow(db: PowerLoomDb, id: string, vault: string): Prom
 export type ExecutionRow = typeof flowExecution.$inferSelect & { startedOverAs?: string | null; pbiTitle?: string | null; targetTitle?: string | null };
 
 // The execution row with the PBI it runs for (executionPbiId) and, from the same query, that PBI's and the target task's titles and, as a
-// correlated subquery, the execution that started it over (the outer id is named in full, so the subquery never reads it as its own).
+// correlated subquery, the execution that started it over.
 const EXECUTION_COLUMNS = {
   ...getTableColumns(flowExecution),
   pbiId: executionPbiId(),
   pbiTitle: workItem.title,
   targetTitle: executionTargetTask.title,
-  startedOverAs: sql<string | null>`(select min(successor.id) from flow_execution successor where successor.started_over_from = flow_execution.id)`,
+  startedOverAs: executionStartedOverAs(),
 };
 
 function selectExecutions(db: PowerLoomDb) {

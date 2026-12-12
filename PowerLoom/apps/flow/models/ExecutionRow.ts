@@ -18,6 +18,8 @@ export interface ExecutionRow {
   /** The PBI's or the task's title; null when the target is gone or deleted. */
   targetTitle: string | null;
   targetDeleted: boolean;
+  /** The execution that started it over; null while none did (then Resume is offered on a stopped one). */
+  startedOverAs: string | null;
   startedAt: string;
   /** When it ended; null while it runs. */
   finishedAt: string | null;

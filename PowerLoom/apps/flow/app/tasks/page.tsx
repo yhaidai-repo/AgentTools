@@ -43,7 +43,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const range = runsPeriodOf(params.range, scope);
   const pill = taskPillOf(params.status, scope !== null);
   const search = taskSearchOf(params.q);
-  const loaded = await loadTaskBlocks(scope, range, vault, stepAgentsOf(await loadAgentPalette()), pill, search, params);
+  const palette = await loadAgentPalette();
+  const loaded = await loadTaskBlocks(scope, range, vault, stepAgentsOf(palette), pill, search, params);
+  const agentLabels = palette.agents.map((agent) => [agent.id, agent.label] as const);
 
   if (!loaded) {
     return <FlowTablesMissing title="Tasks" />;
@@ -62,12 +64,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <Link className="button page-action" href={newTaskUrl(scopedFlowId(scope))}>New item</Link>
       </div>
       <FlowTasksFilters pill={pill} counts={page.counts} search={search} olderYou={page.olderYou} range={range} periods={scope?.kind === "execution" ? [] : PERIOD_OPTIONS} scope={scope} />
-      {entries.length === 0 ? <p className="empty-note">Nothing matches.</p> : entries.map((entry) => <EntryView key={entry.key} entry={entry} scope={scope} />)}
+      {entries.length === 0 ? <p className="empty-note">Nothing matches.</p> : entries.map((entry) => <EntryView key={entry.key} entry={entry} scope={scope} agentLabels={agentLabels} />)}
       {page.total > 0 && <Pager page={page.page} size={page.size} sizes={TASK_PAGE_SIZES} pages={page.pages} total={page.total} noun="tasks" hrefOf={(change) => tasksUrl({ status: pill, q: search, range, page: change.page, size: change.size ?? page.size }, scopeParams)} />}
     </div>
   );
 }
 
-function EntryView({ entry, scope }: { entry: TasksPageEntry; scope: RunScope | null }) {
-  return entry.kind === "execution" ? <ExecutionBlockView block={entry.block} defaultOpen={isOpenByDefault(entry.block.status, scope)} /> : <OutsideTaskBlock task={entry.task} />;
+function EntryView({ entry, scope, agentLabels }: { entry: TasksPageEntry; scope: RunScope | null; agentLabels: readonly (readonly [string, string])[] }) {
+  return entry.kind === "execution" ? <ExecutionBlockView block={entry.block} defaultOpen={isOpenByDefault(entry.block.status, scope)} agentLabels={agentLabels} /> : <OutsideTaskBlock task={entry.task} />;
 }

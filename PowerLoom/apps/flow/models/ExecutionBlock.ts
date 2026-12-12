@@ -15,6 +15,8 @@ export interface ExecutionBlock {
   target: TargetView;
   targetTitle: string | null;
   targetDeleted: boolean;
+  /** The execution that started it over; null while none did (then Resume is offered on a stopped one). */
+  startedOverAs: string | null;
   startedAt: string;
   /** The latest of its start, its end and its tasks' changes: the page orders by it. */
   lastChangeAt: string;

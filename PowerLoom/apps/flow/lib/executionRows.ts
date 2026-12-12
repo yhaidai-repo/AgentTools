@@ -1,4 +1,4 @@
-import { executionPbiId, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "@powerloom/core/src/flowExecutionTarget";
+import { executionPbiId, executionStartedOverAs, executionTargetTask, joinsTargetPbi, joinsTargetTask } from "@powerloom/core/src/flowExecutionTarget";
 import { flow, flowExecution, workItem } from "@powerloom/db";
 import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { ExecutionRow } from "@/models/ExecutionRow";
@@ -50,6 +50,7 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
       itemId: flowExecution.itemId,
       targetTitle: targetTitle(),
       targetDeleted: targetDeleted(),
+      startedOverAs: executionStartedOverAs(),
       startedAt: flowExecution.startedAt,
       finishedAt: flowExecution.finishedAt,
       lastActivityAt: lastActivityAt(),
@@ -65,7 +66,7 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
 }
 
 function rowOf(row: Awaited<ReturnType<typeof loadRows>>[number], badge: ExecutionBadge): ExecutionRow {
-  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), pbiId: row.pbiId, pbiTitle: row.pbiTitle, targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, lastActivityAt: row.lastActivityAt ? new Date(row.lastActivityAt).toISOString() : null, group: groupOf(badge, row.status === "running") };
+  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), pbiId: row.pbiId, pbiTitle: row.pbiTitle, targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedOverAs: row.startedOverAs, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, lastActivityAt: row.lastActivityAt ? new Date(row.lastActivityAt).toISOString() : null, group: groupOf(badge, row.status === "running") };
 }
 
 function needsYouBadge(badge: ExecutionBadge | undefined): boolean {

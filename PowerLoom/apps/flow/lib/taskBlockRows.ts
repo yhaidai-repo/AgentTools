@@ -1,4 +1,4 @@
-import { executionTargetTask } from "@powerloom/core/src/flowExecutionTarget";
+import { executionStartedOverAs, executionTargetTask } from "@powerloom/core/src/flowExecutionTarget";
 import { flow, flowExecution, workItem } from "@powerloom/db";
 import { and, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import type { RunScope } from "@/models/RunScope";
@@ -37,6 +37,7 @@ export function loadTaskBlockRows(executionIds: readonly string[], vault: string
       itemId: flowExecution.itemId,
       targetTitle: targetTitle(),
       targetDeleted: targetDeleted(),
+      startedOverAs: executionStartedOverAs(),
       startedAt: flowExecution.startedAt,
       lastChangeAt: lastChange(),
       waitsOnYou: waitsOnYou(),

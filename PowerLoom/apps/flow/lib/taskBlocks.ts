@@ -52,6 +52,7 @@ function executionBlockOf(row: TaskBlockRow, agents: StepAgents, badge: Executio
     target: targetOf(row),
     targetTitle: row.targetTitle,
     targetDeleted: row.targetDeleted,
+    startedOverAs: row.startedOverAs,
     startedAt: row.startedAt.toISOString(),
     lastChangeAt: new Date(row.lastChangeAt).toISOString(),
     steps,

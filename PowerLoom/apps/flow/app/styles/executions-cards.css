@@ -18,7 +18,7 @@
 /* A line is a button, so it is stripped of the app's button look: no glow, no gradient, a flat line in the list's own colours. */
 button.execution-row {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) 170px 120px 90px 28px;
+  grid-template-columns: 14px minmax(0, 1fr) 170px 120px 90px 92px 28px;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -77,6 +77,35 @@ button.execution-row:hover {
   font-size: 13px;
   color: var(--muted);
   text-align: right;
+}
+
+/* Stop and Resume of an execution on a grid line; a refusal shows under them, cut short, whole on hover. */
+.grid-actions {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.grid-actions-problem {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1;
+  max-width: 260px;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--error);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Stop and Resume sit left of the arrow, in the line's own empty column, outside the line's button. */
+.execution-row-actions {
+  position: absolute;
+  top: 50%;
+  right: 44px;
+  transform: translateY(-50%);
 }
 
 /* The small arrow at the right end of a line opens the execution page. */

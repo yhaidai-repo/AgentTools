@@ -13,6 +13,8 @@ export interface TaskBlockRow {
   targetTitle: string | null;
   /** The target task was deleted: its title is not read, and the row does not link to it. */
   targetDeleted: boolean;
+  /** The execution that started it over; null while none did. */
+  startedOverAs: string | null;
   startedAt: Date;
   /** The latest of its start, its end and its tasks' changes (a timestamp the driver may hand back as text). */
   lastChangeAt: Date | string;
