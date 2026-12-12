@@ -10,7 +10,7 @@ import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import { agentOf, coordinatorContext, flowTaskOf, nodeOf, orchestrated, orchestratedDb } from "./fakeOrchestratedFlow";
 import { openFlowWorkers } from "./openFlowWorkers";
 
-const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const FIRST_MESSAGE = "PBI 12: orders past their expiry stay open";
 const TWO_EDGES_AWAY = [{ to: "plan" }, { from: "plan", to: "review" }];

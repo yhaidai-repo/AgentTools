@@ -18,7 +18,7 @@ import { workerApprovalTask } from "./workerApprovalTask";
 const MARK = { executionId: "FX-1", nodeId: "lead", workerId: "reviewer" };
 const ONE_EDGE = [{ to: "plan" }];
 const TWO_EDGES = [{ to: "plan" }, { to: "plan" }];
-const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const FIRST_MESSAGE = "PBI 12: orders past their expiry stay open";
 

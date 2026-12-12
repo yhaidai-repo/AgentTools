@@ -19,7 +19,7 @@ import { openFlowWorkers } from "./openFlowWorkers";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 // An edge as an earlier version saved it, with a call limit: it is not read.
 const SAVED_EDGE = [{ to: "plan", mode: "task", maxCalls: 1 }];

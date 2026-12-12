@@ -11,7 +11,7 @@ import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "./models/CreatedTask";
 
 const CAN_ASSIGN = ["docs", "research", "planning", "test", "custom-task"];
-const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 10, maxPerPbi: 10, createdOnPbi: 0 };
+const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 10, maxPerPbi: 10, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
 // task_create for the task types; the user is reached through hand_off, with the same fields and a package.

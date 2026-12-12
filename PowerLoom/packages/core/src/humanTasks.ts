@@ -1,6 +1,7 @@
 import { ITEM_TEXT_LIMITS } from "./itemText/itemTextLimits";
 import type { HumanTaskData } from "./models/HumanTaskData";
 import type { HumanTaskStep } from "./models/HumanTaskStep";
+import { stepTargetSummary } from "./stepTargets/stepTargetSummary";
 
 // Steps that read logs or data must come with the query to run (user decision 2026-10-05).
 export const QUERY_SOURCES: HumanTaskStep["source"][] = ["app-insights", "log-analytics", "cosmos", "sql"];
@@ -14,6 +15,7 @@ const SOURCE_LABELS: Record<HumanTaskStep["source"], string> = {
   sql: "SQL",
   portal: "Azure portal",
   ado: "Azure DevOps",
+  powerloom: "PowerLoom",
   other: "Other",
 };
 
@@ -34,5 +36,7 @@ function renderStep(step: HumanTaskStep, index: number): string {
   const where = `**Where:** ${sourceLabel(step.source)}: ${step.resource}${step.timeRange ? ` · **Time range:** ${step.timeRange}` : ""}`;
   const query = step.query ? [`\`\`\`${step.query.language}\n${step.query.text.trim()}\n\`\`\``] : [];
 
-  return [`### Step ${index + 1}: ${step.action}`, where, ...query, `**Report back:** ${step.reportBack}`].join("\n\n");
+  const changes = step.target ? [`**Changes:** ${stepTargetSummary(step.target)}`] : [];
+
+  return [`### Step ${index + 1}: ${step.action}`, where, ...changes, ...query, `**Report back:** ${step.reportBack}`].join("\n\n");
 }

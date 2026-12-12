@@ -164,7 +164,7 @@ describe("what the tools say before a hand-off is noted", () => {
     const { db } = fakeFlowDb({ definition });
     const noted: CreatedTask[] = [];
     const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
-    const limits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+    const limits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
     const tool = createHandOffTool(["develop", "release"], noted, noDuplicates, new ReadLog("n"), limits, (kind, earlier) => loopRefusalOf(db, flowOf(3), kind, earlier));
     const input = {
       to: "develop", item: "task", intent: "continue", gate: "none", title: "Another round", package: { body: "Findings", results: [], items: [], notes: [] }, goal: "Fix the findings.",

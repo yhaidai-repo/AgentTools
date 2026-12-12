@@ -1,5 +1,5 @@
 // What task_create and hand_off share: the fields of a created task, the checks of them and the advice on its model.
-import { evidenceInput } from "@powerloom/core";
+import { evidenceInput, stepTargetProblems } from "@powerloom/core";
 import { z } from "zod";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
@@ -7,6 +7,7 @@ import { missingQueryProblem, reasonInput } from "../humanTasks/humanTaskTool";
 import { notePathProblem } from "../techWriter/notePaths";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
+import { raiseLimitAdvice } from "./raiseLimitAdvice";
 import { runModelInput } from "./runModelData";
 import { USER, targetOf } from "./taskTargets";
 
@@ -28,23 +29,23 @@ export const taskFieldsInput = {
 };
 
 export function taskProblems(task: CreatedTask, tasks: CreatedTask[], readLog: ReadLog, limits: TaskCreationLimits): string[] {
-  return [...shapeProblems(task), ...dependencyProblems(task.dependsOn, tasks.length), ...evidenceProblems(task.evidence, readLog), ...limitProblems(task, tasks, limits)];
+  return [...shapeProblems(task, limits), ...dependencyProblems(task.dependsOn, tasks.length), ...evidenceProblems(task.evidence, readLog), ...limitProblems(task, tasks, limits)];
 }
 
-function shapeProblems(task: CreatedTask): string[] {
-  return [questionForAgentProblem(task), userTaskStepsProblem(task), docPathProblem(task)].filter(isProblem);
+function shapeProblems(task: CreatedTask, limits: TaskCreationLimits): string[] {
+  return [questionForAgentProblem(task), userTaskStepsProblem(task, limits), docPathProblem(task)].filter(isProblem);
 }
 
 function questionForAgentProblem(task: CreatedTask): string | null {
   return task.kind === "question" && task.assignee !== USER ? "a question goes to the user; give an agent a task" : null;
 }
 
-function userTaskStepsProblem(task: CreatedTask): string | null {
+function userTaskStepsProblem(task: CreatedTask, limits: TaskCreationLimits): string | null {
   if (task.assignee !== USER || task.kind !== "task") {
     return null;
   }
 
-  return task.steps.length === 0 ? "a task for the user needs steps" : missingQueryProblem(task.steps);
+  return task.steps.length === 0 ? "a task for the user needs steps" : missingQueryProblem(task.steps) ?? stepTargetProblems(task.steps, limits.optionNames);
 }
 
 function docPathProblem(task: CreatedTask): string | null {
@@ -82,7 +83,7 @@ function limitProblems(task: CreatedTask, tasks: CreatedTask[], limits: TaskCrea
 }
 
 function depthProblem(limits: TaskCreationLimits): string | null {
-  return limits.depth >= limits.maxDepth ? `depth limit ${limits.maxDepth} reached: write the gap into your result, or ask the user` : null;
+  return limits.depth >= limits.maxDepth ? `depth limit ${limits.maxDepth} reached: write the gap into your result, or ask the user; ${raiseLimitAdvice(limits, "maxDepth")}` : null;
 }
 
 function runCapProblem(inRun: number, limits: TaskCreationLimits): string | null {
@@ -96,7 +97,7 @@ function pbiCapProblem(inRun: number, limits: TaskCreationLimits): string | null
     return null;
   }
 
-  return `agents already created ${created} tasks on this PBI (cap ${limits.maxPerPbi}): the work may be going in circles; hand_off to a person what is still open`;
+  return `agents already created ${created} tasks on this PBI (cap ${limits.maxPerPbi}): the work may be going in circles; hand_off to a person what is still open; ${raiseLimitAdvice(limits, "maxTasksPerPbi")}`;
 }
 
 function isProblem(problem: string | null): problem is string {

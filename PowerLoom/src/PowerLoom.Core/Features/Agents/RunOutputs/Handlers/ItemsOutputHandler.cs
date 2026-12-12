@@ -24,10 +24,10 @@ public sealed class ItemsOutputHandler : IRunOutputHandler
         if (!read.Ok)
             return Outcome<AppliedOutput>.Failure(read.Problem);
 
-        var forged = UnpushedBuildApprovals.ProblemOf(read.Value.Items) ?? AnsweredPermissionApprovals.ProblemOf(read.Value.Items);
+        var refused = UnpushedBuildApprovals.ProblemOf(read.Value.Items) ?? AnsweredPermissionApprovals.ProblemOf(read.Value.Items) ?? InvalidStepTargets.ProblemOf(read.Value.Items);
 
-        if (forged is not null)
-            return Outcome<AppliedOutput>.Failure(forged);
+        if (refused is not null)
+            return Outcome<AppliedOutput>.Failure(refused);
 
         if (await ExecutionIsCancelledAsync(context, read.Value.ExecutionId, cancellation))
         {

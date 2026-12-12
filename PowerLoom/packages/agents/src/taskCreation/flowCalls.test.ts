@@ -12,7 +12,7 @@ import { fakeFlowDb, itemsOf } from "./fakeFlowDb";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 
-const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const at = { x: 0, y: 0 };
 

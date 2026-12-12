@@ -24,6 +24,7 @@ const AGENT = {
   budgets: { perRunUsd: 2, dailyUsd: 10 },
   capabilities: { webAccess: false, integrations: {} },
   options: {},
+  optionSpecs: [],
   canAssign: [],
 } as unknown as AgentDefinition;
 

@@ -142,6 +142,9 @@ const TOOLSET_OPTIONS: AgentOptionSpec[] = [
   },
 ];
 
+// What a person's task step may only name through source powerloom: the keys and labels of the toolset's options.
+export const TOOLSET_OPTION_NAMES: string[] = TOOLSET_OPTIONS.flatMap((spec) => [spec.key, spec.label]);
+
 // An agent's own options first, then the toolset's it doesn't declare itself.
 function withToolsetOptions(specs: AgentOptionSpec[]): AgentOptionSpec[] {
   const declared = new Set(specs.map((spec) => spec.key));
