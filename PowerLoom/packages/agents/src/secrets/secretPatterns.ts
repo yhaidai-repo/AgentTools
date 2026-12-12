@@ -22,8 +22,8 @@ const SECRET_NAMES = [
 ];
 
 // A name that says it holds a secret: api_key, ANTHROPIC_API_KEY, GITHUB_TOKEN, ADO_PAT, client_secret, password.
-const SECRET_NAME = String.raw`[A-Za-z0-9_.-]*(?:token|secret|passw(?:or)?d|apikey|[_-]key|_pat(?![A-Za-z])|\bpat(?![A-Za-z]))[A-Za-z0-9_]*`;
-const UPPER_SECRET_NAME = String.raw`\b[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY|_KEY|_PAT)[A-Z0-9_]*`;
+const SECRET_NAME = String.raw`(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{0,64}(?:token|secret|passw(?:or)?d|apikey|[_-]key|_pat(?![A-Za-z])|\bpat(?![A-Za-z]))[A-Za-z0-9_]{0,64}`;
+const UPPER_SECRET_NAME = String.raw`\b[A-Z0-9_]{0,64}(?:TOKEN|SECRET|PASSWORD|API_KEY|_KEY|_PAT)[A-Z0-9_]{0,64}`;
 
 const SECRET_TEXT = [
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
@@ -37,7 +37,7 @@ const SECRET_TEXT = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]{24,}/gi,
   /\bBasic\s+[A-Za-z0-9+/]{16,}={0,2}/gi,
   // A URL with a sign-in in it: https://user:password@host/…
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:[^\s/@'"]+@/gi,
+  /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s/:@'"]+:[^\s/@'"]+@/gi,
   // A named secret with a quoted value, in any case: "GITHUB_TOKEN": "…", api_key = '…', ADO_PAT: "…"
   new RegExp(String.raw`${SECRET_NAME}["']?\s*[:=]\s*["'][^"'\s]{12,}["']`, "gi"),
   // An environment-style line with an unquoted value: ANTHROPIC_API_KEY=…

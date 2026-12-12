@@ -92,6 +92,18 @@ describe("worktreeMembers", () => {
   });
 });
 
+describe("worktreeMembers verdict cache", () => {
+  it("judges a file again once its size or time changes", () => {
+    const folder = worktreeWith({ ".planning/notes.md": "plain text" });
+
+    assert.deepEqual(worktreeMembers(folder).members, ["./.planning/notes.md"]);
+
+    writeFileSync(join(folder, ".planning/notes.md"), "Password=Hunter2Hunter2 now");
+
+    assert.deepEqual(worktreeMembers(folder).leftOut, [".planning/notes.md"]);
+  });
+});
+
 describe("secret checks", () => {
   it("knows secret file names, but not example env files", () => {
     assert.ok(isSecretFileName(".env"));
