@@ -83,4 +83,36 @@ Describe 'Use-LocalPatches' {
         $result.ExitCode | Should -Not -Be 0
         $result.Output | Should -Match 'Patch folder not found'
     }
+
+    It 'releases only the patches of this repo and skips the others without touching them' {
+        $repo = New-Repo
+        $folder = New-ProjectFolder -WithPatch
+        $foreign = "diff --git a/other.txt b/other.txt`n--- a/other.txt`n+++ b/other.txt`n@@ -1 +1 @@`n-one`n+two`n"
+
+        Set-Content -LiteralPath (Join-Path $folder 'patches' 'foreign.patch') -Value $foreign -NoNewline
+        Invoke-Patcher $folder @('-Repo', $repo) | Out-Null
+
+        $result = Invoke-Patcher $folder @('-Repo', $repo, '-Release')
+
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match 'foreign.patch: not for this repo, skipped'
+        $result.Output | Should -Match 'Released 1 patch'
+    }
+
+    It 'fails and names the patch when its files cannot be hidden from git' {
+        $repo = New-Repo
+        $folder = New-ProjectFolder
+        $patches = Join-Path $folder 'patches'
+        $patch = "diff --git a/untracked.txt b/untracked.txt`n--- a/untracked.txt`n+++ b/untracked.txt`n@@ -1 +1 @@`n-one`n+two`n"
+
+        New-Item -ItemType Directory -Path $patches | Out-Null
+        Set-Content -LiteralPath (Join-Path $repo 'untracked.txt') -Value 'one'
+        Set-Content -LiteralPath (Join-Path $patches 'untracked.patch') -Value $patch -NoNewline
+
+        $result = Invoke-Patcher $folder @('-Repo', $repo)
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match 'update-index.*failed for untracked.patch'
+        $result.Output | Should -Not -Match 'hidden from git'
+    }
 }

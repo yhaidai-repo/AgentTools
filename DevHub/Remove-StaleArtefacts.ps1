@@ -98,7 +98,7 @@ function Remove-PathCandidate([object] $Candidate) {
 }
 
 function Remove-WorktreeCandidate([object] $Candidate) {
-    $repo = Split-Path -Parent (Split-Path -Parent (git -C $Candidate.Path rev-parse --git-common-dir))
+    $repo = Split-Path -Parent (git -C $Candidate.Path rev-parse --path-format=absolute --git-common-dir)
 
     git -C $repo worktree remove $Candidate.Path
 
