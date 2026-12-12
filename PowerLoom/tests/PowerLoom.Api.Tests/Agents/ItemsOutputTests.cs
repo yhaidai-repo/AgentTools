@@ -125,6 +125,42 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         Assert.Equal(0, await CountAsync($"select count(*) from local_item where pbi_id = {pbiId} and kind = 'human'"));
     }
 
+    [Theory]
+    [InlineData(780098, """{"steps":[{"action":"Add the repo","source":"powerloom","resource":"PBI repos"}]}""", "Step 1: source powerloom needs a target.")]
+    [InlineData(780099, """{"steps":[{"action":"Raise it","source":"powerloom","resource":"Config","target":{"setting":"agent.option","agentId":"planning","value":25}}]}""", "Step 1: the target needs key.")]
+    public async Task A_person_task_with_a_powerloom_step_without_a_valid_target_is_refused(int pbiId, string data, string problem)
+    {
+        var (runId, _) = await SeedAsync(pbiId);
+        var task = ForPerson(pbiId, "human", "HT") with { Data = JsonDocument.Parse(data).RootElement.Clone() };
+
+        var refused = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(Step(runId, "powerloom-step", Items(task))).ToUrl($"/api/runs/{runId}/outputs");
+            scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
+        });
+
+        Assert.Contains(problem, await refused.ReadAsTextAsync());
+        Assert.Equal(0, await CountAsync($"select count(*) from local_item where pbi_id = {pbiId} and kind = 'human'"));
+    }
+
+    [Fact]
+    public async Task A_person_task_with_a_powerloom_step_and_its_target_is_written_with_the_target()
+    {
+        var (runId, _) = await SeedAsync(780094);
+        var target = new { setting = "pbi.repos", adoId = 780094, add = new[] { "MobileApi" }, remove = Array.Empty<string>() };
+        var task = ForPerson(780094, "human", "HT") with { Data = Element(new { steps = new[] { new { action = "Add the repo", source = "powerloom", resource = "PBI repos", target } } }) };
+
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "powerloom-target", Items(task))));
+        var written = JsonDocument.Parse((await LoadAsync(ids[0])).Data!).RootElement.GetProperty("steps")[0].GetProperty("target");
+
+        Assert.Equal(("pbi.repos", "MobileApi"), (written.GetProperty("setting").GetString(), written.GetProperty("add")[0].GetString()));
+
+        // An open task of this PBI would show in the system status of every later test: close what this one opened.
+        var opened = ids.ToArray();
+
+        await DbAsync(db => db.Database.ExecuteSqlAsync($"update local_item set status = 'cancelled' where id = any({opened})"));
+    }
+
     [Fact]
     public async Task An_item_with_another_access_request_is_still_written()
     {

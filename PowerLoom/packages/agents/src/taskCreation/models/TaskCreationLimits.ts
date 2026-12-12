@@ -7,4 +7,8 @@ export interface TaskCreationLimits {
   maxPerPbi: number;
   /** Agent tasks agents already created on the PBI, before this run. */
   createdOnPbi: number;
+  /** The creating agent's id: the step that asks a person to raise a cap names it. */
+  agentId: string;
+  /** Keys and labels of the options the creating agent's Config has: a step that only names one in prose is refused. */
+  optionNames: string[];
 }

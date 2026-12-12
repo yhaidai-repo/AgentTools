@@ -285,6 +285,24 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal($"coordinator:{started.ExecutionId}", await LastActorAsync(build));
     }
 
+    // A step that changes PowerLoom is made by a person in the task (the control saves it): the Coordinator may not report it done, only cancel it.
+    [Fact]
+    public async Task A_person_task_with_a_PowerLoom_step_is_not_done_in_a_persons_place_but_may_be_cancelled()
+    {
+        const string steps = """{"steps":[{"action":"Add the repo","source":"powerloom","resource":"PBI repos","target":{"setting":"pbi.repos","adoId":1,"add":["MobileApi"],"remove":[]}}]}""";
+        var started = await StartAsync();
+        var worker = await SeedWorkerTaskAsync(started, ItemStatus.Open);
+        var kept = await SeedItemAsync(started, worker, ItemKinds.Human, steps);
+        var dropped = await SeedItemAsync(started, worker, ItemKinds.Human, steps);
+
+        var done = await ResolveAsync(started.RunId, new CoordinatorResolveRequest(kept, CoordinatorActions.Answer, Why, "Done"));
+        var cancelled = await ResolveAsync(started.RunId, new CoordinatorResolveRequest(dropped, CoordinatorActions.Dismiss, "The PBI no longer needs the repo."));
+
+        Assert.Equal((409, 200), (done.Status, cancelled.Status));
+        Assert.Contains("changes PowerLoom settings: only a person can do it in the task", done.Body);
+        Assert.Equal((ItemStatus.Open, ItemStatus.Cancelled), ((await LoadAsync(kept)).Status, (await LoadAsync(dropped)).Status));
+    }
+
     // Completion on Auto: the entry Done and no agent task open finish the execution, a follow-up for a person stays open. On Ask it holds.
     [Fact]
     public async Task An_Auto_execution_finishes_with_a_follow_up_for_a_person_still_open_and_an_Ask_one_does_not()

@@ -13,7 +13,7 @@ import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimi
 import { createHandOffTool } from "./handOffTool";
 import { RefusedUserChoices } from "./RefusedUserChoices";
 
-const LIMITS: TaskCreationLimits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS: TaskCreationLimits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: ["maxTasksPerPbi", "Agent tasks per PBI"] };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const userStep = { action: "Check the container's TTL", source: "portal", resource: "Cosmos zz-stage (stage)", query: null, timeRange: null, reportBack: "The TTL value" };
 
@@ -193,6 +193,43 @@ describe("hand_off", () => {
 
     assert.match(toAgent.text, /depth limit 3 reached/);
     assert.equal(toPerson.isError, undefined);
+  });
+
+  it("names the option to raise, with the agent's id, when a cap is reached", async () => {
+    const { tool } = setup({ createdOnPbi: 15 });
+
+    const atPbiCap = await tool.handler(handOff({ to: "research", intent: "ask", gate: "none" }));
+    const atDepth = await setup({ depth: 3 }).tool.handler(handOff({ to: "research", intent: "ask", gate: "none" }));
+
+    assert.ok(atPbiCap.text.includes('hand_off to a person what is still open; to ask for a higher limit, give that task a step with source powerloom and target {setting: "agent.option", agentId: "planning", key: "maxTasksPerPbi", value: <proposed>}'));
+    assert.match(atDepth.text, /key: "maxDepth"/);
+  });
+
+  it("accepts a person's task whose step changes a PowerLoom setting and stores the target with the step", async () => {
+    const { tasks, tool } = setup();
+    const target = { setting: "pbi.repos", adoId: 39657, add: ["MobileApi"] };
+    const step = { ...userStep, action: "Add MobileApi to the PBI's repos", source: "powerloom", resource: "PBI-39657 repos", target };
+    const input = z.object(tool.input).parse(handOff({ intent: "ask", gate: "none", steps: [step] }));
+
+    const result = await tool.handler(input);
+    const { items } = await commitRecorded(tasks);
+
+    assert.equal(result.isError, undefined);
+    assert.deepEqual((items[0].data as { steps: { target: unknown }[] }).steps[0].target, { setting: "pbi.repos", adoId: 39657, add: ["MobileApi"], remove: [] });
+    assert.ok(items[0].body.includes("**Changes:** PBI-39657 repos: add MobileApi"));
+  });
+
+  it("refuses the step that describes a PowerLoom setting in prose and the powerloom step without a target", async () => {
+    const { tasks, tool } = setup();
+    const prose = { ...userStep, source: "other", action: "Raise Agent tasks per PBI to 25", resource: "better-refinement Config" };
+    const bare = { ...userStep, source: "powerloom", action: "Add MobileApi to PBI-39657", resource: "PBI-39657 repos" };
+
+    const inProse = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [prose] }));
+    const withoutTarget = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep, bare] }));
+
+    assert.match(inProse.text, /step 1: this is a PowerLoom setting: source powerloom with its target/);
+    assert.match(withoutTarget.text, /step 2: source powerloom needs a target/);
+    assert.equal(tasks.length, 0);
   });
 
   it("commits a review chain: the gated human task, its hand-off, and the implementation task that depends on it", async () => {

@@ -27,7 +27,7 @@ import type { BuildSource } from "./models/BuildSource";
 import type { HandOver } from "./models/HandOver";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 
-const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const WORKTREE = "/cache/.worktrees/demo/shop/powerloom-pbi-7";
 const TASK = { id: "XT-7-001", pbiId: 7, vault: "demo", data: {} } as never;

@@ -31,7 +31,7 @@ function refinementHandOff(goal: string) {
 it("hands missing test data to refinement and holds the test with its local cases preserved", async () => {
   const agent = AGENT_DEFAULTS.find((definition) => definition.id === "autotest")!;
   const tasks: CreatedTask[] = [];
-  const tool = createHandOffTool(agent.canAssign, tasks, { check: () => null, remember: () => undefined } as unknown as DuplicateGuard, new ReadLog("PBI 7: prove AC 1"), { depth: 1, maxDepth: 3, maxPerRun: 8, maxPerPbi: 20, createdOnPbi: 0 });
+  const tool = createHandOffTool(agent.canAssign, tasks, { check: () => null, remember: () => undefined } as unknown as DuplicateGuard, new ReadLog("PBI 7: prove AC 1"), { depth: 1, maxDepth: 3, maxPerRun: 8, maxPerPbi: 20, createdOnPbi: 0, agentId: "planning", optionNames: [] });
   const input = z.object(tool.input).parse(refinementHandOff("AC 1 needs a request with an XB response; the permitted search found none."));
   assert.ok(CREATABLE_TASK_TYPES.includes("refinement"));
   assert.notEqual((await tool.handler(input)).isError, true);
@@ -80,7 +80,7 @@ for (const status of ["open", "cancelled"] as const) {
     } as unknown as PowerLoomDb;
     const tasks: CreatedTask[] = [];
     const guard = await DuplicateGuard.load(db, 7);
-    const tool = createHandOffTool(["refinement"], tasks, guard, new ReadLog("PBI 7"), { depth: 1, maxDepth: 3, maxPerRun: 8, maxPerPbi: 20, createdOnPbi: 1 });
+    const tool = createHandOffTool(["refinement"], tasks, guard, new ReadLog("PBI 7"), { depth: 1, maxDepth: 3, maxPerRun: 8, maxPerPbi: 20, createdOnPbi: 1, agentId: "planning", optionNames: [] });
     const input = z.object(tool.input).parse(refinementHandOff(goal));
 
     const result = await tool.handler(input);

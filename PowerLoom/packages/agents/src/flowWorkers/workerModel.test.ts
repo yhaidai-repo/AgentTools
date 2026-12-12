@@ -14,7 +14,7 @@ import { agentOf, coordinatorContext, flowTaskOf, orchestrated, orchestratedDb }
 import { fakeOutputsApi } from "./fakeOutputsApi";
 import { openFlowWorkers } from "./openFlowWorkers";
 
-const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const NO_DUPLICATES = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const EDGES = [{ to: "plan", mode: "task" }];
 const COORDINATOR_MODEL = { model: "claude-opus-5-5", effort: "high" } as const;

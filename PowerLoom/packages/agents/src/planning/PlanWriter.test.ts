@@ -21,7 +21,7 @@ beforeEach(() => { powerloom.steps.length = 0; });
 const sentOutputs = () => powerloom.steps.flatMap((step) => step.outputs);
 const sentPlan = () => sentOutputs().find((output) => output.kind === "plan")?.payload as { owner: { pbiId: number | null; taskId: string | null }; schemaVersion: number; inspect: unknown; content: { requirements: unknown[] }; contentHash: string | null } | undefined;
 
-const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
 const INSPECT = {

@@ -3,6 +3,7 @@ using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Forms;
 using PowerLoom.Domain.Tasks.Forms.Models;
+using PowerLoom.Domain.Tasks.HumanSteps;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Coordinator.Models;
 using PowerLoom.Features.Flows.Engine;
@@ -185,6 +186,10 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
     private async Task<Outcome<CoordinatorResolved>> CloseForPersonAsync(CoordinatedExecution execution, LocalItem item, CoordinatorResolveRequest request, long runId, CancellationToken cancellation)
     {
         var isAnswer = request.Action == CoordinatorActions.Answer;
+
+        if (isAnswer && item.Kind == ItemKinds.Human && HumanStepTargets.HasTarget(item.Data))
+            return Outcome<CoordinatorResolved>.Failure(Problem.Conflict($"{item.Id} changes PowerLoom settings: only a person can do it in the task."));
+
         var text = isAnswer ? request.Answer?.Trim() : request.Why.Trim();
         var closed = await CloseAsync(execution, item, new CloseItemRequest(item.Id, item.PbiId, DecisionOf(item, isAnswer), string.IsNullOrEmpty(text) ? null : text, false, request.Answers), cancellation);
 

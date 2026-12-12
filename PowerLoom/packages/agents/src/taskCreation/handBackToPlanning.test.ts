@@ -7,7 +7,7 @@ import { createHandOffTool } from "../handoff/handOffTool";
 import { fakeFlowDb, itemsOf } from "./fakeFlowDb";
 import type { CreatedTask } from "./models/CreatedTask";
 
-const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: [] };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
 // plan → build (required): the flow gives build the kinds of its required predecessors to create, so it may

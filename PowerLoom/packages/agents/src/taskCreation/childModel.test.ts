@@ -11,7 +11,7 @@ import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
 
-const LIMITS: TaskCreationLimits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const LIMITS: TaskCreationLimits = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0, agentId: "planning", optionNames: ["maxTasksPerPbi", "Agent tasks per PBI"] };
 const EVIDENCE = [{ source: "S0", ref: "PBI description", note: "the symptom as reported" }];
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 const PARENT_MODEL = { model: "claude-opus-5-5", effort: "high" } as const;
