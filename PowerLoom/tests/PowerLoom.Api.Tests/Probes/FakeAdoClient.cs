@@ -45,8 +45,14 @@ public sealed class FakeAdoClient : IAdoClient
         return Task.FromResult<IReadOnlyList<int>>(QueryResult);
     }
 
+    // The ids read for their full content (no field list), one entry per read id.
+    public List<int> FullReads { get; } = [];
+
     public Task<IReadOnlyList<AdoWorkItem>> GetWorkItemsAsync(IReadOnlyList<int> ids, IReadOnlyList<string>? fields, CancellationToken cancellation)
     {
+        if (fields is null)
+            FullReads.AddRange(ids);
+
         if (FailFullWorkItemReads && fields is null)
             throw new InvalidOperationException("synthetic work item failure");
 
@@ -72,7 +78,22 @@ public sealed class FakeAdoClient : IAdoClient
         if (Outage is not null)
             throw Outage;
 
-        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(PullRequests);
+        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(PullRequests.Where(pr => pr.IsActive).ToList());
+    }
+
+    // While set, the branch's pull request list throws it, as the real client does when ADO can't be reached.
+    public AdoRequestException? BranchPullRequestsOutage { get; set; }
+
+    public Task<IReadOnlyList<AdoPullRequest>> ListBranchPullRequestsAsync(string repoId, string branch, CancellationToken cancellation)
+    {
+        if (BranchPullRequestsOutage is not null)
+        {
+            throw BranchPullRequestsOutage;
+        }
+
+        var fromBranch = PullRequests.Where(pr => pr.RepoId == repoId && pr.SourceRef == $"refs/heads/{branch}").OrderByDescending(pr => pr.Id).ToList();
+
+        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(fromBranch);
     }
 
     // While set, the pull request calls (the list and the single read) throw it, as the real client does when ADO fails after its retries.
@@ -92,13 +113,25 @@ public sealed class FakeAdoClient : IAdoClient
         return PullRequests.FirstOrDefault(pr => pr.Id == pullRequestId);
     }
 
+    // While set, the pull request details read throws it.
+    public AdoRequestException? DetailsOutage { get; set; }
+
     public Task<AdoPullRequestDetails> GetPullRequestDetailsAsync(string repoId, int pullRequestId, CancellationToken cancellation)
     {
+        if (DetailsOutage is not null)
+            throw DetailsOutage;
+
         return Task.FromResult(Details.GetValueOrDefault(pullRequestId, new AdoPullRequestDetails(1, [])));
     }
 
+    // While set, the comment read throws it.
+    public AdoRequestException? CommentsOutage { get; set; }
+
     public Task<IReadOnlyList<AdoThreadComment>> GetPullRequestCommentsAsync(string repoId, int pullRequestId, CancellationToken cancellation)
     {
+        if (CommentsOutage is not null)
+            throw CommentsOutage;
+
         return Task.FromResult<IReadOnlyList<AdoThreadComment>>(Threads.GetValueOrDefault(pullRequestId, []));
     }
 

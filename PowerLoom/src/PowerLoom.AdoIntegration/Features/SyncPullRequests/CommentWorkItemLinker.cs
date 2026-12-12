@@ -54,6 +54,12 @@ public sealed class CommentWorkItemLinker(PowerLoomDbContext db, ReviewFixPlans 
 
         var references = mentions.Where(entry => entry.Mention.WorkItemId != pbi).Select(entry => new CommentReference(entry.Comment.ThreadId, entry.Comment.CommentId, entry.Mention.WorkItemId));
         var unlinked = await UnlinkedAsync(prId, references.Distinct().ToList(), cancellation);
+
+        if (unlinked.Count == 0)
+        {
+            return;
+        }
+
         var wanted = unlinked.WorkItemIds().ToDictionary(id => id, id => mentions.Any(entry => entry.Mention.WorkItemId == id && entry.Mention.IsExplicit));
         var underPbi = (await PbiChildren.DescendantIdsAsync(db, pbi.Value, cancellation)).Append(pbi.Value).ToHashSet();
         var present = await LinkPresentAsync(vault, prId, pbi.Value, unlinked, wanted, underPbi, cancellation);

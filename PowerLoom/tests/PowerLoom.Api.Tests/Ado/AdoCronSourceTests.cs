@@ -5,6 +5,7 @@ using PowerLoom.AdoIntegration.Scheduling;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Vaults;
 
 namespace PowerLoom.Api.Tests.Ado;
@@ -28,6 +29,36 @@ public sealed class AdoCronSourceTests(PowerLoomHost host)
         await ConfigureAsync(enabled: false, adoSync: true, pullRequests: true);
 
         Assert.DoesNotContain(await source.EntriesAsync(CancellationToken.None), entry => entry.Key.EndsWith($":{PowerLoomHost.Vault}"));
+    }
+
+    [Fact]
+    public async Task A_removed_vault_has_no_cron_lines()
+    {
+        const string removed = "removed-ado-cron";
+
+        await ConfigureAsync(enabled: true, adoSync: true, pullRequests: true);
+        await SaveRemovedVaultAsync(removed);
+
+        var source = host.Host.Services.GetServices<ICronSource>().OfType<AdoCronSource>().Single();
+        var entries = await source.EntriesAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(entries, entry => entry.Key.EndsWith($":{removed}"));
+        Assert.Contains(entries, entry => entry.Key.EndsWith($":{PowerLoomHost.Vault}"));
+    }
+
+    private async Task SaveRemovedVaultAsync(string name)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<AdoSettingsStore>();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        if (!db.Vaults.Any(vault => vault.Name == name))
+        {
+            db.Vaults.Add(new Vault { Name = name, Features = "{\"adoSync\":true,\"pullRequests\":true}", RemovedAt = DateTime.UtcNow.AddDays(-1) });
+            await db.SaveChangesAsync();
+        }
+
+        await store.SaveAdoAsync(name, new AdoSettings { Enabled = true, OrgUrl = "https://dev.azure.com/org", Project = "proj", Team = "Team", User = "sam@x.io", Pat = "token" }, CancellationToken.None);
     }
 
     private async Task ConfigureAsync(bool enabled, bool adoSync, bool pullRequests)

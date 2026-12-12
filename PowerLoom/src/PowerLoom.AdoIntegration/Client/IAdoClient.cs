@@ -21,6 +21,9 @@ public interface IAdoClient
     // Every active pull request of the project.
     Task<IReadOnlyList<AdoPullRequest>> ListActivePullRequestsAsync(CancellationToken cancellation);
 
+    // The newest pull requests from a branch of the repo, in any status (active, completed, abandoned).
+    Task<IReadOnlyList<AdoPullRequest>> ListBranchPullRequestsAsync(string repoId, string branch, CancellationToken cancellation);
+
     // One pull request as ADO has it now (its current source commit); null when ADO doesn't know it.
     Task<AdoPullRequest?> GetPullRequestAsync(string repoId, int pullRequestId, CancellationToken cancellation);
 

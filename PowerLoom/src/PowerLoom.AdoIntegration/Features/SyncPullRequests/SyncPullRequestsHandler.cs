@@ -5,22 +5,33 @@ using PowerLoom.Infrastructure.Messaging;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Runs;
+using Wolverine;
 using Wolverine.Runtime.Handlers;
+using PowerLoom.AdoIntegration.Features.SyncPbis;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPullRequests;
 
 // Recorded as a pull-requests run (the Runs page); a failure keeps the run with its error, is logged as an error (the log tool
 // and the error log show it, with the run's id) and ends there: the next tick runs it again, and rethrowing would log it a second time.
-// The ADO calls retry short outages themselves (AdoRetryPolicy).
+// The ADO calls retry short outages themselves (AdoRetryPolicy). A tick sent before the vault's last run began is dropped (AdoRunLog).
 public static class SyncPullRequestsHandler
 {
+    private const string RunLogJob = "pull-requests";
+
     public static void Configure(HandlerChain chain)
     {
         chain.DropFailedRuns();
     }
 
-    public static async Task Handle(SyncPullRequests message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, PullRequestSync sync, ILogger<SyncPullRequests> logger, CancellationToken cancellation)
+    public static async Task Handle(SyncPullRequests message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, Envelope envelope, AdoRunLog runLog, PullRequestSync sync, ILogger<SyncPullRequests> logger, CancellationToken cancellation)
     {
+        if (!runLog.TryBegin(RunLogJob, message.Vault, envelope.SentAt))
+        {
+            logger.LogInformation("pull-requests {Vault}: a run began after this was asked for, so it is not run again", message.Vault);
+
+            return;
+        }
+
         var runId = await JobRuns.StartAsync(db, JobStages.PullRequests, cancellation, message.Vault);
 
         try

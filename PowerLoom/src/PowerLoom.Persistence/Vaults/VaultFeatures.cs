@@ -26,7 +26,13 @@ public static class VaultFeatures
     public static async Task<bool> IsOnAsync(PowerLoomDbContext db, string vault, string feature, CancellationToken cancellation)
     {
         var stored = await db.Vaults.Where(entry => entry.Name == vault).Select(entry => entry.Features).SingleOrDefaultAsync(cancellation);
-        var features = stored is null ? [] : JsonSerializer.Deserialize<Dictionary<string, bool>>(stored, Json) ?? [];
+
+        return IsOn(stored, feature);
+    }
+
+    public static bool IsOn(string? storedFeatures, string feature)
+    {
+        var features = storedFeatures is null ? [] : JsonSerializer.Deserialize<Dictionary<string, bool>>(storedFeatures, Json) ?? [];
 
         return features.GetValueOrDefault(feature);
     }

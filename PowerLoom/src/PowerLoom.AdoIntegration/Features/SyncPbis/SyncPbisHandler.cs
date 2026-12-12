@@ -18,16 +18,26 @@ using Wolverine.Runtime.Handlers;
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
 // Recorded as a sync run (the Runs page); a failure keeps the run with its error, and the next tick runs the sync again. Only a sync of
-// the whole vault records the vault: the "sync failing" warning counts those runs.
+// the whole vault records the vault: the "sync failing" warning counts those runs. A tick sent before the vault's last whole sync
+// began is dropped (AdoRunLog): that run has done what it asked.
 public static class SyncPbisHandler
 {
+    private const string RunLogJob = "sync";
+
     public static void Configure(HandlerChain chain)
     {
         chain.DropFailedRuns();
     }
 
-    public static async Task Handle(SyncPbis message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, SprintSync sprintSync, SinglePbiSync singleSync, DiscussionSync discussions, BugBatchStarter bugBatches, NewPbiTriggers newPbis, IMessageBus bus, ILogger<SyncPbis> logger, CancellationToken cancellation)
+    public static async Task Handle(SyncPbis message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, Envelope envelope, AdoRunLog runLog, SprintSync sprintSync, SinglePbiSync singleSync, DiscussionSync discussions, BugBatchStarter bugBatches, NewPbiTriggers newPbis, IMessageBus bus, ILogger<SyncPbis> logger, CancellationToken cancellation)
     {
+        if (message.AdoId is null && !runLog.TryBegin(RunLogJob, message.Vault, envelope.SentAt))
+        {
+            logger.LogInformation("sync {Vault}: a run began after this was asked for, so it is not run again", message.Vault);
+
+            return;
+        }
+
         var runId = await JobRuns.StartAsync(db, JobStages.Sync, cancellation, VaultOfWholeSync(message));
 
         try

@@ -20,7 +20,7 @@ using System.Text.Json;
 namespace PowerLoom.AdoIntegration.Features.SyncPullRequests;
 
 // One check of the vault's pull requests; the database only (the review's notes come from the review runs).
-public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localBranches, IAdoClientFactory clients, SyncTriggerPublisher triggers, BugReferences bugReferences, CommentWorkItemLinker linker)
+public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localBranches, IAdoClientFactory clients, SyncTriggerPublisher triggers, BugReferences bugReferences, CommentWorkItemLinker linker, BranchReviewMove move)
 {
     private const string Actor = "pull-requests";
     private const string UnlistedReason = "The PR was completed or abandoned in Azure DevOps, or you're no longer a reviewer.";
@@ -50,9 +50,12 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
 
         await MarkListedAsync(listed, cancellation);
 
-        var added = await AddNewReviewsAsync(listed, cancellation);
+        // Order: the unlisted check runs before the branch reviews, so a PR a branch review was just moved into isn't closed in the
+        // same run; the branch reviews run before new reviews, so a take-over brings the branch's whole review into the PR before
+        // an empty one is added for it (D14).
         var closed = await CloseUnlistedAsync(vault, listed, mine, cancellation);
         var branches = await RefreshBranchReviewsAsync(vault, ado, client, cancellation);
+        var added = await AddNewReviewsAsync(listed, cancellation);
         var comments = await RaiseReviewerCommentsAsync(vault, listed, ado, client, runId, cancellation);
 
         await RaiseAssignedAsync(vault, added, mine, cancellation);
@@ -110,12 +113,14 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
     // PC through DevHub (a branch pushed since becomes an ADO branch review); gone from both, it closes.
     private async Task<int> RefreshBranchReviewsAsync(string vault, AdoSettings ado, IAdoClient vaultClient, CancellationToken cancellation)
     {
-        var rows = await db.PullRequests.Where(row => row.Vault == vault && (row.Origin == PullRequestOrigin.Local || row.Origin == PullRequestOrigin.Pc) && row.IsListed).ToListAsync(cancellation);
-        var projects = await RepoProjectsAsync(vault, rows, cancellation);
+        var rows = await db.PullRequests.Where(row => row.Vault == vault && (row.Origin == PullRequestOrigin.Local || row.Origin == PullRequestOrigin.Pc) && row.IsListed).Select(row => new { Row = row, AddedAt = (DateTime?)row.CodeReview!.CreatedAt }).ToListAsync(cancellation);
+        var projects = await RepoProjectsAsync(vault, rows.Select(entry => entry.Row).ToList(), cancellation);
         var changed = 0;
 
-        foreach (var row in rows)
-            changed += await RefreshBranchReviewAsync(row, ClientOf(row, projects, ado, vaultClient), cancellation) ? 1 : 0;
+        foreach (var entry in rows)
+        {
+            changed += await RefreshBranchReviewAsync(entry.Row, entry.AddedAt, ClientOf(entry.Row, projects, ado, vaultClient), cancellation) ? 1 : 0;
+        }
 
         return changed;
     }
@@ -135,9 +140,109 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         return string.IsNullOrWhiteSpace(project) || project == ado.Project ? vaultClient : clients.For(AdoRepoConnection.For(ado, project));
     }
 
-    private async Task<bool> RefreshBranchReviewAsync(PullRequest row, IAdoClient client, CancellationToken cancellation)
+    // The branch's PR decides first: an active one takes the review over (D14), a completed or abandoned one closes it.
+    private async Task<bool> RefreshBranchReviewAsync(PullRequest row, DateTime? addedAt, IAdoClient client, CancellationToken cancellation)
     {
         var branch = BranchRefs.NameOf(row.SourceRef);
+        var pullRequests = await BranchPullRequestsAsync(row, branch, client, cancellation);
+
+        if (pullRequests is null)
+        {
+            return false;
+        }
+
+        var pr = await FollowedPullRequestAsync(pullRequests, addedAt, cancellation);
+
+        if (pr is null)
+        {
+            return await FollowBranchAsync(row, branch, client, cancellation);
+        }
+
+        if (!pr.IsActive)
+        {
+            return await CloseForPullRequestAsync(row, pr, cancellation);
+        }
+
+        return await TakeOverAsync(row, pr, client, cancellation);
+    }
+
+    private static async Task<IReadOnlyList<AdoPullRequest>?> BranchPullRequestsAsync(PullRequest row, string branch, IAdoClient client, CancellationToken cancellation)
+    {
+        try
+        {
+            return await client.ListBranchPullRequestsAsync(row.RepoId, branch, cancellation);
+        }
+        catch (AdoRequestException error) when (!error.IsUnreachable)
+        {
+            return null;
+        }
+    }
+
+    // The newest active PR wins, else the newest closed one (D15); a PR that closed before the branch review was added is ignored
+    // (reviewer decision 2026-12-10). An active PR whose review was deleted in PowerLoom stays deleted (user decision 2026-10-06),
+    // so the branch review keeps following its branch.
+    private async Task<AdoPullRequest?> FollowedPullRequestAsync(IReadOnlyList<AdoPullRequest> pullRequests, DateTime? addedAt, CancellationToken cancellation)
+    {
+        var pr = pullRequests.Where(entry => entry.IsActive || ClosedSince(entry, addedAt)).OrderByDescending(entry => entry.IsActive).ThenByDescending(entry => entry.Id).FirstOrDefault();
+
+        if (pr is null || !pr.IsActive)
+        {
+            return pr;
+        }
+
+        return await db.DeletedPullRequests.AnyAsync(row => row.Id == pr.Id, cancellation) ? null : pr;
+    }
+
+    // A closed PR without a date, or a review without its creation time, counts as closed since.
+    private static bool ClosedSince(AdoPullRequest pr, DateTime? addedAt) => pr.ClosedDate is null || addedAt is null || pr.ClosedDate > addedAt;
+
+    private async Task<bool> CloseForPullRequestAsync(PullRequest row, AdoPullRequest pr, CancellationToken cancellation)
+    {
+        await UnlistAsync(row, $"PR !{pr.Id} {pr.Status} in Azure DevOps", cancellation);
+
+        return true;
+    }
+
+    // A PR whose source commit ADO hasn't computed yet, or a review run still writing to the branch's review (its comments
+    // carry the branch's id), is taken over by a later run.
+    private async Task<bool> TakeOverAsync(PullRequest row, AdoPullRequest pr, IAdoClient client, CancellationToken cancellation)
+    {
+        if (pr.SourceCommit is null || await IsBeingReviewedAsync(row.Id, cancellation))
+        {
+            return false;
+        }
+
+        var details = await DetailsAsync(pr, client, cancellation);
+
+        if (details is null)
+        {
+            return false;
+        }
+
+        await move.MoveAsync(row, pr, details, cancellation);
+
+        return true;
+    }
+
+    private Task<bool> IsBeingReviewedAsync(int prId, CancellationToken cancellation)
+    {
+        return ReviewTasks.Of(db, prId).AnyAsync(item => item.Status == ItemStatus.InProgress, cancellation);
+    }
+
+    private static async Task<AdoPullRequestDetails?> DetailsAsync(AdoPullRequest pr, IAdoClient client, CancellationToken cancellation)
+    {
+        try
+        {
+            return await client.GetPullRequestDetailsAsync(pr.RepoId, pr.Id, cancellation);
+        }
+        catch (AdoRequestException error) when (!error.IsUnreachable)
+        {
+            return null;
+        }
+    }
+
+    private async Task<bool> FollowBranchAsync(PullRequest row, string branch, IAdoClient client, CancellationToken cancellation)
+    {
         var ado = await AdoHeadAsync(row, branch, client, cancellation);
 
         if (!ado.Known)
@@ -166,7 +271,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         {
             return (true, await client.GetBranchHeadAsync(row.RepoId, branch, cancellation));
         }
-        catch (AdoRequestException)
+        catch (AdoRequestException error) when (!error.IsUnreachable)
         {
             return (false, null);
         }
@@ -346,7 +451,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         {
             return await client.GetPullRequestCommentsAsync(pr.RepoId, pr.Id, cancellation);
         }
-        catch (AdoRequestException)
+        catch (AdoRequestException error) when (!error.IsUnreachable)
         {
             events.Failed++;
 

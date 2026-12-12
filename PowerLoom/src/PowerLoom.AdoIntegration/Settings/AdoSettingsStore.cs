@@ -6,8 +6,8 @@ namespace PowerLoom.AdoIntegration.Settings;
 // The vault's ADO settings in PowerLoom's `config` table, under the keys the TypeScript side uses.
 public sealed class AdoSettingsStore(PowerLoomDbContext db)
 {
-    private const string AdoKey = "ado";
-    private const string SyncKey = "sync";
+    public const string AdoKey = "ado";
+    public const string SyncKey = "sync";
 
     // Null until the vault's integration was saved once.
     public Task<AdoSettings?> ReadAdoAsync(string vault, CancellationToken cancellation) => VaultSettings.ReadAsync<AdoSettings>(db, vault, AdoKey, cancellation);

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.AdoIntegration.Client;
+using PowerLoom.AdoIntegration.Client.Models;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Persistence;
@@ -10,7 +11,7 @@ namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 // One run over the vault's sprint. The sprint's PBIs plus every PBI already in the vault, minus those deleted in PowerLoom: a
 // PBI stays until the user deletes it (user decision 2026-10-02) and keeps being refreshed so ADO changes (content,
 // Done/Removed) still reach it. The scope has no status filter (user decision 2026-10-09).
-public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncBookkeeping bookkeeping)
+public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncBookkeeping bookkeeping, ChangedWorkItems changedItems)
 {
     public async Task<SyncOutcome> RunAsync(string vault, AdoSettings ado, SyncSettings settings, IAdoClient client, long runId, CancellationToken cancellation)
     {
@@ -36,7 +37,8 @@ public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncB
     {
         var ids = await SyncedIdsAsync(vault, scope, cancellation);
         var window = SyncWindow.Select(ids, await bookkeeping.ReadCursorAsync(vault, cancellation), settings.MaxItemsPerRun);
-        var fetched = await client.GetWorkItemsAsync(window.Ids, AdoFields.Every, cancellation);
+        var changedIds = await changedItems.SelectAsync(window.Ids, scope.AllIds, client, cancellation);
+        IReadOnlyList<AdoWorkItem> fetched = changedIds.Count == 0 ? [] : await client.GetWorkItemsAsync(changedIds, AdoFields.Every, cancellation);
         var changed = await store.UpsertAsync(vault, runId, fetched.Select(WorkItemMapper.Map), cancellation);
 
         await bookkeeping.SaveCursorAsync(vault, window.NextCursor, cancellation);

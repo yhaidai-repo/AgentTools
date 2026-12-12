@@ -3,6 +3,7 @@ namespace PowerLoom.AdoIntegration.Client;
 // The work item fields the sync reads, by reference name.
 public static class AdoFields
 {
+    public const string Rev = "System.Rev";
     public const string Type = "System.WorkItemType";
     public const string Title = "System.Title";
     public const string State = "System.State";
