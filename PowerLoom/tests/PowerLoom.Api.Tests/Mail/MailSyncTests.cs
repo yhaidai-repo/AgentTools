@@ -347,6 +347,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var counting = new CountingLinkJob();
 
         await _kit.ChooseLinkJobAsync(connection.Id);
+        await _kit.TrustAsync("a@vendor.test");
 
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -372,6 +373,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
         var counting = new CountingLinkJob();
 
+        await _kit.TrustAsync("a@vendor.test");
         await _kit.SyncAsync();
 
         var link = """<a href="https://dev.azure.com/org/proj/_workitems/edit/1">PBI</a>""";
