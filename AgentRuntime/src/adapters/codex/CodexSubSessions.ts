@@ -16,6 +16,7 @@ export class CodexSubSessions {
   /** Threads opened as sessions, and those there before the run. */
   private readonly known = new Set<string>();
   private readonly open = new Map<string, OpenCodexSubSession>();
+  private readonly rolloutPaths = new Set<string>();
 
   constructor(private readonly rollouts: CodexRollouts) {}
 
@@ -40,11 +41,12 @@ export class CodexSubSessions {
     return [...opened.flat(), ...ended.flat()];
   }
 
-  /** The run ended while these sub-agents still worked. */
+  /** The run ended while these sub-agents still worked. The rollouts read for the run are forgotten. */
   closeOpen(): EventBody[] {
     const open = [...this.open.values()];
 
     this.open.clear();
+    this.forgetRollouts();
 
     return open.map((session) => sessionEnd(session.spawned.link.id, session.report, { status: "unfinished", summary: null, at: null }));
   }
@@ -52,7 +54,21 @@ export class CodexSubSessions {
   private async spawned(threadId: string): Promise<SpawnedRollout[]> {
     this.path = this.path ?? (await this.rollouts.findThread(threadId));
 
-    return this.path ? this.rollouts.findSpawnedThreads(threadId, this.path) : [];
+    if (!this.path) {
+      return [];
+    }
+
+    const spawned = await this.rollouts.findSpawnedThreads(threadId, this.path);
+
+    this.rolloutPaths.add(this.path);
+    spawned.forEach((thread) => this.rolloutPaths.add(thread.path));
+
+    return spawned;
+  }
+
+  private forgetRollouts(): void {
+    this.rolloutPaths.forEach((path) => this.rollouts.forget(path));
+    this.rolloutPaths.clear();
   }
 
   // A rollout that can't be read yet opens nothing: the next call tries it again.
