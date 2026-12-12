@@ -37,6 +37,8 @@ public static class PbiSkills
         return problems;
     }
 
+    public static List<string> NamesOf(string skillsJson) => (JsonSerializer.Deserialize<List<PbiSkill>>(skillsJson, Json) ?? []).Select(skill => skill.Name).ToList();
+
     // The user's edited list wins from now on (later refinements leave it); a skill kept from the earlier list keeps who
     // added it.
     public static async Task SaveChoicesAsync(PowerLoomDbContext db, int adoId, IReadOnlyList<SkillChoice> choices, CancellationToken cancellation)

@@ -50,7 +50,7 @@ public static class ItemClosing
 
     // A person's close of an item found by FindClosableAsync: under the row's lock it is checked again, so of two who close it at once (the
     // Coordinator holds the same lock, CoordinatorResolution) only the first succeeds. Joins the caller's transaction when it has one.
-    public static async Task<Outcome<ItemStatus>> CloseHeldAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)
+    public static async Task<Outcome<ItemStatus>> CloseHeldAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation, string actor = Actor, string? answeredBy = null)
     {
         await using var ownTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellation) : null;
 
@@ -61,7 +61,7 @@ public static class ItemClosing
         if (problem is not null)
             return Outcome<ItemStatus>.Failure(problem);
 
-        var status = await CloseAsync(db, item, request, cancellation);
+        var status = await CloseAsync(db, item, request, cancellation, actor, answeredBy);
 
         if (ownTransaction is not null)
             await ownTransaction.CommitAsync(cancellation);

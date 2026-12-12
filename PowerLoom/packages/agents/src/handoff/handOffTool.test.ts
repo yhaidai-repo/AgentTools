@@ -227,7 +227,7 @@ describe("hand_off", () => {
     const inProse = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [prose] }));
     const withoutTarget = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep, bare] }));
 
-    assert.match(inProse.text, /step 1: this is a PowerLoom setting: source powerloom with its target/);
+    assert.match(inProse.text, /step 1: this is a PowerLoom setting: give source powerloom and its target \(pbi\.repos/);
     assert.match(withoutTarget.text, /step 2: source powerloom needs a target/);
     assert.equal(tasks.length, 0);
   });

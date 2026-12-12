@@ -63,6 +63,7 @@ public static class CloseItemEndpoint
         await AccessAnchors.AfterCloseAsync(db, found.Value!, status, cancellation);
         await PbiChanges.PublishItemAsync(db, bus, request.AdoId, id, Actor, cancellation);
         await flows.AdvanceForTaskAsync(found.Value!, cancellation);
+        await SatisfiedTasks.AfterItemClosedAsync(db, bus, flows, found.Value!, cancellation);
 
         return TypedResults.Ok(new ClosedItem(id, new KebabCaseNameTranslator().TranslateMemberName(status.ToString())));
     }

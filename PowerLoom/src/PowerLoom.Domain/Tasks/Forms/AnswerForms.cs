@@ -15,6 +15,14 @@ public static class AnswerForms
 
     private const string StepFieldPrefix = "step";
 
+    // The item has steps and no form of its own, so each step is a text field (FromSteps).
+    public static bool IsMadeOfSteps(string? data)
+    {
+        var root = RootOf(data);
+
+        return root is not null && root[FormKey] is null && root[StepsKey] is JsonArray;
+    }
+
     // A stored form that is not valid counts as none (as formOf in TS reads it): the item stays answerable with text instead of
     // refusing every answer.
     public static bool Has(string? data)

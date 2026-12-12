@@ -52,7 +52,7 @@ public static partial class RepoConfirmation
         await DropAsync(db, item.PbiId.Value, asked.Where(repo => chosen.All(choice => choice.Id != repo.Id)).ToList(), cancellation);
     }
 
-    private static bool IsRepoQuestion(LocalItem item) => item.Kind == ItemKinds.Question && KeyOf(item).StartsWith(KeyPrefix, StringComparison.Ordinal);
+    public static bool IsRepoQuestion(LocalItem item) => item.Kind == ItemKinds.Question && KeyOf(item).StartsWith(KeyPrefix, StringComparison.Ordinal);
 
     // The question's key lists the repos it asked about, e.g. "repos:QA-Automation-Tests,POS.Internal".
     private static List<string> AskedRepos(LocalItem item) => KeyOf(item)[KeyPrefix.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();

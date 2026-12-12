@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Pbis.Models;
+using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Pbis.Skills.Models;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Infrastructure.Http;
@@ -19,7 +20,7 @@ public static class SaveSkillsEndpoint
     private const string Actor = "human";
 
     [WolverinePut("/api/pbis/{adoId}/skills")]
-    public static async Task<Results<Ok<SavedSkills>, ProblemHttpResult>> Put(int adoId, SaveSkillsRequest request, PowerLoomDbContext db, SkillFiles files, IMessageBus bus, CancellationToken cancellation)
+    public static async Task<Results<Ok<SavedSkills>, ProblemHttpResult>> Put(int adoId, SaveSkillsRequest request, PowerLoomDbContext db, SkillFiles files, IMessageBus bus, FlowAdvancer flows, CancellationToken cancellation)
     {
         var choices = request.Skills.Select(skill => new SkillChoice(skill.Name.Trim(), skill.Reason?.Trim() ?? "")).Where(skill => skill.Name.Length > 0).ToList();
         var problems = PbiSkills.Problems(choices.Select(skill => skill.Name).ToList(), await files.NamesAsync(cancellation));
@@ -31,6 +32,7 @@ public static class SaveSkillsEndpoint
             return Problem.NotFound($"PBI-{adoId} isn't in PowerLoom.").ToProblemResult();
 
         await PbiSkills.SaveChoicesAsync(db, adoId, choices, cancellation);
+        await SatisfiedTasks.CloseMetAsync(db, bus, flows, adoId, cancellation);
         await PbiChanges.PublishAsync(db, bus, adoId, Actor, cancellation);
 
         return TypedResults.Ok(new SavedSkills(choices.Count));

@@ -252,8 +252,11 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
 
         await PbiChanges.PublishItemAsync(db, bus, item?.PbiId, itemId, ActorOf(execution), cancellation);
 
-        if (item is not null)
-            await flows.AdvanceForTaskAsync(item, cancellation);
+        if (item is null)
+            return;
+
+        await flows.AdvanceForTaskAsync(item, cancellation);
+        await SatisfiedTasks.AfterItemClosedAsync(db, bus, flows, item, cancellation);
     }
 
     private static string WhatOf(LocalItem item, string action)
