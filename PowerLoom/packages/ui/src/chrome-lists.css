@@ -415,8 +415,8 @@
 
 :where(.ui-views) .dot.running {
   --pulse: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--accent);
-  border: none;
+  background: transparent;
+  border: 2px solid var(--accent);
   animation: pulse-dot calc(var(--motion-ambient) / 3) var(--motion-ease) infinite;
 }
 

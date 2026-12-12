@@ -132,13 +132,6 @@
   color: var(--warn);
 }
 
-.dot.running {
-  --pulse: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--accent);
-  border: none;
-  animation: pulse-dot calc(var(--motion-ambient) / 3) var(--motion-ease) infinite;
-}
-
 .file-meta {
   overflow: hidden;
   font-size: 12px;
