@@ -8,24 +8,37 @@ function Find-VaultFileReference {
     )
 
     $usageConfig = if ($Config) { $Config } else { Get-VaultUsageConfig -ConfigPath $ConfigPath }
-    $basePaths = @(Get-ChangeDirectoryTarget -Text $Text -Cwd $Cwd) + @(Get-AbsoluteBasePath -BasePath $Cwd)
+    $scanText = Get-ScannedText -Text $Text -Config $usageConfig
+    $basePaths = @(Get-ChangeDirectoryTarget -Text $scanText -Cwd $Cwd) + @(Get-AbsoluteBasePath -BasePath $Cwd)
 
-    return @(Get-PathToken -Text $Text -Extensions $usageConfig.extensions |
+    return @(Get-PathToken -Text $scanText -Extensions $usageConfig.extensions -TokenLimit (Get-ScanLimit -Config $usageConfig -Name tokenLimit) |
         ForEach-Object { Resolve-ReferencedNote -Token $_ -BasePaths $basePaths -Config $usageConfig } |
         Where-Object { $_ } |
         Sort-Object -Unique)
 }
 
+function Get-ScannedText {
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Text,
+        [Parameter(Mandatory)][object]$Config
+    )
+
+    $limit = Get-ScanLimit -Config $Config -Name scanLimitChars
+
+    return $Text.Substring(0, [Math]::Min($Text.Length, $limit))
+}
+
 function Get-PathToken {
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$Text,
-        [Parameter(Mandatory)][string[]]$Extensions
+        [Parameter(Mandatory)][string[]]$Extensions,
+        [Parameter(Mandatory)][int]$TokenLimit
     )
 
     $extensionPattern = ($Extensions | ForEach-Object { [regex]::Escape($_.TrimStart('.')) }) -join '|'
     $pattern = "[^\s""'``;|&<>(){}=,]+\.(?:$extensionPattern)(?![\w])"
 
-    return [regex]::Matches($Text, $pattern) | ForEach-Object { $_.Value } | Sort-Object -Unique
+    return [regex]::Matches($Text, $pattern) | ForEach-Object { $_.Value } | Select-Object -Unique -First $TokenLimit
 }
 
 # Agents usually run "cd <folder>; cat <note>", so relative note paths are resolved against the cd targets first.

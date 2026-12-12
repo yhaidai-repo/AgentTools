@@ -8,5 +8,7 @@
   "excludeFolders": [".obsidian", ".usage", ".trash"],
   "logFolder": ".usage",
   "logFile": "usage.jsonl",
-  "writeWindowSeconds": 15
+  "writeWindowSeconds": 15,
+  "scanLimitChars": 65536,
+  "tokenLimit": 200
 }
