@@ -36,7 +36,7 @@ public sealed class GitHubClient(HttpClient http, string token) : IGitHubClient
         if (first.Items!.Count < PageSize)
             return new GitHubPullRequestPage(first.Items.Select(dto => ToPullRequest(owner, repo, dto)).ToList(), first.ETag);
 
-        var pulls = await PagesAsync<PullDto>(url, cancellation);
+        var pulls = await PagesAsync(url, first.Items, 2, cancellation);
 
         return new GitHubPullRequestPage(pulls.Select(dto => ToPullRequest(owner, repo, dto)).ToList(), null);
     }
@@ -81,12 +81,13 @@ public sealed class GitHubClient(HttpClient http, string token) : IGitHubClient
         return parts.Length >= 2 ? GitHubPullRequestKey.Of(parts[^2], parts[^1], number) : null;
     }
 
-    private async Task<List<T>> PagesAsync<T>(string url, CancellationToken cancellation)
+    private Task<List<T>> PagesAsync<T>(string url, CancellationToken cancellation) => PagesAsync(url, new List<T>(), 1, cancellation);
+
+    private async Task<List<T>> PagesAsync<T>(string url, List<T> all, int firstPage, CancellationToken cancellation)
     {
-        var all = new List<T>();
         var separator = url.Contains('?') ? '&' : '?';
 
-        for (var page = 1; page <= MaxPages; page++)
+        for (var page = firstPage; page <= MaxPages; page++)
         {
             var batch = await RequestAsync<List<T>>($"{url}{separator}per_page={PageSize}&page={page}", cancellation);
 
