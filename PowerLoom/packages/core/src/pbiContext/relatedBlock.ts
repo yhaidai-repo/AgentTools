@@ -4,7 +4,7 @@ import { pbiRepoEntries } from "../pbiRepos";
 import { latestBuild } from "../implementation/latestBuild";
 import { latestPlan } from "../planning/latestPlan";
 import { design, localItem, refinement, runResult, testCase, vaultCapture, type PowerLoomDb, type workItem } from "@powerloom/db";
-import { and, desc, eq, ne, notInArray } from "drizzle-orm";
+import { and, desc, eq, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import { LISTED_KINDS } from "./pbiInputs";
 import type { PbiReference } from "../models/PbiReference";
 import { itemRef, resultRefOf } from "./refNames";
@@ -89,16 +89,23 @@ async function estimateReference(db: PowerLoomDb, adoId: number): Promise<PbiRef
 // Questions, human tasks and research tasks are in <existing-items> already; deleted items stay hidden.
 // Every run's result on the PBI, oldest first: the latest complete one of a task is its current result, the earlier ones
 // its history. Each is read by its run (RUN-<id>); a result whose run is gone keeps RESULT-<id>.
-async function resultReferences(db: PowerLoomDb, adoId: number): Promise<PbiReference[]> {
+export async function resultReferences(db: PowerLoomDb, adoId: number): Promise<PbiReference[]> {
   const rows = await db
-    .select({ id: runResult.id, runId: runResult.runId, taskId: runResult.taskId, agent: runResult.agent, status: runResult.status, body: runResult.body })
+    .select({ id: runResult.id, runId: runResult.runId, taskId: runResult.taskId, agent: runResult.agent, status: runResult.status, title: firstLineOfBody() })
     .from(runResult).where(eq(runResult.pbiId, adoId)).orderBy(runResult.createdAt);
 
-  return rows.map((row) => ({ ref: resultRefOf(row), kind: `result of ${row.taskId ?? "a deleted task"} by ${row.agent}`, status: row.status, title: short(firstLineOf(row.body)) }));
+  return rows.map((row) => ({ ref: resultRefOf(row), kind: `result of ${row.taskId ?? "a deleted task"} by ${row.agent}`, status: row.status, title: short(row.title) }));
 }
 
-function firstLineOf(body: string): string {
-  return body.split(/\r?\n/).find((line) => line.trim())?.replace(/^#+\s*/, "") ?? "-";
+// Cut one character past the title limit so `short` still decides when to add the ellipsis.
+function firstLineOfBody(): SQL<string> {
+  return sql<string>`coalesce((
+    select left(regexp_replace(l.line, '^#+[[:space:]]*', ''), ${TITLE_CHARS + 1})
+    from unnest(regexp_split_to_array(${runResult.body}, '\\r?\\n')) with ordinality as l(line, position)
+    where l.line ~ '[^[:space:]]'
+    order by l.position
+    limit 1
+  ), '-')`;
 }
 
 async function itemReferences(db: PowerLoomDb, adoId: number): Promise<PbiReference[]> {

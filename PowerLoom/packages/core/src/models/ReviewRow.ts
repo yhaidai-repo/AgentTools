@@ -1,10 +1,11 @@
-import type { codeReview, pullRequest } from "@powerloom/db";
+import type { ReviewListPullRequest } from "./ReviewListPullRequest";
+import type { ReviewListReview } from "./ReviewListReview";
 import type { ReviewState } from "./ReviewState";
 
 // One review on the Reviews page: the pull request, PowerLoom's review of it, its comment counts and how far the PR moved on.
 export interface ReviewRow {
-  pr: typeof pullRequest.$inferSelect;
-  review: typeof codeReview.$inferSelect;
+  pr: ReviewListPullRequest;
+  review: ReviewListReview;
   state: ReviewState;
   /** Unresolved = open + answered; blocking = the unresolved blocker and major comments, the ones that block merge approval. */
   comments: { open: number; answered: number; blocking: number; total: number };

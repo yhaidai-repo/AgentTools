@@ -5,6 +5,7 @@ export { TASK_KINDS, bucketOf, countBy, loadTaskList, matchesTask, sortTasks, to
 export { TASK_TYPE_PATTERN, customTaskTypes, isCustomTaskType, taskTypeTitle } from "./customTaskTypes";
 export { NON_TASK_KINDS, TASK_ACTIONS, actionKindsWith, actionLabel, isTaskKind, withMissingTypes } from "./taskActions";
 export { ATTACHMENT_SUMMARY_COLUMNS } from "./attachmentColumns";
+export { ITEM_ROW_COLUMNS, RUN_ROW_COLUMNS } from "./rowColumns";
 export { taskFilterOf } from "./taskFilterOf";
 export { TASK_PAGE_SIZES } from "./taskPageSizes";
 export { loadItemDetail } from "./itemDetail";

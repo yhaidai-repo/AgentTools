@@ -1,18 +1,23 @@
 import type { UsageStore } from "@agenttools/usage";
 import { agentRun, BLOCKING_SEVERITIES, codeReview, isBlockingSeverity, localItem, pullRequest, reviewComment, type PowerLoomDb } from "@powerloom/db";
-import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
 import type { ReviewDetail } from "../models/ReviewDetail";
 import type { ReviewRow } from "../models/ReviewRow";
+import type { RunRowWithoutInput } from "../models/RunRowWithoutInput";
 import type { ReviewState } from "../models/ReviewState";
+import { ITEM_ROW_COLUMNS, RUN_ROW_COLUMNS } from "../tasks/rowColumns";
 import { loadFixableWorkItems } from "./linkedWorkItems";
 
 const STATE_BY_TASK_STATUS: Record<string, ReviewState> = { open: "queued", "in-progress": "reviewing", done: "reviewed", blocked: "failed" };
+
+const { descriptionMd: _description, ...LIST_PULL_REQUEST_COLUMNS } = getTableColumns(pullRequest);
+const { summaryMd: _summary, details: _details, seenComments: _seenComments, ...LIST_REVIEW_COLUMNS } = getTableColumns(codeReview);
 
 // Every review of the vault, latest activity first: its last review, else the PR's opening (user, 2026-12-03: the list read
 // out of order beside the Reviewed column); the page filters them by status, so its pills can count each one.
 export async function loadReviewRows(db: PowerLoomDb, vault: string): Promise<ReviewRow[]> {
   const rows = await db
-    .select({ pr: pullRequest, review: codeReview, ...countColumns(), taskStatus: latestTaskStatus() })
+    .select({ pr: LIST_PULL_REQUEST_COLUMNS, review: LIST_REVIEW_COLUMNS, ...countColumns(), taskStatus: latestTaskStatus() })
     .from(codeReview)
     .innerJoin(pullRequest, eq(pullRequest.id, codeReview.prId))
     .where(eq(pullRequest.vault, vault))
@@ -33,20 +38,22 @@ export async function loadReviewDetail(db: PowerLoomDb, usage: UsageStore, prId:
     return null;
   }
 
-  const tasks = await db.select().from(localItem).where(reviewTasksOf(prId)).orderBy(desc(localItem.createdAt));
-  const taskIds = tasks.map((task) => task.id);
-  const runs = taskIds.length > 0 ? await db.select().from(agentRun).where(inArray(agentRun.itemId, taskIds)).orderBy(desc(agentRun.id)) : [];
-  const allComments = await db.select().from(reviewComment).where(eq(reviewComment.prId, prId)).orderBy(reviewComment.filePath, reviewComment.startLine, reviewComment.id);
+  const [tasks, runs, allComments, linkedWorkItems] = await Promise.all([
+    db.select(ITEM_ROW_COLUMNS).from(localItem).where(reviewTasksOf(prId)).orderBy(desc(localItem.createdAt)),
+    db.select(RUN_ROW_COLUMNS).from(agentRun).where(inArray(agentRun.itemId, db.select({ id: localItem.id }).from(localItem).where(reviewTasksOf(prId)))).orderBy(desc(agentRun.id)),
+    db.select().from(reviewComment).where(eq(reviewComment.prId, prId)).orderBy(reviewComment.filePath, reviewComment.startLine, reviewComment.id),
+    loadFixableWorkItems(db, vault, prId),
+  ]);
 
   // The detail's gate and its displayed comments use the same read; don't retain counts from the earlier row query.
   const unresolved = allComments.filter(comment => comment.status === "open" || comment.status === "answered");
   const counts = { open: allComments.filter(comment => comment.status === "open").length, answered: allComments.filter(comment => comment.status === "answered").length, blocking: unresolved.filter(comment => isBlockingSeverity(comment.severity)).length, total: allComments.filter(comment => comment.status !== "withdrawn").length };
-  return { ...toReviewRow({ ...row, ...counts }), allComments, linkedWorkItems: await loadFixableWorkItems(db, vault, prId), tasks, runs: await withUsage(usage, runs) };
+  return { ...toReviewRow({ ...row, ...counts }), pr: row.pr, review: row.review, allComments, linkedWorkItems, tasks, runs: await withUsage(usage, runs) };
 }
 
 // Every run of the PR's review tasks, whichever review agent took them, with its tokens and cost once it ended (a run
 // gets its usage record when it ends).
-async function withUsage(usage: UsageStore, runs: (typeof agentRun.$inferSelect)[]): Promise<ReviewDetail["runs"]> {
+async function withUsage(usage: UsageStore, runs: RunRowWithoutInput[]): Promise<ReviewDetail["runs"]> {
   if (runs.length === 0) {
     return [];
   }

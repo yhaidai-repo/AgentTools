@@ -16,6 +16,8 @@ type RunResultRow = Awaited<ReturnType<typeof runResultRows>>[number];
 
 const ITEM_TITLES: Record<string, string> = { "research-result": "Research results", "test-report": "Test reports", "demonstration-result": "Demonstration guides" };
 const RUN_RESULTS_TITLE = "Run results";
+// The Postgres pool is small and shared with every other request of the page.
+const MAX_PARALLEL_READS = 4;
 
 // A PBI's results on its page (user decision 2026-10-21: every version under its task, one shown): its estimates,
 // refinements, plans and builds (and the designs from before planning replaced design, when it has any), then each research or
@@ -23,17 +25,19 @@ const RUN_RESULTS_TITLE = "Run results";
 // nothing else shown here (user decision 2026-10-24: decided by the run, not the task type, so an agent made in the UI
 // without a refinement or research writer still shows its result).
 export async function loadPbiResultSets(db: PowerLoomDb, adoId: number): Promise<ResultSet[]> {
-  const [estimates, refinements, plans, builds, designs, items, runResults, shown, kinds] = await Promise.all([
-    estimateVersions(db, eq(pbiEstimate.pbiId, adoId)),
-    refinementVersions(db, eq(refinement.pbiId, adoId)),
-    planVersions(db, eq(planningSnapshot.pbiId, adoId)),
-    buildVersions(db, eq(implementationSnapshot.pbiId, adoId)),
-    designVersions(db, eq(design.pbiId, adoId)),
-    itemRows(db, eq(localItem.pbiId, adoId)),
-    runResultRows(db, eq(runResult.pbiId, adoId)),
-    runsWithShownResults(db, adoId),
-    taskKinds(db, adoId),
+  const read = readLimiter(MAX_PARALLEL_READS);
+  const [estimates, refinements, plans, builds, designs, items, runResults, reviewRunIds, kinds] = await Promise.all([
+    read(() => estimateVersions(db, eq(pbiEstimate.pbiId, adoId))),
+    read(() => refinementVersions(db, eq(refinement.pbiId, adoId))),
+    read(() => planVersions(db, eq(planningSnapshot.pbiId, adoId))),
+    read(() => buildVersions(db, eq(implementationSnapshot.pbiId, adoId))),
+    read(() => designVersions(db, eq(design.pbiId, adoId))),
+    read(() => itemRows(db, eq(localItem.pbiId, adoId))),
+    read(() => runResultRows(db, eq(runResult.pbiId, adoId))),
+    read(() => reviewRunIdsOf(db, adoId)),
+    read(() => taskKinds(db, adoId)),
   ]);
+  const shown = runsWithShownResults([...refinements, ...plans, ...builds, ...designs, ...items], reviewRunIds);
   const ownOnly = runResults.filter((row) => row.taskId !== null && (row.runId === null || !shown.has(row.runId)));
 
   return [
@@ -69,18 +73,51 @@ function customTypeSets(rows: RunResultRow[], kinds: Map<string, string>): Resul
 }
 
 // The runs on a PBI that produced a result the page shows on its own: a refinement, plan, build or design version, a research result
-// or test report, a review version. Their run results would show the same thing twice.
-async function runsWithShownResults(db: PowerLoomDb, adoId: number): Promise<Set<number>> {
-  const [refinements, plans, builds, designs, items, reviews] = await Promise.all([
-    db.select({ runId: refinement.runId }).from(refinement).where(eq(refinement.pbiId, adoId)),
-    db.select({ runId: planningSnapshot.runId }).from(planningSnapshot).where(eq(planningSnapshot.pbiId, adoId)),
-    db.select({ runId: implementationSnapshot.runId }).from(implementationSnapshot).where(eq(implementationSnapshot.pbiId, adoId)),
-    db.select({ runId: design.runId }).from(design).where(eq(design.pbiId, adoId)),
-    db.select({ runId: localItem.createdByRun }).from(localItem).where(and(eq(localItem.pbiId, adoId), inArray(localItem.kind, RESULT_KINDS))),
-    db.select({ runId: codeReviewVersion.runId }).from(codeReviewVersion).innerJoin(agentRun, eq(agentRun.id, codeReviewVersion.runId)).where(eq(agentRun.pbiId, adoId)),
-  ]);
+// or test report (their rows come from the reads above), a review version. Their run results would show the same thing twice.
+function runsWithShownResults(rows: { runId: number | null }[], reviewRunIds: number[]): Set<number> {
+  return new Set([...rows.map((row) => row.runId), ...reviewRunIds].filter((runId): runId is number => runId !== null));
+}
 
-  return new Set([...refinements, ...plans, ...builds, ...designs, ...items, ...reviews].map((row) => row.runId).filter((runId): runId is number => runId !== null));
+async function reviewRunIdsOf(db: PowerLoomDb, adoId: number): Promise<number[]> {
+  const rows = await db.select({ runId: codeReviewVersion.runId }).from(codeReviewVersion).innerJoin(agentRun, eq(agentRun.id, codeReviewVersion.runId)).where(eq(agentRun.pbiId, adoId));
+
+  return rows.flatMap((row) => (row.runId === null ? [] : [row.runId]));
+}
+
+// Starts a read at once while fewer than `limit` run, and holds the others until one ends.
+function readLimiter(limit: number): <Result>(read: () => Promise<Result>) => Promise<Result> {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+
+  async function start(): Promise<void> {
+    if (running < limit) {
+      running++;
+
+      return;
+    }
+
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+
+  function finish(): void {
+    const next = waiting.shift();
+
+    if (next) {
+      next();
+    } else {
+      running--;
+    }
+  }
+
+  return async (read) => {
+    await start();
+
+    try {
+      return await read();
+    } finally {
+      finish();
+    }
+  };
 }
 
 // A pull request's reviews (user decision 2026-10-21): one version per successful review run, each rerun being a new
