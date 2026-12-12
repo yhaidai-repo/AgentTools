@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { MentionHrefs } from "@powerloom/ui";
 import { hasUnreadReplies, withKnownBodies } from "@/lib/executionBodies";
 import { fetchExecution } from "@/lib/fetchExecution";
 import type { ExecutionView } from "@/lib/views";
@@ -15,10 +16,11 @@ interface ExecutionRowPanelProps {
   executionId: string;
   isRunning: boolean;
   agents: StepAgents;
+  hrefs: MentionHrefs;
 }
 
 // What unfolds under an execution's line: its scheme (read when the line is opened, and again every few seconds while it runs).
-export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionRowPanelProps) {
+export function ExecutionRowPanel({ executionId, isRunning, agents, hrefs }: ExecutionRowPanelProps) {
   const [view, setView] = useState<ExecutionView | null>(null);
   const [isMissing, setIsMissing] = useState(false);
   const shown = useRef<ExecutionView | null>(null);
@@ -69,7 +71,7 @@ export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionR
       {isMissing && view === null && <p className="faint">This execution could not be read.</p>}
       {view !== null && <ExecutionWaitingItems execution={view} />}
       {view !== null && <ExecutionSteps view={view} agents={agents} framed={false} />}
-      {view !== null && <ExecutionReplies sessions={view.runs.filter((run) => run.isLiveSession)} agents={agents} />}
+      {view !== null && <ExecutionReplies sessions={view.runs.filter((run) => run.isLiveSession)} agents={agents} hrefs={hrefs} />}
     </div>
   );
 }

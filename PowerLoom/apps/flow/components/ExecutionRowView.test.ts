@@ -8,7 +8,7 @@ import { ExecutionRowView } from "./ExecutionRowView";
 Object.assign(globalThis, { React });
 
 const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, pbiId: null, pbiTitle: null, targetTitle: "Check the invoice", targetDeleted: false, startedOverAs: null, startedAt: "2026-11-18T08:00:00.000Z", finishedAt: null, lastActivityAt: "2026-11-18T09:30:00.000Z", group: "running", ...changes });
-const html = (changes?: Partial<ExecutionRow>) => renderWithRouter(createElement(ExecutionRowView, { row: row(changes), agentLabels: [["research", "Research"]], agentColors: [] }));
+const html = (changes?: Partial<ExecutionRow>) => renderWithRouter(createElement(ExecutionRowView, { row: row(changes), agentLabels: [["research", "Research"]], agentColors: [], webUrl: "http://127.0.0.1:3100" }));
 
 describe("ExecutionRowView", () => {
   it("is one line that unfolds the scheme, closed at first, with the flow, the title before the small id, and the status in words", () => {

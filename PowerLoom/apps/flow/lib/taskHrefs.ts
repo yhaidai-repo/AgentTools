@@ -1,13 +1,14 @@
 import { obsidianDocsLink, obsidianLink } from "@powerloom/core";
 import type { TaskHrefs } from "@powerloom/ui";
 import { runHrefs } from "./runHrefs";
-import { executionUrl, managementHref } from "./webUrl";
+import { mentionHrefs } from "./mentionHrefs";
+import { executionUrl, managementHref, webUrl } from "./webUrl";
 
 // Where the shared task and result views link to from Flow: tasks, runs and executions on Flow's own pages (a task of a
 // PBI opens here too); files, full result pages and reviews still open the web app.
 export const taskHrefs: TaskHrefs = {
   ...runHrefs,
-  pbiResult: (adoId, kind) => managementHref(`/results/${kind}/PBI-${adoId}`),
+  pbiResult: (adoId, kind) => mentionHrefs(webUrl()).pbiResult(adoId, kind),
   execution: executionUrl,
   attachment: (item, attachmentId) => managementHref(item.pbiId === null ? `/tasks/${encodeURIComponent(item.id)}/attachments/${attachmentId}` : `/pbis/${item.pbiId}/attachments/${attachmentId}`),
   result: (version) => managementHref(`/results/${version.kind}/${encodeURIComponent(version.id)}`),
