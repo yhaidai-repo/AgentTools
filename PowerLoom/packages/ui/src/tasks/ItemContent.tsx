@@ -155,8 +155,8 @@ function FindingContent(item: ItemRow, data: ItemData, _editable: boolean, hrefs
       {data.impact && <Section title="Impact" text={data.impact} hrefs={hrefs} />}
       {data.action && <Section title="Suggested action" text={data.action} hrefs={hrefs} />}
       {evidence.length > 0 && <Bullets title="Evidence" items={evidence} />}
-      <Bullets title="Default" items={data.default} />
-      <Bullets title="Options" items={data.options} />
+      <OptionalBullets title="Default" items={data.default} />
+      <OptionalBullets title="Options" items={data.options} />
     </>
   );
 }
@@ -187,6 +187,10 @@ function Section({ title, text, hrefs }: { title: string; text: string | null | 
       {text ? <div className="text-block"><PbiLinkedText text={text} hrefs={hrefs} /></div> : <p className="muted">–</p>}
     </>
   );
+}
+
+function OptionalBullets({ title, items }: { title: string; items: string[] | undefined }) {
+  return items && items.length > 0 ? <Bullets title={title} items={items} /> : null;
 }
 
 function Bullets({ title, items }: { title: string; items: string[] | undefined }) {

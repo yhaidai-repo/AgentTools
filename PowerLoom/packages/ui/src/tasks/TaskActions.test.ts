@@ -53,15 +53,13 @@ describe("a task's header actions", () => {
     }
   });
 
-  it("has no Close the task control in the header of a human task waiting for you: the section below is the one", () => {
-    const html = render(task({ assignee: "human", kind: "human", status: "open" }));
+  it("has no Review, Answer or Close the task control in the header of an item waiting for you: the forms below are the only controls", () => {
+    for (const kind of ["human", "question", "finding"]) {
+      const html = render(task({ assignee: "human", kind, status: "open" }));
 
-    assert.doesNotMatch(html, /Close the task/);
-    assert.doesNotMatch(html, /href="#answer"/);
-  });
-
-  it("still links a waiting question to its answer", () => {
-    assert.match(render(task({ assignee: "human", kind: "question", status: "open" })), /<a class="button" href="#answer">Answer<\/a>/);
+      assert.doesNotMatch(html, /Close the task|Review|Answer/, kind);
+      assert.doesNotMatch(html, /href="#answer"/, kind);
+    }
   });
 
   it("puts Stop on a task in progress", () => {

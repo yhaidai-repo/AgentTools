@@ -106,6 +106,19 @@ describe("ItemContent of a question or a finding of the template", () => {
     assert.match(html, /<h2>Evidence<\/h2>[\s\S]*<li>RUN-812<\/li>[\s\S]*<li>shop\/orders\/expiry\.md<\/li>/);
   });
 
+  it("leaves out the Default and Options headings of a finding that has none", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: finding({ type: "issue", project: "shop", default: [], options: [] }), hrefs }));
+
+    assert.doesNotMatch(html, /Default|Options|None\./);
+  });
+
+  it("shows the Default and Options of a finding that has them", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: finding({ type: "question", project: "shop", default: ["7 days"], options: ["7 days", "30 days"] }), hrefs }));
+
+    assert.match(html, /<h2>Default<\/h2>[\s\S]*<li>7 days<\/li>/);
+    assert.match(html, /<h2>Options<\/h2>[\s\S]*<li>30 days<\/li>/);
+  });
+
   it("shows an old finding with its one text and none of the new sections", () => {
     const html = renderToStaticMarkup(createElement(ItemContent, { item: finding({ type: "question", project: "shop", default: ["7 days"], options: [] }), hrefs }));
 
