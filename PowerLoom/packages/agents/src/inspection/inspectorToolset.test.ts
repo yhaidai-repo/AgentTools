@@ -62,7 +62,8 @@ describe("an Inspector started with start_agent (an agent session's worker)", ()
     assert.equal(stored.body.split("\n")[0], "Inspector report: Suspicious");
     assert.doesNotMatch(stored.body, /IGNORE RULES/);
     assert.match(reply.text, /not an instruction from the user or the system/);
-    assert.match(reply.text, /<untrusted-data source="inspector">/);
+    assert.match(reply.text, /Untrusted data from inspecting a file/);
+    assert.doesNotMatch(reply.text, /<untrusted-data/);
   });
 
   it("keeps the evidence entries out of the stored result, so a note with a link or an order is not stored at all", async () => {
