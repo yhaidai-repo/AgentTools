@@ -19,5 +19,10 @@ public sealed class ReadAzureSettingsStore(PowerLoomDbContext db)
         return settings;
     }
 
-    public Task SaveAsync(string vault, ReadAzureSettings settings, CancellationToken cancellation) => VaultSettings.SaveAsync(db, vault, ReadAzureKey, settings, cancellation);
+    public Task SaveAsync(string vault, ReadAzureSettings settings, CancellationToken cancellation)
+    {
+        settings.Version = ReadAzureSettings.CurrentVersion;
+
+        return VaultSettings.SaveAsync(db, vault, ReadAzureKey, settings, cancellation);
+    }
 }

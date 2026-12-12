@@ -160,6 +160,30 @@ public sealed class ReadAzureEndpointsTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task Versioned_settings_keep_the_secret_of_a_mongo_resource_on_a_cosmos_host()
+    {
+        var versioned = new
+        {
+            version = ReadAzureSettings.CurrentVersion,
+            enabledKinds = new Dictionary<string, bool> { ["mongo"] = true },
+            resources = new object[]
+            {
+                new { kind = "mongo", name = "cosmos-host-mongo", target = "zz-dev-cosmos-mongo.mongo.cosmos.azure.com:10255", secret = "mongodb://kept", display = "zz-dev-cosmos-mongo.mongo.cosmos.azure.com:10255", enabled = true },
+            },
+        };
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            await VaultSettings.SaveAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), PowerLoomHost.Vault, "readAzure", versioned, CancellationToken.None);
+        }
+
+        var read = await ReadSettingsAsync();
+        var resource = read.Find("cosmos-host-mongo")!;
+
+        Assert.Equal(("zz-dev-cosmos-mongo.mongo.cosmos.azure.com:10255", "mongodb://kept"), (resource.Target, resource.Secret));
+    }
+
+    [Fact]
     public async Task The_user_sign_in_starts_at_the_runner_reports_its_status_and_signs_out()
     {
         var login = host.Host.Services.GetRequiredService<FakeAzureUserLogin>();

@@ -4,6 +4,11 @@ namespace PowerLoom.AzureIntegration.Settings;
 // with a kind's integration switched on get its tools, read with the vault's own sign-in.
 public sealed class ReadAzureSettings
 {
+    public const int CurrentVersion = 1;
+
+    // The shape the settings were saved in; ReadAzureLegacy upgrades only settings older than CurrentVersion.
+    public int Version { get; set; }
+
     // Kind → switched on; a kind not in the map is off.
     public Dictionary<string, bool> EnabledKinds { get; set; } = [];
 

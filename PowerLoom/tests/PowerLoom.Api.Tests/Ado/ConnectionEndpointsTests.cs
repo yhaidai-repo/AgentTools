@@ -79,6 +79,28 @@ public sealed class ConnectionEndpointsTests(PowerLoomHost host)
         Assert.Equal("", saved.OrgUrl);
     }
 
+    [Fact]
+    public async Task The_saved_token_is_never_sent_to_another_organization_and_is_reused_for_the_same_one_written_differently()
+    {
+        var factory = host.Host.Services.GetRequiredService<FakeAdoClientFactory>();
+        factory.Client.QueryResult = [1];
+
+        await host.Host.PutJson(new SaveConnectionRequest(false, "https://dev.azure.com/org", "Proj", "Team", "sam@x.io", "token-bound-to-org"), Connection).Receive<SavedConnection>();
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new TestConnectionRequest("https://dev.azure.com/other", "Proj", "Team", null)).ToUrl($"{Connection}/test");
+            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+        });
+
+        Assert.NotEqual("token-bound-to-org", factory.LastConnection?.Pat);
+
+        var same = await host.Host.PostJson(new TestConnectionRequest(" HTTPS://dev.azure.com/ORG/ ", "Proj", "Team", null), $"{Connection}/test").Receive<ConnectionCheck>();
+
+        Assert.True(same!.Ok);
+        Assert.Equal("token-bound-to-org", factory.LastConnection!.Pat);
+    }
+
     private async Task ClearAdoAsync()
     {
         using var scope = host.Host.Services.CreateScope();
