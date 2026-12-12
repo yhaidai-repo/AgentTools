@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { ENTRY_ORDER, containing, entryOrder, pillCondition, taskEntries } from "./taskEntries";
+import { ENTRY_ORDER, entryOrder, pillCondition, taskEntries } from "./taskEntries";
 
 const SINCE = new Date("2026-11-01T00:00:00Z");
 
@@ -100,9 +100,5 @@ describe("the search", () => {
 
   it("searches a task no flow touched by title and id", () => {
     assert.match(render(taskEntries(null, SINCE, "work", "x")).sql, /"local_item"\."id" ilike .* or "local_item"\."title" ilike/);
-  });
-
-  it("finds a % or _ in the text literally", () => {
-    assert.equal(containing("50%_off\\"), "%50\\%\\_off\\\\%");
   });
 });

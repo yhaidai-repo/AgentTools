@@ -7,6 +7,8 @@ export interface TaskFilter extends FlowScope {
   kind: string;
   status: TaskBucket | "all";
   pbi: string;
+  /** The text the list is searched for by id or title; "" for none. */
+  q: string;
   /** A period key (by when the item was created), shared with Agents and Runs. */
   range: string;
   page: number;

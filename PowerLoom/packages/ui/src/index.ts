@@ -206,6 +206,7 @@ export { TaskContentFields } from "./tasks/TaskContentFields";
 export { TaskForm } from "./tasks/TaskForm";
 export { TaskNotesForm } from "./tasks/TaskNotesForm";
 export { TaskListView } from "./tasks/TaskListView";
+export { TaskSearchBox } from "./tasks/TaskSearchBox";
 export { TaskSelectionForm } from "./tasks/TaskSelectionForm";
 export { TaskTable } from "./tasks/TaskTable";
 export { PlannedDates } from "./schedule/PlannedDates";
