@@ -20,6 +20,7 @@ import { buildBetterReviewMessage } from "./betterReviewMessage";
 import { missingOutputProblem } from "../toolset/missingOutputProblem";
 import { createBetterReviewTools, SUMMARY_TOOL } from "./betterReviewTools";
 import { commitBetterReview } from "./commitBetterReview";
+import { partialSummaryOf } from "./partialSummary";
 import { loadBetterReviewContext } from "./loadBetterReviewContext";
 import { readLocalBranchesGranted } from "./readLocalBranchesGrant";
 import { pcBranchReaderOf, pcCheckoutRefusal } from "../pcCheckouts/pcBranchReader";
@@ -42,6 +43,7 @@ const NOT_PUSHED_NOT_GRANTED = "The review can't start: it reviews a branch only
 // as a worktree the repo tools read. The comments, the review's version and the rules are written once the run succeeds.
 export class BetterReviewWriter implements RunWriter {
   readonly integration = BETTER_REVIEW_INTEGRATION;
+  readonly keepsStagedOnCheckpoint = true as const;
   commitDraft(): unknown { return { draft: this.run.draft, commit: this.run.checkout?.sourceCommit }; }
 
   private readonly run: BetterReviewRun = {
@@ -148,12 +150,15 @@ export class BetterReviewWriter implements RunWriter {
   }
 
   // The commit lists the comments and rules as the run's outputs itself, so nothing is returned to list twice.
+  // A run that ended before its summary tool saved one keeps its comments, with the run's own last result as a partial summary.
   async commit(target: WriterTarget): Promise<string[]> {
-    if (!this.run.context || !this.run.checkout || !this.run.draft.result) {
+    const summary = this.run.draft.result ?? partialSummaryOf(target.result);
+
+    if (!this.run.context || !this.run.checkout || !summary) {
       return [];
     }
 
-    await commitBetterReview(target.deps, target.task, this.run, { runId: target.runId, rootRunId: target.rootRunId, stepKey: "review" }, target.taskIds);
+    await commitBetterReview(target.deps, target.task, this.run, { runId: target.runId, rootRunId: target.rootRunId, stepKey: "review" }, target.taskIds, undefined, summary);
 
     return [];
   }

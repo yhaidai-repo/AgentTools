@@ -59,8 +59,8 @@ export async function runGenericTask(context: TaskContext, task: ItemRow): Promi
     const stoppedEarly = isEarlyStop(ran.outcome);
     // Turns or time ran out, or Stop: only the result is kept, as a checkpoint. What the run staged (tasks, drafts, its
     // role's outputs) isn't committed for a run that didn't finish; the next run makes those calls again from the
-    // conversation.
-    const isCheckpoint = keepsOnlyResult(ran.outcome);
+    // conversation. A writer that keeps its staged output (a review's comments) commits it at any early stop, as a budget stop does.
+    const isCheckpoint = keepsOnlyResult(ran.outcome, run.toolset?.keepsStagedOutput() ?? false);
 
     keepWhatTheStopLeft(ran.outcome, run);
 

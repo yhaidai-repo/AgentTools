@@ -12,7 +12,7 @@ const CRITERION_MARKS: Record<CriterionCheck["status"], string> = { met: "✓ me
 export function renderSummary(result: BetterReviewSummary, notes: ReviewerNote[], checks: CheckReport | null = null): string {
   return [
     `**${VERDICTS[result.verdict]}.** ${result.assessment}`,
-    result.goals.length > 0 ? ["**Goals**", ...result.goals.map((goal) => `- ${goal.pbi}: ${goal.goal}`)].join("\n") : "**Goals**: the PR links no PBI.",
+    goalsSection(result),
     result.criteria.length > 0 ? ["**Acceptance criteria**", "| PBI | Criterion | Status | Note |", "|---|---|---|---|", ...result.criteria.map(criterionRow)].join("\n") : "",
     `**Business logic**: ${result.businessLogic}`,
     result.risks.length > 0 ? ["**Risks**", ...result.risks.map((risk) => `- ${risk}`)].join("\n") : "",
@@ -20,6 +20,14 @@ export function renderSummary(result: BetterReviewSummary, notes: ReviewerNote[]
     notes.length > 0 ? ["**Other reviewers**", ...notes.map(noteLine)].join("\n") : "",
     result.notReviewed.length > 0 ? ["**Not reviewed**", ...result.notReviewed.map((item) => `- ${item.what}: ${item.why}`)].join("\n") : "",
   ].filter(Boolean).join("\n\n");
+}
+
+function goalsSection(result: BetterReviewSummary): string {
+  if (result.goals.length > 0) {
+    return ["**Goals**", ...result.goals.map((goal) => `- ${goal.pbi}: ${goal.goal}`)].join("\n");
+  }
+
+  return result.status === "partial" ? "" : "**Goals**: the PR links no PBI.";
 }
 
 function criterionRow(item: CriterionCheck): string {

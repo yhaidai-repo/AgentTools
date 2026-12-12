@@ -26,11 +26,15 @@ const DETAILS_VERSION = 1;
 // unresolved then: while any blocker or major one is, the record is the one with the approval gate; while any comment is,
 // the review stays active.
 // Published rules carry stable identities: a later failure can be retried without appending them again.
-export async function commitBetterReview(deps: AgentDeps, task: ItemRow, run: BetterReviewRun, step: RunStep & { runId: number }, taskIds: string[], fetcher?: typeof fetch): Promise<string[]> {
+export async function commitBetterReview(deps: AgentDeps, task: ItemRow, run: BetterReviewRun, step: RunStep & { runId: number }, taskIds: string[], fetcher?: typeof fetch, result: BetterReviewSummary | null = run.draft.result): Promise<string[]> {
   await requireOpenReview(deps.db, run.context!.pr.id);
 
+  if (!result) {
+    throw new Error(`Review ${run.context!.pr.id} has no summary to publish.`);
+  }
+
   const rules = await saveRules(deps, run, step.runId, task.id);
-  const committed = await commitRunOutputs(deps.powerloomUrl, step.runId, { rootRunId: step.rootRunId, stepKey: step.stepKey }, reviewOutputs(run, rules, taskIds), fetcher);
+  const committed = await commitRunOutputs(deps.powerloomUrl, step.runId, { rootRunId: step.rootRunId, stepKey: step.stepKey }, reviewOutputs(run, rules, taskIds, result), fetcher);
   const ruleIds = rules.ids.filter((id): id is string => id !== null);
 
   return [...committed.lines, ...taskIds, ...ruleIds];
@@ -50,7 +54,7 @@ async function requireOpenReview(db: PowerLoomDb, prId: number): Promise<void> {
   }
 }
 
-function reviewOutputs(run: BetterReviewRun, rules: Awaited<ReturnType<typeof saveRules>>, taskIds: string[]): RunOutput[] {
+function reviewOutputs(run: BetterReviewRun, rules: Awaited<ReturnType<typeof saveRules>>, taskIds: string[], result: BetterReviewSummary): RunOutput[] {
   const checkout = run.checkout!;
   const { pr, moveTo } = movedLocalRepoHead(run.context!.pr, checkout.sourceCommit);
   const decided = new Set(run.draft.updates.map((update) => update.id));
@@ -59,7 +63,6 @@ function reviewOutputs(run: BetterReviewRun, rules: Awaited<ReturnType<typeof sa
   const reviewedIteration = pr.sourceCommit === checkout.sourceCommit ? pr.iteration : null;
   const notes = reviewerNotesWithCarried(run.context!, run.draft.reviewerNotes);
   const record = (result: BetterReviewSummary) => ({ summaryMd: renderSummary(result, notes, run.checks), details: detailsOf(run, rules, taskIds, result, notes, threads) });
-  const result = run.draft.result!;
 
   return [
     { kind: "review-comments", payload: comments },

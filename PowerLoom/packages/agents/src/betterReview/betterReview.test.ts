@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import type { AdoPrThread } from "@powerloom/ado";
 import { implementationSnapshot, localItem, pullRequest, repo as dbRepo, workItem, type reviewComment } from "@powerloom/db";
 import type { DiffFile } from "../review/models/DiffFile";
@@ -675,4 +675,61 @@ describe("code rules: later review findings", () => {
     assert.equal(run.draft.reviewerNotes[0].suggestedReply, null);
   });
 
+});
+
+const STOPPED_RESULT = { status: "partial" as const, body: "Stopped by its turn limit before it wrote a result.\n\nIts last notes:\n\n4 comments are in; the SonarCloud threads are not weighed.", data: null, evidence: [], waitingFor: [] };
+
+function stagedComment(line: number) {
+  return { path: "Repo/src/a.ts", startLine: line, endLine: line, severity: "minor" as const, body: `point ${line}`, category: "style", snippet: `line ${line}`, snippetStartLine: line };
+}
+
+// A writer whose run staged `comments` and, when given, saved a summary; committed against a PowerLoom that records the steps it is sent.
+async function committedWriter(options: { comments: number; summary?: typeof SUMMARY | null; result: typeof STOPPED_RESULT | null }) {
+  const writer = new BetterReviewWriter({} as never);
+  const run = await runWith({ mode: { kind: "full", reason: "first review of this PR" } });
+  const { steps, fetcher } = fakePowerLoom();
+
+  run.draft.comments = Array.from({ length: options.comments }, (_, index) => stagedComment(index + 1));
+  Object.assign(run.context!.pr, { origin: "sync", iteration: 1 });
+
+  if (options.summary) {
+    run.draft.result = { verdict: "ready_with_fixes", assessment: options.summary.assessment, status: "complete", goals: [], criteria: [], businessLogic: options.summary.business_logic, risks: [], notReviewed: [], nextReason: options.summary.next_reason };
+  }
+
+  Object.assign(writer, { run });
+  mock.method(globalThis, "fetch", fetcher);
+
+  try {
+    await writer.commit({ deps: { db: chain([{ status: "active" }]), powerloomUrl: "http://powerloom.test" }, task: { id: "CR-7-001" }, runId: 5, rootRunId: 5, taskIds: [], result: options.result } as never);
+  } finally {
+    mock.restoreAll();
+  }
+
+  return steps;
+}
+
+describe("a review that ended before its summary tool saved one (FR-197)", () => {
+  it("keeps the comments it staged, with the run's own last result as a partial summary", async () => {
+    const steps = await committedWriter({ comments: 4, result: STOPPED_RESULT });
+
+    assert.equal(steps.length, 1);
+
+    const [comments, summary] = steps[0].outputs as { kind: string; payload: any }[];
+
+    assert.deepEqual([comments.kind, comments.payload.comments.length, summary.kind], ["review-comments", 4, "review-summary"]);
+    assert.deepEqual([summary.payload.ready.details.result.status, summary.payload.ready.details.result.verdict, summary.payload.gated], ["partial", "not_ready", null]);
+    assert.match(summary.payload.ready.summaryMd, /Not ready.*4 comments are in; the SonarCloud threads are not weighed/s);
+    assert.doesNotMatch(summary.payload.ready.summaryMd, /links no PBI/);
+  });
+
+  it("saves nothing when the run left neither a summary nor a result", async () => {
+    assert.deepEqual(await committedWriter({ comments: 4, result: null }), []);
+  });
+
+  it("commits the summary the summary tool saved, not the stopped result", async () => {
+    const steps = await committedWriter({ comments: 2, summary: SUMMARY, result: STOPPED_RESULT });
+    const summary = (steps[0].outputs as { payload: any }[])[1].payload;
+
+    assert.deepEqual([summary.ready.details.result.status, summary.ready.details.result.verdict], ["complete", "ready_with_fixes"]);
+  });
 });
