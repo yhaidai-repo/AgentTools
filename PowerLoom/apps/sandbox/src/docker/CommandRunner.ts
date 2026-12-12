@@ -144,7 +144,7 @@ export class CommandRunner {
       return session;
     }
 
-    const room = request.chars.length > 0 && !CONTROL_ONLY.test(request.chars) ? await this.disk.checkNow() : { ok: true as const, value: null };
+    const room = request.chars.length > 0 && !CONTROL_ONLY.test(request.chars) ? await this.disk.check() : { ok: true as const, value: null };
 
     if (!room.ok) {
       return room;
