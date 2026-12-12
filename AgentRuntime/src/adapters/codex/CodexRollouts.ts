@@ -7,17 +7,27 @@ import type { CodexTokenCount } from "./models/CodexTokenCount";
 import type { CodexTokenTotals } from "./models/CodexTokenTotals";
 import type { SpawnedRollout } from "./models/SpawnedRollout";
 import type { SpawnLink } from "./models/SpawnLink";
-import { CodexThreadReader } from "./CodexThreadReader";
+import { RolloutCursor } from "./RolloutCursor";
 import { objectOf } from "./codexWindows";
-import { SettledUsage, addTotals, tokenTotalsOf } from "./settledUsage";
+import { SettledUsage, addTotals } from "./settledUsage";
 
 const MAX_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const LISTING_TTL_MS = 30_000;
+const MAX_LISTINGS = 128;
+const MAX_CURSORS = 256;
+
+interface FolderListing {
+  files: string[];
+  at: number;
+}
 
 export class CodexRollouts {
   private readonly links = new Map<string, SpawnLink | null>();
+  private readonly cursors = new Map<string, RolloutCursor>();
+  private readonly listings = new Map<string, FolderListing>();
 
-  constructor(private readonly codexHome: string, private readonly now: () => Date = () => new Date()) {}
+  constructor(private readonly codexHome: string, private readonly now: () => Date = () => new Date(), private readonly clock: () => number = Date.now) {}
 
   async files(): Promise<string[]> {
     const sessions = join(this.codexHome, "sessions");
@@ -60,10 +70,30 @@ export class CodexRollouts {
   }
 
   private async nearbyRollouts(rollout: string): Promise<string[]> {
-    const folders = [...new Set([dirname(rollout), ...dayFolders(dirname(rollout), this.now())])];
-    const listings = await Promise.all(folders.map((folder) => this.rolloutsIn(folder)));
+    const days = dayFolders(dirname(rollout), this.now());
+    const live = new Set([dirname(rollout), ...days.slice(-2)]);
+    const folders = [...new Set([dirname(rollout), ...days])];
+    const listings = await Promise.all(folders.map((folder) => (live.has(folder) ? this.rolloutsIn(folder) : this.cachedRolloutsIn(folder))));
 
     return listings.flat();
+  }
+
+  // Past days' folders no longer gain rollouts, so their listing is kept for a while; the thread's own folder, today's and
+  // tomorrow's are always listed, as a new sub-agent appears there.
+  private async cachedRolloutsIn(folder: string): Promise<string[]> {
+    const cached = this.listings.get(folder);
+
+    if (cached && this.clock() - cached.at < LISTING_TTL_MS) {
+      return cached.files;
+    }
+
+    const files = await this.rolloutsIn(folder);
+
+    this.listings.delete(folder);
+    this.listings.set(folder, { files, at: this.clock() });
+    evictOldest(this.listings, MAX_LISTINGS);
+
+    return files;
   }
 
   private async rolloutsIn(folder: string): Promise<string[]> {
@@ -130,34 +160,35 @@ export class CodexRollouts {
     }
   }
 
-  /** What a spawned thread's rollout tells of it so far; null when it can't be read. */
+  /** What a thread's rollout tells of it so far, reading only what was appended since the last call; null when it can't be read. */
   async threadReport(path: string): Promise<CodexThreadReport | null> {
-    const reader = new CodexThreadReader();
-
     try {
-      for await (const entry of this.entries(path)) {
-        reader.add(entry);
-      }
+      return await this.cursorOf(path).advance(path);
     } catch {
+      this.forget(path);
+
       return null;
     }
-
-    return reader.result();
   }
 
   /** The thread's latest running token totals in one rollout; null when it has none (yet) or can't be read. */
   async latestTotals(path: string): Promise<CodexTokenTotals | null> {
-    let latest: CodexTokenTotals | null = null;
+    return (await this.threadReport(path))?.totals ?? null;
+  }
 
-    try {
-      for await (const entry of this.entries(path)) {
-        latest = tokenTotalsOf(entry) ?? latest;
-      }
-    } catch {
-      return null;
-    }
+  /** Drops what was read of a rollout, at the end of a run. */
+  forget(path: string): void {
+    this.cursors.delete(path);
+  }
 
-    return latest;
+  private cursorOf(path: string): RolloutCursor {
+    const known = this.cursors.get(path) ?? new RolloutCursor();
+
+    this.cursors.delete(path);
+    this.cursors.set(path, known);
+    evictOldest(this.cursors, MAX_CURSORS);
+
+    return known;
   }
 
   /** Only call after the SDK process has stopped at a max-turn completed-item boundary. The thread's totals and its
@@ -190,10 +221,23 @@ export class CodexRollouts {
   }
 
   private async readLatest(threadId?: string): Promise<CodexTokenCount | null> {
-    const files = threadId ? [await this.findThread(threadId)] : await this.files();
-    const counts = await Promise.all(files.filter((file): file is string => file !== null).map((file) => this.safeTokenCount(file)));
+    const files = threadId ? [await this.findThread(threadId)] : await this.newestFirst(await this.files());
 
-    return counts.filter((count): count is CodexTokenCount => count !== null).sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null;
+    for (const file of files) {
+      const count = file ? await this.safeTokenCount(file) : null;
+
+      if (count) {
+        return count;
+      }
+    }
+
+    return null;
+  }
+
+  private async newestFirst(files: string[]): Promise<string[]> {
+    const stamped = await Promise.all(files.map(async (file) => ({ file, mtime: await modifiedAt(file) })));
+
+    return stamped.sort((a, b) => b.mtime - a.mtime).map((entry) => entry.file);
   }
 
   private async safeTokenCount(path: string): Promise<CodexTokenCount | null> {
@@ -279,6 +323,24 @@ function dayFolder(root: string, day: Date): string {
   const two = (value: number) => String(value).padStart(2, "0");
 
   return join(root, String(day.getUTCFullYear()), two(day.getUTCMonth() + 1), two(day.getUTCDate()));
+}
+
+async function modifiedAt(path: string): Promise<number> {
+  try {
+    return (await stat(path)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+function evictOldest<T>(map: Map<string, T>, limit: number): void {
+  for (const key of map.keys()) {
+    if (map.size <= limit) {
+      return;
+    }
+
+    map.delete(key);
+  }
 }
 
 function isRollout(file: string): boolean {
