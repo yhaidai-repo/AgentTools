@@ -29,6 +29,7 @@ import "@powerloom/ui/activity.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";
 import "@powerloom/ui/update-popup.css";
+import "@powerloom/ui/pbi-page.css";
 import "./styles/flow.css";
 import "./styles/agent-card.css";
 import "./styles/workspace.css";

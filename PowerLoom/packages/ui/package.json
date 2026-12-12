@@ -29,6 +29,7 @@
     "./vault-switch.css": "./src/vault-switch.css",
     "./activity.css": "./src/activity.css",
     "./recordings.css": "./src/recordings.css",
+    "./pbi-page.css": "./src/pbi-page.css",
     "./update-popup.css": "./src/update-popup.css"
   },
   "dependencies": {

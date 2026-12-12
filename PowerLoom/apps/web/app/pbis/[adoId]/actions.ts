@@ -45,9 +45,12 @@ export async function addConfluenceLink(_previous: ActionResult | null, form: Fo
   return result;
 }
 
-export async function removeConfluenceLink(adoId: number, url: string): Promise<void> {
-  await removeConfluenceLinkOf(webActionContext(), adoId, url);
+export async function removeConfluenceLink(adoId: number, url: string): Promise<ActionResult> {
+  const result = await removeConfluenceLinkOf(webActionContext(), adoId, url);
+
   revalidatePath(`/pbis/${adoId}`);
+
+  return result;
 }
 
 export async function saveSkills(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

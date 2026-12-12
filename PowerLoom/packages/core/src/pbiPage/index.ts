@@ -11,3 +11,4 @@ export type { PbiPageTab } from "../models/PbiPageTab";
 export type { PbiStarter } from "../models/PbiStarter";
 export type { StageTask } from "../models/StageTask";
 export type { UserNotesView } from "../models/UserNotesView";
+export { canContinuePbi } from "./canContinuePbi";

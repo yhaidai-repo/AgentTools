@@ -125,10 +125,6 @@
   color: var(--error);
 }
 
-.text-faint {
-  color: var(--faint);
-}
-
 /* A row of a status panel: dot, name, value on the right. */
 .status-row {
   display: flex;

@@ -1,23 +1,5 @@
 // Shared with the Flow and Configuration apps: the run, usage and size formats live in packages/ui.
-export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, ESTIMATED_COST_NOTE, formatSharePercent, formatTokens, formatUsd, formatUsdCell } from "@powerloom/ui";
-
-// A stay in hours as people say it, in its two largest units: "1 d 10 h", "1 h 24 min", "12 min".
-export function formatHours(hours: number): string {
-  const minutes = Math.round(hours * 60);
-  const days = Math.floor(minutes / 1440);
-  const restHours = Math.floor((minutes % 1440) / 60);
-  const restMinutes = minutes % 60;
-
-  if (days > 0) {
-    return restHours > 0 ? `${days} d ${restHours} h` : `${days} d`;
-  }
-
-  if (restHours > 0) {
-    return restMinutes > 0 ? `${restHours} h ${restMinutes} min` : `${restHours} h`;
-  }
-
-  return minutes > 0 ? `${minutes} min` : "<1 min";
-}
+export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, ESTIMATED_COST_NOTE, formatSharePercent, formatTokens, formatUsd, formatUsdCell, formatHours, formatPercent } from "@powerloom/ui";
 
 // Effort in work hours, at most one decimal: 2, 4.5. Not formatHours: 26 work hours aren't "1 d 2 h".
 export function formatEffortHours(hours: number): string {
@@ -47,10 +29,5 @@ function shortDay(day: string): string {
 
 export function average(total: number, count: number): number {
   return count > 0 ? total / count : 0;
-}
-
-// A 0–1 fraction as whole percent.
-export function formatPercent(fraction: number): string {
-  return `${Math.round(fraction * 100)}%`;
 }
 

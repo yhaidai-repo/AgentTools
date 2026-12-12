@@ -415,34 +415,6 @@ label.choice {
   align-items: flex-start;
 }
 
-.skill-choice > span {
-  display: grid;
-  gap: 4px;
-  flex: 1;
-}
-
-.skill-choice input[type="text"],
-.skill-choice input:not([type]) {
-  width: 100%;
-}
-
-.clamp {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.skill-choice {
-  display: flex;
-  gap: 6px;
-}
-
-.skill-choice button {
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
 textarea.skill-editor {
   width: 100%;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -508,25 +480,6 @@ details.menu > ul {
 details.menu li > a {
   display: block;
   padding: 6px 14px;
-}
-
-/* PBI page header: the agent context's size, a chip that opens its breakdown (a details element, no script). */
-details.context-size {
-  position: relative;
-  display: inline-block;
-}
-
-details.context-size > summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-details.context-size > table,
-details.context-size > p {
-  position: relative;
-  z-index: 10;
-  margin: 4px 0 0;
-  background: var(--surface-solid);
 }
 
 /* Structured human tasks: numbered steps, each query with its language and a Copy button. */

@@ -27,6 +27,7 @@ import "./styles/panels.css";
 import "./styles/dashboard.css";
 import "./styles/pbis.css";
 import "./styles/pbi-page.css";
+import "@powerloom/ui/pbi-page.css";
 import "@powerloom/ui/form-fields.css";
 import "./styles/forms.css";
 import "@powerloom/ui/tasks.css";

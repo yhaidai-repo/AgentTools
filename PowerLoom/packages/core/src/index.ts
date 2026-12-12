@@ -410,7 +410,7 @@ export type { ProposedMailReply } from "./models/ProposedMailReply";
 export { getVaultRegistersAction } from "./actions/getVaultRegistersAction";
 // Bugs and child items (user decision 2026-10-09).
 export { BUG_MARKER, isMarkedBug } from "./bugs/bugRule";
-export { childIds, parentPbi, readChildItems, readDescendantItems, rootPbiId } from "./bugs/childItems";
+export { childIds, parentPbi, readChildItems, rootPbiId } from "./bugs/childItems";
 export { readBug } from "./bugs/bugRecords";
 export { readPbiOverview } from "./bugs/pbiOverview";
 export type { BugInfo } from "./models/BugInfo";
@@ -582,3 +582,4 @@ export type { WorkScheduleSlotKind } from "./models/WorkScheduleSlotKind";
 export { readPbiPlan, readTaskPlan } from "./savedSchedule/itemPlan";
 export type { ItemPlan } from "./models/ItemPlan";
 export type { PlannedDates } from "./models/PlannedDates";
+export { sprintName } from "./sprints/sprintName";

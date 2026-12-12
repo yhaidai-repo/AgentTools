@@ -5,7 +5,7 @@ import { adoUnchangedNote } from "@/lib/adoUnchangedNote";
 import { confirmedClick } from "@/lib/confirmSubmit";
 import type { ActionResult } from "@/models/ActionResult";
 import { closeSelected, deleteSelected, planSelected, prepareSelected, reopenSelected } from "./actions";
-import { StartButton } from "./StartButton";
+import { StartButton } from "@powerloom/ui";
 
 // Wraps the server-rendered table so its row checkboxes submit with this form. The actions live in a bar that shows
 // only while rows are ticked (user decision 2026-10-18), sliding in; each button explains itself in its tooltip. Start

@@ -44,17 +44,6 @@
   border-color: color-mix(in srgb, var(--state-todo) 40%, transparent);
 }
 
-.create-problem {
-  margin: 0 0 14px;
-  padding: 10px 16px;
-  font-size: 13px;
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
-  border-radius: 12px;
-  animation: breathe-warn var(--motion-ambient) var(--motion-ease) infinite;
-}
-
 /* A text field that grows with what it holds instead of cutting it off. */
 textarea.grow-input {
   field-sizing: content;

@@ -97,10 +97,8 @@ export function stateColor(state: string): string {
   return STATE_COLORS[state] ?? OTHER_STATE_COLOR;
 }
 
-// The last segment of the iteration path: ZZ6.4.1 → 26.4.1.
-export function sprintName(iterationPath: string): string {
-  return iterationPath.split("\\").at(-1) ?? iterationPath;
-}
+// The iteration path's last segment lives in core (shared with the PBI page of both apps).
+export { sprintName } from "@powerloom/core";
 
 export function itemsOn(day: SprintDay): number {
   return Object.values(day.itemsByState).reduce((sum, count) => sum + count, 0);
