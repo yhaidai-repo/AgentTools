@@ -138,3 +138,16 @@ describe("ItemContent of a task with no text", () => {
     assert.match(renderToStaticMarkup(createElement(ItemContent, { item: review("Look at the lookup fixes."), hrefs })), /<h2>Details<\/h2>[\s\S]*Look at the lookup fixes\./);
   });
 });
+
+describe("ItemContent of a fact proposal", () => {
+  const OLD_LINES = "Add as fact adds it to shop/shop-facts.md.\nAdd as known issue adds it to shop/shop-known-issues.md.\nReject writes nothing.";
+  const proposal = (body: string, data: Record<string, unknown> = {}) => ({ id: "Q-1", kind: "question", body, status: "open", data: { fact: { project: "shop", claim: "x" }, why: "Boilerplate.", options: ["Add as fact", "Reject"], ...data } }) as unknown as ItemDetail["item"];
+
+  it("shows the claim and one hint, without Why it matters, Options or per-button lines", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: proposal(`> Orders are archived.\n${OLD_LINES}`), hrefs }));
+
+    assert.match(html, /<h2>Claim<\/h2>[\s\S]*Orders are archived\./);
+    assert.match(html, /only you confirm one/);
+    assert.doesNotMatch(html, /Why it matters|Options|adds it to|writes nothing|Boilerplate/);
+  });
+});

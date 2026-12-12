@@ -76,3 +76,25 @@ describe("InlineItem", () => {
     assert.doesNotMatch(html, /Options|None\./);
   });
 });
+
+describe("ItemOpenForms of a fact proposal", () => {
+  const options = ["Add as open question", "Add as fact", "Add as known issue", "Reject"];
+  const formOf = (buttons: string[]) => ({ fields: [{ id: "decision", label: "Where should this go?", kind: "buttons", options: buttons, required: true, default: null }] });
+  const proposal = (data: Record<string, unknown>) => item("question", "open", { fact: { project: "shop", claim: "x" }, form: formOf(data.options as string[]), ...data });
+
+  it("shows a new proposal's registers with the suggested one first, one Reject and no Dismiss", () => {
+    const html = forms(proposal({ options, recommended: "Add as open question", kind: "open-question" }));
+
+    assert.ok(html.indexOf(">Add as open question<") < html.indexOf(">Add as fact<"));
+    assert.equal(html.split(">Reject<").length - 1, 1);
+    assert.match(html, /Suggested/);
+    assert.doesNotMatch(html, /Dismiss|value="dismiss"/);
+  });
+
+  it("shows an old proposal's Accept and Reject", () => {
+    const html = forms(proposal({ options: ["Accept", "Reject"] }));
+
+    assert.match(html, />Accept</);
+    assert.equal(html.split(">Reject<").length - 1, 1);
+  });
+});

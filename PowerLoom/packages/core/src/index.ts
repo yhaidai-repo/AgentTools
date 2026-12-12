@@ -582,6 +582,7 @@ export type { RecordClosingInput } from "./models/RecordClosingInput";
 export type { FactProposalInput } from "./models/FactProposalInput";
 export { FACT_PROPOSAL_KINDS, FACT_KIND_DESCRIPTION, type FactProposalKind } from "./factProposalKinds";
 export { isFactProposal } from "./facts/factProposals";
+export { cleanedProposalBody, factProposalOf, registerPathOf, type FactProposalView } from "./facts/factProposalView";
 export { factProposalSql } from "./facts/factProposalSql";
 export type { ProposedFact } from "./models/ProposedFact";
 export type { DueFacts } from "./models/DueFacts";

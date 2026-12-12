@@ -1,3 +1,4 @@
+import { cleanedProposalBody, factProposalOf } from "@powerloom/core/src/facts/factProposalView";
 import { handoffContextOf } from "@powerloom/core/src/handoffs/handoffContextOf";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import type { ItemDetail } from "@powerloom/core/src/models/ItemDetail";
@@ -87,7 +88,13 @@ function UserTaskContent(item: ItemRow, data: ItemData, editable: boolean, hrefs
   );
 }
 
+const FACT_HINT = "A fact is a short claim proven right. Agents trust Current facts, so only you confirm one.";
+
 function QuestionContent(item: ItemRow, data: ItemData, _editable: boolean, hrefs: TaskHrefs) {
+  if (factProposalOf(data)) {
+    return <FactProposalContent item={item} hrefs={hrefs} />;
+  }
+
   return (
     <>
       {data.userDecides && <p className="muted"><strong>You decide:</strong> Auto doesn't answer this question.</p>}
@@ -95,6 +102,15 @@ function QuestionContent(item: ItemRow, data: ItemData, _editable: boolean, href
       <Section title="Why it matters" text={data.why} hrefs={hrefs} />
       {!hasOwnForm(data) && <Bullets title="Options" items={data.options?.map((option) => withRecommended(option, data.recommended))} />}
       {data.url && <p>Linked document: <ExternalLink href={data.url}>{data.url}</ExternalLink>. Upload its content below to answer.</p>}
+    </>
+  );
+}
+
+function FactProposalContent({ item, hrefs }: { item: ItemRow; hrefs: TaskHrefs }) {
+  return (
+    <>
+      <Section title="Claim" text={cleanedProposalBody(item.body)} hrefs={hrefs} />
+      <p className="muted">{FACT_HINT}</p>
     </>
   );
 }

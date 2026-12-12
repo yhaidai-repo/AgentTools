@@ -42,6 +42,9 @@ public sealed class FactProposalTests(PowerLoomHost host)
         Assert.Equal(["Add as fact", "Add as known issue", "Add as open question", "Reject"], FormOptionsOf(item));
         Assert.Equal("Add as fact", RecommendedOf(item));
         Assert.Equal(claim, FactProposalItem.ProposalOf(item.Data)!.Claim);
+        Assert.DoesNotContain("adds it to", item.Body);
+        Assert.DoesNotContain("Reject writes nothing", item.Body);
+        Assert.False(JsonDocument.Parse(item.Data!).RootElement.TryGetProperty("why", out _));
         Assert.Equal(before, Capture.Added.Count);
     }
 

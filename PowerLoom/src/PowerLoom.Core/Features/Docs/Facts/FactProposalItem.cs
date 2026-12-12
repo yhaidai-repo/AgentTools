@@ -31,8 +31,6 @@ public static class FactProposalItem
             lines.Add($"Checked in: {request.CheckedIn}");
 
         lines.Add(request.RecheckDays is { } days ? $"Re-check period as a fact: {days} days." : "Re-check period as a fact: the vault's setting.");
-        lines.AddRange(ProposalKinds.All.Select(kind => $"{ProposalKinds.ButtonOf(kind)} adds it to {ProposalKinds.RegisterPathOf(request.Project, kind)}."));
-        lines.Add("Reject writes nothing.");
 
         return string.Join('\n', lines);
     }
@@ -42,7 +40,6 @@ public static class FactProposalItem
         var options = OptionsOf(ProposalKinds.Normalized(request.Kind));
         var data = new JsonObject
         {
-            ["why"] = "A fact is a short claim proven right. Agents may treat Current facts as trusted knowledge, so only you confirm one.",
             ["options"] = ToArray(options),
             ["recommended"] = options[0],
             ["form"] = FormNode(options),

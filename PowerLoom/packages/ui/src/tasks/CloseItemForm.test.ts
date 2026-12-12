@@ -47,3 +47,34 @@ describe("CloseItemForm", () => {
     assert.equal(count(html, "Cancel task"), 1);
   });
 });
+
+describe("CloseItemForm of a fact proposal", () => {
+  const FORM: AnswerForm = { fields: [{ id: "decision", label: "Where should this go?", kind: "buttons", options: ["Add as fact", "Reject"], required: true, default: null }] };
+  const proposal = { project: "shop", kind: "fact" as const, registers: ["Add as fact"], recommended: "Add as fact" };
+
+  function renderProposal(): string {
+    return renderToStaticMarkup(createElement(CloseItemForm, { action: noAction, adoId: null, itemId: "Q-1", kind: "question", accept: "*", form: FORM, recommended: "Add as fact", factProposal: proposal }));
+  }
+
+  it("has one Reject, no Dismiss and no Other button, and the register button first", () => {
+    const html = renderProposal();
+
+    assert.equal(count(html, "Reject"), 1);
+    assert.doesNotMatch(html, /Dismiss|Other \(use my comment\)|value="dismiss"/);
+    assert.ok(html.indexOf("Add as fact") < html.indexOf(">Reject<"));
+  });
+
+  it("draws the comment once, collapsed, below the buttons", () => {
+    const html = renderProposal();
+
+    assert.equal(html.split('name="resolution"').length - 1, 1);
+    assert.ok(html.indexOf(">Reject<") < html.indexOf("Add a comment (optional)"));
+  });
+
+  it("leaves a normal question form unchanged", () => {
+    const html = render("question", SELECT_FORM);
+
+    assert.match(html, /placeholder="Comment \(optional\)"/);
+    assert.doesNotMatch(html, /fact-actions|<details/);
+  });
+});
