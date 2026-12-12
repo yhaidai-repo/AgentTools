@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { hasUnreadReplies, withKnownBodies } from "@/lib/executionBodies";
 import { fetchExecution } from "@/lib/fetchExecution";
 import type { ExecutionView } from "@/lib/views";
 import type { StepAgents } from "@/models/StepAgents";
+import { ExecutionReplies } from "./ExecutionReplies";
 import { ExecutionSteps } from "./ExecutionSteps";
 
 const POLL_MS = 3000;
@@ -18,18 +20,25 @@ interface ExecutionRowPanelProps {
 export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionRowPanelProps) {
   const [view, setView] = useState<ExecutionView | null>(null);
   const [isMissing, setIsMissing] = useState(false);
+  const shown = useRef<ExecutionView | null>(null);
   const shouldPoll = isRunning || view?.status === "running";
 
   useEffect(() => {
     let isCurrent = true;
-    const read = async () => {
-      const fresh = await fetchExecution(executionId);
+    let isReading = false;
+    const read = async (withBodies: boolean) => {
+      isReading = true;
+
+      const fresh = await readExecution(executionId, withBodies, shown.current);
+
+      isReading = false;
 
       if (!isCurrent) {
         return;
       }
 
       if (fresh) {
+        shown.current = fresh;
         setView(fresh);
         setIsMissing(false);
       } else {
@@ -37,9 +46,15 @@ export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionR
       }
     };
 
-    void read();
+    void read(true);
 
-    const timer = shouldPoll ? setInterval(() => void read(), POLL_MS) : undefined;
+    const tick = () => {
+      if (!isReading && document.visibilityState === "visible") {
+        void read(false);
+      }
+    };
+
+    const timer = shouldPoll ? setInterval(tick, POLL_MS) : undefined;
 
     return () => {
       isCurrent = false;
@@ -52,6 +67,20 @@ export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionR
       {view === null && !isMissing && <div className="execution-row-loading" role="status" aria-label="Loading"><span className="loading-ring" /></div>}
       {isMissing && view === null && <p className="faint">This execution could not be read.</p>}
       {view !== null && <ExecutionSteps view={view} agents={agents} framed={false} />}
+      {view !== null && <ExecutionReplies sessions={view.runs.filter((run) => run.isLiveSession)} agents={agents} />}
     </div>
   );
+}
+
+// The opening read has the replies' texts; a tick reads without them and keeps the known ones, reading them only for a session that has just ended.
+async function readExecution(executionId: string, withBodies: boolean, previous: ExecutionView | null): Promise<ExecutionView | null> {
+  const fresh = await fetchExecution(executionId, { bodies: withBodies });
+
+  if (fresh === null || withBodies) {
+    return fresh;
+  }
+
+  const merged = withKnownBodies(fresh, previous);
+
+  return hasUnreadReplies(merged) ? withKnownBodies(await fetchExecution(executionId, { bodies: true }) ?? merged, previous) : merged;
 }

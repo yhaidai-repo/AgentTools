@@ -18,6 +18,7 @@ import { StepCard } from "./StepCard";
 // its dots when no connection can carry them.
 export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView; layout: DiagramLayout; agents: StepAgents }) {
   const steps = new Map(view.steps.map((step) => [step.nodeId, step]));
+  const runsOf = (nodeId: string) => view.runs.filter((run) => run.nodeId === nodeId);
   const gates = view.status === "running" ? gatesOnLines(layout.connectors, steps) : [];
   const besideCards = view.status === "running" ? gatesBesideCards(view.steps, gates) : new Map<string, string>();
 
@@ -32,13 +33,13 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
             key={card.nodeId}
             card={card}
             step={steps.get(card.nodeId)}
-            runs={view.runs.filter((run) => run.nodeId === card.nodeId)}
+            runs={runsOf(card.nodeId)}
             executionStatus={view.status}
             label={agents.labels.get(card.agentId) ?? card.agentId}
             color={agentColorOf(agents.colors, card.agentId)}
             gateBeside={besideCards.get(card.nodeId)}
             resultHref={resultHrefOf(view, card.nodeId)}
-            isUncalled={isUncalledWorker(view.definition, { nodeId: card.nodeId, itemId: steps.get(card.nodeId)?.itemId ?? null })}
+            isUncalled={isUncalledWorker(view.definition, { nodeId: card.nodeId, itemId: steps.get(card.nodeId)?.itemId ?? null }, runsOf(card.nodeId))}
           />
         ))}
       </div>

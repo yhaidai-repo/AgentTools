@@ -4,7 +4,7 @@ import { runCountsOf, runsByTask, runsSignature } from "./executionRuns";
 import type { RunView } from "./views";
 
 function run(runId: number, taskId: string, outcome: RunView["outcome"] = "success", parentRunId: number | null = null): RunView {
-  return { runId, parentRunId, agent: "a", taskId, taskTitle: taskId, nodeId: null, outcome, error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds: 0, taskUrl: "", runUrl: "" };
+  return { runId, parentRunId, askedByRunId: parentRunId, isLiveSession: parentRunId !== null, agent: "a", taskId, taskTitle: taskId, nodeId: null, outcome, error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds: 0, taskUrl: "", runUrl: "" };
 }
 
 describe("runsByTask", () => {

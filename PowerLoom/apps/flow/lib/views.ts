@@ -23,9 +23,14 @@ export interface StepView extends FlowExecutionStep {
   agentUrl: string;
 }
 
-export interface RunView extends Omit<FlowExecutionRun, "flowNodeId" | "startedAt" | "endedAt"> {
-  /** The node the run belongs to: the one whose step holds its task, else the node the task carries. */
+export interface RunView extends Omit<FlowExecutionRun, "flowNodeId" | "startedAt" | "endedAt" | "resultBody" | "resultItemsBody"> {
+  /** The node the run belongs to: the one whose step holds its task, else the node the task carries; a live session sits on the node of its own agent. */
   nodeId: string | null;
+  /** The run that asked, for a live session; null for a task's run. */
+  askedByRunId: number | null;
+  /** The result texts: left out when the page was read without bodies. */
+  resultBody?: string | null;
+  resultItemsBody?: string | null;
   startedAt: string;
   endedAt: string | null;
   /** How long the run took, or has taken so far while it runs. */
@@ -125,13 +130,22 @@ function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
 
   return {
     ...rest,
-    nodeId: step?.nodeId ?? flowNodeId,
+    nodeId: nodeIdOf(run, execution, step?.nodeId ?? flowNodeId),
+    askedByRunId: run.parentRunId,
     startedAt: startedAt.toISOString(),
     endedAt: endedAt?.toISOString() ?? null,
     seconds: ((endedAt ?? new Date()).getTime() - startedAt.getTime()) / 1000,
     taskUrl: taskUrl(run.taskId),
     runUrl: runUrl(run.runId),
   };
+}
+
+function nodeIdOf(run: FlowExecutionRun, execution: FlowExecution, askerNodeId: string | null): string | null {
+  if (!run.isLiveSession) {
+    return askerNodeId;
+  }
+
+  return execution.definition.nodes.find((node) => node.agent === run.agent)?.id ?? askerNodeId;
 }
 
 export function targetOf(execution: Pick<FlowExecution, "targetKind" | "itemId" | "pbiId">): TargetView {

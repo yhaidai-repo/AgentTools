@@ -6,6 +6,7 @@ import type { FlowAgent } from "@/models/FlowAgent";
 import { disabledAgentsOf } from "./disabledAgents";
 import { isOptionalNotCalled, OPTIONAL_NOT_CALLED_WORDS } from "./optionalSteps";
 import { isUncalledWorker, uncalledWorkerWords } from "./orchestratedSteps";
+import { hasLiveSession, runCountWords } from "./runCountWords";
 import { isStepUnstarted, stepTone } from "./stepLooks";
 import type { ExecutionView, RunView, StepView } from "./views";
 
@@ -84,7 +85,7 @@ function stationOf(step: StepView, execution: ExecutionView, name: string, isAge
   const state = stationState(step.status, execution.status);
   const runs = execution.runs.filter((run) => run.nodeId === step.nodeId);
 
-  const detail = isUncalledWorker(execution.definition, step) ? uncalledWorkerWords(execution.status) : detailOf(step, state, runs);
+  const detail = isUncalledWorker(execution.definition, step, runs) ? uncalledWorkerWords(execution.status) : detailOf(step, state, runs);
 
   return { key: step.nodeId, name, state, detail, note: noteOf(step, execution.status, isAgentDisabled) };
 }
@@ -110,7 +111,7 @@ function detailOf(step: StepView, state: StationState, runs: RunView[]): string 
     return OPTIONAL_NOT_CALLED_WORDS;
   }
 
-  if (state === "skipped" || state === "cancelled") {
+  if ((state === "skipped" || state === "cancelled") && !hasLiveSession(runs)) {
     return state;
   }
 
@@ -118,5 +119,5 @@ function detailOf(step: StepView, state: StationState, runs: RunView[]): string 
     return "";
   }
 
-  return `${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)} · ${runs.length === 1 ? "1 run" : `${runs.length} runs`}`;
+  return `${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)} · ${runCountWords(runs)}`;
 }

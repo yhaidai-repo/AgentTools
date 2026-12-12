@@ -30,6 +30,7 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
   const [busy, setBusy] = useState(false);
   const running = execution.status === "running";
   const drawn = useRef(drawnSignature(initial));
+  const isReading = useRef(false);
 
   useEffect(() => {
     drawn.current = drawnSignature(initial);
@@ -40,9 +41,13 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
     if (!running) return;
 
     const timer = setInterval(async () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || isReading.current) return;
+
+      isReading.current = true;
 
       const fresh = await fetchExecution(execution.id);
+
+      isReading.current = false;
 
       if (fresh) setExecution(fresh);
 

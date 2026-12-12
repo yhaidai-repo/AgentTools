@@ -7,8 +7,9 @@ import { CARD_HEIGHT, CARD_WIDTH, diagramLayoutOf } from "./executionDiagram";
 import { LOOP_CHIP_SIZE } from "./loopChipRoom";
 import { rectanglesOverlap } from "./rectangles";
 
+// Without a saved position, so the diagram lays the nodes out in columns.
 function node(id: string): SavedNode {
-  return { id, type: "agent", agent: id, kind: "k", title: id, runs: 1, position: { x: 0, y: 0 } };
+  return { id, type: "agent", agent: id, kind: "k", title: id, runs: 1 } as SavedNode;
 }
 
 function edge(id: string, from: string, to: string, kind: SavedEdge["kind"]): SavedEdge {

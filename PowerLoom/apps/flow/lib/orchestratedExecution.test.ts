@@ -9,8 +9,10 @@ import { followingOf, rerunPlanOf, startOverMessage } from "./executionRerun";
 import { drawnSignature } from "./executionRuns";
 import { firstAgentKind, firstAgentNode } from "./firstAgent";
 import { stationsOf, topologicalOrder } from "./stations";
+import { hasUnreadReplies, withKnownBodies } from "./executionBodies";
+import { resultHrefOf } from "./resultLinks";
 import { blockStepsOf } from "./taskBlockSteps";
-import type { ExecutionView, StepView } from "./views";
+import { executionViewOf, type ExecutionView, type StepView } from "./views";
 
 // An orchestrated flow's edges are what its entry may call (every node connected to it, also through a worker's edge), the order the work is
 // meant to go in, never a sequence the engine runs. Here a worker's edge leads on to another worker (review → build), the entry sits last on
@@ -59,9 +61,9 @@ describe("an orchestrated execution's steps and diagram", () => {
     assert.deepEqual(topologicalOrder(definition), ["coordinate", "build", "review", "audit"]);
   });
 
-  it("draws the entry, every other agent in one column after it, and what the entry may call, dashed, each from the node its edge leaves", () => {
+  it("draws the entry, every other agent in one column after it, and what the entry may call, the entry's own calls dashed and a worker's as saved, each from the node its edge leaves", () => {
     assert.deepEqual(diagramColumnsOf(definition), [["coordinate"], ["build", "review", "audit"]]);
-    assert.deepEqual(diagramLayoutOf(definition).connectors.map((connector) => [connector.id, connector.from, connector.to, connector.kind]), [["e1", "coordinate", "build", "optional"], ["e2", "coordinate", "review", "optional"], ["e3", "review", "build", "optional"]]);
+    assert.deepEqual(diagramLayoutOf(definition).connectors.map((connector) => [connector.id, connector.from, connector.to, connector.kind]), [["e1", "coordinate", "build", "optional"], ["e2", "coordinate", "review", "optional"], ["e3", "review", "build", "required"]]);
   });
 
   it("reads a worker without a task as one that may be called while it runs, and as without a task afterwards", () => {
@@ -97,5 +99,41 @@ describe("re-running an orchestrated execution", () => {
 describe("drawnSignature", () => {
   it("changes when an agent session or an item of the execution does, with the same runs", () => {
     assert.notEqual(drawnSignature({ runs: [], coordinationSignature: "12:running|CT-1:in-progress" }), drawnSignature({ runs: [], coordinationSignature: "12:success|CT-1:in-progress" }));
+  });
+});
+
+describe("live sessions a Coordinator started", () => {
+  const entryTask = execution("running", [step("build", "skipped"), step("review", "skipped"), step("audit", "skipped"), step("coordinate", "in-progress", "CT-1")]);
+
+  function coreRun(runId: number, agent: string, parentRunId: number | null) {
+    return { runId, agent, taskId: "CT-1", taskTitle: "Coordinate", flowNodeId: "coordinate", parentRunId, isLiveSession: parentRunId !== null, outcome: "success", error: null, startedAt: new Date("2026-12-07T09:00:00Z"), endedAt: new Date("2026-12-07T09:01:00Z"), resultStatus: "complete", resultBody: `Reply ${runId}`, resultItemsBody: null, outputs: [], estimate: null };
+  }
+
+  const view = executionViewOf({ ...entryTask, startedAt: new Date(), finishedAt: null, definition } as never, "F", entryTask.usage, [coreRun(8548, "coordinate-agent", null), coreRun(8549, "review-agent", 8548), coreRun(8552, "review-agent", 8548)] as never);
+
+  it("sit on the node of their own agent, the Coordinator keeping its own run", () => {
+    assert.deepEqual(view.runs.map((run) => [run.runId, run.nodeId, run.askedByRunId]), [[8548, "coordinate", null], [8549, "review", 8548], [8552, "review", 8548]]);
+  });
+
+  it("read as live sessions on that node, which is no longer one that may be called", () => {
+    const details = new Map(stationsOf(view, [] as FlowAgent[]).map((station) => [station.key, station.detail]));
+
+    assert.equal(details.get("coordinate"), "1m 0s · 1 run");
+    assert.equal(details.get("review"), "2m 0s · 2 live sessions");
+    assert.equal(details.get("build"), "may be called");
+    assert.equal(stepCardLook("skipped", "running", view.runs.filter((run) => run.nodeId === "review")).line, "2m 0s · 2 live sessions");
+    assert.equal(stepCardLook("skipped", "running", view.runs.filter((run) => run.nodeId === "review")).dimmed, false);
+  });
+
+  it("have no result link from the card, and their replies are listed once read", () => {
+    assert.equal(resultHrefOf(view, "review"), undefined);
+    assert.deepEqual(view.runs.filter((run) => run.isLiveSession).map((run) => run.resultBody), ["Reply 8549", "Reply 8552"]);
+  });
+
+  it("keep the replies already read when a read without bodies comes", () => {
+    const without = { ...view, runs: view.runs.map(({ resultBody, resultItemsBody, ...rest }) => rest) } as ExecutionView;
+
+    assert.equal(hasUnreadReplies(without), true);
+    assert.equal(hasUnreadReplies(withKnownBodies(without, view)), false);
   });
 });

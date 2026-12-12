@@ -55,10 +55,16 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
     assert.deepEqual(runs.map((run) => run.flowNodeId), ["plan", "plan", "plan", "plan", "plan", "plan"]);
     assert.deepEqual(runs.map((run) => run.resultBody), ["The plan.", null, null, null, null, null]);
     assert.deepEqual(runs.map((run) => run.resultItemsBody), [null, null, null, null, "Found two options.\n\nSecond finding.", null]);
+    assert.deepEqual(runs.map((run) => run.isLiveSession), [false, true, true, true, false, false]);
     assert.deepEqual(runs.map((run) => run.outputs), [["PBI-7-planning v2", "T-2"], [], [], [], ["RT-1", "RT-2", "HT-1"], []]);
     assert.equal(runs[5].error, "boom");
     assert.deepEqual(runs.map((run) => run.estimate?.of), ["task", "task", "task", "task", "pbi", "task"]);
     assert.deepEqual(runs[4].estimate, { of: "pbi", humanHours: 16, agentHours: 5, userHours: 1.5 });
+    const withoutBodies = await readFlowExecutionRuns(db, "FX-1", { bodies: false });
+
+    assert.deepEqual(withoutBodies.map((run) => run.runId), [1, 5, 7, 8, 2, 3]);
+    assert.deepEqual(withoutBodies.map((run) => [run.resultBody, run.resultItemsBody]), runs.map(() => [null, null]));
+    assert.equal(withoutBodies[0].resultStatus, "complete");
     assert.equal((await readFlowExecutionRuns(db, "FX-2"))[0].estimate, null);
     assert.deepEqual((await readFlowExecutionRuns(db, "FX-2")).map((run) => run.runId), [4, 6]);
   } finally {
