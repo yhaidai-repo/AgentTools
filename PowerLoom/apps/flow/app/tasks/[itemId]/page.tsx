@@ -7,6 +7,7 @@ import { ContinueTask } from "@/components/ContinueTask";
 import { DeleteItemButton } from "@/components/DeleteItemButton";
 import { NoVault } from "@/components/NoVault";
 import { RerunTaskButton } from "@/components/RerunTaskButton";
+import { RunWatch } from "@/components/RunWatch";
 import { StopTaskButton } from "@/components/StopTaskButton";
 import { loadAgentLabel } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
@@ -40,7 +41,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 
   return (
     <div className="ui-views">
-      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page), usage }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} /> }} loadResult={loadResult} />
+      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page), usage }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} />, watch: <RunWatch /> }} loadResult={loadResult} />
     </div>
   );
 }

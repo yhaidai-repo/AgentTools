@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ContinueChat } from "@/components/ContinueChat";
 import { NoVault } from "@/components/NoVault";
 import { PbiExecutions } from "@/components/PbiExecutions";
+import { RunWatch } from "@/components/RunWatch";
 import { flowActionContext } from "@/lib/actionContext";
 import { loadAgentColors } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
@@ -66,7 +67,7 @@ export default async function PbiPage({ params, searchParams }: { params: Promis
     notFound();
   }
 
-  const parts = { accept: ACCEPT_ANY_FILE, continueAction: <ContinueChat target={{ kind: "pbi", adoId }} />, agentsSide: tab === "agents" ? <ExecutionsPanel adoId={adoId} vault={vault} /> : undefined };
+  const parts = { accept: ACCEPT_ANY_FILE, continueAction: <ContinueChat target={{ kind: "pbi", adoId }} />, watch: <RunWatch />, agentsSide: tab === "agents" ? <ExecutionsPanel adoId={adoId} vault={vault} /> : undefined };
 
   return (
     <div className="ui-views">

@@ -6,6 +6,7 @@ export { vaultsRootText } from "./server/vaultsRootText";
 export { loadRunEventsIn } from "./server/loadRunEventsIn";
 export { rerunSelectedRuns } from "./server/rerunSelectedRuns";
 export { pbiAttachmentResponse } from "./server/pbiAttachmentResponse";
+export { runningRunsResponse } from "./server/runningRunsResponse";
 export { runExportResponse } from "./server/runExportResponse";
 export type { RerunTask } from "./models/RerunTask";
 export { notInstalledRoute } from "./server/notInstalledRoute";

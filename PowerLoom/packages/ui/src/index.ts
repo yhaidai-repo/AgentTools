@@ -174,6 +174,7 @@ export { MarkdownText } from "./components/MarkdownText";
 export { PbiLinkedText } from "./components/PbiLinkedText";
 export { RepoChoices } from "./components/RepoChoices";
 export { RunningStrip } from "./components/RunningStrip";
+export { RunWatchClient } from "./components/RunWatchClient";
 export { FlowTag, InFlowTags, TaskKindTag, TaskStatePill } from "./components/TaskTags";
 export { TitledList } from "./components/TitledList";
 export { gistOf } from "./lib/commentGist";
