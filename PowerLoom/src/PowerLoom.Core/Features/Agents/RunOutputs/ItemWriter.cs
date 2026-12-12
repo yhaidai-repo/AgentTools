@@ -41,10 +41,12 @@ public static class ItemWriter
     {
         var db = context.Db;
         var id = spec.PbiId is { } pbiId && !spec.GlobalNumber ? await ItemIds.NextAsync(db, spec.Prefix, pbiId, cancellation) : await ItemIds.NextGlobalAsync(db, spec.Prefix, cancellation);
+        var assignee = placement is null ? spec.Assignee : spec.Flow!.NodeAssignee;
+        var data = await WithCreatingTaskModelAsync(context, DataOf(spec, placement), assignee, placement, cancellation);
         var item = new LocalItem
         {
             Id = id, Kind = spec.Kind, PbiId = spec.PbiId, ParentId = spec.ParentId, FlowExecutionId = spec.FlowExecutionId, Vault = await VaultOfAsync(db, spec, cancellation), Title = spec.Title, Status = StatusOf(spec.Status),
-            Assignee = placement is null ? spec.Assignee : spec.Flow!.NodeAssignee, Body = spec.Body, Data = DataOf(spec, placement).ToJsonString(), HeldBy = "[]", CreatedByRun = spec.CreatedByRun ? context.RunId : null,
+            Assignee = assignee, Body = spec.Body, Data = data.ToJsonString(), HeldBy = "[]", CreatedByRun = spec.CreatedByRun ? context.RunId : null,
         };
 
         db.LocalItems.Add(item);
@@ -65,6 +67,20 @@ public static class ItemWriter
 
         ItemPlacement.Merged(data, placement.Kind == ItemPlacementKind.Node ? spec.Flow.NodeData : spec.Flow.NotNodeData);
         data["dependsOn"] = JsonSerializer.SerializeToNode(ItemPlacement.WaitsOf(spec, placement));
+
+        return data;
+    }
+
+    // The creating task's model goes on to the agent tasks its run makes (KI-063); a node's own task keeps the model the execution's target gives it.
+    private static async Task<JsonObject> WithCreatingTaskModelAsync(OutputContext context, JsonObject data, string assignee, ItemPlacementDecision? placement, CancellationToken cancellation)
+    {
+        if (!assignee.StartsWith("agent:") || placement?.Kind == ItemPlacementKind.Node || data.ContainsKey(RunModels.Key))
+            return data;
+
+        var link = await ItemRunLink.TaskLinkAsync(context, cancellation);
+
+        if (link.RunModel is { } model)
+            data[RunModels.Key] = JsonNode.Parse(model.GetRawText());
 
         return data;
     }
