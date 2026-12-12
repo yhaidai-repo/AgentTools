@@ -14,6 +14,8 @@ const STAGE_ROOT = "/tmp";
 const UNPACK_SCRIPT = 'rm -rf -- "$1" && mkdir -p -- "$1" && tar -x --no-same-owner -C "$1"';
 
 // Puts a snapshot folder's tar into one instance's container, reads its files and removes it again.
+const LEFTOVER_AGE_MINUTES = "+60";
+
 export class SnapshotStage {
   constructor(
     private readonly shell: SqlContainerShell,
@@ -22,15 +24,33 @@ export class SnapshotStage {
 
   async stage(tar: Readable): Promise<SqlLocalOutcome<StagedSnapshot>> {
     const folder = `${STAGE_ROOT}/sql-load-${randomBytes(6).toString("hex")}`;
-    const unpacked = await this.shell.run(this.container, ["sh", "-c", UNPACK_SCRIPT, "sh", folder], { stdin: tar, deadlineMs: STAGE_DEADLINE_MS });
 
-    if (unpacked.exitCode !== 0) {
+    await this.removeLeftovers();
+
+    return this.unpackAndList(folder, tar);
+  }
+
+  private async unpackAndList(folder: string, tar: Readable): Promise<SqlLocalOutcome<StagedSnapshot>> {
+    try {
+      const unpacked = await this.shell.run(this.container, ["sh", "-c", UNPACK_SCRIPT, "sh", folder], { stdin: tar, deadlineMs: STAGE_DEADLINE_MS });
+
+      if (unpacked.exitCode !== 0) {
+        await this.remove({ folder, files: [] });
+
+        return refuse(400, `The body is not a tar of a snapshot folder: ${unpacked.stderr.trim() || `exit code ${unpacked.exitCode}`}`);
+      }
+
+      return succeed({ folder, files: await this.listFiles(folder) });
+    } catch (error) {
       await this.remove({ folder, files: [] });
 
-      return refuse(400, `The body is not a tar of a snapshot folder: ${unpacked.stderr.trim() || `exit code ${unpacked.exitCode}`}`);
+      throw error;
     }
+  }
 
-    return succeed({ folder, files: await this.listFiles(folder) });
+  // Loads on one container run one at a time, so a folder left by a load the service stopped mid-way is none in progress.
+  private async removeLeftovers(): Promise<void> {
+    await this.shell.run(this.container, ["find", STAGE_ROOT, "-maxdepth", "1", "-name", "sql-load-*", "-mmin", LEFTOVER_AGE_MINUTES, "-exec", "rm", "-rf", "{}", "+"], { deadlineMs: FILE_DEADLINE_MS });
   }
 
   /** A file of the folder as text. */

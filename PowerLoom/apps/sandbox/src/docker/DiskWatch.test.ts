@@ -151,4 +151,19 @@ describe("DiskWatch", () => {
     assert.deepEqual(await within.recheck(), { kind: "within" });
     assert.deepEqual(await over.recheck(), { kind: "over", reason: "the workspace uses 105 MB, over its 100 MB cap" });
   });
+
+  it("exposes the megabytes of the last size it could measure, and none after an unknown one", async (context) => {
+    context.mock.method(console, "warn", () => undefined);
+
+    const failed = { stdout: "", exitCode: 126, stderr: "Cannot fork" };
+    const watch = watchOver(new FakeDu([30, failed]));
+
+    await watch.recheck();
+
+    assert.equal(watch.lastMegabytes, 30);
+
+    await watch.recheck();
+
+    assert.equal(watch.lastMegabytes, null);
+  });
 });

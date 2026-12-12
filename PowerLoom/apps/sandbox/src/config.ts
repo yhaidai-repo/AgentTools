@@ -89,6 +89,8 @@ function readConfig(): SandboxConfig {
     ownerPrefix: ownerPrefix(),
     worktreeVolume: process.env.SANDBOX_WORKTREE_VOLUME || null,
     worktreeRoot: (process.env.SANDBOX_WORKTREE_ROOT || "/repo-cache").replace(/\/+$/, ""),
+    packageCacheMaxGb: number("SANDBOX_PACKAGE_CACHE_MAX_GB", 20),
+    packageCacheIdleDays: number("SANDBOX_PACKAGE_CACHE_IDLE_DAYS", 60),
     composeProject: process.env.COMPOSE_PROJECT_NAME || null,
   };
 }

@@ -7,14 +7,21 @@ import type { DiskWatch } from "./DiskWatch";
 const EVERY_MS = 10;
 const UNKNOWN_LIMIT_MS = 200;
 
-// A disk whose measurements are `answers` in turn (the last one repeats).
-function disk(...answers: DiskReading[]): { watch: DiskWatch; measured: () => number } {
+// A disk with a cap of 100 MB, whose last size and measurement time are given, and whose measurements are `answers` in turn (the last one repeats).
+function sizedDisk(lastMegabytes: number | null, lastDurationMs: number, ...answers: DiskReading[]): { watch: DiskWatch; measured: () => number } {
   let measured = 0;
   const watch = {
+    capMb: 100,
+    lastMegabytes,
+    lastDurationMs,
     recheck: async (): Promise<DiskReading> => answers[Math.min(measured++, answers.length - 1)],
   };
 
   return { watch: watch as unknown as DiskWatch, measured: () => measured };
+}
+
+function disk(...answers: DiskReading[]): { watch: DiskWatch; measured: () => number } {
+  return sizedDisk(80, 0, ...answers);
 }
 
 const UNDER: DiskReading = { kind: "within" };
@@ -55,6 +62,28 @@ describe("DiskGuard", () => {
     assert.equal(guard.stoppedSince(started), false);
     assert.ok(first >= 2 && measured() > first + 2);
     guard.unwatch();
+  });
+
+  it("measures once a minute while the sandbox uses less than half its cap", async () => {
+    const { watch, measured } = sizedDisk(10, 0, UNDER);
+    const guard = new DiskGuard(watch, async () => undefined, EVERY_MS);
+
+    guard.watch();
+    await pause(EVERY_MS * 6);
+    guard.unwatch();
+
+    assert.equal(measured(), 1);
+  });
+
+  it("waits three times as long as the last measurement took", async () => {
+    const { watch, measured } = sizedDisk(80, 50, UNDER);
+    const guard = new DiskGuard(watch, async () => undefined, EVERY_MS);
+
+    guard.watch();
+    await pause(EVERY_MS * 4);
+    guard.unwatch();
+
+    assert.equal(measured(), 1);
   });
 
   it("leaves the sandbox running while the size has not been unknown too long, and measures again", async () => {
@@ -111,7 +140,7 @@ describe("DiskGuard", () => {
   });
 
   it("counts a measurement that never answers against the unknown time, and waits no longer than what is left of it", async () => {
-    const hung = { recheck: () => new Promise(() => undefined), unknown: (reason: string): DiskReading => ({ kind: "unknown", reason }) } as unknown as DiskWatch;
+    const hung = { capMb: 100, lastMegabytes: null, lastDurationMs: 0, recheck: () => new Promise(() => undefined), unknown: (reason: string): DiskReading => ({ kind: "unknown", reason }) } as unknown as DiskWatch;
     const reasons: string[] = [];
     const guard = new DiskGuard(hung, async (reason) => { reasons.push(reason); }, EVERY_MS, 60_000, UNKNOWN_LIMIT_MS);
 
@@ -124,7 +153,7 @@ describe("DiskGuard", () => {
 
   it("does not start another measurement while a timed-out one is still running", async () => {
     let started = 0;
-    const hung = { recheck: () => { started++; return new Promise(() => undefined); }, unknown: (reason: string): DiskReading => ({ kind: "unknown", reason }) } as unknown as DiskWatch;
+    const hung = { capMb: 100, lastMegabytes: null, lastDurationMs: 0, recheck: () => { started++; return new Promise(() => undefined); }, unknown: (reason: string): DiskReading => ({ kind: "unknown", reason }) } as unknown as DiskWatch;
     const guard = new DiskGuard(hung, async () => undefined, EVERY_MS, EVERY_MS, 60_000);
 
     guard.watch();

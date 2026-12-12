@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type Docker from "dockerode";
 import type { ContainerCreateOptions } from "dockerode";
-import { SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE, imageNamed, readImageCatalog, type OpenSandboxRequest, type SandboxImage, type SandboxSummary } from "@powerloom/sandbox";
+import { SANDBOX_EXPIRES_LABEL, SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE, imageNamed, readImageCatalog, type OpenSandboxRequest, type SandboxImage, type SandboxSummary } from "@powerloom/sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { SandboxConfig } from "../models/SandboxConfig";
 import type { PackagesVolume } from "../models/PackagesVolume";
+import { DOCKER_CALL_MS, withinDeadline } from "./dockerDeadline";
+import { PROBE_ID } from "./PackageCacheCheck";
 import { PACKAGE_CACHE_LABEL, packagesVolumeOf } from "./packagesVolume";
 import { RestoreQueue } from "./RestoreQueue";
 import { Sandbox } from "./Sandbox";
@@ -16,6 +18,8 @@ const MAX_TTL_MINUTES = 24 * 60;
 const NOT_FOUND = 404;
 // How many sandboxes that were stopped for their disk are remembered, to answer the agent's next call with the reason.
 const REMEMBERED_STOPS = 50;
+// A container or volume of the stack that no sandbox here owns is left over once it is this old (one still being opened is not in the registry yet), or once its expiry has passed.
+const ORPHAN_AGE_MS = 2 * 60_000;
 
 // The open sandboxes, in memory: the service removes every sandbox container of its stack at its start (removeLeftovers), so a
 // container always has its entry here, and a sandbox never outlives its expiry (reap).
@@ -27,6 +31,9 @@ export class SandboxRegistry {
   private readonly restores = new RestoreQueue();
   // The sandboxes the disk guard stopped, by id: what the next call on one of them is told.
   private readonly stopped = new Map<string, string>();
+  // The sandboxes being opened, by id, with their packages volume: neither is in the registry yet, and neither is a leftover.
+  private readonly opening = new Map<string, string>();
+  private sweeping: Promise<void> | null = null;
 
   constructor(
     private readonly docker: Docker,
@@ -54,9 +61,19 @@ export class SandboxRegistry {
 
   private async start(request: OpenSandboxRequest, image: SandboxImage, worktree: Docker.MountSettings[]): Promise<Outcome<Sandbox>> {
     const id = randomBytes(6).toString("hex");
-    const expiresAt = new Date(Date.now() + Math.min(request.ttlMinutes, MAX_TTL_MINUTES) * 60_000);
     const packages = packagesVolumeOf(id, request.packageCache, this.config.ownerPrefix);
 
+    this.opening.set(id, packages.name);
+
+    try {
+      return await this.startSandbox(id, packages, request, image, worktree);
+    } finally {
+      this.opening.delete(id);
+    }
+  }
+
+  private async startSandbox(id: string, packages: PackagesVolume, request: OpenSandboxRequest, image: SandboxImage, worktree: Docker.MountSettings[]): Promise<Outcome<Sandbox>> {
+    const expiresAt = new Date(Date.now() + Math.min(request.ttlMinutes, MAX_TTL_MINUTES) * 60_000);
     const toolchains = await this.toolchainsOf(image);
 
     await this.createPackagesVolume(packages, id, request);
@@ -151,8 +168,24 @@ export class SandboxRegistry {
     return this.remove(sandbox);
   }
 
-  reap(): Promise<string[]> {
-    return this.removeWhere((sandbox) => sandbox.isExpired);
+  /** Removes the expired sandboxes, then what the stack left behind that no sandbox here owns (a restore container whose sandbox is gone, a container or volume whose
+   *  removal failed earlier). */
+  async reap(): Promise<string[]> {
+    const owners = await this.removeWhere((sandbox) => sandbox.isExpired);
+
+    await this.sweepOrphans();
+
+    return owners;
+  }
+
+  /** Whether a sandbox of this registry, or one being opened, has this packages volume. */
+  isPackagesVolumeOpen(name: string): boolean {
+    return [...this.sandboxes.values()].some((sandbox) => sandbox.packagesVolume.name === name) || [...this.opening.values()].includes(name);
+  }
+
+  /** The image the general-purpose sandbox runs, for the service's own helper containers. */
+  get generalImage(): string {
+    return this.catalog[0].image;
   }
 
   /**
@@ -160,32 +193,91 @@ export class SandboxRegistry {
    * another stack's service on the same Docker host keeps its sandboxes (their stack label is another prefix).
    */
   async removeLeftovers(): Promise<number> {
-    const listed = await this.docker.listContainers({ all: true, filters: { label: [SANDBOX_LABEL] } });
-    const containers = listed.filter((container) => this.isOwnStack(container.Labels));
+    const removedContainers = await this.removeContainers(await this.ownContainers());
 
-    let removedContainers = 0;
+    await this.removeVolumes(await this.ownVolumes());
+
+    return removedContainers;
+  }
+
+  private async sweepOrphans(): Promise<void> {
+    this.sweeping ??= this.removeOrphans().finally(() => {
+      this.sweeping = null;
+    });
+
+    await this.sweeping;
+  }
+
+  private async removeOrphans(): Promise<void> {
+    try {
+      await this.removeContainers((await this.ownContainers()).filter((container) => this.isOrphanContainer(container)));
+      await this.removeVolumes((await this.ownVolumes()).filter((volume) => this.isOrphanVolume(volume)));
+    } catch (error) {
+      console.error("removing the sandbox containers and volumes nothing owns failed:", error);
+    }
+  }
+
+  private async ownContainers(): Promise<Docker.ContainerInfo[]> {
+    const listed = await withinDeadline(this.docker.listContainers({ all: true, filters: { label: [SANDBOX_LABEL] } }), DOCKER_CALL_MS, "listing the sandbox containers");
+
+    return listed.filter((container) => this.isOwnStack(container.Labels));
+  }
+
+  private async ownVolumes(): Promise<Docker.VolumeInspectInfo[]> {
+    const listed = await withinDeadline(this.docker.listVolumes({ filters: { label: [SANDBOX_LABEL] } }), DOCKER_CALL_MS, "listing the sandbox volumes");
+
+    return (listed.Volumes ?? []).filter((volume) => this.isOwnStack(volume.Labels));
+  }
+
+  private async removeContainers(containers: Docker.ContainerInfo[]): Promise<number> {
+    let removed = 0;
 
     for (const container of containers) {
       const owner = container.Labels[SANDBOX_OWNER_LABEL] ?? "unknown";
 
       if (await this.removedLeftover(`the leftover sandbox of ${owner}`, () => this.docker.getContainer(container.Id).remove({ force: true, v: true }))) {
-        removedContainers++;
+        removed++;
       }
     }
 
-    const volumes = ((await this.docker.listVolumes({ filters: { label: [SANDBOX_LABEL] } })).Volumes ?? []).filter((volume) => this.isOwnStack(volume.Labels));
+    return removed;
+  }
 
+  private async removeVolumes(volumes: Docker.VolumeInspectInfo[]): Promise<void> {
     for (const volume of volumes) {
       await this.removedLeftover(`the leftover volume ${volume.Name}`, () => this.docker.getVolume(volume.Name).remove());
     }
+  }
 
-    return removedContainers;
+  // A package cache check's container runs for minutes with no sandbox: only its expiry makes it a leftover.
+  private isOrphanContainer(container: Docker.ContainerInfo): boolean {
+    const id = container.Labels[SANDBOX_LABEL];
+
+    if (this.isOpen(id)) {
+      return false;
+    }
+
+    if (Date.parse(container.Labels[SANDBOX_EXPIRES_LABEL] ?? "") <= Date.now()) {
+      return true;
+    }
+
+    return id !== PROBE_ID && Date.now() - container.Created * 1000 > ORPHAN_AGE_MS;
+  }
+
+  private isOrphanVolume(volume: Docker.VolumeInspectInfo): boolean {
+    const createdAt = Date.parse((volume as { CreatedAt?: string }).CreatedAt ?? "");
+
+    return !this.isOpen(volume.Labels[SANDBOX_LABEL]) && Date.now() - createdAt > ORPHAN_AGE_MS;
+  }
+
+  private isOpen(id: string | undefined): boolean {
+    return id !== undefined && (this.sandboxes.has(id) || this.opening.has(id));
   }
 
   // One leftover that cannot be removed must not stop the service from starting: it is logged, and the rest go on.
   private async removedLeftover(what: string, remove: () => Promise<unknown>): Promise<boolean> {
     try {
-      await remove();
+      await withinDeadline(remove(), DOCKER_CALL_MS, `removing ${what}`);
       console.log(`removed ${what}`);
 
       return true;
@@ -211,6 +303,7 @@ export class SandboxRegistry {
   // The entry goes only once the container is gone (one that is already gone counts): a container that could not be removed keeps running, and an entry that
   // was deleted anyway would hide it from the reaper and from every later call.
   private async remove(sandbox: Sandbox): Promise<Outcome<string>> {
+    sandbox.abortWork();
     sandbox.commands.closeSessions();
     sandbox.commands.suspendWatching();
 

@@ -23,15 +23,19 @@ import { runSkippingWindowsProjects } from "../restore/skipWindowsProjects";
 import { runWithStaleLockFallback } from "../restore/staleLockFile";
 import { runWithTransientRetry } from "../restore/runWithTransientRetry";
 import { ContainerExec } from "./ContainerExec";
+import { DOCKER_CALL_MS, withinDeadline } from "./dockerDeadline";
 import { deadlineAfter, underTimeout } from "./execDeadlines";
 import { proxyTokenOf } from "@powerloom/sandbox";
-import type { RestoreQueue } from "./RestoreQueue";
+import { RESTORE_CANCELLED, type RestoreQueue } from "./RestoreQueue";
 import { RESTORE_WORK, restoreContainerOptions } from "./sandboxContainerOptions";
 
 const REPO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const STEP_OUTPUT_CHARS = 8_000;
 const SETUP_DEADLINE_MS = 10 * 60_000;
 const SOURCES_DEADLINE_MS = 60_000;
+// A step's output is cut to STEP_OUTPUT_CHARS in the answer: the exec keeps no more than this of it.
+const STEP_OUTPUT_BYTES = 64 * 1024;
+const NOT_FOUND = 404;
 const EXTRACT_SCRIPT = `mkdir -p -- "$1" && tar -x -i -C "$1"`;
 const NPMRC_SCRIPT = `cat > "$HOME/.npmrc"`;
 // A pass outlives its restore's time limit by this much, so a slow last step isn't cut off at the proxy.
@@ -54,8 +58,9 @@ export class PackageRestore {
     private readonly volume: string,
   ) {}
 
-  /** `options.hosts`: the vault's package hosts, the only ones the restore's pass opens at the proxy. */
-  async restore(sandbox: SandboxInfo, what: RestoreRequest, tar: Readable, options: RestoreOptions): Promise<Outcome<RestoreResult>> {
+  /** `options.hosts`: the vault's package hosts, the only ones the restore's pass opens at the proxy. `signal` aborts the restore: a queued one never starts, a running one
+   *  has its container removed. */
+  async restore(sandbox: SandboxInfo, what: RestoreRequest, tar: Readable, options: RestoreOptions, signal: AbortSignal): Promise<Outcome<RestoreResult>> {
     const tracker = new RestoreTracker(new RestoreBudget(this.config.restoreTimeoutMs));
     const prepared = this.prepare(what, options);
 
@@ -66,7 +71,7 @@ export class PackageRestore {
     this.running.set(what.repo, tracker);
 
     try {
-      return await this.queue.run(this.volume, () => this.restoreInTurn(sandbox, prepared.value, tar, options, tracker));
+      return await this.queue.run(this.volume, () => this.restoreInTurn(sandbox, prepared.value, tar, options, tracker, signal), signal);
     } finally {
       this.forgetIfCurrent(what.repo, tracker);
     }
@@ -85,12 +90,12 @@ export class PackageRestore {
     }
   }
 
-  private restoreInTurn(sandbox: SandboxInfo, prepared: PreparedRestore, tar: Readable, options: RestoreOptions, tracker: RestoreTracker): Promise<Outcome<RestoreResult>> {
+  private restoreInTurn(sandbox: SandboxInfo, prepared: PreparedRestore, tar: Readable, options: RestoreOptions, tracker: RestoreTracker, signal: AbortSignal): Promise<Outcome<RestoreResult>> {
     if (tracker.budget.isUsedUp()) {
       return Promise.resolve({ ok: false, reason: `The restore waited its whole time (${this.config.restoreTimeoutMs} ms) for the restores of the same package cache before it; call it again` });
     }
 
-    return this.restoreInContainer(sandbox, prepared, tar, options, tracker);
+    return this.restoreInContainer(sandbox, prepared, tar, options, tracker, signal);
   }
 
   private prepare(what: RestoreRequest, options: RestoreOptions): Outcome<PreparedRestore> {
@@ -117,19 +122,28 @@ export class PackageRestore {
     return additions.ok ? { ok: true, value: { repoRoot, extractTo, where: where.value, additions: additions.value } } : additions;
   }
 
-  private async restoreInContainer(sandbox: SandboxInfo, prepared: PreparedRestore, tar: Readable, options: RestoreOptions, tracker: RestoreTracker): Promise<Outcome<RestoreResult>> {
-    const container = await this.docker.createContainer(restoreContainerOptions(this.config, sandbox.image, this.proxyUrlFor(options.hosts), this.volume, sandbox.id, sandbox.owner, new Date(sandbox.expiresAt)));
+  private async restoreInContainer(sandbox: SandboxInfo, prepared: PreparedRestore, tar: Readable, options: RestoreOptions, tracker: RestoreTracker, signal: AbortSignal): Promise<Outcome<RestoreResult>> {
+    const created = await withinDeadline(this.docker.createContainer(restoreContainerOptions(this.config, sandbox.image, this.proxyUrlFor(options.hosts), this.volume, sandbox.id, sandbox.owner, new Date(sandbox.expiresAt))), DOCKER_CALL_MS, "creating the restore container");
+    const removeOnce = removedOnce(created);
+    const stopForAbort = () => void removeOnce().catch((error) => console.error("removing the restore container of an aborted restore failed:", error));
+
+    signal.addEventListener("abort", stopForAbort, { once: true });
 
     try {
-      await container.start();
+      if (signal.aborted) {
+        return { ok: false, reason: RESTORE_CANCELLED };
+      }
 
-      const exec = new ContainerExec(this.docker, container.id);
+      await withinDeadline(created.start(), DOCKER_CALL_MS, "starting the restore container");
+
+      const exec = new ContainerExec(this.docker, created.id);
 
       tracker.copying(() => packageCacheSize(exec));
 
       return await this.restoreIn(exec, prepared, tar, options.credentials, tracker);
     } finally {
-      await container.remove({ force: true, v: true });
+      signal.removeEventListener("abort", stopForAbort);
+      await removeOnce();
     }
   }
 
@@ -216,11 +230,28 @@ export class PackageRestore {
 
     const limitMs = budget.remainingMs();
     const started = Date.now();
-    const result = await exec.run(underTimeout(step.argv, limitMs), { cwd: step.cwd, env, deadlineMs: deadlineAfter(limitMs), onStdout: (chunk) => tracker.printed(chunk) });
+    const result = await exec.run(underTimeout(step.argv, limitMs), { cwd: step.cwd, env, deadlineMs: deadlineAfter(limitMs), onStdout: (chunk) => tracker.printed(chunk), maxBytes: STEP_OUTPUT_BYTES });
     const output = cutOutput(result.stdout.toString("utf8") + result.stderr, STEP_OUTPUT_CHARS, "");
 
     console.log(`restore step "${step.label}" ended with ${result.exitCode}`);
 
     return { label: step.label, exitCode: result.exitCode, durationMs: Date.now() - started, output: output.text };
+  }
+}
+
+// The container goes once, whoever asks first (the abort or the end of the restore): Docker refuses a second removal that runs beside the first. One that is gone counts as removed.
+function removedOnce(container: Docker.Container): () => Promise<void> {
+  let removal: Promise<void> | null = null;
+
+  return () => (removal ??= removedWithin(container));
+}
+
+async function removedWithin(container: Docker.Container): Promise<void> {
+  try {
+    await withinDeadline(container.remove({ force: true, v: true }), DOCKER_CALL_MS, "removing the restore container");
+  } catch (error) {
+    if ((error as { statusCode?: number }).statusCode !== NOT_FOUND) {
+      throw error;
+    }
   }
 }

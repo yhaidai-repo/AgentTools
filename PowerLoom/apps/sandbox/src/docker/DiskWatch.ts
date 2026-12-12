@@ -6,7 +6,7 @@ import type { ContainerExec } from "./ContainerExec";
 import { DELETED_OPEN_SCRIPT, deletedOpenBytes } from "./deletedOpenFiles";
 
 // Docker Desktop's volumes have no size quota, so the workspace (and the run's worktree and its git dir) is measured instead: at most once a minute between commands
-// (du on a big tree takes seconds), and once over the cap every new command is refused. DiskGuard measures every few seconds (`recheck`) for as long as the sandbox lives, and
+// (du on a big tree takes seconds), and once over the cap every new command is refused. DiskGuard measures (`recheck`) for as long as the sandbox lives, and
 // stops the whole sandbox when the cap is passed or the size stays unknown too long. What cannot be bounded this way is bounded outright: see sandboxContainerOptions.
 const MEASURE_EVERY_MS = 60_000;
 const MEASURE_DEADLINE_MS = 120_000;
@@ -20,13 +20,25 @@ export class DiskWatch {
   private lastKnown: DiskReading = { kind: "within" };
   private measuredAt = 0;
   private unknownInRow = 0;
+  private lastMeasuredMb: number | null = null;
+  private lastMeasureMs = 0;
 
   constructor(
     private readonly exec: ContainerExec,
-    private readonly capMb: number,
+    readonly capMb: number,
     private readonly folders: readonly string[],
     private readonly mountedFolders: readonly string[] = [],
   ) {}
+
+  /** The megabytes of the last measurement that gave a size; null when the last one gave none. */
+  get lastMegabytes(): number | null {
+    return this.lastMeasuredMb;
+  }
+
+  /** How long the last measurement took, in milliseconds. */
+  get lastDurationMs(): number {
+    return this.lastMeasureMs;
+  }
 
   /** Whether a command may run, measured when the last known size is old. An unknown size refuses nothing: the last known one decides. */
   async check(): Promise<Outcome<null>> {
@@ -67,8 +79,14 @@ export class DiskWatch {
   }
 
   private async measure(): Promise<DiskReading> {
+    const startedAt = Date.now();
+
     try {
-      return this.record(this.readingOf(await this.measureParts()));
+      const parts = await this.measureParts();
+
+      this.lastMeasureMs = Date.now() - startedAt;
+
+      return this.record(this.readingOf(parts), this.totalMegabytes(parts));
     } catch (error) {
       if (!isNotFound(error)) {
         throw error;
@@ -78,8 +96,12 @@ export class DiskWatch {
     }
   }
 
+  private totalMegabytes(parts: DiskPart[]): number {
+    return parts.reduce((total, part) => total + part.megabytes, 0);
+  }
+
   private readingOf(parts: DiskPart[]): DiskReading {
-    const totalMb = parts.reduce((total, part) => total + part.megabytes, 0);
+    const totalMb = this.totalMegabytes(parts);
 
     // A partial total is a lower bound: over the cap it is proof enough.
     if (totalMb > this.capMb) {
@@ -97,7 +119,9 @@ export class DiskWatch {
     return unseen ? { kind: "unknown", reason: unseen } : { kind: "within" };
   }
 
-  private record(reading: DiskReading): DiskReading {
+  private record(reading: DiskReading, megabytes: number): DiskReading {
+    this.lastMeasuredMb = reading.kind === "unknown" ? null : megabytes;
+
     if (reading.kind === "unknown") {
       return this.unknown(reading.reason);
     }

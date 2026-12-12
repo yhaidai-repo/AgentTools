@@ -6,8 +6,12 @@ const GUARD_EVERY_MS = 5_000;
 const MEASURE_LIMIT_MS = 60_000;
 // One failed measurement can be a passing fault; a size unknown for longer than this means the cap is not being enforced.
 const UNKNOWN_LIMIT_MS = 90_000;
+// A sandbox that uses less than this share of its cap is measured once a minute; a measurement waits at least as many times its own duration.
+const IDLE_BELOW_CAP_SHARE = 0.5;
+const IDLE_EVERY_MS = 60_000;
+const WAITS_PER_MEASURE_MS = 3;
 
-/** Stops the whole sandbox when its disk passes the cap. Once a command has run in it (`watch`), the disk is measured every few seconds for as long as the sandbox lives,
+/** Stops the whole sandbox when its disk passes the cap. Once a command has run in it (`watch`), the disk is measured for as long as the sandbox lives,
  *  whether or not anything the runner tracks is still running: a process that detached, or one that took another name, writes all the same. Going over the cap stops the
  *  sandbox (`stopSandbox`, the container, through Docker, which needs no process inside it). A measurement that fails leaves the size unknown and the sandbox running;
  *  a size unknown for too long since the last good measurement stops it as well, because a sandbox whose execs cannot run (the process limit is full) could otherwise grow
@@ -16,6 +20,7 @@ const UNKNOWN_LIMIT_MS = 90_000;
 export class DiskGuard {
   private timer: NodeJS.Timeout | null = null;
   private measuring = false;
+  private watching = false;
   private pendingMeasurement: Promise<DiskReading> | null = null;
   private used = false;
   private stoppedAt = 0;
@@ -37,8 +42,11 @@ export class DiskGuard {
       this.knownAt = Date.now();
     }
 
-    this.timer ??= setInterval(() => void this.tick(), this.everyMs);
-    this.timer.unref();
+    this.watching = true;
+
+    if (!this.measuring && this.timer === null) {
+      this.scheduleIn(this.everyMs);
+    }
   }
 
   /** Back to watching after a removal that did not happen (the container could not be removed): only a sandbox that was watched before. */
@@ -50,8 +58,10 @@ export class DiskGuard {
 
   /** The sandbox is gone or being removed: nothing is left to watch. */
   unwatch(): void {
+    this.watching = false;
+
     if (this.timer !== null) {
-      clearInterval(this.timer);
+      clearTimeout(this.timer);
       this.timer = null;
     }
   }
@@ -66,18 +76,41 @@ export class DiskGuard {
     return this.reason;
   }
 
-  private async tick(): Promise<void> {
-    if (this.measuring) {
-      return;
-    }
+  private scheduleIn(delayMs: number): void {
+    this.timer = setTimeout(() => void this.tick(), delayMs);
+    this.timer.unref();
+  }
 
+  private async tick(): Promise<void> {
+    this.timer = null;
     this.measuring = true;
 
     try {
       await (this.reason ? this.stop(this.reason) : this.stopWhenOver());
     } finally {
       this.measuring = false;
+      this.scheduleNext();
     }
+  }
+
+  private scheduleNext(): void {
+    if (this.watching) {
+      this.scheduleIn(this.nextDelayMs());
+    }
+  }
+
+  private nextDelayMs(): number {
+    if (this.hasHeadroom()) {
+      return IDLE_EVERY_MS;
+    }
+
+    return Math.max(this.everyMs, WAITS_PER_MEASURE_MS * this.disk.lastDurationMs);
+  }
+
+  private hasHeadroom(): boolean {
+    const megabytes = this.disk.lastMegabytes;
+
+    return this.reason === "" && megabytes !== null && megabytes < IDLE_BELOW_CAP_SHARE * this.disk.capMb;
   }
 
   private async stopWhenOver(): Promise<void> {

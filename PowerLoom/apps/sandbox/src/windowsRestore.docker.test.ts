@@ -39,7 +39,7 @@ describe("restoring a solution with a Windows-only project (real Docker)", { ski
     await docker.getVolume(VOLUME).remove().catch(() => undefined);
   });
 
-  const restoring = (target: string) => new PackageRestore(docker, config, new RestoreQueue(), VOLUME).restore(sandbox, { repo: "app", target }, tarOf(folder), { credentials: [], hosts: [], additions: [] });
+  const restoring = (target: string) => new PackageRestore(docker, config, new RestoreQueue(), VOLUME).restore(sandbox, { repo: "app", target }, tarOf(folder), { credentials: [], hosts: [], additions: [] }, new AbortController().signal);
 
   it("restores a solution of many projects in two runs of one step and names the Windows one", async () => {
     const answer = await restoring("App.slnx");

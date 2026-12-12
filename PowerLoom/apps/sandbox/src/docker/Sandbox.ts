@@ -22,6 +22,7 @@ export class Sandbox {
   readonly packages: PackageRestore;
   readonly exports: FileExport;
   readonly copies: CopiedFiles;
+  private readonly closing = new AbortController();
 
   constructor(
     readonly info: SandboxInfo,
@@ -46,5 +47,14 @@ export class Sandbox {
 
   get isExpired(): boolean {
     return Date.parse(this.info.expiresAt) <= Date.now();
+  }
+
+  /** Aborts when the sandbox is removed: what was started for it (a restore, queued or running) ends with it. */
+  get signal(): AbortSignal {
+    return this.closing.signal;
+  }
+
+  abortWork(): void {
+    this.closing.abort();
   }
 }

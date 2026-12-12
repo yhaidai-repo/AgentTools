@@ -41,7 +41,7 @@ describe("restoring a solution that references a sibling repo (real Docker)", { 
   const options = { credentials: [], hosts: [], additions: [] };
 
   it("fails when only the repo is sent: the solution lists a project outside the repo (MSB3202)", async () => {
-    const answer = await restoring().restore(sandbox, { repo: "app", target: "App.sln" }, tarOf(folder, ["app"], folder), options);
+    const answer = await restoring().restore(sandbox, { repo: "app", target: "App.sln" }, tarOf(folder, ["app"], folder), options, new AbortController().signal);
 
     assert.ok(answer.ok, answer.ok ? "" : answer.reason);
     assert.equal(answer.value.ok, false, JSON.stringify(answer.value));
@@ -49,7 +49,7 @@ describe("restoring a solution that references a sibling repo (real Docker)", { 
   });
 
   it("restores when the sibling repo comes in the same tar, beside the repo", async () => {
-    const answer = await restoring().restore(sandbox, { repo: "app", target: "App.sln", siblings: ["shared"] }, tarOf(folder, ["app", "shared"], folder), options);
+    const answer = await restoring().restore(sandbox, { repo: "app", target: "App.sln", siblings: ["shared"] }, tarOf(folder, ["app", "shared"], folder), options, new AbortController().signal);
 
     assert.ok(answer.ok, answer.ok ? "" : answer.reason);
     assert.equal(answer.value.ok, true, answer.value.steps.map((step) => step.output).join("\n"));

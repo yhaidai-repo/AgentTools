@@ -10,4 +10,6 @@ export interface ExecOptions {
   deadlineMs: number;
   /** Called with each chunk of stdout as it comes. */
   onStdout?: (chunk: Buffer) => void;
+  /** What each of stdout and stderr keeps (its start and its end, a line says what was dropped between); 8 MB when not set. */
+  maxBytes?: number;
 }
