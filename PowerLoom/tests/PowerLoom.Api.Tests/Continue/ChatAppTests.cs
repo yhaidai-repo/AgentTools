@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Features.Continue.Models;
 using PowerLoom.Infrastructure.ChatLaunch;
+using PowerLoom.Infrastructure.ChatLaunch.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Settings;
 
@@ -98,6 +99,24 @@ public sealed class ChatAppTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(CodexDesktopLauncher.LauncherId, saved!.Current);
         Assert.Contains(new ChatApp(CodexDesktopLauncher.LauncherId, "Codex", false), saved.Apps);
+    }
+
+    [Fact]
+    public async Task The_choice_is_read_once_per_scope_and_choosing_resets_it()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var launchers = scope.ServiceProvider.GetRequiredService<ChatLaunchers>();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        var first = await launchers.ChosenIdAsync(CancellationToken.None);
+        await GlobalSettings.SaveAsync(db, ChatLaunchers.SettingKey, new ChatAppSetting { Launcher = ProbeChatLauncher.LauncherId }, CancellationToken.None);
+        var memoised = await launchers.ChosenIdAsync(CancellationToken.None);
+        await launchers.ChooseAsync(ProbeChatLauncher.LauncherId, CancellationToken.None);
+        var afterChoosing = await launchers.ChosenIdAsync(CancellationToken.None);
+
+        Assert.Equal(ClaudeDesktopLauncher.LauncherId, first);
+        Assert.Equal(first, memoised);
+        Assert.Equal(ProbeChatLauncher.LauncherId, afterChoosing);
     }
 
     private async Task ResetAsync()

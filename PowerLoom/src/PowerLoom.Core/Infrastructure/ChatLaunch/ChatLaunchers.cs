@@ -13,6 +13,8 @@ public sealed class ChatLaunchers(IEnumerable<IChatLauncher> launchers, IOptions
     // The TypeScript side reads the same key; the value is {"launcher": "<id>"}.
     public const string SettingKey = "chatApp";
 
+    private string? _chosenId;
+
     // Every app a chat can open in, in registration order (Settings offers them).
     public IReadOnlyList<IChatLauncher> Registered { get; } = launchers.ToList();
 
@@ -36,11 +38,16 @@ public sealed class ChatLaunchers(IEnumerable<IChatLauncher> launchers, IOptions
     // The chosen app even while it can't open a chat; null when the saved id isn't registered.
     public async Task<IChatLauncher?> ChosenAsync(CancellationToken cancellation) => Find(await ChosenIdAsync(cancellation));
 
+    // Read once per scope (one request); ChooseAsync resets it.
     public async Task<string> ChosenIdAsync(CancellationToken cancellation)
     {
-        var saved = await GlobalSettings.ReadAsync<ChatAppSetting>(db, SettingKey, cancellation);
+        if (_chosenId is not null)
+            return _chosenId;
 
-        return string.IsNullOrWhiteSpace(saved?.Launcher) ? options.Value.Launcher : saved.Launcher;
+        var saved = await GlobalSettings.ReadAsync<ChatAppSetting>(db, SettingKey, cancellation);
+        _chosenId = string.IsNullOrWhiteSpace(saved?.Launcher) ? options.Value.Launcher : saved.Launcher;
+
+        return _chosenId;
     }
 
     // Only a registered app can be chosen, so a saved choice always opens.
@@ -52,6 +59,7 @@ public sealed class ChatLaunchers(IEnumerable<IChatLauncher> launchers, IOptions
             return Outcome<IChatLauncher>.Failure(Problem.Invalid($"Unknown chat app \"{id}\". Choose one of: {string.Join(", ", Registered.Select(candidate => candidate.Id))}."));
 
         await GlobalSettings.SaveAsync(db, SettingKey, new ChatAppSetting { Launcher = launcher.Id }, cancellation);
+        _chosenId = null;
 
         return Outcome<IChatLauncher>.Success(launcher);
     }

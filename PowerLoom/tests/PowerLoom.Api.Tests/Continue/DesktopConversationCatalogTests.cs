@@ -80,6 +80,98 @@ public sealed class DesktopConversationCatalogTests : IDisposable
         Assert.Equal(Id, Assert.Single(codexResult.Value).Id);
     }
 
+    [Fact]
+    public async Task Claude_rereads_only_changed_files_and_drops_vanished_ones()
+    {
+        Directory.CreateDirectory(_root);
+        var unchanged = Path.Combine(_root, "local_a.json");
+        var removed = Path.Combine(_root, "local_b.json");
+        var stamp = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        await WriteClaudeAsync(unchanged, Id, "First title", stamp);
+        await WriteClaudeAsync(removed, "22222222-2222-4222-8222-222222222222", "Removed", stamp);
+        var catalog = new DesktopConversationCatalog(Options.Create(new ChatOptions { ClaudeSessionsRoot = _root }));
+        await catalog.ReadAsync(ClaudeDesktopLauncher.LauncherId, CancellationToken.None);
+
+        await WriteClaudeAsync(unchanged, Id, "Silent edit", stamp);
+        File.Delete(removed);
+        var cached = await catalog.ReadAsync(ClaudeDesktopLauncher.LauncherId, CancellationToken.None);
+        await WriteClaudeAsync(unchanged, Id, "Real edit", stamp.AddMinutes(1));
+        var changed = await catalog.ReadAsync(ClaudeDesktopLauncher.LauncherId, CancellationToken.None);
+
+        Assert.Equal("First title", Assert.Single(cached.Value!).Title);
+        Assert.Equal("Real edit", Assert.Single(changed.Value!).Title);
+    }
+
+    [Fact]
+    public async Task Codex_names_are_cached_until_the_index_changes_and_long_headers_are_read()
+    {
+        var sessions = Path.Combine(_root, "sessions");
+        Directory.CreateDirectory(sessions);
+        var index = Path.Combine(_root, "session_index.jsonl");
+        var stamp = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        await File.WriteAllTextAsync(index, $"{{\"id\":\"{Id}\",\"thread_name\":\"One\"}}\n");
+        File.SetLastWriteTimeUtc(index, stamp);
+        var padding = new string('x', 20_000);
+        var header = JsonSerializer.Serialize(new { type = "session_meta", payload = new { id = Id, cwd = "D:/repo", source = "cli", padding } });
+        await File.WriteAllTextAsync(Path.Combine(sessions, "rollout-main.jsonl"), header + "\nrest");
+        var catalog = new DesktopConversationCatalog(Options.Create(new ChatOptions { CodexHistoryRoot = _root }));
+        var first = await catalog.ReadAsync(CodexDesktopLauncher.LauncherId, CancellationToken.None);
+
+        await File.WriteAllTextAsync(index, $"{{\"id\":\"{Id}\",\"thread_name\":\"Two\"}}\n");
+        File.SetLastWriteTimeUtc(index, stamp);
+        var cached = await catalog.ReadAsync(CodexDesktopLauncher.LauncherId, CancellationToken.None);
+        File.SetLastWriteTimeUtc(index, stamp.AddMinutes(1));
+        var renamed = await catalog.ReadAsync(CodexDesktopLauncher.LauncherId, CancellationToken.None);
+
+        Assert.Equal("One", Assert.Single(first.Value!).Title);
+        Assert.Equal("One", Assert.Single(cached.Value!).Title);
+        Assert.Equal("Two", Assert.Single(renamed.Value!).Title);
+    }
+
+    [Fact]
+    public async Task Lines_split_across_buffers_keep_the_cap_and_the_partial_last_line()
+    {
+        var text = new string('a', 20_000) + "\n" + "b\n" + "tail";
+        using var lines = new BoundedLineReader(new StringReader(text), 25_000);
+
+        Assert.Equal(20_000, (await lines.ReadLineAsync(CancellationToken.None))!.Length);
+        Assert.Equal("b", await lines.ReadLineAsync(CancellationToken.None));
+        Assert.Equal("tail", await lines.ReadLineAsync(CancellationToken.None));
+        Assert.Null(await lines.ReadLineAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_line_over_the_cap_is_not_returned()
+    {
+        using var lines = new BoundedLineReader(new StringReader(new string('a', 30_000) + "\nnext\n"), 25_000);
+
+        Assert.Null(await lines.ReadLineAsync(CancellationToken.None));
+    }
+
+    private static async Task WriteClaudeAsync(string path, string id, string title, DateTime stamp)
+    {
+        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { sessionId = "local_" + id, title, cwd = "D:/repo" }));
+        File.SetLastWriteTimeUtc(path, stamp);
+    }
+
+    [Fact]
+    public async Task A_file_locked_during_the_first_read_appears_once_released_without_a_new_write_time()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "local_locked.json");
+        var stamp = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        await WriteClaudeAsync(path, Id, "Locked once", stamp);
+        var catalog = new DesktopConversationCatalog(Options.Create(new ChatOptions { ClaudeSessionsRoot = _root }));
+        FileStream? held = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var whileLocked = await catalog.ReadAsync(ClaudeDesktopLauncher.LauncherId, CancellationToken.None);
+        await held.DisposeAsync();
+        var afterRelease = await catalog.ReadAsync(ClaudeDesktopLauncher.LauncherId, CancellationToken.None);
+
+        Assert.Empty(whileLocked.Value!);
+        Assert.Equal("Locked once", Assert.Single(afterRelease.Value!).Title);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

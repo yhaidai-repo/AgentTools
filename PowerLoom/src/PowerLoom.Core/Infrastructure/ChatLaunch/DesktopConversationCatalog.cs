@@ -1,4 +1,4 @@
-using System.Text;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
@@ -11,6 +11,10 @@ public sealed class DesktopConversationCatalog(IOptions<ChatOptions> options)
 {
     private const int MetadataLimit = 2 * 1024 * 1024;
     private static readonly EnumerationOptions Scan = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+
+    private readonly ConcurrentDictionary<string, CachedFile<DesktopConversation>> _claudeFiles = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CachedFile<CodexSession>> _codexFiles = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CachedFile<Dictionary<string, string>>> _codexNameIndexes = new(StringComparer.Ordinal);
 
     public async Task<Outcome<IReadOnlyList<DesktopConversation>>> ReadAsync(string launcher, CancellationToken cancellation)
     {
@@ -38,32 +42,31 @@ public sealed class DesktopConversationCatalog(IOptions<ChatOptions> options)
         }
     }
 
-    private static async Task<List<DesktopConversation>> ClaudeAsync(string root, CancellationToken cancellation)
+    private async Task<List<DesktopConversation>> ClaudeAsync(string root, CancellationToken cancellation)
     {
-        var chats = new List<DesktopConversation>();
+        var files = Files(root, "local_*.json").ToList();
 
-        foreach (var file in Files(root, "local_*.json"))
-        {
-            using var document = await MetadataAsync(file.FullName, firstLine: false, cancellation);
-
-            if (document is null)
-                continue;
-
-            var data = document.RootElement;
-            var id = Text(data, "sessionId");
-
-            var delegated = HasValue(data, "spawnedFrom") && (!data.TryGetProperty("spawnedFrom", out var parent) || !Flag(parent, "userFork"));
-
-            if (id is null || !id.StartsWith("local_", StringComparison.Ordinal) || !Guid.TryParseExact(id[6..], "D", out _) || Flag(data, "isArchived") || delegated)
-                continue;
-
-            chats.Add(new DesktopConversation(id, Text(data, "title") ?? "Untitled chat", Text(data, "originCwd") ?? Text(data, "cwd") ?? "", Milliseconds(data, "lastActivityAt") ?? file.LastWriteTimeUtc));
-        }
-
-        return chats;
+        return await CachedAsync(_claudeFiles, files, file => ReadClaudeAsync(file, cancellation));
     }
 
-    private static async Task<List<DesktopConversation>> CodexAsync(string root, CancellationToken cancellation)
+    private static async Task<DesktopConversation?> ReadClaudeAsync(FileInfo file, CancellationToken cancellation)
+    {
+        using var document = await MetadataAsync(file.FullName, firstLine: false, cancellation);
+
+        if (document is null)
+            return null;
+
+        var data = document.RootElement;
+        var id = Text(data, "sessionId");
+        var delegated = HasValue(data, "spawnedFrom") && (!data.TryGetProperty("spawnedFrom", out var parent) || !Flag(parent, "userFork"));
+
+        if (id is null || !id.StartsWith("local_", StringComparison.Ordinal) || !Guid.TryParseExact(id[6..], "D", out _) || Flag(data, "isArchived") || delegated)
+            return null;
+
+        return new DesktopConversation(id, Text(data, "title") ?? "Untitled chat", Text(data, "originCwd") ?? Text(data, "cwd") ?? "", Milliseconds(data, "lastActivityAt") ?? file.LastWriteTimeUtc);
+    }
+
+    private async Task<List<DesktopConversation>> CodexAsync(string root, CancellationToken cancellation)
     {
         var sessions = Path.Combine(root, "sessions");
 
@@ -71,39 +74,94 @@ public sealed class DesktopConversationCatalog(IOptions<ChatOptions> options)
             throw new DirectoryNotFoundException();
 
         var names = await CodexNamesAsync(Path.Combine(root, "session_index.jsonl"), cancellation);
-        var chats = new List<DesktopConversation>();
+        var files = Files(sessions, "rollout-*.jsonl").ToList();
+        var found = await CachedAsync(_codexFiles, files, file => ReadCodexAsync(file, cancellation));
 
-        foreach (var file in Files(sessions, "rollout-*.jsonl"))
-        {
-            using var document = await MetadataAsync(file.FullName, firstLine: true, cancellation);
-
-            if (document is null || Text(document.RootElement, "type") != "session_meta" || !document.RootElement.TryGetProperty("payload", out var data) || data.ValueKind != JsonValueKind.Object)
-                continue;
-
-            var id = Text(data, "id");
-
-            // Explicit user forks can have a parent. Delegated agents use an object-valued source instead.
-            if (!Guid.TryParseExact(id, "D", out _) || data.TryGetProperty("source", out var source) && source.ValueKind != JsonValueKind.String)
-                continue;
-
-            chats.Add(new DesktopConversation(id!, names.GetValueOrDefault(id!) ?? "Untitled chat", Text(data, "cwd") ?? "", file.LastWriteTimeUtc));
-        }
-
-        return chats;
+        return found.Select(session => new DesktopConversation(session.Id, names.GetValueOrDefault(session.Id) ?? "Untitled chat", session.Folder, session.UpdatedAt)).ToList();
     }
 
-    private static async Task<Dictionary<string, string>> CodexNamesAsync(string path, CancellationToken cancellation)
+    private static async Task<CodexSession?> ReadCodexAsync(FileInfo file, CancellationToken cancellation)
+    {
+        using var document = await MetadataAsync(file.FullName, firstLine: true, cancellation);
+
+        if (document is null || Text(document.RootElement, "type") != "session_meta" || !document.RootElement.TryGetProperty("payload", out var data) || data.ValueKind != JsonValueKind.Object)
+            return null;
+
+        var id = Text(data, "id");
+
+        // Explicit user forks can have a parent. Delegated agents use an object-valued source instead.
+        if (!Guid.TryParseExact(id, "D", out _) || data.TryGetProperty("source", out var source) && source.ValueKind != JsonValueKind.String)
+            return null;
+
+        return new CodexSession(id!, Text(data, "cwd") ?? "", file.LastWriteTimeUtc);
+    }
+
+    private static async Task<List<T>> CachedAsync<T>(ConcurrentDictionary<string, CachedFile<T>> cache, List<FileInfo> files, Func<FileInfo, Task<T?>> read) where T : class
+    {
+        var found = new List<T>();
+
+        foreach (var file in files)
+        {
+            var entry = await CachedEntryAsync(cache, file, read);
+
+            if (entry.Value is not null)
+                found.Add(entry.Value);
+        }
+
+        DropVanished(cache, files);
+
+        return found;
+    }
+
+    private static async Task<CachedFile<T>> CachedEntryAsync<T>(ConcurrentDictionary<string, CachedFile<T>> cache, FileInfo file, Func<FileInfo, Task<T?>> read) where T : class
+    {
+        if (cache.TryGetValue(file.FullName, out var hit) && hit.LastWriteUtc == file.LastWriteTimeUtc)
+            return hit;
+
+        try
+        {
+            var entry = new CachedFile<T>(file.LastWriteTimeUtc, await read(file));
+            cache[file.FullName] = entry;
+
+            return entry;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return new CachedFile<T>(file.LastWriteTimeUtc, null);
+        }
+    }
+
+    private static void DropVanished<T>(ConcurrentDictionary<string, CachedFile<T>> cache, List<FileInfo> files) where T : class
+    {
+        var current = files.Select(file => file.FullName).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var path in cache.Keys.Where(path => !current.Contains(path)))
+            cache.TryRemove(path, out _);
+    }
+
+    private async Task<Dictionary<string, string>> CodexNamesAsync(string path, CancellationToken cancellation)
+    {
+        if (!File.Exists(path))
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var entry = await CachedEntryAsync(_codexNameIndexes, new FileInfo(path), _ => ReadCodexNamesAsync(path, cancellation));
+
+        foreach (var other in _codexNameIndexes.Keys.Where(key => key != path))
+            _codexNameIndexes.TryRemove(other, out _);
+
+        return entry.Value!;
+    }
+
+    private static async Task<Dictionary<string, string>?> ReadCodexNamesAsync(string path, CancellationToken cancellation)
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        if (!File.Exists(path))
-            return names;
-
         using var stream = Open(path);
         using var reader = new StreamReader(stream);
+        using var lines = new BoundedLineReader(reader, MetadataLimit);
 
         // The index is append-only; later entries rename the same conversation.
-        while (await LineAsync(reader, cancellation) is { } line)
+        while (await lines.ReadLineAsync(cancellation) is { } line)
         {
             try
             {
@@ -130,31 +188,21 @@ public sealed class DesktopConversationCatalog(IOptions<ChatOptions> options)
         {
             using var stream = Open(path);
             using var reader = new StreamReader(stream);
-            var text = firstLine ? await LineAsync(reader, cancellation) : stream.Length <= MetadataLimit ? await reader.ReadToEndAsync(cancellation) : null;
+            var text = firstLine ? await FirstLineAsync(reader, cancellation) : stream.Length <= MetadataLimit ? await reader.ReadToEndAsync(cancellation) : null;
 
             return text is null ? null : JsonDocument.Parse(text);
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             return null; // A deleted, partially written or unreadable entry must not hide the rest.
         }
     }
 
-    private static async Task<string?> LineAsync(StreamReader reader, CancellationToken cancellation)
+    private static async Task<string?> FirstLineAsync(StreamReader reader, CancellationToken cancellation)
     {
-        // StreamReader.ReadLineAsync has no length bound. Stop before an unexpectedly large header is allocated.
-        var text = new StringBuilder();
-        var character = new char[1];
+        using var lines = new BoundedLineReader(reader, MetadataLimit);
 
-        while (text.Length <= MetadataLimit && await reader.ReadAsync(character.AsMemory(), cancellation) != 0)
-        {
-            if (character[0] == '\n')
-                return text.ToString();
-
-            text.Append(character[0]);
-        }
-
-        return text.Length is > 0 and <= MetadataLimit ? text.ToString() : null;
+        return await lines.ReadLineAsync(cancellation);
     }
 
     private static string? Text(JsonElement data, string name) => data.ValueKind == JsonValueKind.Object && data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
