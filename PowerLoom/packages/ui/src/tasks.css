@@ -237,6 +237,13 @@
   background: linear-gradient(90deg, var(--accent), var(--human));
 }
 
+/* The controls of a person's task that changes PowerLoom settings: one step card each, above the close form. */
+.step-targets {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 /* A human task's steps, one card each with its answer field inside. */
 .step-card {
   display: flex;

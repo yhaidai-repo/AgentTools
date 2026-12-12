@@ -6,14 +6,23 @@ import { getAgentConfig } from "@/lib/agentConfig";
 import { loadRunTotals } from "@/lib/agentTotals";
 import { loadResult } from "@/lib/resultContent";
 import { taskHrefs } from "@/lib/taskHrefs";
-import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, setTaskPriority, submitFindingAction } from "./actions";
+import { saveBranch, saveRepos, saveSkills } from "../pbis/[adoId]/actions";
+import { attachTaskFiles, closeItem, editTaskAction, saveAgentBudget, saveAgentOption, saveTaskNotes, setTaskPriority, submitFindingAction } from "./actions";
 import { CancelTaskButton } from "./CancelTaskButton";
 import { ContinueItem } from "./ContinueItem";
 import { DeleteItemButton } from "./DeleteItemButton";
 import { RerunTaskButton } from "./RerunTaskButton";
 import { StopTaskButton } from "./StopTaskButton";
 
-const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, setPriority: setTaskPriority, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
+const ACTIONS: ItemActions = {
+  close: closeItem,
+  edit: editTaskAction,
+  setPriority: setTaskPriority,
+  saveNotes: saveTaskNotes,
+  attach: attachTaskFiles,
+  submitFinding: submitFindingAction,
+  stepTargets: { saveRepos, saveSkills, saveBranch, saveAgentOption, saveAgentBudget },
+};
 
 // One item's page in the web app: the shared view with this app's actions, buttons and links, its chat launcher and the
 // watcher that refreshes the page once when a run starts or ends.

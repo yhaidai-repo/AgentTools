@@ -1,6 +1,7 @@
 import { sourceLabel } from "@powerloom/core/src/humanTasks";
 import type { HumanTaskData } from "@powerloom/core/src/models/HumanTaskData";
 import type { HumanTaskStep } from "@powerloom/core/src/models/HumanTaskStep";
+import { stepTargetSummary } from "@powerloom/core/src/stepTargets/stepTargetSummary";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownText } from "../components/MarkdownText";
 import type { MentionHrefs } from "../models/MentionHrefs";
@@ -28,11 +29,13 @@ export function HumanTaskContent({ data, withSteps, hrefs }: { data: HumanTaskDa
   );
 }
 
-export function StepView({ step, hrefs }: { step: HumanTaskStep; hrefs: MentionHrefs }) {
+// `showChanges` is off where the step's own control says what it changes.
+export function StepView({ step, hrefs, showChanges = true }: { step: HumanTaskStep; hrefs: MentionHrefs; showChanges?: boolean }) {
   return (
     <>
       <MarkdownText text={step.action} hrefs={hrefs} className="step-action" />
       <p className="muted">{sourceLabel(step.source)}: {step.resource}{step.timeRange ? ` · ${step.timeRange}` : ""}</p>
+      {step.target && showChanges && <MarkdownText text={`**Changes:** ${stepTargetSummary(step.target)}`} hrefs={hrefs} />}
       {step.query && (
         <div className="query-block">
           <div className="actions">

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AnswerForm } from "@powerloom/core/src/models/AnswerForm";
+import type { HumanTaskStep } from "@powerloom/core/src/models/HumanTaskStep";
 import { CloseItemForm } from "./CloseItemForm";
 
 const noAction = async () => ({ ok: true, message: "" });
@@ -29,6 +30,14 @@ describe("CloseItemForm", () => {
 
     assert.equal(count(html, "Reject"), 1);
     assert.doesNotMatch(html, /value="dismiss"|Dismiss/);
+  });
+
+  it("fills a step's answer box with what its saved control wrote", () => {
+    const steps = [1, 2].map((number) => ({ action: `Step ${number}`, source: "powerloom", resource: "x", query: null, timeRange: null, reportBack: "Done" })) as unknown as HumanTaskStep[];
+    const html = renderToStaticMarkup(createElement(CloseItemForm, { action: noAction, adoId: null, itemId: "HT-1", kind: "human", accept: "*", steps, stepViews: ["a", "b"], savedAnswers: { 0: "Done in PowerLoom: Saved 3 repo(s)." } }));
+
+    assert.match(html, /name="answer:step1"[^>]*>Done in PowerLoom: Saved 3 repo\(s\)\.<\/textarea>/);
+    assert.match(html, /name="answer:step2"[^>]*><\/textarea>/);
   });
 
   it("gives a human task Done and Cancel task, with no Reject", () => {

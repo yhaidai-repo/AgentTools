@@ -1,4 +1,5 @@
 import type { ResultVersion } from "@powerloom/core/src/models/ResultVersion";
+import type { SettingPageTarget } from "@powerloom/core/src/models/SettingPageTarget";
 import type { Crumb } from "./Crumb";
 import type { RunHrefs } from "./RunHrefs";
 
@@ -24,6 +25,8 @@ export interface TaskHrefs extends RunHrefs {
   guideDownload: (itemId: string) => string;
   /** An image of a demonstration task's guide. */
   guideImage: (itemId: string, name: string) => string;
+  /** A page of PowerLoom's settings a person's task points to, in the app that can show it. */
+  settingPage: (target: SettingPageTarget) => string;
   /** Where a task's page sits, up to the page itself (the last crumb has no link). */
   crumbs: (task: { id: string; pbiId: number | null }) => Crumb[];
 }

@@ -1,4 +1,5 @@
 import type { FormAction } from "./FormAction";
+import type { StepTargetActions } from "./StepTargetActions";
 
 // The app's server actions behind the forms of a task's page (each app runs them as the same commands).
 export interface ItemActions {
@@ -14,4 +15,6 @@ export interface ItemActions {
   attach: FormAction;
   /** Submit a finding to the vault's register. */
   submitFinding: FormAction;
+  /** Save the PowerLoom settings a person's task asks for, from the task's own controls; a page without them shows its links only. */
+  stepTargets?: StepTargetActions;
 }

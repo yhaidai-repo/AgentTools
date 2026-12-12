@@ -1,6 +1,6 @@
 "use server";
 
-import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, formAdoId, rerunTaskAction, saveTaskNotesFromForm, setTaskPriorityFromForm, stopTaskAction, submitFindingFromForm } from "@powerloom/core";
+import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, formAdoId, rerunTaskAction, saveAgentBudgetFromForm, saveAgentOptionFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm, stopTaskAction, submitFindingFromForm } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { afterItemChange } from "@/lib/afterItemChange";
@@ -124,6 +124,24 @@ export async function saveTaskNotes(_previous: ActionResult | null, form: FormDa
   const saved = await saveTaskNotesFromForm(webActionContext(), form);
 
   revalidatePath(String(form.get("path") ?? "/tasks"));
+
+  return saved;
+}
+
+// The option a person's task asks for, saved from the task itself: only the agent and option its step names.
+export async function saveAgentOption(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const saved = await saveAgentOptionFromForm(webActionContext(), form);
+
+  revalidatePath("/", "layout");
+
+  return saved;
+}
+
+// The same for an agent's budgets.
+export async function saveAgentBudget(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const saved = await saveAgentBudgetFromForm(webActionContext(), form);
+
+  revalidatePath("/", "layout");
 
   return saved;
 }

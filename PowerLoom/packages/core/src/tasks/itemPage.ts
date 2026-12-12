@@ -4,14 +4,19 @@ import { workItemUrl } from "../adoLinks";
 import { withKeptRecordings } from "../autotest/keptRecordings";
 import { handoffChatSection } from "../handoffs/renderHandoff";
 import { loadHandoffContext } from "../handoffs/handoffContext";
+import { isHumanTaskData } from "../humanTasks";
 import type { ItemDetail } from "../models/ItemDetail";
 import type { ItemPbi } from "../models/ItemPbi";
 import type { ItemPlan } from "../models/ItemPlan";
 import type { ResultSet } from "../models/ResultSet";
+import type { StepTargetSources } from "../models/StepTargetSources";
+import type { StepTargetView } from "../models/StepTargetView";
 import { loadTaskResultSets } from "../results/resultVersions";
 import { readTaskPlan } from "../savedSchedule/itemPlan";
+import { loadStepTargets } from "../stepTargets/loadStepTargets";
 import { readActiveAdoSettings } from "../vaultIntegrations";
 import { loadItemDetail } from "./itemDetail";
+import { isOpen } from "./items";
 import { showsHandoff } from "./showsHandoff";
 
 export { showsHandoff };
@@ -26,19 +31,29 @@ export interface ItemPage {
   resultSets: ResultSet[];
   /** When the saved schedule has the task's work; null while it holds no time for it. */
   planned: ItemPlan | null;
+  /** One entry per step of an open human task whose steps change PowerLoom settings (null for a step that does not); empty for any other item. */
+  stepTargets: (StepTargetView | null)[];
 }
 
-// Null when the item does not exist.
-export async function loadItemPage(db: PowerLoomDb, itemId: string): Promise<ItemPage | null> {
+// Null when the item does not exist. The sources let the controls of a person's task start from the current values; a
+// caller that offers none (task.get) gets no controls.
+export async function loadItemPage(db: PowerLoomDb, itemId: string, sources: StepTargetSources = {}): Promise<ItemPage | null> {
   const detail = await loadItemDetail(db, itemId);
 
   if (!detail) {
     return null;
   }
 
-  const [handoff, resultSets, planned] = await Promise.all([loadHandoff(db, detail.item), loadTaskResultSets(db, detail.item, detail.runs.map((run) => run.id)), loadPlan(db, detail.item)]);
+  const [handoff, resultSets, planned, stepTargets] = await Promise.all([loadHandoff(db, detail.item), loadTaskResultSets(db, detail.item, detail.runs.map((run) => run.id)), loadPlan(db, detail.item), loadOpenStepTargets(db, sources, detail.item)]);
 
-  return { detail: { ...detail, item: await withKeptRecordings(db, detail.item) }, pbi: await loadPbi(db, detail.item), handoff, resultSets, planned };
+  return { detail: { ...detail, item: await withKeptRecordings(db, detail.item) }, pbi: await loadPbi(db, detail.item), handoff, resultSets, planned, stepTargets };
+}
+
+// Only a person's open task with a targeted step gets controls; a closed one shows what it changed as text.
+async function loadOpenStepTargets(db: PowerLoomDb, sources: StepTargetSources, item: ItemDetail["item"]): Promise<(StepTargetView | null)[]> {
+  const hasTarget = isHumanTaskData(item.data) && item.data.steps.some((step) => step.target);
+
+  return item.assignee === "human" && item.kind === "human" && isOpen(item) && hasTarget ? loadStepTargets(db, sources, item) : [];
 }
 
 // A PBI's tasks are planned as their PBI, whose page shows the dates.

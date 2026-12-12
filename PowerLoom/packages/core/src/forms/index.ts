@@ -10,6 +10,7 @@ export { agentModelByType } from "./agentModelByType";
 export { modelPickerOf } from "./modelPicker";
 export { addConfluenceLinkFromForm, addPbiAttachmentFromForm, savePbiBranchFromForm, savePbiReposFromForm, savePbiSkillsFromForm, savePbiUserNotesFromForm } from "./pbiForms";
 export { closePbiMessage, deletePbiMessage, loadConfluenceMessage, planPbiMessage, preparePbiMessage, removeConfluenceLink, reopenPbiMessage } from "./pbiPageActions";
+export { saveAgentBudgetFromForm, saveAgentOptionFromForm } from "./stepTargetForms";
 export { attachTaskFilesFromForm, editTaskFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm } from "./taskForms";
 export { actOnSelectedTasksFromForm } from "./taskListForm";
 export { uploadTaskFiles } from "./uploadTaskFiles";

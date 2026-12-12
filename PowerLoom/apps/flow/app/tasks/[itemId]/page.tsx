@@ -12,13 +12,22 @@ import { StopTaskButton } from "@/components/StopTaskButton";
 import { loadAgentLabel } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { loadItemPage, loadResult } from "@/lib/itemPage";
+import { STEP_TARGET_ACTIONS } from "@/lib/stepTargetActions";
 import { taskHrefs } from "@/lib/taskHrefs";
 import { getUsageStore } from "@/lib/usage";
 import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, setTaskPriority, submitFindingAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, setPriority: setTaskPriority, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
+const ACTIONS: ItemActions = {
+  close: closeItem,
+  edit: editTaskAction,
+  setPriority: setTaskPriority,
+  saveNotes: saveTaskNotes,
+  attach: attachTaskFiles,
+  submitFinding: submitFindingAction,
+  stepTargets: STEP_TARGET_ACTIONS,
+};
 
 const PARTS: ItemParts = { RerunButton: RerunTaskButton, StopButton: StopTaskButton, CancelButton: CancelTaskButton, DeleteButton: DeleteItemButton, accept: ACCEPT_ANY_FILE };
 

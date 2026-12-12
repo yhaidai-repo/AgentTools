@@ -60,7 +60,7 @@ export function ItemView({ page, chosen, hrefs, actions, parts, loadResult }: It
       <TaskResultSets page={page} chosen={chosen} hrefs={hrefs} loadResult={loadResult} />
       {parts.recordings}
       <Findings detail={detail} hrefs={hrefs} />
-      <Resolution detail={detail} hrefs={hrefs} parts={parts} actions={actions} />
+      <Resolution detail={detail} stepTargets={page.stepTargets} hrefs={hrefs} parts={parts} actions={actions} />
     </>
   );
 }
@@ -193,20 +193,21 @@ function Findings({ detail, hrefs }: { detail: ItemPageData["detail"]; hrefs: Ta
 
 interface ResolutionProps {
   detail: ItemPageData["detail"];
+  stepTargets: ItemPageData["stepTargets"];
   hrefs: TaskHrefs;
   parts: ItemParts;
   actions: ItemActions;
 }
 
 // Open human items get their forms; closed ones show what was answered and uploaded.
-function Resolution({ detail, hrefs, parts, actions }: ResolutionProps) {
+function Resolution({ detail, stepTargets, hrefs, parts, actions }: ResolutionProps) {
   const { item } = detail;
 
   if (item.assignee !== "human") {
     return null;
   }
 
-  return isOpen(item) ? <ItemOpenForms item={item} hrefs={hrefs} close={actions.close} submitFinding={actions.submitFinding} accept={parts.accept} /> : <ClosedOutcome detail={detail} hrefs={hrefs} />;
+  return isOpen(item) ? <ItemOpenForms item={item} hrefs={hrefs} close={actions.close} submitFinding={actions.submitFinding} accept={parts.accept} stepTargets={stepTargets} stepTargetActions={actions.stepTargets} /> : <ClosedOutcome detail={detail} hrefs={hrefs} />;
 }
 
 function ClosedOutcome({ detail, hrefs }: { detail: ItemPageData["detail"]; hrefs: TaskHrefs }) {

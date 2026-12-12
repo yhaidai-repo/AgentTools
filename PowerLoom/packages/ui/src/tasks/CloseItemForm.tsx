@@ -3,7 +3,8 @@
 import type { AnswerForm } from "@powerloom/core/src/models/AnswerForm";
 import type { HumanTaskStep } from "@powerloom/core/src/models/HumanTaskStep";
 import { stepFieldId } from "@powerloom/core/src/answerForms/formOf";
-import { useActionState, useState, type FormEvent, type ReactNode } from "react";
+import { isEveryStepSaved, withSavedLines } from "@powerloom/core/src/stepTargets/savedStepAnswers";
+import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AnswerButtons } from "../answerForm/AnswerButtons";
 import { AnswerFormFields } from "../answerForm/AnswerFormFields";
 import { FileInput } from "../components/FileInput";
@@ -13,6 +14,8 @@ import type { FormAction } from "../models/FormAction";
 import { isImplicitSubmit } from "../lib/isImplicitSubmit";
 import { hasOwnReject } from "../lib/hasOwnReject";
 import { missingAnswers } from "../lib/missingAnswers";
+
+const NO_SAVED_ANSWERS: Record<number, string> = {};
 
 const BUTTONS: Record<string, { decision: string; label: string; secondary?: boolean }[]> = {
   question: [{ decision: "answer", label: "Answer" }, { decision: "dismiss", label: "Reject", secondary: true }],
@@ -35,7 +38,7 @@ function decisionButtons(kind: string, form: AnswerForm | null): DecisionButton[
 // free box becomes a note. The step views come rendered from the server (they read @powerloom/core, which a client
 // component can't import). An item whose agent gave an answer form shows its controls (AnswerFormFields) and its comment
 // instead; a buttons field submits the form on click, so the form then has no main button of its own.
-interface CloseItemFormProps {
+export interface CloseItemFormProps {
   /** The app's action that closes the item with the answer and the files. */
   action: FormAction;
   adoId: number | null;
@@ -47,13 +50,38 @@ interface CloseItemFormProps {
   form?: AnswerForm | null;
   /** The question's recommended option, marked on its controls. */
   recommended?: string | null;
+  /** What a saved control wrote for a step, by the step's index: it fills the step's answer, or a line of the comment. */
+  savedAnswers?: Record<number, string>;
+  /** Press Done once every step has a saved answer. */
+  submitWhenComplete?: boolean;
 }
 
-export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null }: CloseItemFormProps) {
+export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null, savedAnswers = NO_SAVED_ANSWERS, submitWhenComplete = false }: CloseItemFormProps) {
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeItem, null);
   const buttonsField = form?.fields.find((field) => field.kind === "buttons");
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [hasComment, setHasComment] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
+  const hasSubmittedDone = useRef(false);
+
+  useEffect(() => {
+    const comment = form ? formRef.current?.elements.namedItem("resolution") : null;
+
+    if (comment instanceof HTMLTextAreaElement && Object.keys(savedAnswers).length > 0) {
+      comment.value = withSavedLines(comment.value, savedAnswers);
+      setHasComment(comment.value.trim() !== "");
+    }
+  }, [savedAnswers]);
+
+  useEffect(() => {
+    const isComplete = submitWhenComplete && isEveryStepSaved(steps.length, savedAnswers);
+
+    if (isComplete && doneRef.current && !hasSubmittedDone.current) {
+      hasSubmittedDone.current = true;
+      formRef.current?.requestSubmit(doneRef.current);
+    }
+  }, [savedAnswers]);
 
   function onInput(event: FormEvent<HTMLFormElement>) {
     const { name, value } = event.target as HTMLTextAreaElement;
@@ -77,16 +105,16 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
   }
 
   return (
-    <KeptForm action={action} onSubmit={onSubmit} onInput={onInput} onReset={() => setHasComment(false)} noValidate clearOn={result} className="close-item" onKeyDown={(event) => isImplicitSubmit(event.key, event.target as HTMLElement) && event.preventDefault()}>
+    <KeptForm ref={formRef} action={action} onSubmit={onSubmit} onInput={onInput} onReset={() => setHasComment(false)} noValidate clearOn={result} className="close-item" onKeyDown={(event) => isImplicitSubmit(event.key, event.target as HTMLElement) && event.preventDefault()}>
       <input type="hidden" name="adoId" value={adoId ?? ""} />
       <input type="hidden" name="itemId" value={itemId} />
       {form && stepViews.length > 0 && <ol className="human-steps">{stepViews.map((view, index) => <li key={index}>{view}</li>)}</ol>}
-      {form ? <AnswerFormFields form={form} problems={problems} recommended={recommended} /> : <StepAnswers steps={steps} stepViews={stepViews} kind={kind} />}
+      {form ? <AnswerFormFields form={form} problems={problems} recommended={recommended} /> : <StepAnswers steps={steps} stepViews={stepViews} kind={kind} saved={savedAnswers} />}
       <FileInput name="file" accept={accept} />
       <div className="actions">
         {buttonsField && <AnswerButtons field={buttonsField} disabled={isPending} hasComment={hasComment} recommended={recommended} />}
         {decisionButtons(kind, form).map((button) => (
-          <button key={button.decision} type="submit" name="decision" value={button.decision} disabled={isPending} formNoValidate={button.secondary} className={button.secondary ? "secondary" : undefined}>
+          <button key={button.decision} ref={button.decision === "done" ? doneRef : undefined} type="submit" name="decision" value={button.decision} disabled={isPending} formNoValidate={button.secondary} className={button.secondary ? "secondary" : undefined}>
             {button.label}
           </button>
         ))}
@@ -98,7 +126,7 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
 }
 
 // The answers of a form-less item: a card per step with its answer box, then the box for the note (or the answer).
-function StepAnswers({ steps, stepViews, kind }: { steps: HumanTaskStep[]; stepViews: ReactNode[]; kind: string }) {
+function StepAnswers({ steps, stepViews, kind, saved }: { steps: HumanTaskStep[]; stepViews: ReactNode[]; kind: string; saved: Record<number, string> }) {
   return (
     <>
       {steps.map((step, index) => (
@@ -106,7 +134,7 @@ function StepAnswers({ steps, stepViews, kind }: { steps: HumanTaskStep[]; stepV
           <span className="step-number">{index + 1}</span>
           <div className="step-body">
             {stepViews[index]}
-            <textarea name={`answer:${stepFieldId(index)}`} rows={3} aria-label={`Answer to step ${index + 1}`} placeholder={step.reportBack} />
+            <textarea key={saved[index] ?? ""} name={`answer:${stepFieldId(index)}`} rows={3} aria-label={`Answer to step ${index + 1}`} placeholder={step.reportBack} defaultValue={saved[index]} />
           </div>
         </div>
       ))}

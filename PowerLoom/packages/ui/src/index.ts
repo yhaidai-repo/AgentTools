@@ -188,6 +188,7 @@ export type { ConfirmOptions } from "./models/ConfirmOptions";
 export type { DialogRequest } from "./models/DialogRequest";
 export type { FormAction } from "./models/FormAction";
 export type { ItemActions } from "./models/ItemActions";
+export type { StepTargetActions } from "./models/StepTargetActions";
 export type { ItemPageData } from "./models/ItemPageData";
 export type { ItemParts } from "./models/ItemParts";
 export type { MentionHrefs } from "./models/MentionHrefs";

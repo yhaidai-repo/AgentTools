@@ -1,9 +1,10 @@
 "use client";
 
 import type { PbiRepoEntry } from "@powerloom/core/src/models/PbiRepoEntry";
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Dropdown } from "../../components/Dropdown";
 import { KeptForm } from "../../components/KeptForm";
+import { useOnSaved } from "../../components/useOnSaved";
 import type { ActionResult } from "../../models/ActionResult";
 import type { FormAction } from "../../models/FormAction";
 
@@ -21,19 +22,27 @@ interface PbiReposFormProps {
   repos: PbiRepoEntry[];
   catalog: string[];
   action: FormAction;
+  /** The rows the form starts from instead of the saved ones (a task that proposes a list). */
+  initial?: PbiRepoEntry[];
+  /** Hidden fields the host's action needs (a task's id and step). */
+  extraFields?: ReactNode;
+  /** Told once each time a save went through. */
+  onSaved?: (message: string) => void;
 }
 
 // The repos research and planning clone for this PBI (user decision 2026-10-02): × and "+ Add repo" change the chips,
 // nothing is stored until "Save repos"; saving confirms every repo on it and answers refinement's repo question. A
 // refinement guess not confirmed yet is an amber chip.
-export function PbiReposForm({ adoId, repos, catalog, action }: PbiReposFormProps) {
+export function PbiReposForm({ adoId, repos, catalog, action, initial, extraFields, onSaved }: PbiReposFormProps) {
   const [result, dispatch, isSaving] = useActionState<ActionResult | null, FormData>(action, null);
-  const [rows, setRows] = useState<PbiRepoEntry[]>(repos);
+  const [rows, setRows] = useState<PbiRepoEntry[]>(initial ?? repos);
+  useOnSaved(result, onSaved);
   const remaining = catalog.filter((name) => !rows.some((row) => row.name === name));
 
   return (
     <KeptForm action={dispatch} className="close-item">
       <input type="hidden" name="adoId" value={adoId} />
+      {extraFields}
       {rows.length === 0 && <p className="empty">No repos: research and planning clone none for this PBI.</p>}
       <div className="chip-list">
         {rows.map((row) => (

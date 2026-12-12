@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { closeItem, submitFindingAction } from "@/app/tasks/actions";
 import { currentVault } from "./currentVault";
 import { loadItemPage } from "./itemPage";
+import { STEP_TARGET_ACTIONS } from "./stepTargetActions";
 import { taskHrefs } from "./taskHrefs";
 
 // An open human task, question or finding of the vault as a row of an execution's list opens it in place (what it says and its
@@ -18,5 +19,5 @@ export async function inlineItemOf(itemId: string): Promise<ReactNode> {
     return null;
   }
 
-  return <InlineItem item={item} hrefs={taskHrefs} close={closeItem} submitFinding={submitFindingAction} accept={ACCEPT_ANY_FILE} />;
+  return <InlineItem item={item} hrefs={taskHrefs} close={closeItem} submitFinding={submitFindingAction} accept={ACCEPT_ANY_FILE} stepTargets={page.stepTargets} stepTargetActions={STEP_TARGET_ACTIONS} />;
 }

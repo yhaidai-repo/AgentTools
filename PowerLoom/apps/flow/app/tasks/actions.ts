@@ -1,6 +1,6 @@
 "use server";
 
-import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, removeTaskDependencyAction, saveTaskNotesFromForm, setTaskPriorityFromForm, submitFindingFromForm } from "@powerloom/core";
+import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, removeTaskDependencyAction, saveAgentBudgetFromForm, saveAgentOptionFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm, submitFindingFromForm } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -70,6 +70,16 @@ export async function deleteItemInPlaceAction(adoId: number | null, itemId: stri
   const deleted = await runFlowAction(deleteItemAction, { adoId, itemId });
 
   return changed(deleted.ok ? { ok: true, message: `${itemId} deleted.` } : { ok: false, message: deleted.error });
+}
+
+// The option a person's task asks for, saved from the task itself: only the agent and option its step names.
+export async function saveAgentOption(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return changed(await saveAgentOptionFromForm(flowActionContext(), form));
+}
+
+// The same for an agent's budgets.
+export async function saveAgentBudget(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return changed(await saveAgentBudgetFromForm(flowActionContext(), form));
 }
 
 function changed(result: ActionResult): ActionResult {

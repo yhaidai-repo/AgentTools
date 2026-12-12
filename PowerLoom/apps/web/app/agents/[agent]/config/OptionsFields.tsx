@@ -8,7 +8,7 @@ export function OptionsFields({ agent }: { agent: AgentDefinition }) {
   }
 
   return (
-    <section className="panel config-section">
+    <section id="options" className="panel config-section">
       <h3>Options</h3>
       {agent.optionSpecs.map((spec) => (
         <label key={spec.key} className="option-row">
