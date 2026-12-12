@@ -13,6 +13,7 @@ import type { FormAction } from "../models/FormAction";
 import { isImplicitSubmit } from "../lib/isImplicitSubmit";
 import { hasOwnReject } from "../lib/hasOwnReject";
 import { missingAnswers } from "../lib/missingAnswers";
+import { withoutDefaults } from "../lib/withoutDefaults";
 
 const BUTTONS: Record<string, { decision: string; label: string; secondary?: boolean }[]> = {
   question: [{ decision: "answer", label: "Answer" }, { decision: "dismiss", label: "Reject", secondary: true }],
@@ -47,9 +48,12 @@ interface CloseItemFormProps {
   form?: AnswerForm | null;
   /** The question's recommended option, marked on its controls. */
   recommended?: string | null;
+  /** A question only the user answers: its form's stored defaults are ignored. */
+  userDecides?: boolean;
 }
 
-export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null }: CloseItemFormProps) {
+export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form: storedForm = null, recommended = null, userDecides = false }: CloseItemFormProps) {
+  const form = storedForm && userDecides ? withoutDefaults(storedForm) : storedForm;
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeItem, null);
   const buttonsField = form?.fields.find((field) => field.kind === "buttons");
   const [problems, setProblems] = useState<Record<string, string>>({});

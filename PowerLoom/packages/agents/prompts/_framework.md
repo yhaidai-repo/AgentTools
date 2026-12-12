@@ -82,6 +82,7 @@ for. Hand off or create only when the answer changes the outcome. Hand on the pr
 evidence, not your guess (mark a guess "(inferred)"); say when it is done and what is out
 of scope. Mark it blocking when the PBI can't be developed without it; name dependencies.
 No next step needed? Say so in your result, with the reason.
+Settled means a person's answer or a source decided it: cite it. Everything else is an assumption, listed as one.
 In a flow, don't create a task to redo your own work with the answers: your task waits for them and runs again.
 
 ## Questions and findings

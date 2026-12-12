@@ -61,6 +61,18 @@ public sealed class AnswerFormItemTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task A_choice_only_the_user_makes_keeps_a_field_they_leave_out_unanswered_whatever_default_it_stored()
+    {
+        var seed = new BacklogSeed(host);
+        var question = await SeedAsync(seed, ItemKinds.Question, Form.Replace("{\"form\"", "{\"userDecides\":true,\"form\""));
+
+        await PostCloseAsync(Close(seed, CloseDecision.Answer, """{"decision":"approve"}"""), question);
+        var answer = ItemAnswers.Read((await LoadAsync(question)).Data)!;
+
+        Assert.Equal(["decision"], answer.Values.Select(entry => entry.Key));
+    }
+
+    [Fact]
     public async Task Other_with_a_comment_answers_a_form_whose_fields_are_all_required_and_says_so_in_the_stored_lines()
     {
         var seed = new BacklogSeed(host);

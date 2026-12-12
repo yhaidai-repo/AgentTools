@@ -1,6 +1,7 @@
 import { questionTextProblems } from "@powerloom/core";
 import { PERSON } from "../taskCreation/taskTargets";
 import type { HandoffRequest } from "./models/HandoffRequest";
+import { settledProblems } from "./settledSection";
 
 const RUN_REF = /^RUN-\d+$/;
 const ITEM_ID = /^(TASK-)?[A-Z]{1,3}-\d+(-\d+)?$/;
@@ -11,7 +12,7 @@ const HAND_OFF_ADVICE = "Shorten it: keep the point and move the background into
 // What only a hand-off can get wrong; the task fields are checked as task_create checks them. A gate is a person's
 // decision, so only a person's item carries one, and approve has fixed answers the backend reads.
 export function handoffProblems(request: HandoffRequest, createdInRun: number): string[] {
-  return [...gateProblems(request), reviewProblem(request), formProblem(request), userDecidesProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun), ...blockedByProblems(request)].filter((problem): problem is string => problem !== null);
+  return [...gateProblems(request), reviewProblem(request), formProblem(request), userDecidesProblem(request), ...questionProblems(request), ...settledProblems(request.package.body), ...refProblems(request, createdInRun), ...blockedByProblems(request)].filter((problem): problem is string => problem !== null);
 }
 
 function userDecidesProblem(request: HandoffRequest): string | null {
@@ -23,8 +24,18 @@ function userDecidesProblem(request: HandoffRequest): string | null {
     return "user_decides is for a question to a person: to person, item question";
   }
 
+  if (hasPresetAnswer(request.form)) {
+    return "a choice only the user makes has no preset: remove the form defaults and give your advice in recommended or the package";
+  }
+
   // A non-blocking question holds no later agent, so the work would be built without the user's choice.
   return request.blocking ? null : "a user_decides question needs blocking true: the work waits for the user's choice";
+}
+
+function hasPresetAnswer(form: unknown): boolean {
+  const fields = (form as { fields?: unknown } | null | undefined)?.fields;
+
+  return Array.isArray(fields) && fields.some((field) => (field as { default?: unknown } | null)?.default != null);
 }
 
 function isPersonQuestion(request: HandoffRequest): boolean {

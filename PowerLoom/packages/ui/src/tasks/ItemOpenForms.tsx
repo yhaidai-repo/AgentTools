@@ -32,7 +32,7 @@ export function ItemOpenForms({ item, hrefs, close, submitFinding, accept }: Ite
   return (
     <>
       <h2>{item.kind === "question" ? "Your answer" : "Close the task"}</h2>
-      <CloseItemForm action={close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} recommended={recommendedOf(item.data)} />
+      <CloseItemForm action={close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} recommended={recommendedOf(item.data)} userDecides={(item.data as { userDecides?: boolean }).userDecides === true} />
     </>
   );
 }
