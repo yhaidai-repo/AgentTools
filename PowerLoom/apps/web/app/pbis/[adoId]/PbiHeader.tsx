@@ -1,6 +1,7 @@
 import { workItemUrl, type AdoSettings } from "@powerloom/core";
 import { InFlowTags, PlannedDates, WorkEffortStats, WorkFact, WorkHeader, WorkStat, pbiWorkStatus } from "@powerloom/ui";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AdoTag } from "@/components/AdoTag";
 import { ContinueChat } from "@/components/ContinueChat";
 import { NoteLink } from "@/components/NoteLink";
@@ -90,7 +91,9 @@ function OwnFacts({ detail, hasAdo }: { detail: PbiDetail; hasAdo: boolean }) {
       {pbi.assignedTo && <WorkFact label="Assigned"><span title={pbi.assignedTo}>{personName(pbi.assignedTo)}</span></WorkFact>}
       {detail.repos.length > 0 && <WorkFact label="Repo">{detail.repos.map((repo) => repo.name).join(", ")}</WorkFact>}
       {detail.parent && <WorkFact label="Child of"><Link href={`/pbis/${detail.parent.adoId}`}>PBI-{detail.parent.adoId}</Link></WorkFact>}
-      <ContextSize pbi={pbi} />
+      <Suspense fallback={<span className="chip">agent context ≈ …</span>}>
+        <ContextSize pbi={pbi} />
+      </Suspense>
     </>
   );
 }

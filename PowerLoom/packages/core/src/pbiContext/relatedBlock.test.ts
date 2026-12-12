@@ -6,8 +6,8 @@ import { loadRelated } from "./relatedBlock";
 type WorkItemRow = typeof workItem.$inferSelect;
 
 const RESULTS = [
-  { id: 3, runId: 812, taskId: "PT-7-001", agent: "planning", status: "complete", body: "# Plan written\n\nTwo plans." },
-  { id: 4, runId: null, taskId: null, agent: "better-research", status: "partial", body: "Found one option." },
+  { id: 3, runId: 812, taskId: "PT-7-001", agent: "planning", status: "complete", title: "Plan written" },
+  { id: 4, runId: null, taskId: null, agent: "better-research", status: "partial", title: "Found one option." },
 ];
 
 const ITEMS = [
