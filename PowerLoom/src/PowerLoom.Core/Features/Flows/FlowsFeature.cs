@@ -26,6 +26,7 @@ public static class FlowsFeature
             .BindConfiguration(FlowTriggerOptions.Section)
             .Validate(options => options.MaxWaitDays >= 1, "FlowTriggers:MaxWaitDays must be at least 1: a smaller value gives up every waiting event at once.")
             .ValidateOnStart();
+        services.AddSingleton<FlowTickLog>();
         services.AddScoped<FlowAdvancer>();
         services.AddScoped<CoordinatorResolution>();
         services.AddSingleton<ICronSource, FlowCronSource>();

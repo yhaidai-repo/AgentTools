@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Agents.Dispatch.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -29,20 +30,45 @@ public static class OpenAgentTasks
     // person starts by hand; the filter is part of the query, so such a task never takes a place in a page.
     public static async Task<List<LocalItem>> ListAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, IReadOnlyCollection<string> except, int take, CancellationToken cancellation)
     {
+        return (await PageAsync(db, agentId, handles, sagaLiveSince, explicitRun, except, null, take, cancellation)).Tasks;
+    }
+
+    // The page that follows the task with the key `after` (null: from the top), with the key of its last task: a walk that stops hands
+    // it to the next message, which goes on from there.
+    public static Task<OpenTaskPage> PageAfterAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, OpenTaskKey? after, int take, CancellationToken cancellation)
+    {
+        return PageAsync(db, agentId, handles, sagaLiveSince, explicitRun, [], after, take, cancellation);
+    }
+
+    private static async Task<OpenTaskPage> PageAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, IReadOnlyCollection<string> except, OpenTaskKey? after, int take, CancellationToken cancellation)
+    {
         var sprints = await CurrentSprintsAsync(db, cancellation);
         string[] byHand = [.. TaskActions.StartedByHand];
-
-        return await OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).AsNoTracking()
+        var ranked = OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).AsNoTracking()
             .Where(task => !except.Contains(task.Id))
-            .OrderByDescending(task => byHand.Contains(task.Kind) || (task.Data != null && EF.Functions.JsonContains(task.Data, StartedByPersonData) && !EF.Functions.JsonExists(task.Data, ScheduleIdKey)))
-            .ThenBy(task => task.Priority == null)
-            .ThenBy(task => task.Priority)
-            .ThenByDescending(task => task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath))
-            .ThenBy(task => task.Pbi == null || task.Pbi.BacklogPriority == null)
-            .ThenBy(task => task.Pbi!.BacklogPriority)
-            .ThenBy(task => task.CreatedAt)
+            .Select(task => new
+            {
+                Task = task,
+                Hand = byHand.Contains(task.Kind) || (task.Data != null && EF.Functions.JsonContains(task.Data, StartedByPersonData) && !EF.Functions.JsonExists(task.Data, ScheduleIdKey)) ? 0 : 1,
+                PriorityMissing = task.Priority == null ? 1 : 0,
+                Priority = task.Priority ?? (short)0,
+                OutsideSprint = task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath) ? 0 : 1,
+                NoBacklog = task.Pbi == null || task.Pbi.BacklogPriority == null ? 1 : 0,
+                Backlog = task.Pbi == null ? 0 : task.Pbi.BacklogPriority ?? 0,
+                task.CreatedAt,
+            });
+
+        if (after is not null)
+        {
+            ranked = ranked.Where(row => row.Hand > after.Hand || (row.Hand == after.Hand && (row.PriorityMissing > after.PriorityMissing || (row.PriorityMissing == after.PriorityMissing && (row.Priority > after.Priority || (row.Priority == after.Priority && (row.OutsideSprint > after.OutsideSprint || (row.OutsideSprint == after.OutsideSprint && (row.NoBacklog > after.NoBacklog || (row.NoBacklog == after.NoBacklog && (row.Backlog > after.Backlog || (row.Backlog == after.Backlog && (row.CreatedAt > after.CreatedAt || (row.CreatedAt == after.CreatedAt && row.Task.Id.CompareTo(after.Id) > 0))))))))))))));
+        }
+
+        var rows = await ranked.OrderBy(row => row.Hand).ThenBy(row => row.PriorityMissing).ThenBy(row => row.Priority).ThenBy(row => row.OutsideSprint).ThenBy(row => row.NoBacklog).ThenBy(row => row.Backlog).ThenBy(row => row.CreatedAt).ThenBy(row => row.Task.Id)
             .Take(take)
             .ToListAsync(cancellation);
+        var last = rows.LastOrDefault();
+
+        return new OpenTaskPage(rows.Select(row => row.Task).ToList(), last is null ? null : new OpenTaskKey(last.Hand, last.PriorityMissing, last.Priority, last.OutsideSprint, last.NoBacklog, last.Backlog, last.CreatedAt, last.Task.Id));
     }
 
     // The one task a person starts by name: it, when it is open and one this agent takes (a fix task included); null otherwise.

@@ -2,6 +2,7 @@ using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Features.Agents.Dispatch;
+using PowerLoom.Features.Agents.Dispatch.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -19,6 +20,7 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
     private const string Agent = "paging-test-agent";
     private const string Prefix = "paging-test-";
     private const int HeldTasks = 120;
+    private const int CheckedPerMessage = 100;
 
     public async Task InitializeAsync() => await RemoveSeededRowsAsync();
 
@@ -69,6 +71,47 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal(ItemStatus.Open, held.Status);
         Assert.Contains("Needs web access", held.HeldBy);
         Assert.Equal(HeldTasks, await CountOpenAsync());
+    }
+
+    // One message checks at most CheckedPerMessage tasks (a held task stays open, so every dispatch would check it again) and sends itself on
+    // after the last one it checked, so a valid task behind any number of held ones still starts: 250 held tasks take three messages.
+    [Fact]
+    public async Task Dispatch_checks_at_most_a_hundred_open_tasks_per_message_and_goes_on_in_the_next_one()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync(Enumerable.Range(1, 2 * CheckedPerMessage + 50).Select(number => Task($"{Prefix}held-{number}", minutesOld: 1000 - number, needsWeb: true)).Append(Task($"{Prefix}valid", minutesOld: 1)));
+
+        var session = await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        var followUps = session.Executed.MessagesOf<DispatchAgent>().Where(message => message.AgentId == Agent && message.Resume is not null).ToList();
+
+        Assert.Equal(2, followUps.Count);
+        Assert.Equal($"{Prefix}held-{CheckedPerMessage}", followUps.First().Resume!.After.Id);
+        Assert.Contains("Needs web access", (await LoadAsync($"{Prefix}held-{2 * CheckedPerMessage + 50}")).HeldBy);
+        Assert.Equal(ItemStatus.InProgress, (await LoadAsync($"{Prefix}valid")).Status);
+    }
+
+    // The key of a page's last task, handed on, gives the page after it: walking by keys lists the same tasks in the same order as the
+    // ids already seen do, whatever the order's parts (a person's start, priority, sprint, backlog, age).
+    [Fact]
+    public async Task Pages_walked_by_the_key_of_the_last_task_list_every_task_once_in_dispatch_order()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}none-old", minutesOld: 500), Task($"{Prefix}low", minutesOld: 400, priority: 5), Task($"{Prefix}high-new", minutesOld: 100, priority: 1), Task($"{Prefix}high-old", minutesOld: 200, priority: 1), Task($"{Prefix}none-new", minutesOld: 50), Task($"{Prefix}user-none", minutesOld: 300, createdBy: "user"), Task($"{Prefix}user-prio", minutesOld: 10, createdBy: "user", priority: 3)]);
+
+        var everything = await ListAsync([], take: 100);
+        var walked = new List<string>();
+        OpenTaskKey? last = null;
+
+        for (var pageNumber = 0; pageNumber < everything.Count; pageNumber++)
+        {
+            using var scope = host.Host.Services.CreateScope();
+            var page = await OpenAgentTasks.PageAfterAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), Agent, [], DateTime.MinValue, explicitRun: false, last, take: 2, CancellationToken.None);
+
+            walked.AddRange(page.Tasks.Select(task => task.Id));
+            last = page.Last ?? last;
+        }
+
+        Assert.Equal(everything, walked);
     }
 
     // A task a person starts by hand is part of the paged query's filter: it takes no place in a page of the schedule's dispatch (it

@@ -4,6 +4,7 @@ using PowerLoom.AdoIntegration.Features.SyncPbis;
 using PowerLoom.AdoIntegration.Features.SyncPullRequests;
 using PowerLoom.AdoIntegration.Features.SyncRepositories;
 using PowerLoom.Contracts;
+using PowerLoom.Features.Flows.Engine;
 using PowerLoom.GitHubIntegration.Features.SyncPullRequests;
 using PowerLoom.GitHubIntegration.Features.SyncRepositories;
 using PowerLoom.Persistence;
@@ -38,6 +39,30 @@ public sealed class SyncErrorPolicyTests(PowerLoomHost host)
         var logged = await ErrorsSinceAsync(lastLogId);
 
         Assert.True(logged.Count == 1, string.Join("\n", logged.Select(entry => $"{entry.Message}")));
+    }
+
+    // The ticker sends the advance of a running execution again every minute, so a failed one is dropped as a failed sync is.
+    [Fact]
+    public async Task A_failed_flow_advance_is_logged_once_and_dropped_instead_of_dead_lettered()
+    {
+        var flowId = await SeedExecutionWithBrokenDefinitionAsync();
+
+        try
+        {
+            var lastLogId = await LastLogIdAsync();
+            var session = await PublishAsync(new AdvanceFlowExecution(ExecutionOf(flowId)));
+
+            Assert.Empty(session.MovedToErrorQueue.Envelopes());
+            Assert.Single(session.Executed.Envelopes(), envelope => envelope.Message is AdvanceFlowExecution);
+
+            var logged = await ErrorsSinceAsync(lastLogId);
+
+            Assert.True(logged.Count == 1, string.Join("\n", logged.Select(entry => $"{entry.Message}")));
+        }
+        finally
+        {
+            await RemoveFlowAsync(flowId);
+        }
     }
 
     [Fact]
@@ -88,6 +113,30 @@ public sealed class SyncErrorPolicyTests(PowerLoomHost host)
         }
 
         return vault;
+    }
+
+    private static string ExecutionOf(string flowId) => $"FX-{flowId}";
+
+    // A running execution whose stored definition is a JSON string, which no advance can read.
+    private async Task<string> SeedExecutionWithBrokenDefinitionAsync()
+    {
+        var flowId = $"broken-{Guid.NewGuid():N}";
+        var executionId = ExecutionOf(flowId);
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"insert into flow (id, vault, name, definition) values ({flowId}, {PowerLoomHost.Vault}, {flowId}, '{{}}'::jsonb)");
+        await db.Database.ExecuteSqlAsync($"insert into flow_execution (id, flow_id, flow_version, definition, vault, target_kind, status) values ({executionId}, {flowId}, 1, '\"broken\"'::jsonb, {PowerLoomHost.Vault}, 'task', 'running')");
+
+        return flowId;
+    }
+
+    private async Task RemoveFlowAsync(string flowId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"delete from flow where id = {flowId}");
     }
 
     private Task<ITrackedSession> PublishAsync(object message)

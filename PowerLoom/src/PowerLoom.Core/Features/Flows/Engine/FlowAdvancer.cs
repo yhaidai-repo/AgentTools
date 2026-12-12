@@ -27,7 +27,7 @@ namespace PowerLoom.Features.Flows.Engine;
 // A flow runs a task, never a PBI (plan AB): the target task is the first start node's task from the start (FlowExecutions
 // claims it with the node's key); the other start nodes get their own tasks with a hand-off from the target carrying its
 // description. An execution from before that, with a PBI as its target, makes all its start tasks here and finishes as it was.
-public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger<FlowAdvancer> logger)
+public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, FlowTickLog tickLog, ILogger<FlowAdvancer> logger)
 {
     public const string Actor = "flow";
 
@@ -57,8 +57,11 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         }
     }
 
-    public async Task<FlowAdvanceResult> AdvanceAsync(string executionId, CancellationToken cancellation)
+    // The hooks dispatch every time. A tick (fromTick) dispatches only when the advance created tasks, an agent's task waits for a dispatch, or an
+    // item of the execution changed since the last advance (FlowTickLog), and an agent once a minute however many executions ask for it.
+    public async Task<FlowAdvanceResult> AdvanceAsync(string executionId, CancellationToken cancellation, bool fromTick = false)
     {
+        var beganAt = tickLog.Now;
         List<LocalItem> created;
         List<string> toDispatch;
         FlowExecution? execution;
@@ -71,6 +74,8 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
             if (execution is null || execution.Status != FlowStatuses.Running)
             {
+                tickLog.Forget(executionId);
+
                 var completed = execution?.Status == FlowStatuses.Done ? await CompleteLateAsync(execution, cancellation) : null;
 
                 await transaction.CommitAsync(cancellation);
@@ -91,7 +96,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             var triggerText = execution.ItemId is null && graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
 
             created = await CreateStartTasksAsync(execution, pbiId, carry, graph, flowName, triggerText, tasks, cancellation);
-            toDispatch = AgentsToDispatch(tasks, created).ToList();
+            toDispatch = IsDispatchDue(executionId, fromTick, tasks, created) ? AgentsToDispatch(tasks, created).ToList() : [];
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
 
@@ -104,15 +109,48 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             await transaction.CommitAsync(cancellation);
         }
 
-        foreach (var agent in toDispatch)
-            await bus.PublishAsync(new DispatchAgent(agent));
+        await DispatchAsync(toDispatch, fromTick);
 
         if (created.Count > 0 || execution.Status != FlowStatuses.Running)
             await PbiChanges.PublishAsync(db, bus, pbiId, Actor, cancellation);
 
-        logger.LogInformation("flow {Execution}: {Status}, created {Created}", executionId, execution.Status, created.Count == 0 ? "nothing" : string.Join(", ", created.Select(task => task.Id)));
+        RememberAdvance(execution, beganAt);
+        LogAdvance(execution, created);
 
         return new FlowAdvanceResult(executionId, execution.Status, created.Select(task => task.Id).ToList(), execution);
+    }
+
+    private bool IsDispatchDue(string executionId, bool fromTick, FlowExecutionTasks tasks, List<LocalItem> created)
+    {
+        return !fromTick || created.Count > 0 || tasks.All.Any(FlowExecutionTasks.WaitsForDispatch) || tickLog.IsDue(executionId, tasks.All.Max(task => (DateTime?)task.UpdatedAt));
+    }
+
+    private async Task DispatchAsync(List<string> agents, bool fromTick)
+    {
+        var dispatched = fromTick ? agents.Where(tickLog.TryDispatch).ToList() : agents;
+
+        foreach (var agent in dispatched)
+            await bus.PublishAsync(new DispatchAgent(agent));
+    }
+
+    // Marked only after everything the advance publishes went out: a failed one stays due on the next tick.
+    private void RememberAdvance(FlowExecution execution, DateTime beganAt)
+    {
+        if (execution.Status == FlowStatuses.Running)
+        {
+            tickLog.Advanced(execution.Id, beganAt);
+
+            return;
+        }
+
+        tickLog.Forget(execution.Id);
+    }
+
+    private void LogAdvance(FlowExecution execution, List<LocalItem> created)
+    {
+        var level = created.Count == 0 && execution.Status == FlowStatuses.Running ? LogLevel.Debug : LogLevel.Information;
+
+        logger.Log(level, "flow {Execution}: {Status}, created {Created}", execution.Id, execution.Status, created.Count == 0 ? "nothing" : string.Join(", ", created.Select(task => task.Id)));
     }
 
     // The PBI of a done execution this call completed (its last open item closed after it ended), otherwise null.

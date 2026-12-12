@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
@@ -110,6 +111,12 @@ public sealed class FlowExecutionTasks
     public static readonly ItemStatus[] ClosedStatuses = [ItemStatus.Done, ItemStatus.Cancelled, ItemStatus.Answered, ItemStatus.Dismissed, ItemStatus.Deleted];
 
     public static bool IsClosed(ItemStatus status) => ClosedStatuses.Contains(status);
+
+    public const string NoHolds = "[]";
+
+    // An open task of an agent with no hold on it: the dispatcher has not found a reason to keep it, so it waits only for the agent to be
+    // dispatched (a free runner slot, a retry). A task a check holds carries its reasons, and a person's task is not the dispatcher's.
+    public static bool WaitsForDispatch(LocalItem task) => task.Status == ItemStatus.Open && task.HeldBy == NoHolds && AgentStages.AgentIdOf(task.Assignee) is not null;
 
     private static string? KeyOf(LocalItem task) => ItemData.StringOf(task.Data, FlowTaskData.Key);
 }

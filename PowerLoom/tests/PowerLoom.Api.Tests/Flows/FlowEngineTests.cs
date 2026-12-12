@@ -36,6 +36,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     private const string Implementing = "implement";
     private const int AdoId = 70411;
     private const string TargetTask = "FT-70411-001";
+    private const string WaitingOnAPerson = "[\"Waiting for you: HT-70411-001\"]";
     private const string OpenRefinement = "RT-70411-001";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
@@ -242,6 +243,171 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
         Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+    }
+
+    // An execution waiting for days costs the ticker nothing: the tick lists it only when one of its items changed since its last advance, when this
+    // process never advanced it or did so ForcedAfter ago, when a start node has no task, or when an agent's task of it waits for a dispatch (it has no
+    // hold on it: a runner slot was busy, a retry is due). The tests hold their task, as the dispatcher does a task that waits for someone.
+    [Fact]
+    public async Task The_ticker_lists_an_execution_while_an_agents_task_of_it_has_no_hold_and_leaves_it_out_once_the_task_is_held()
+    {
+        var flow = await SaveFlowAsync("Waits for a dispatch", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow.AddHours(-1));
+        await AdvanceAsync(execution.Id);
+
+        Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        await SetHeldByAsync(plan.Id, WaitingOnAPerson);
+
+        Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        await SetHeldByAsync(plan.Id, "[]");
+
+        Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+    }
+
+    [Fact]
+    public async Task The_ticker_leaves_out_an_execution_nothing_touched_and_lists_it_again_when_an_item_changed_or_its_last_advance_is_old()
+    {
+        var flow = await SaveFlowAsync("Quiet", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await SetHeldByAsync(plan.Id, WaitingOnAPerson);
+        await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow.AddHours(-1));
+        await AdvanceAsync(execution.Id);
+
+        Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow);
+
+        Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow.AddHours(-1));
+        await AdvanceAsync(execution.Id);
+
+        Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        host.Host.Services.GetRequiredService<Probes.TestClock>().HeldAt = DateTimeOffset.UtcNow + FlowTickLog.ForcedAfter + TimeSpan.FromMinutes(1);
+
+        try
+        {
+            Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+        }
+        finally
+        {
+            host.Host.Services.GetRequiredService<Probes.TestClock>().HeldAt = null;
+        }
+    }
+
+    [Fact]
+    public async Task The_ticker_lists_a_quiet_execution_whose_start_node_has_no_task_or_whose_definition_cannot_be_read()
+    {
+        var flow = await SaveFlowAsync("Quiet but broken", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await SetHeldByAsync(plan.Id, WaitingOnAPerson);
+        await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow.AddHours(-1));
+        await AdvanceAsync(execution.Id);
+
+        Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        await ExecuteSqlAsync($"update local_item set data = data - 'key' where id = {plan.Id}");
+
+        Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        await ExecuteSqlAsync($"update local_item set data = jsonb_set(data, '{{key}}', to_jsonb({execution.Id + ":plan"}::text)) where id = {plan.Id}");
+
+        Assert.DoesNotContain(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+
+        var definition = await ExecutionDefinitionAsync(execution.Id);
+
+        await ExecuteSqlAsync($"update flow_execution set definition = '\"unreadable\"'::jsonb where id = {execution.Id}");
+
+        try
+        {
+            Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"flow:{execution.Id}");
+        }
+        finally
+        {
+            await ExecuteSqlAsync($"update flow_execution set definition = {definition}::jsonb where id = {execution.Id}");
+        }
+    }
+
+    // A tick dispatches the agents of an execution's open tasks only when the advance created tasks or an item changed since the last advance, and an agent
+    // once a minute however many ask; the hooks dispatch every time. The clock is held so the minute can't change in the middle of the test.
+    [Fact]
+    public async Task A_tick_dispatches_an_agent_only_when_something_changed_and_once_a_minute_while_a_hook_dispatches_every_time()
+    {
+        var clock = host.Host.Services.GetRequiredService<Probes.TestClock>();
+        var moment = DateTimeOffset.UtcNow;
+
+        clock.HeldAt = moment;
+
+        try
+        {
+            var flow = await SaveFlowAsync("Tick dispatch", Linear(Builder));
+            var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+            var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+            await SetHeldByAsync(plan.Id, WaitingOnAPerson);
+            await SetUpdatedAtAsync(plan.Id, moment.UtcDateTime.AddHours(-1));
+
+            Assert.True(await DispatchesBuilderAsync(execution.Id, fromTick: false));
+            Assert.False(await DispatchesBuilderAsync(execution.Id, fromTick: true));
+
+            await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow);
+
+            Assert.True(await DispatchesBuilderAsync(execution.Id, fromTick: true));
+
+            await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow);
+
+            Assert.False(await DispatchesBuilderAsync(execution.Id, fromTick: true));
+            Assert.True(await DispatchesBuilderAsync(execution.Id, fromTick: false));
+
+            clock.HeldAt = moment.AddMinutes(1);
+            await SetUpdatedAtAsync(plan.Id, DateTime.UtcNow);
+
+            Assert.True(await DispatchesBuilderAsync(execution.Id, fromTick: true));
+        }
+        finally
+        {
+            clock.HeldAt = null;
+        }
+    }
+
+    // An agent's task with no hold on it waits only for a dispatch (a runner slot was busy when the last one came), so a tick sends it though nothing changed.
+    [Fact]
+    public async Task A_tick_dispatches_an_agent_whose_task_has_no_hold_though_nothing_changed_and_not_once_the_task_is_held()
+    {
+        var clock = host.Host.Services.GetRequiredService<Probes.TestClock>();
+        var moment = DateTimeOffset.UtcNow;
+
+        clock.HeldAt = moment;
+
+        try
+        {
+            var flow = await SaveFlowAsync("Waiting tick dispatch", Linear(Builder));
+            var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+            var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+            await SetUpdatedAtAsync(plan.Id, moment.UtcDateTime.AddHours(-1));
+
+            Assert.True(await DispatchesBuilderAsync(execution.Id, fromTick: true));
+
+            clock.HeldAt = moment.AddMinutes(1);
+            await SetHeldByAsync(plan.Id, WaitingOnAPerson);
+
+            Assert.False(await DispatchesBuilderAsync(execution.Id, fromTick: true));
+        }
+        finally
+        {
+            clock.HeldAt = null;
+        }
     }
 
     [Fact]
@@ -1121,11 +1287,46 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private static List<string?> ReposOf(LocalItem task) => JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()).ToList();
 
-    private async Task<FlowAdvanceResult> AdvanceAsync(string executionId)
+    private async Task<FlowAdvanceResult> AdvanceAsync(string executionId, bool fromTick = false)
     {
         using var scope = host.Host.Services.CreateScope();
 
-        return await scope.ServiceProvider.GetRequiredService<FlowAdvancer>().AdvanceAsync(executionId, CancellationToken.None);
+        return await scope.ServiceProvider.GetRequiredService<FlowAdvancer>().AdvanceAsync(executionId, CancellationToken.None, fromTick);
+    }
+
+    private async Task<bool> DispatchesBuilderAsync(string executionId, bool fromTick)
+    {
+        var session = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync(_ => AdvanceAsync(executionId, fromTick));
+
+        return session.Executed.MessagesOf<DispatchAgent>().Any(message => message.AgentId == Builder);
+    }
+
+    // The execution row stays in the shared database when the test ends, and a migration test rewrites every stored definition: a test that
+    // breaks one puts it back.
+    private async Task<string> ExecutionDefinitionAsync(string executionId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.SqlQuery<string>($"select definition::text as \"Value\" from flow_execution where id = {executionId}").SingleAsync();
+    }
+
+    private async Task SetHeldByAsync(string taskId, string heldBy)
+    {
+        await ExecuteSqlAsync($"update local_item set held_by = {heldBy}::jsonb where id = {taskId}");
+    }
+
+    private async Task SetUpdatedAtAsync(string taskId, DateTime updatedAt)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.UpdatedAt, updatedAt));
+    }
+
+    private async Task ExecuteSqlAsync(FormattableString sql)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync(sql);
     }
 
     private async Task SeedWorkerTaskAsync(string id, string executionId, string nodeId, ItemStatus status)
