@@ -94,6 +94,7 @@ public sealed class ConfluencePagesTests(PowerLoomHost host)
         await SeedAsync();
         var client = host.Host.Services.GetRequiredService<FakeConfluenceClientFactory>().Client;
 
+        client.Pages[PageUrl] = new ConfluencePage("1234", "Credit Rules", 1, "<p>Rules v1</p>");
         await Tracked(bus => bus.PublishAsync(new SyncPbiPages(PowerLoomHost.Vault, AdoId, PageSyncScope.All)).AsTask());
         var taskCount = (await LoadTasksAsync()).Count(task => task.Body!.Contains(GoneUrl));
         var callsBefore = client.PageCalls;
