@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PowerLoom.AdoIntegration.Client;
+using PowerLoom.AdoIntegration.Client.Models;
+using PowerLoom.AdoIntegration.Features.SyncPbis;
 using PowerLoom.AdoIntegration.Features.SyncPullRequests;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Api.Tests.Probes;
@@ -9,6 +11,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Runs;
+using Wolverine;
 
 namespace PowerLoom.Api.Tests.Ado;
 
@@ -41,13 +44,55 @@ public sealed class SyncFailureVisibilityTests(PowerLoomHost host)
         Assert.Equal((run.Id, PowerLoomHost.Vault, PowerLoomHost.Vault), (logged.RunId, logged.Vault, run.Input));
     }
 
+    [Theory]
+    [InlineData("details")]
+    [InlineData("comments")]
+    [InlineData("branch")]
+    public async Task An_unreachable_ado_fails_the_pull_request_run_and_changes_nothing(string failing)
+    {
+        await ConfigureAsync();
+
+        var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+        var outage = new AdoRequestException(0, $"unreachable {failing} {Guid.NewGuid():N}");
+        var before = await ListedPullRequestsAsync();
+
+        ado.PullRequests = [new AdoPullRequest(7_200_001, "r-outage", "Outage.Repo", "PR", null, false, "sam@x.io", "refs/heads/outage-branch", "refs/heads/main", "c1", "t1", [], "2026-12-01T10:00:00Z", "https://x/pr/7200001", "active", null)];
+        ado.DetailsOutage = failing == "details" ? outage : null;
+        ado.CommentsOutage = failing == "comments" ? outage : null;
+        ado.BranchPullRequestsOutage = failing == "branch" ? outage : null;
+
+        try
+        {
+            await HandleAsync();
+        }
+        finally
+        {
+            ado.PullRequests = [];
+            ado.DetailsOutage = null;
+            ado.CommentsOutage = null;
+            ado.BranchPullRequestsOutage = null;
+        }
+
+        Assert.Equal(RunOutcome.Failed, (await LastRunAsync()).Outcome);
+        Assert.Equal(before, await ListedPullRequestsAsync());
+    }
+
+    private async Task<List<int>> ListedPullRequestsAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().PullRequests.AsNoTracking().Where(row => row.IsListed).Select(row => row.Id).OrderBy(id => id).ToListAsync();
+    }
+
     private async Task HandleAsync()
     {
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
 
-        await SyncPullRequestsHandler.Handle(new SyncPullRequests(PowerLoomHost.Vault), services.GetRequiredService<AdoSettingsStore>(), services.GetRequiredService<IAdoClientFactory>(), services.GetRequiredService<PowerLoomDbContext>(),
-            services.GetRequiredService<PullRequestSync>(), services.GetRequiredService<ILogger<SyncPullRequests>>(), CancellationToken.None);
+        var message = new SyncPullRequests(PowerLoomHost.Vault);
+
+        await SyncPullRequestsHandler.Handle(message, services.GetRequiredService<AdoSettingsStore>(), services.GetRequiredService<IAdoClientFactory>(), services.GetRequiredService<PowerLoomDbContext>(),
+            new Envelope(message) { SentAt = DateTimeOffset.UtcNow }, services.GetRequiredService<AdoRunLog>(), services.GetRequiredService<PullRequestSync>(), services.GetRequiredService<ILogger<SyncPullRequests>>(), CancellationToken.None);
     }
 
     private async Task<(RunOutcome Outcome, string? Error)> LastRunAsync()

@@ -45,8 +45,14 @@ public sealed class FakeAdoClient : IAdoClient
         return Task.FromResult<IReadOnlyList<int>>(QueryResult);
     }
 
+    // The ids read for their full content (no field list), one entry per read id.
+    public List<int> FullReads { get; } = [];
+
     public Task<IReadOnlyList<AdoWorkItem>> GetWorkItemsAsync(IReadOnlyList<int> ids, IReadOnlyList<string>? fields, CancellationToken cancellation)
     {
+        if (fields is null)
+            FullReads.AddRange(ids);
+
         if (FailFullWorkItemReads && fields is null)
             throw new InvalidOperationException("synthetic work item failure");
 
@@ -107,13 +113,25 @@ public sealed class FakeAdoClient : IAdoClient
         return PullRequests.FirstOrDefault(pr => pr.Id == pullRequestId);
     }
 
+    // While set, the pull request details read throws it.
+    public AdoRequestException? DetailsOutage { get; set; }
+
     public Task<AdoPullRequestDetails> GetPullRequestDetailsAsync(string repoId, int pullRequestId, CancellationToken cancellation)
     {
+        if (DetailsOutage is not null)
+            throw DetailsOutage;
+
         return Task.FromResult(Details.GetValueOrDefault(pullRequestId, new AdoPullRequestDetails(1, [])));
     }
 
+    // While set, the comment read throws it.
+    public AdoRequestException? CommentsOutage { get; set; }
+
     public Task<IReadOnlyList<AdoThreadComment>> GetPullRequestCommentsAsync(string repoId, int pullRequestId, CancellationToken cancellation)
     {
+        if (CommentsOutage is not null)
+            throw CommentsOutage;
+
         return Task.FromResult<IReadOnlyList<AdoThreadComment>>(Threads.GetValueOrDefault(pullRequestId, []));
     }
 

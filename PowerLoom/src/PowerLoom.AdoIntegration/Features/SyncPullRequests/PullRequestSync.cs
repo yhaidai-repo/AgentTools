@@ -172,7 +172,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         {
             return await client.ListBranchPullRequestsAsync(row.RepoId, branch, cancellation);
         }
-        catch (AdoRequestException)
+        catch (AdoRequestException error) when (!error.IsUnreachable)
         {
             return null;
         }
@@ -235,7 +235,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         {
             return await client.GetPullRequestDetailsAsync(pr.RepoId, pr.Id, cancellation);
         }
-        catch (AdoRequestException)
+        catch (AdoRequestException error) when (!error.IsUnreachable)
         {
             return null;
         }
@@ -271,7 +271,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         {
             return (true, await client.GetBranchHeadAsync(row.RepoId, branch, cancellation));
         }
-        catch (AdoRequestException)
+        catch (AdoRequestException error) when (!error.IsUnreachable)
         {
             return (false, null);
         }
@@ -451,7 +451,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         {
             return await client.GetPullRequestCommentsAsync(pr.RepoId, pr.Id, cancellation);
         }
-        catch (AdoRequestException)
+        catch (AdoRequestException error) when (!error.IsUnreachable)
         {
             events.Failed++;
 

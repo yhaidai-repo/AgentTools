@@ -5,43 +5,47 @@ using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Settings;
 using PowerLoom.Persistence.Vaults;
 
 namespace PowerLoom.AdoIntegration.Scheduling;
 
 // The per-vault ADO schedules as the vaults' features say (user decision 2026-10-05): the PBI sync and the
-// pull request check, each with the cron from its settings, for the vaults whose integration is on.
+// pull request check, each with the cron from its settings, for the vaults whose integration is on. A removed vault has none.
+// The vaults and their saved settings are read in two queries, whatever the number of vaults.
 public sealed class AdoCronSource(IServiceScopeFactory scopes) : ICronSource
 {
+    private static readonly string[] SettingNames = [AdoSettingsStore.AdoKey, AdoSettingsStore.SyncKey, PullRequestSettings.Key];
+
     public async Task<IReadOnlyList<CronEntry>> EntriesAsync(CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var settings = scope.ServiceProvider.GetRequiredService<AdoSettingsStore>();
-        var vaults = await db.Vaults.AsNoTracking().Select(vault => vault.Name).ToListAsync(cancellation);
-        var entries = new List<CronEntry>();
+        var vaults = await db.Vaults.AsNoTracking().Where(vault => vault.RemovedAt == null).Select(vault => new { vault.Name, vault.Features }).ToListAsync(cancellation);
+        var settings = await VaultSettings.ReadManyRawAsync(db, vaults.Select(vault => vault.Name), SettingNames, cancellation);
 
-        foreach (var vault in vaults)
-            entries.AddRange(await EntriesOfAsync(vault, db, settings, cancellation));
-
-        return entries;
+        return vaults.SelectMany(vault => EntriesOf(vault.Name, vault.Features, settings)).ToList();
     }
 
-    private static async Task<IReadOnlyList<CronEntry>> EntriesOfAsync(string vault, PowerLoomDbContext db, AdoSettingsStore settings, CancellationToken cancellation)
+    private static IEnumerable<CronEntry> EntriesOf(string vault, string features, IReadOnlyDictionary<string, string> settings)
     {
-        var ado = await settings.ReadAdoAsync(vault, cancellation);
+        var ado = VaultSettings.ParseOf<AdoSettings>(settings, vault, AdoSettingsStore.AdoKey);
 
         if (ado is null || !ado.IsActive)
-            return [];
+            yield break;
 
-        var entries = new List<CronEntry>();
+        if (VaultFeatures.IsOn(features, VaultFeatures.AdoSync))
+        {
+            var sync = VaultSettings.ParseOf<SyncSettings>(settings, vault, AdoSettingsStore.SyncKey) ?? new SyncSettings();
 
-        if (await VaultFeatures.IsOnAsync(db, vault, VaultFeatures.AdoSync, cancellation))
-            entries.Add(new CronEntry($"sync:{vault}", (await settings.ReadSyncAsync(vault, cancellation)).Cron, new SyncPbis(vault, null), Vault: vault));
+            yield return new CronEntry($"sync:{vault}", sync.Cron, new SyncPbis(vault, null), Vault: vault);
+        }
 
-        if (await VaultFeatures.IsOnAsync(db, vault, VaultFeatures.PullRequests, cancellation))
-            entries.Add(new CronEntry($"pull-requests:{vault}", (await settings.ReadPullRequestsAsync(vault, cancellation)).Cron, new SyncPullRequests(vault), Vault: vault));
+        if (VaultFeatures.IsOn(features, VaultFeatures.PullRequests))
+        {
+            var pullRequests = VaultSettings.ParseOf<PullRequestSettings>(settings, vault, PullRequestSettings.Key) ?? new PullRequestSettings();
 
-        return entries;
+            yield return new CronEntry($"pull-requests:{vault}", pullRequests.Cron, new SyncPullRequests(vault), Vault: vault);
+        }
     }
 }

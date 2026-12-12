@@ -9,6 +9,9 @@ public sealed class AdoRequestException(int status, string message) : Exception(
 
     public int Status { get; } = status;
 
+    // No answer at all after the retries: the next calls of the run would fail the same way.
+    public bool IsUnreachable => Status == Unreachable;
+
     // Worth asking again later, or nothing to find; a refused token or request is neither.
     public bool IsNotFoundOrTransient => Status is Unreachable or (int)HttpStatusCode.NotFound || AdoRetryPolicy.IsTransient((HttpStatusCode)Status);
 }

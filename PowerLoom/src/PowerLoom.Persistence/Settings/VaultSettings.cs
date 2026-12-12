@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+
 namespace PowerLoom.Persistence.Settings;
 
 // PowerLoom's `config` table: one JSON value per key. Settings are per vault (user decision 2026-10-05): the key is
@@ -10,6 +12,20 @@ public static class VaultSettings
         where T : class
     {
         return GlobalSettings.ReadAsync<T>(db, KeyOf(vault, setting), cancellation);
+    }
+
+    // The saved values of several settings of several vaults in one query, by their full key (KeyOf).
+    public static async Task<Dictionary<string, string>> ReadManyRawAsync(PowerLoomDbContext db, IEnumerable<string> vaults, IEnumerable<string> settings, CancellationToken cancellation)
+    {
+        var keys = vaults.SelectMany(vault => settings.Select(setting => KeyOf(vault, setting))).ToList();
+
+        return await db.Configs.AsNoTracking().Where(row => keys.Contains(row.Key)).ToDictionaryAsync(row => row.Key, row => row.Value, cancellation);
+    }
+
+    public static T? ParseOf<T>(IReadOnlyDictionary<string, string> rows, string vault, string setting)
+        where T : class
+    {
+        return rows.TryGetValue(KeyOf(vault, setting), out var value) ? GlobalSettings.Parse<T>(value) : null;
     }
 
     public static Task<string?> ReadRawAsync(PowerLoomDbContext db, string vault, string setting, CancellationToken cancellation)
