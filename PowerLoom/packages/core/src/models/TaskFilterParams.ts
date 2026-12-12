@@ -3,6 +3,7 @@ export interface TaskFilterParams {
   kind?: string;
   status?: string;
   pbi?: string;
+  q?: string;
   range?: string;
   page?: string;
   size?: string;

@@ -1,5 +1,7 @@
+import { containing } from "@powerloom/core/src/containing";
 import { CANCELLED_STATUSES } from "@powerloom/core/src/tasks/taskLooks";
 import { OPEN_STATUSES, RESULT_KINDS } from "@powerloom/core/src/tasks/items";
+import { taskTextMatches } from "@powerloom/core/src/tasks/taskList";
 import { flowExecution, localItem, workItem } from "@powerloom/db";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { RunScope } from "@/models/RunScope";
@@ -26,11 +28,6 @@ function taskIs(closedAs: "done" | "cancelled"): SQL {
   return closedAs === "cancelled" ? sql`${localItem.status} in (${list(CANCELLED_STATUSES)})` : sql`${localItem.status} not in (${list([...OPEN_STATUSES, ...CANCELLED_STATUSES])})`;
 }
 
-/** The text as an `ilike` pattern that finds it anywhere (its own % and _ stay literal). */
-export function containing(search: string): string {
-  return `%${search.replace(/[\\%_]/g, "\\$&")}%`;
-}
-
 // An execution matches by its id, its flow's name, the title of what it runs for and the id or title of any of its tasks (the rows its block shows).
 function executionMatches(search: string): SQL {
   const like = containing(search);
@@ -42,12 +39,6 @@ function executionMatches(search: string): SQL {
     or exists (select 1 from local_item t where ${belongsToExecution("t")} and ${shownAsStep()} and (t.id ilike ${like} or t.title ilike ${like})))`;
 }
 
-function outsideMatches(search: string): SQL {
-  const like = containing(search);
-
-  return sql`(${localItem.id} ilike ${like} or ${localItem.title} ilike ${like})`;
-}
-
 function executionEntries(scope: RunScope | null, since: Date | null, vault: string, search: string): SQL {
   const matches = search ? [executionMatches(search)] : [];
 
@@ -56,7 +47,7 @@ function executionEntries(scope: RunScope | null, since: Date | null, vault: str
 }
 
 function outsideEntries(since: Date | null, vault: string, search: string): SQL {
-  const matches = search ? [outsideMatches(search)] : [];
+  const matches = search ? [taskTextMatches(search)] : [];
   return sql`select 'task' as kind, ${localItem.id} as id, ${outsideWaitsOnYou()} as waits, ${outsideWaitsOnYou()} as waits_for_work, false as running, ${localItem.updatedAt} as last_change, ${taskIs("done")} as is_done, ${taskIs("cancelled")} as is_cancelled
     from ${localItem} where ${and(...outsideConditions(since, vault), ...matches)}`;
 }

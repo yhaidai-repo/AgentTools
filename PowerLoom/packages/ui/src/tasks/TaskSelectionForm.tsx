@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { confirmedClick } from "../lib/confirmedClick";
 import type { ActionResult } from "../models/ActionResult";
 import type { ConfirmFn } from "../models/ConfirmFn";
@@ -21,8 +21,16 @@ export function TaskSelectionForm({ action: actOnSelected, confirm, children }: 
   const [selected, setSelected] = useState(0);
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(actOnSelected, null);
 
+  useEffect(() => {
+    clearAfterSuccess(form.current, result);
+  }, [result]);
+
+  useEffect(() => {
+    setSelected(selectedCount(form.current));
+  }, [result, children]);
+
   function onClear() {
-    form.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(untick);
+    untickAll(form.current);
     setSelected(0);
   }
 
@@ -54,8 +62,18 @@ function confirmCancel(event: MouseEvent<HTMLButtonElement>, confirm: ConfirmFn 
   confirmedClick(event, { title: `Cancel ${count} task(s)?`, message: "No agent will take them again.", confirmLabel: "Cancel tasks", cancelLabel: "Keep", isDanger: true }, confirm);
 }
 
-function selectedCount(form: HTMLFormElement | null): number {
+export function selectedCount(form: HTMLFormElement | null): number {
   return form?.querySelectorAll('input[name="taskId"]:checked').length ?? 0;
+}
+
+export function clearAfterSuccess(form: HTMLFormElement | null, result: ActionResult | null): void {
+  if (result?.ok) {
+    untickAll(form);
+  }
+}
+
+function untickAll(form: HTMLFormElement | null): void {
+  form?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(untick);
 }
 
 function untick(box: HTMLInputElement): void {

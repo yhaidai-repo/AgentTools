@@ -1,14 +1,40 @@
 import { bug, workItem, type PowerLoomDb } from "@powerloom/db";
-import { eq, getTableColumns, sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import type { BacklogRow } from "../models/BacklogRow";
+import { itemFactsByPbi, runningExecutionsByPbi, statusChangesByPbi } from "./backlogAggregates";
 
-// Every PBI of the vault: the status filter is applied while grouping, so a matching child keeps its parent as context.
+// Every PBI of the vault with the columns the lists show: the status filter is applied while grouping, so a matching child keeps its parent as context.
+// What waits on the user, the running executions and the latest change come from grouped joins of the same query.
 // `flowExecutions` asks for each PBI's active flow executions (the Backlog page shows them; pbi.list doesn't need them).
 export async function loadBacklogRows(db: PowerLoomDb, vault: string, options: { flowExecutions?: boolean } = {}): Promise<BacklogRow[]> {
+  const itemFacts = itemFactsByPbi(db, vault);
+  const statusChanges = statusChangesByPbi(db, vault);
+  const executions = runningExecutionsByPbi(db, vault);
+  const flowExecutions = options.flowExecutions ? sql<string[]>`coalesce(${executions.executionIds}, '[]'::json)` : noFlowExecutions();
+
   const rows = await db
-    .select({ ...getTableColumns(workItem), openForYou: openForYou(), findingsToReview: findingsToReview(), flowExecutions: options.flowExecutions ? flowExecutionIds() : noFlowExecutions(), bugSource: bug.source, changedAt: changedAt() })
+    .select({
+      adoId: workItem.adoId,
+      parentId: workItem.parentId,
+      title: workItem.title,
+      type: workItem.type,
+      source: workItem.source,
+      adoState: workItem.adoState,
+      pipelineStatus: workItem.pipelineStatus,
+      iterationPath: workItem.iterationPath,
+      assignedTo: workItem.assignedTo,
+      priority: workItem.priority,
+      openForYou: sql<number>`coalesce(${itemFacts.openForYou}, 0)`,
+      findingsToReview: sql<number>`coalesce(${itemFacts.findingsToReview}, 0)`,
+      flowExecutions,
+      bugSource: bug.source,
+      changedAt: sql<string>`greatest(coalesce(${workItem.adoChangedAt}, ${workItem.createdAt}), ${statusChanges.statusChangedAt}, ${itemFacts.itemsChangedAt})`,
+    })
     .from(workItem)
     .leftJoin(bug, eq(bug.workItemId, workItem.adoId))
+    .leftJoin(itemFacts, eq(itemFacts.pbiId, workItem.adoId))
+    .leftJoin(statusChanges, eq(statusChanges.pbiId, workItem.adoId))
+    .leftJoin(executions, eq(executions.pbiId, workItem.adoId))
     .where(eq(workItem.vault, vault));
 
   // Raw SQL hands timestamps over as text.
@@ -30,11 +56,6 @@ export async function loadLastSyncedAt(db: PowerLoomDb, vault: string): Promise<
   return row?.at ? new Date(row.at) : null;
 }
 
-// The same items the PBI page calls "needs your action": findings wait for review but hold no agent, so they're counted apart.
-function openForYou(): SQL<number> {
-  return sql<number>`(SELECT count(*)::int FROM local_item i WHERE i.pbi_id = ${workItem.adoId} AND i.assignee = 'human' AND i.kind <> 'finding' AND i.status IN ('open', 'in-progress'))`;
-}
-
 // The running flow executions that have tasks on the PBI (user decision 2026-11-11: Management shows them, its pipeline does not handle
 // them; one that finished doesn't mark the PBI for ever), in the query of the PBI's own row, in the order of their numbers. Deleted
 // tasks don't count.
@@ -44,10 +65,6 @@ export function flowExecutionIds(): SQL<string[]> {
 
 function noFlowExecutions(): SQL<string[]> {
   return sql<string[]>`'[]'::json`;
-}
-
-function findingsToReview(): SQL<number> {
-  return sql<number>`(SELECT count(*)::int FROM local_item i WHERE i.pbi_id = ${workItem.adoId} AND i.kind = 'finding' AND i.status IN ('open', 'in-progress'))`;
 }
 
 // The latest change in either place: Azure DevOps's own change date, the PBI's status history, or any of its tasks

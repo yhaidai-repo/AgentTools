@@ -6,6 +6,7 @@ import { SegLinks } from "../components/SegLinks";
 import { kindTag } from "../lib/taskLooks";
 import { tasksUrl } from "../lib/tasksUrl";
 import { PbiFilterField } from "./PbiFilterField";
+import { TaskSearchBox } from "./TaskSearchBox";
 
 // "For you" leads the row, before All: it is what the page is for.
 const BUCKETS: { key: TaskBucket; label: string }[] = [
@@ -29,7 +30,7 @@ interface TaskFiltersProps {
 // The filters as pills with counts (user decision 2026-10-18): what the task waits for (For you first), its kind, the
 // period, and the PBI. Everything lives in the URL; a change goes back to page 1.
 export function TaskFilters({ filter, total, buckets, kinds, periods, scope = {} }: TaskFiltersProps) {
-  const keep = { kind: filter.kind, pbi: filter.pbi, range: filter.range, size: filter.size };
+  const keep = { kind: filter.kind, pbi: filter.pbi, range: filter.range, size: filter.size, q: filter.q };
   const link = (change: Partial<TaskFilter>) => tasksUrl({ ...keep, ...change }, scope);
 
   return (
@@ -47,6 +48,7 @@ export function TaskFilters({ filter, total, buckets, kinds, periods, scope = {}
       <div className="backlog-bar">
         <KindPicker filter={filter} kinds={kinds} link={link} />
         <PbiFilterField filter={filter} scope={scope} />
+        <TaskSearchBox search={filter.q} hidden={{ ...scope, status: filter.status, kind: filter.kind, pbi: filter.pbi, range: filter.range }} />
       </div>
     </>
   );
