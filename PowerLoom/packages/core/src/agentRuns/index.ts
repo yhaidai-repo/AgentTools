@@ -1,7 +1,9 @@
 // The agentRuns domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
 export { inVaultRuns, isRunInVault, latestVaultRunsOfAgent, runInVault, runRef, runVaultOf, vaultRunIds } from "./vaultRuns";
 export { RUN_OUTCOME_GROUPS, RUN_OUTCOME_GROUP_KEYS, outcomeGroupOf } from "./runOutcomes";
-export { MAX_RUNS, loadRunList } from "./runList";
+export { loadRunList, loadRunOutcomeCounts, loadRunRows } from "./runList";
+export { groupCountsOf, outcomesOfGroup } from "./runOutcomeCounts";
+export { RUN_PAGE_SIZES } from "./runPageSizes";
 export { loadRun, loadRunUsage, tokensOf } from "./runDetail";
 export { loadRunPage } from "./runPage";
 export { loadRunTaskKeys } from "./runTaskKeys";
@@ -19,6 +21,12 @@ export { MAIN_SESSION_ID, runSessionsOf, sessionDurationMs, sessionIdOf, session
 export type { AgentRunRow } from "../models/AgentRunRow";
 export type { RunListFilter } from "../models/RunListFilter";
 export type { RunListRow } from "../models/RunListRow";
+export type { RunOutcomeGroupCounts } from "../models/RunOutcomeGroupCounts";
+export type { RunsListPage } from "../models/RunsListPage";
+export type { RunsListRequest } from "../models/RunsListRequest";
+export type { RunsListRow } from "../models/RunsListRow";
+export type { RunsListRun } from "../models/RunsListRun";
+export type { RunsListTask } from "../models/RunsListTask";
 export type { RunTaskKey } from "../models/RunTaskKey";
 export type { ConversationFacts } from "../models/ConversationFacts";
 export type { RunCaptureView } from "../models/RunCaptureView";

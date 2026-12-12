@@ -1,11 +1,13 @@
 import type { PowerLoomDb } from "@powerloom/db";
 import { z } from "zod";
-import { loadRunList } from "../agentRuns/runList";
+import { loadRunOutcomeCounts, loadRunRows } from "../agentRuns/runList";
+import { outcomesOfGroup } from "../agentRuns/runOutcomeCounts";
 import { tokensOf } from "../agentRuns/runDetail";
-import { RUN_OUTCOME_GROUP_KEYS, outcomeGroupOf } from "../agentRuns/runOutcomes";
+import { RUN_OUTCOME_GROUP_KEYS } from "../agentRuns/runOutcomes";
 import { runRef } from "../agentRuns/vaultRuns";
 import type { Action } from "../models/Action";
-import type { RunListRow } from "../models/RunListRow";
+import type { RunListFilter } from "../models/RunListFilter";
+import type { RunsListRow } from "../models/RunsListRow";
 import { periodStart } from "../periods";
 import { scopeExecutionIdInput, scopeFlowIdInput } from "./flowInputs";
 import { limitInput, periodUnlessExecutionInput, vaultInput } from "./inputs";
@@ -52,10 +54,10 @@ export const listRunsAction: Action<RunListInput, RunListEntry[]> = {
 
     const from = await listStart(context.db, input);
     const filter = { agent: input.agent ?? "", range: input.period, outcome: "", flowId: input.flowId, executionId: input.executionId };
-    const rows = await loadRunList(context.db, context.usage, filter, from, input.vault);
-    const shown = rows.filter((row) => !input.outcome || outcomeGroupOf(row.run.outcome) === input.outcome);
+    const outcomes = await outcomesOf(context.db, filter, from, input);
+    const rows = await loadRunRows(context.db, context.usage, filter, from, input.vault, { outcomes, limit: input.limit, offset: 0 });
 
-    return { ok: true, value: shown.slice(0, input.limit).map(entryOf) };
+    return { ok: true, value: rows.map(entryOf) };
   },
 };
 
@@ -64,7 +66,16 @@ function listStart(db: PowerLoomDb, input: RunListInput): Promise<Date> {
   return input.executionId ? Promise.resolve(new Date(0)) : periodStart(db, input.period, input.vault);
 }
 
-function entryOf({ run, task, usage }: RunListRow): RunListEntry {
+// The outcomes of the asked group that the runs have, so the query filters by them; every outcome when none is asked.
+async function outcomesOf(db: PowerLoomDb, filter: RunListFilter, from: Date, input: RunListInput): Promise<string[] | null> {
+  if (!input.outcome) {
+    return null;
+  }
+
+  return outcomesOfGroup(await loadRunOutcomeCounts(db, filter, from, input.vault), input.outcome);
+}
+
+function entryOf({ run, task, usage }: RunsListRow): RunListEntry {
   return {
     id: runRef(run.id),
     runId: run.id,

@@ -32,14 +32,14 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
   const agents = colors.map((choice) => choice.id);
   const agent = agents.find((choice) => choice === params.agent) ?? "";
   const outcome = outcomeKeyOf(params.outcome);
-  const rows = await loadRunList(filterOf(scope, range, agent), await runsStartOf(scope, range, vault), vault);
+  const list = await loadRunList(filterOf(scope, range, agent), await runsStartOf(scope, range, vault), vault, { outcome, page: params.page, size: params.size });
   const keep = { ...(scope ? { [scope.kind]: scope.id } : {}), range, agent, outcome };
 
   return (
     <div className="ui-views">
       <h1>Runs</h1>
       <RunsFilters scope={scope} range={range} agent={agent} outcome={outcome} agents={agents} labels={colors} />
-      <RunsList rows={rows} outcome={outcome} paging={params} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} rerunSelected={rerunSelected} hrefOf={(change) => runsUrl({ ...keep, ...change })} />
+      <RunsList list={list} outcome={outcome} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} rerunSelected={rerunSelected} hrefOf={(change) => runsUrl({ ...keep, ...change })} />
     </div>
   );
 }
