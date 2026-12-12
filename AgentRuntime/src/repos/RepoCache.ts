@@ -5,6 +5,7 @@ import type { PullRequestRef } from "../models/PullRequestRef";
 import type { RepoCacheOptions } from "../models/RepoCacheOptions";
 import type { RepoProgress } from "../models/RepoProgress";
 import type { RepoRef } from "../models/RepoRef";
+import type { RefReaderHooks } from "../models/RefReaderHooks";
 import type { RepoRefReader } from "../models/RepoRefReader";
 import type { WorktreeGitDirs } from "../models/WorktreeGitDirs";
 import { GitRefReader } from "./GitRefReader";
@@ -67,7 +68,12 @@ export class RepoCache {
     this.guardedGit = (args, cwd, config, env) => git(args, cwd, config, (options.gitTimeoutMinutes ?? 15) * 60_000, { ...NO_LAZY_FETCH, ...env });
     this.runRepos = new RunRepos(options.root, this.guardedGit);
     this.snapshots = new RepoSnapshots(options.root, (args, cwd) => this.git(args, cwd), this.guardedGit);
-    this.refs = new GitRefReader(options.root, (args, cwd) => this.git(args, cwd, true), { pendingImport: (repo, branch) => this.pendingImportMessageOf(repo, branch), defaultBranch: (repo) => this.defaultBranches.get(repo) });
+    this.refs = this.refsWith({});
+  }
+
+  /** A ref reader like `refs` with more hooks, for one run (its PC checkout); it keeps its own fetch timestamps. */
+  refsWith(hooks: RefReaderHooks): RepoRefReader {
+    return new GitRefReader(this.options.root, (args, cwd) => this.git(args, cwd, true), { pendingImport: (repo, branch) => this.pendingImportMessageOf(repo, branch), defaultBranch: (repo) => this.defaultBranches.get(repo), ...hooks });
   }
 
   /** The folder the checkouts are in: `<root>/<repo name>`; repo tools read from here. */
