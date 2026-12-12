@@ -12,6 +12,7 @@ import { rememberedParams } from "@/lib/rememberedFilters";
 import { countReviewStatuses, matchesReviewSearch, matchesReviewStatus } from "@/lib/reviewLooks";
 import { REVIEW_LIST_STATUSES, REVIEW_PAGE_SIZES, loadReviewRows } from "@/lib/reviews";
 import { reviewsUrl } from "@/lib/reviewsUrl";
+import { loadPullRequestSyncFailures } from "@/lib/pullRequestSyncFailures";
 import type { ReviewFilter } from "@/models/ReviewFilter";
 import type { ReviewRow } from "@/models/ReviewRow";
 import { AddLocalReviewForm } from "./AddLocalReviewForm";
@@ -20,6 +21,7 @@ import { CheckNowForm } from "./CheckNowForm";
 import { ReviewsForm } from "./ReviewsForm";
 import { ReviewTable } from "./ReviewTable";
 import { ReviewsTabs } from "./ReviewsTabs";
+import { SyncFailureWarnings } from "./SyncFailureWarnings";
 import { TestCasesTab, type TestCasesParams } from "./TestCasesTab";
 import { GRID_REFRESH_MS } from "@/lib/gridRefresh";
 
@@ -55,6 +57,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
   const { ado: adoActive, github: gitHubActive } = await readVaultIntegrations(db, vault);
   const repos = (await enabledRepos(db, vault)).map((entry) => ({ kind: entry.kind, name: entry.name, defaultBranch: entry.defaultBranch }));
   const localRepos = await reposWithCheckout(repos, process.env.REPOS_MOUNT);
+  const syncFailures = await loadPullRequestSyncFailures(vault);
 
   return (
     <>
@@ -68,6 +71,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
       </div>
       <div className="tab-bar"><ReviewsTabs active="reviews" /></div>
       <RememberFilters vault={vault} />
+      <SyncFailureWarnings warnings={syncFailures} />
       <div className="backlog-bar">
         <StatusPills rows={found} filter={filter} />
         <div className="bar-right">

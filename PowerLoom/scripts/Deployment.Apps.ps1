@@ -259,6 +259,20 @@ function Initialize-ServiceToken([string]$EnvFile) {
     }
 }
 
+# The person token (POWERLOOM_PERSON_TOKEN): only the person-facing apps (web, flow, config) and the API get it, so the API can tell a
+# person's "human" actor from an agent-facing caller that holds the service token. Generated like the service token, never printed.
+function Initialize-PersonToken([string]$EnvFile) {
+    if (-not (Test-Path $EnvFile)) {
+        Write-Warning "No env file at ${EnvFile}: POWERLOOM_PERSON_TOKEN was not generated."
+
+        return
+    }
+
+    if (Add-EnvToken $EnvFile "POWERLOOM_PERSON_TOKEN") {
+        Write-Host "POWERLOOM_PERSON_TOKEN generated in $EnvFile (not shown)."
+    }
+}
+
 # The host updater's key (Update-PowerLoom.ps1), which only the API gets: not the service token every caller holds. True when
 # it was generated now; the API reads it once it is recreated.
 function Initialize-UpdaterToken([string]$EnvFile) {

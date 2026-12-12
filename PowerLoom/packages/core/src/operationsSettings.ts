@@ -28,7 +28,7 @@ export const NO_OPERATIONS_SAVED: OperationsSettings = {
 };
 
 // The defaults from before these were settings (the env variables' own defaults).
-const BUILT_IN = { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, deadLetterRetentionDays: 30, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30 };
+const BUILT_IN = { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, deadLetterRetentionDays: 7, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30 };
 
 export async function readOperationsSettings(db: PowerLoomDb): Promise<OperationsSettings> {
   const stored = await readValue<Partial<OperationsSettings>>(db, OPERATIONS_KEY);

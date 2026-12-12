@@ -7,20 +7,28 @@ using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Pbis.Models;
 using PowerLoom.Features.Pbis.BugBatches;
+using PowerLoom.Infrastructure.Messaging;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Runs;
 using PowerLoom.Persistence.Settings;
 using Wolverine;
+using Wolverine.Runtime.Handlers;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
-// Recorded as a sync run (the Runs page); a failure keeps the run with its error and lets Wolverine retry or dead-letter.
+// Recorded as a sync run (the Runs page); a failure keeps the run with its error, and the next tick runs the sync again. Only a sync of
+// the whole vault records the vault: the "sync failing" warning counts those runs.
 public static class SyncPbisHandler
 {
+    public static void Configure(HandlerChain chain)
+    {
+        chain.DropFailedRuns();
+    }
+
     public static async Task Handle(SyncPbis message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, SprintSync sprintSync, SinglePbiSync singleSync, DiscussionSync discussions, BugBatchStarter bugBatches, NewPbiTriggers newPbis, IMessageBus bus, ILogger<SyncPbis> logger, CancellationToken cancellation)
     {
-        var runId = await JobRuns.StartAsync(db, JobStages.Sync, cancellation);
+        var runId = await JobRuns.StartAsync(db, JobStages.Sync, cancellation, VaultOfWholeSync(message));
 
         try
         {
@@ -41,6 +49,8 @@ public static class SyncPbisHandler
             throw;
         }
     }
+
+    private static string? VaultOfWholeSync(SyncPbis message) => message.AdoId is null ? message.Vault : null;
 
     // A sync makes work items and events, never agent tasks (user decision 2026-11-11): right after the sync that brought them, the
     // new or reopened bugs of each parent go out as one `ado.newBug` event (with their notes), and the new PBIs as `ado.newPbi`.

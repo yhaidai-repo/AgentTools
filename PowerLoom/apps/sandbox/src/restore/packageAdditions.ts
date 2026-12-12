@@ -33,9 +33,9 @@ function problemWith(repoRoot: string, addition: PackageAddition): string | null
 }
 
 function isProjectInRepo(repoRoot: string, project: string | undefined): boolean {
-  const trimmed = (project ?? "").trim();
+  const normalized = posix.normalize((project ?? "").trim());
 
-  return PROJECT_FILE.test(trimmed) && !trimmed.startsWith("-") && restoreTarget(repoRoot, trimmed).ok;
+  return PROJECT_FILE.test(normalized) && !normalized.startsWith("-") && restoreTarget(repoRoot, normalized).ok;
 }
 
 function stepOf(repoRoot: string, addition: PackageAddition): RestoreStep {

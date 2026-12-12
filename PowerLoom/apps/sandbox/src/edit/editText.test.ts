@@ -33,6 +33,13 @@ test("LF old text matches a CRLF file and the replacement gets CRLF", () => {
   assert.equal(edited.value.content, "﻿1\r\n2\r\n");
 });
 
+test("a multi-line new text gets CRLF in a CRLF file when the old text matched as sent", () => {
+  const edited = editText("one\r\ntwo\r\nthree\r\n", "two", "2a\n2b", false);
+
+  assert.ok(edited.ok);
+  assert.equal(edited.value.content, "one\r\n2a\r\n2b\r\nthree\r\n");
+});
+
 test("refuses an empty or unchanged old text", () => {
   assert.equal(editText("a", "", "b", false).ok, false);
   assert.equal(editText("a", "a", "a", false).ok, false);

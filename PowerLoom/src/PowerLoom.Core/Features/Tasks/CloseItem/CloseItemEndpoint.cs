@@ -9,6 +9,7 @@ using PowerLoom.Features.Flows.WorkerHandOffs;
 using PowerLoom.Features.Schedule;
 using PowerLoom.Features.Tasks.CloseItem.Models;
 using PowerLoom.Infrastructure.Http;
+using PowerLoom.Infrastructure.ServiceToken;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Enums;
 using Wolverine;
@@ -30,7 +31,7 @@ public static class CloseItemEndpoint
     private const string Actor = "human";
 
     [WolverinePost("/api/items/{id}/close")]
-    public static async Task<Results<Ok<ClosedItem>, ProblemHttpResult>> Post(string id, CloseRequest request, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, FactProposalAnswers factAnswers, ScheduleProposalAnswers scheduleAnswers, IEnumerable<IProposalAnswer> proposalAnswers, [FromHeader(Name = FactProposalGuard.ActorHeader)] string? actor, CancellationToken cancellation)
+    public static async Task<Results<Ok<ClosedItem>, ProblemHttpResult>> Post(string id, CloseRequest request, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, FactProposalAnswers factAnswers, ScheduleProposalAnswers scheduleAnswers, IEnumerable<IProposalAnswer> proposalAnswers, PersonActors personActors, [FromHeader(Name = FactProposalGuard.ActorHeader)] string? claimedActor, [FromHeader(Name = PersonActors.TokenHeader)] string? personToken, CancellationToken cancellation)
     {
         var closeRequest = new CloseItemRequest(id, request.AdoId, request.Decision, string.IsNullOrWhiteSpace(request.Resolution) ? null : request.Resolution.Trim(), request.HasAttachment, request.Answers);
         var found = await ItemClosing.FindClosableAsync(db, closeRequest, cancellation);
@@ -38,6 +39,7 @@ public static class CloseItemEndpoint
         if (!found.Ok)
             return found.Problem!.ToProblemResult();
 
+        var actor = personActors.Resolve(claimedActor, personToken);
         var proposal = proposalAnswers.FirstOrDefault(answer => answer.IsFor(found.Value!));
         var refused = FactProposalGuard.ProblemOf(found.Value!, actor) ?? PermissionApprovalGuard.ProblemOf(found.Value!, actor) ?? ProposalAnswerGuard.ProblemOf(found.Value!, proposal, actor);
 

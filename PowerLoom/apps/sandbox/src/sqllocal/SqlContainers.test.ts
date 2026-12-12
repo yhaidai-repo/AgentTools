@@ -265,6 +265,17 @@ describe("removing", () => {
     assert.deepEqual(docker.removedVolumes, ["powerloom-sql-backup-shop-main"]);
   });
 
+  it("treats a container another call removed first as removed, and still removes the volumes", async () => {
+    const { docker, service } = await provisionedFixture();
+
+    docker.removeErrors.set(CONTAINER, Object.assign(new Error("No such container"), { statusCode: 404 }));
+
+    const outcome = await service.remove(INSTANCE, true);
+
+    assert.equal(outcome.ok, true);
+    assert.equal(docker.volumes.size, 0);
+  });
+
   it("answers 404 for an unknown instance and never removes a container without the label", async () => {
     const { docker, service } = localSqlFixture();
 

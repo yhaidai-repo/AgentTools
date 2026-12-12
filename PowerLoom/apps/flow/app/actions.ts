@@ -39,7 +39,7 @@ export async function saveFlowServerAction(input: { id: string | null; name: str
   }
 
   if (input.id === null && input.position) {
-    await runFlowAction(moveFlowAction, { id: outcome.value.id, position: input.position });
+    await runFlowAction(moveFlowAction, { id: outcome.value.id, vault, position: input.position });
   }
 
   revalidatePath("/", "layout");
@@ -48,13 +48,15 @@ export async function saveFlowServerAction(input: { id: string | null; name: str
 }
 
 export async function moveFlowServerAction(id: string, position: FlowPosition): Promise<Outcome<{ id: string }>> {
-  const outcome = await runFlowAction(moveFlowAction, { id, position });
+  const vault = await requireVault();
+  const outcome = await runFlowAction(moveFlowAction, { id, vault, position });
 
   return outcome.ok ? { ok: true, value: { id } } : outcome;
 }
 
 export async function deleteFlowServerAction(id: string): Promise<Outcome<{ name: string }>> {
-  const outcome = await runFlowAction(deleteFlowAction, { id });
+  const vault = await requireVault();
+  const outcome = await runFlowAction(deleteFlowAction, { id, vault });
 
   if (!outcome.ok) {
     return outcome;
@@ -81,7 +83,8 @@ export async function runFlowServerAction(id: string, target: FlowTarget): Promi
 
 /** `warnings` say what the cancel could not do afterwards (a run that did not stop); a second Cancel of a cancelled execution is done, not a refusal. */
 export async function cancelExecutionAction(id: string): Promise<Outcome<{ status: string; warnings: string[] }>> {
-  const outcome = await runFlowAction(cancelFlowExecutionAction, { id });
+  const vault = await requireVault();
+  const outcome = await runFlowAction(cancelFlowExecutionAction, { id, vault });
 
   if (!outcome.ok && !isAlreadyCancelled(outcome.error)) {
     return outcome;

@@ -1,5 +1,6 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Domain.Pbis;
@@ -229,10 +230,50 @@ public sealed class FlowCancelStopsRunsTests(PowerLoomHost host) : IAsyncLifetim
         };
 
         using var scope = host.Host.Services.CreateScope();
-        var cancelled = await scope.ServiceProvider.GetRequiredService<FlowExecutions>().CancelAsync(execution.Id, dropped.Token);
+        var cancelled = await scope.ServiceProvider.GetRequiredService<FlowExecutions>().CancelAsync(execution.Id, PowerLoomHost.Vault, dropped.Token);
 
         Assert.True(cancelled.Ok);
         Assert.Equal([ItemStatus.Cancelled, ItemStatus.Cancelled], [(await LoadTaskAsync(first.Id)).Status, (await LoadTaskAsync(second.Id)).Status]);
+    }
+
+    [Fact]
+    public async Task A_caller_that_drops_right_after_the_cancel_committed_still_has_the_waiting_tasks_cancelled()
+    {
+        var execution = await RunFixedAsync();
+        using var dropped = new CancellationTokenSource();
+        using var scope = host.Host.Services.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().SavedChanges += (_, _) => dropped.Cancel();
+
+        var cancelled = await scope.ServiceProvider.GetRequiredService<FlowExecutions>().CancelAsync(execution.Id, PowerLoomHost.Vault, dropped.Token);
+
+        Assert.True(cancelled.Ok);
+        Assert.All(await TasksOfAsync(execution.Id), task => Assert.Equal(ItemStatus.Cancelled, task.Status));
+    }
+
+    [Fact]
+    public async Task A_caller_that_drops_after_a_start_over_committed_still_has_the_old_runs_stopped()
+    {
+        var execution = await RunFixedAsync();
+        var (first, second) = await StartBothStepsAsync(execution);
+        using var dropped = new CancellationTokenSource();
+        using var scope = host.Host.Services.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().ChangeTracker.Tracked += (_, tracked) => DropWhenSecondStepIsAddedFor(tracked, execution.Id, dropped);
+
+        var error = await Record.ExceptionAsync(() => scope.ServiceProvider.GetRequiredService<FlowExecutions>().StartOverAsync(execution.Id, new StartOverFlowInput(PowerLoomHost.Vault, CancelRunning: true), dropped.Token));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(error);
+        Assert.Equal("cancelled", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal([first.Id, second.Id], Runner.Stops.Order());
+    }
+
+    private static void DropWhenSecondStepIsAddedFor(EntityTrackedEventArgs tracked, string oldExecutionId, CancellationTokenSource dropped)
+    {
+        var isNewSecondStep = tracked.Entry is { State: EntityState.Added, Entity: LocalItem { FlowExecutionId: { } owner } item } && owner != oldExecutionId && FlowTaskData.NodeIdOf(item.Data) == "b";
+
+        if (isNewSecondStep)
+            dropped.Cancel();
     }
 
     [Fact]
@@ -369,7 +410,7 @@ public sealed class FlowCancelStopsRunsTests(PowerLoomHost host) : IAsyncLifetim
         return (first, second);
     }
 
-    private Task<FlowExecutionView> CancelAsync(string executionId) => PostAsync<FlowExecutionView>($"/api/flow-executions/{executionId}/cancel", new { });
+    private Task<FlowExecutionView> CancelAsync(string executionId) => PostAsync<FlowExecutionView>($"/api/flow-executions/{executionId}/cancel", new { vault = PowerLoomHost.Vault });
 
     // A run that works on the task: its stop ends it later, by the run's own end.
     private async Task SeedOpenRunAsync(string taskId)

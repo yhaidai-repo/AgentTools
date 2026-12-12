@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer, request, type Server } from "node:http";
+import { createServer, request, type IncomingMessage, type Server } from "node:http";
 import { connect } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { proxyTokenOf } from "@powerloom/sandbox";
@@ -15,10 +15,27 @@ interface Answer {
 // The app on the "PC": the proxy maps localhost to 127.0.0.1 here as it maps it to host.docker.internal in compose.
 let app: Server;
 let appPort: number;
+let hangingRequest: IncomingMessage | null = null;
 let proxy: BrowserEgressProxy;
 
 before(async () => {
-  app = createServer((incoming, response) => response.end(`app saw ${incoming.headers.host} ${incoming.url} auth=${incoming.headers["proxy-authorization"] ?? "none"}`));
+  app = createServer((incoming, response) => {
+    if (incoming.url === "/hang") {
+      hangingRequest = incoming;
+
+      return;
+    }
+
+    if (incoming.url === "/cut") {
+      response.writeHead(200, { "Content-Length": "100" });
+      response.write("partial");
+      setTimeout(() => response.socket?.resetAndDestroy(), 50);
+
+      return;
+    }
+
+    response.end(`app saw ${incoming.headers.host} ${incoming.url} auth=${incoming.headers["proxy-authorization"] ?? "none"}`);
+  });
   await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
   appPort = (app.address() as { port: number }).port;
   proxy = new BrowserEgressProxy(SECRET, "127.0.0.1");
@@ -44,6 +61,7 @@ function get(url: string, authorization: string | null): Promise<Answer> {
       const chunks: Buffer[] = [];
 
       answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+      answer.on("error", reject);
       answer.on("end", () => resolve({ status: answer.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
     });
 
@@ -88,4 +106,35 @@ describe("BrowserEgressProxy", () => {
     assert.equal(await connectLine(`localhost:${appPort}`, passFor([`https://localhost:${appPort}`])), "HTTP/1.1 200 Connection Established");
     assert.equal(await connectLine(`localhost:${appPort}`, passFor(["https://localhost:1"])), "HTTP/1.1 403 Forbidden");
   });
+
+  test("a client that gives up mid-request ends the request to the app too", async () => {
+    const sent = request({ host: "127.0.0.1", port: proxy.address(), method: "POST", path: `http://localhost:${appPort}/hang`, headers: { Host: `localhost:${appPort}`, "Proxy-Authorization": passFor([`http://localhost:${appPort}`]), "Content-Length": "1000" } });
+
+    sent.on("error", () => undefined);
+    sent.write("start");
+    await until(() => hangingRequest !== null);
+
+    const closed = new Promise<void>((resolve) => hangingRequest?.on("close", () => resolve()));
+
+    sent.destroy();
+
+    assert.equal(await endsWithin(closed, 2_000), true);
+  });
+
+  test("an app that drops the connection mid-answer does not take the proxy down", async () => {
+    const answer = get(`http://localhost:${appPort}/cut`, passFor([`http://localhost:${appPort}`]));
+
+    assert.equal(await endsWithin(answer.then(() => undefined, () => undefined), 2_000), true);
+    assert.equal((await get(`http://localhost:${appPort}/page`, passFor([`http://localhost:${appPort}`]))).status, 200);
+  });
 });
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let waited = 0; !condition() && waited < 2_000; waited += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+function endsWithin(closing: Promise<void>, ms: number): Promise<boolean> {
+  return Promise.race([closing.then(() => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms))]);
+}

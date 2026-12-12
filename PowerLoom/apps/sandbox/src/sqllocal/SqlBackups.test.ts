@@ -56,6 +56,18 @@ describe("backups", () => {
     assert.equal(sql.metaFiles.size, 1);
   });
 
+  it("removes the .bak when its description can't be saved, so no backup is left that nothing lists", async () => {
+    const { sql, service } = await loadedFixture();
+
+    const before = sql.backupFiles.size;
+
+    sql.metaWriteError = "No space left on device";
+
+    await assert.rejects(service.createBackup(INSTANCE, { database: DATABASE }), /No space left on device/);
+
+    assert.equal(sql.backupFiles.size, before);
+  });
+
   it("lists the backups newest first, template, manual and auto alike", async () => {
     const { service } = await loadedFixture();
 

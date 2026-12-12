@@ -5,7 +5,7 @@ namespace PowerLoom.Features.Docs.Facts;
 
 // A fact proposal is closed (any choice, Reject and a dismissal too) only by a person on the item page: every caller of the close
 // endpoint shares the service token, so the caller says who it acts for (`X-PowerLoom-Actor`) and a missing or other actor is refused.
-// The header is the caller's own claim behind the shared service token: the real refusal of chats and agents is `personOnlyRefusal` in the TS command layer.
+// The endpoint passes the header through PersonActors, which accepts "human" only with the person token; the real refusal of chats and agents is `personOnlyRefusal` in the TS command layer.
 public static class FactProposalGuard
 {
     public const string ActorHeader = "X-PowerLoom-Actor";

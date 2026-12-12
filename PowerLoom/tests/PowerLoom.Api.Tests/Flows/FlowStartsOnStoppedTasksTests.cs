@@ -103,7 +103,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
         var flow = await SaveFlowAsync("Start twice");
         var first = await RunAsync(flow.Id, "SS-AGAIN-1");
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{first.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{first.Id}/cancel").Receive<FlowExecutionView>();
 
         var second = await RunAsync(flow.Id, "SS-AGAIN-1");
 
@@ -125,7 +125,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
         var flow = await SaveFlowAsync("Finished");
         var execution = await RunAsync(flow.Id, "SS-FINISHED-1");
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
         var finished = await RerunAsync("SS-FINISHED-1");
         var waiting = await RerunAsync("SS-WAITING-1");
@@ -144,7 +144,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
         var flow = await SaveFlowAsync("Mid node");
         var execution = await RunAsync(flow.Id, "SS-TARGET-1");
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
         await MoveToExecutionAsync("SS-STEP-1", execution.Id);
 
         Assert.Equal($"Task SS-STEP-1 is a step of the finished flow execution {execution.Id}, not its target: use Continue or Re-run on {execution.Id} instead.", await RefusedAsync(flow.Id, "SS-STEP-1"));
@@ -159,7 +159,7 @@ public sealed class FlowStartsOnStoppedTasksTests(PowerLoomHost host) : IAsyncLi
         var flow = await SaveFlowAsync("Moved");
         var first = await RunAsync(flow.Id, "SS-MOVED-1");
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{first.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{first.Id}/cancel").Receive<FlowExecutionView>();
 
         var second = await RunAsync(flow.Id, "SS-MOVED-1");
         var result = await host.Host.Scenario(scenario =>

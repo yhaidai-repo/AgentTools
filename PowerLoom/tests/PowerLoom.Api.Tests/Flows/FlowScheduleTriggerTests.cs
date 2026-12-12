@@ -397,7 +397,7 @@ public sealed class FlowScheduleTriggerTests(PowerLoomHost host) : IAsyncLifetim
 
     private Task CancelAsync(string executionId)
     {
-        return host.Host.PostJson(new { }, $"/api/flow-executions/{executionId}/cancel").Receive<FlowExecutionView>();
+        return host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{executionId}/cancel").Receive<FlowExecutionView>();
     }
 
     private async Task<Flow> LoadFlowAsync(string id)

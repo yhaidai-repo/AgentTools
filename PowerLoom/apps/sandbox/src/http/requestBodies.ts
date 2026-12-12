@@ -1,4 +1,4 @@
-import type { BackgroundRequest, CommandRequest, EditRequest, OpenSandboxRequest, ReadFileRequest, SandboxWorktree, SessionStartRequest, StdinRequest, WriteFileRequest } from "@powerloom/sandbox";
+import type { BackgroundRequest, CommandRequest, EditRequest, FeedCredential, OpenSandboxRequest, PackageAddition, ReadFileRequest, SandboxWorktree, SessionStartRequest, StdinRequest, WriteFileRequest } from "@powerloom/sandbox";
 import { BadRequest } from "./BadRequest";
 
 // The bodies the routes take, checked field by field: a wrong one is a 400 naming the field.
@@ -86,6 +86,52 @@ export function readFileRequest(body: Record<string, unknown>): ReadFileRequest 
 
 export function writeFileRequest(body: Record<string, unknown>): WriteFileRequest {
   return { path: text(body, "path"), content: text(body, "content", true) };
+}
+
+export function feedCredentialsOf(value: unknown): FeedCredential[] {
+  return listOf(value, "feed credentials").map((item) => {
+    const fields = objectOf(item, "a feed credential");
+
+    return { urlPrefixes: textsOf(fields.urlPrefixes, "urlPrefixes"), username: text(fields, "username", true), password: text(fields, "password", true) };
+  });
+}
+
+export function packageHostsOf(value: unknown): string[] {
+  return textsOf(value, "package hosts");
+}
+
+export function packageAdditionsOf(value: unknown): PackageAddition[] {
+  return listOf(value, "package additions").map((item) => {
+    const fields = objectOf(item, "a package addition");
+
+    return { project: text(fields, "project"), id: text(fields, "id"), ...(fields.version === undefined ? {} : { version: text(fields, "version") }) };
+  });
+}
+
+function listOf(value: unknown, what: string): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new BadRequest(`${what} must be a list`);
+  }
+
+  return value;
+}
+
+function objectOf(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new BadRequest(`${what} must be an object`);
+  }
+
+  return value as Record<string, unknown>;
+}
+
+function textsOf(value: unknown, what: string): string[] {
+  const items = listOf(value, what);
+
+  if (!items.every((item) => typeof item === "string")) {
+    throw new BadRequest(`${what} must be a list of strings`);
+  }
+
+  return items as string[];
 }
 
 function text(body: Record<string, unknown>, field: string, mayBeEmpty = false): string {

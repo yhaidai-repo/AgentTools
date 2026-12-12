@@ -62,6 +62,44 @@ test("deletes and moves files", async () => {
   assert.deepEqual(outcome.value, [{ path: "gone.txt", op: "delete" }, { path: "old.txt", op: "move", movedTo: "new.txt" }]);
 });
 
+class FailingWrites extends MemoryFiles {
+  constructor(files: Map<string, string>, private readonly failingPath: string) {
+    super(files);
+  }
+
+  async write(path: string, content: string): Promise<void> {
+    if (path === this.failingPath) {
+      throw new Error("disk full");
+    }
+
+    await super.write(path, content);
+  }
+}
+
+test("a move whose target cannot be written keeps the source", async () => {
+  const store = new FailingWrites(new Map([["old.txt", "a\n"]]), "new.txt");
+  const parsed = PatchParser.parse("*** Begin Patch\n*** Update File: old.txt\n*** Move to: new.txt\n@@\n-a\n+b\n*** End Patch");
+
+  assert.ok(parsed.ok);
+
+  const outcome = await new PatchApplier(store).apply(parsed.value);
+
+  assert.equal(outcome.ok, false);
+  assert.deepEqual(Object.fromEntries(store.files), { "old.txt": "a\n" });
+});
+
+test("a write that fails names the files already written", async () => {
+  const store = new FailingWrites(new Map(), "b.txt");
+  const parsed = PatchParser.parse("*** Begin Patch\n*** Add File: a.txt\n+1\n*** Add File: b.txt\n+2\n*** End Patch");
+
+  assert.ok(parsed.ok);
+
+  const outcome = await new PatchApplier(store).apply(parsed.value);
+
+  assert.equal(outcome.ok, false);
+  assert.match(outcome.ok ? "" : outcome.reason, /b\.txt.*disk full.*already written or removed: a\.txt/);
+});
+
 test("a hunk that doesn't match leaves every file untouched", async () => {
   const patch = "*** Begin Patch\n*** Add File: b.txt\n+new\n*** Update File: a.txt\n-missing\n+x\n*** End Patch";
   const { outcome, files } = await applied({ "a.txt": "present\n" }, patch);

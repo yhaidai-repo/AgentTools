@@ -18,13 +18,21 @@ public static class AccessRequestWriter
     private const string Prefix = "HT";
     private const int TitleMax = 120;
 
+    public static string LockKeyOf(string vault, string kind, string resource) => $"access-request:{vault}:{kind}:{resource}";
+
     public static async Task<Outcome<AccessRequested>> RequestAsync(PowerLoomDbContext db, AccessRequestInput input, CancellationToken cancellation)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({LockKeyOf(input.Vault, input.Kind, input.Resource)}, 0))", cancellation);
+
         var existing = await OpenRequestAsync(db, input, cancellation);
         var request = existing is null ? await CreateAsync(db, input, cancellation) : Outcome<AccessRequested>.Success(new AccessRequested(existing, false));
 
         if (request.Ok)
             await AnchorAsync(db, input.AgentTaskId, request.Value!.Id, cancellation);
+
+        await transaction.CommitAsync(cancellation);
 
         return request;
     }

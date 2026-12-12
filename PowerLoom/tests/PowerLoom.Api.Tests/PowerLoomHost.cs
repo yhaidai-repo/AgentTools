@@ -40,6 +40,10 @@ public sealed class PowerLoomHost : IAsyncLifetime
     public const string ServiceToken = "test-service-token";
     public const string AnonymousMarker = "X-Test-Anonymous";
 
+    // The person token the host enforces; a scenario acting as "human" sends it unless it carries NoPersonTokenMarker (the person token tests).
+    public const string PersonToken = "test-person-token";
+    public const string NoPersonTokenMarker = "X-Test-No-Person-Token";
+
     // The vaults root as the PC would see it (written into new vaults' files and chat links).
     public const string HostRoot = "D:/pc/vaults";
     public const string AgentTools = "D:/pc/AgentTools";
@@ -80,6 +84,7 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("Vaults__TemplateHome", WriteTemplates());
         Environment.SetEnvironmentVariable("Vaults__Exclude", "powerloom-backlog");
         Environment.SetEnvironmentVariable("ServiceToken__Value", ServiceToken);
+        Environment.SetEnvironmentVariable("ServiceToken__PersonValue", PersonToken);
         Environment.SetEnvironmentVariable("Mcp__Url", "http://127.0.0.1:3110/mcp");
         Environment.SetEnvironmentVariable("Mcp__Token", "test-token");
         Environment.SetEnvironmentVariable("Updates__Token", UpdaterToken);

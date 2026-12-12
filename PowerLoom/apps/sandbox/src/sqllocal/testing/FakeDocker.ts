@@ -34,6 +34,8 @@ export class FakeDocker {
   failStopWith: Error | null = null;
   /** Containers (by name) whose inspect fails with this error, as when one is removed between the list and the inspect. */
   readonly inspectErrors = new Map<string, Error>();
+  /** Containers (by name) whose removal fails with this error, as when another call removed them first. */
+  readonly removeErrors = new Map<string, Error>();
 
   readonly modem = {
     demuxStream: (stream: FakeExecStream, stdout: Writable, stderr: Writable): void => stream.attach(stdout, stderr),
@@ -212,6 +214,12 @@ export class FakeDocker {
   }
 
   private removeContainer(name: string): void {
+    const failure = this.removeErrors.get(name);
+
+    if (failure) {
+      throw failure;
+    }
+
     const index = this.containers.findIndex((container) => container.name === name);
 
     this.containers.splice(index, 1);

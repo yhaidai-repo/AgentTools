@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
@@ -23,7 +21,7 @@ public sealed class ServiceTokenMiddleware
         _next = next;
         _enforce = options.Value.Enforce;
         _logger = logger;
-        _expectedHash = HashOf(options.Value.Value);
+        _expectedHash = TokenHash.Of(options.Value.Value);
 
         WarnAboutState(options.Value, logger);
     }
@@ -42,18 +40,12 @@ public sealed class ServiceTokenMiddleware
     {
         var header = request.Headers[HeaderNames.Authorization].ToString();
 
-        if (_expectedHash.Length == 0 || !header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase))
+        if (!header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        return CryptographicOperations.FixedTimeEquals(HashOf(header[Scheme.Length..].Trim()), _expectedHash);
-    }
-
-    // Hashing first makes the comparison constant-time whatever the lengths.
-    private static byte[] HashOf(string value)
-    {
-        return value.Length == 0 ? [] : SHA256.HashData(Encoding.UTF8.GetBytes(value));
+        return TokenHash.Matches(header[Scheme.Length..].Trim(), _expectedHash);
     }
 
     private Task RefuseAsync(HttpContext context)
@@ -69,6 +61,11 @@ public sealed class ServiceTokenMiddleware
 
     private static void WarnAboutState(ServiceTokenOptions options, ILogger logger)
     {
+        if (string.IsNullOrEmpty(options.PersonValue))
+        {
+            logger.LogWarning("ServiceToken:PersonValue is empty: the X-PowerLoom-Actor header alone decides who acts as a person (POWERLOOM_PERSON_TOKEN in .env).");
+        }
+
         if (!options.Enforce)
         {
             logger.LogWarning("The service token is not enforced (ServiceToken:Enforce is off): every write is accepted.");

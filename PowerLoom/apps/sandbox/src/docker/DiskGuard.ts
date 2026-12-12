@@ -16,6 +16,7 @@ const UNKNOWN_LIMIT_MS = 90_000;
 export class DiskGuard {
   private timer: NodeJS.Timeout | null = null;
   private measuring = false;
+  private pendingMeasurement: Promise<DiskReading> | null = null;
   private used = false;
   private stoppedAt = 0;
   private reason = "";
@@ -110,7 +111,16 @@ export class DiskGuard {
       limit = setTimeout(() => resolve(this.disk.unknown(`the measurement took longer than ${waitMs} ms`)), waitMs);
     });
 
-    return Promise.race([this.disk.recheck(), late]).finally(() => clearTimeout(limit));
+    return Promise.race([this.currentMeasurement(), late]).finally(() => clearTimeout(limit));
+  }
+
+  // A measurement that timed out keeps running in Docker: the next tick waits for it instead of starting another exec.
+  private currentMeasurement(): Promise<DiskReading> {
+    this.pendingMeasurement ??= this.disk.recheck().finally(() => {
+      this.pendingMeasurement = null;
+    });
+
+    return this.pendingMeasurement;
   }
 
   private async stopWhenUnknownTooLong(why: string): Promise<void> {

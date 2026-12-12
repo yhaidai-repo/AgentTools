@@ -21,11 +21,12 @@ public sealed class AddVaultTests(PowerLoomHost host)
 
         Assert.Equal("notes-vault", added!.Vault);
         Assert.Equal(["draft/", ".usage/", ".obsidian/"], added.Created.Take(3));
-        Assert.Equal([".codex/config.toml", ".mcp.json", "AGENTS.md", "POWERLOOM.md", "actions/echo-pbi/action.json", "actions/echo-pbi/index.ts", "code-rules/_report-template.md"], added.Created.Skip(3).Order(StringComparer.Ordinal));
+        Assert.Equal([".codex/config.toml", ".gitignore", ".mcp.json", "AGENTS.md", "POWERLOOM.md", "actions/echo-pbi/action.json", "actions/echo-pbi/index.ts", "code-rules/_report-template.md"], added.Created.Skip(3).Order(StringComparer.Ordinal));
         Assert.Contains($"vault at {PowerLoomHost.HostRoot}/notes-vault", agents);
         Assert.DoesNotContain("{{", agents);
         Assert.Contains("\"X-PowerLoom-Vault\": \"notes-vault\"", await File.ReadAllTextAsync(Path.Combine(root, ".mcp.json")));
         Assert.Contains("\"X-PowerLoom-Vault\" = \"notes-vault\"", await File.ReadAllTextAsync(Path.Combine(root, ".codex", "config.toml")));
+        Assert.Contains(".mcp.json", await File.ReadAllTextAsync(Path.Combine(root, ".gitignore")));
         Assert.True(await IsActiveVaultAsync("notes-vault"));
     }
 

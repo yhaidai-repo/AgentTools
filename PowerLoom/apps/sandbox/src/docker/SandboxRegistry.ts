@@ -57,10 +57,12 @@ export class SandboxRegistry {
     const expiresAt = new Date(Date.now() + Math.min(request.ttlMinutes, MAX_TTL_MINUTES) * 60_000);
     const packages = packagesVolumeOf(id, request.packageCache, this.config.ownerPrefix);
 
+    const toolchains = await this.toolchainsOf(image);
+
     await this.createPackagesVolume(packages, id, request);
 
     const containerId = await this.startContainer(sandboxContainerOptions(this.config, image.image, packages.name, id, request.owner, expiresAt, worktree, request.scratch === true), packages);
-    const info = { id, owner: request.owner, expiresAt: expiresAt.toISOString(), workspace: WORKSPACE, image: image.image, toolchains: await this.toolchainsOf(image) };
+    const info = { id, owner: request.owner, expiresAt: expiresAt.toISOString(), workspace: WORKSPACE, image: image.image, toolchains };
     const sandbox: Sandbox = new Sandbox(info, containerId, packages, this.docker, this.config, this.restores, request.worktree ?? null, (reason) => this.stopForDisk(sandbox, reason));
 
     this.sandboxes.set(id, sandbox);
@@ -68,23 +70,30 @@ export class SandboxRegistry {
     return { ok: true, value: sandbox };
   }
 
-  // A container that cannot start (a mount that is missing or escapes its volume) is removed with its cache, not left created.
+  // A container that cannot be created or started (a mount that is missing or escapes its volume) is removed with its cache, not left behind.
   private async startContainer(options: ContainerCreateOptions, packages: PackagesVolume): Promise<string> {
-    const container = await this.docker.createContainer(options);
+    let containerId: string | null = null;
 
     try {
+      const container = await this.docker.createContainer(options);
+
+      containerId = container.id;
       await container.start();
+
+      return container.id;
     } catch (error) {
-      await this.discard(container.id, packages);
+      await this.discard(containerId, packages);
       throw error;
     }
-
-    return container.id;
   }
 
-  private async discard(containerId: string, packages: PackagesVolume): Promise<void> {
-    await this.docker.getContainer(containerId).remove({ force: true, v: true });
-    await this.removeOwnPackages(packages);
+  // Cleaning up must not hide the failure that made it necessary.
+  private async discard(containerId: string | null, packages: PackagesVolume): Promise<void> {
+    if (containerId !== null) {
+      await this.docker.getContainer(containerId).remove({ force: true, v: true }).catch((error) => console.error("removing the container of a sandbox that failed to start failed:", error));
+    }
+
+    await this.removeOwnPackages(packages).catch((error) => console.error("removing the packages of a sandbox that failed to start failed:", error));
   }
 
   // Creating a shared cache that exists already gives the existing one: the vault's next sandbox finds its packages.
@@ -154,18 +163,37 @@ export class SandboxRegistry {
     const listed = await this.docker.listContainers({ all: true, filters: { label: [SANDBOX_LABEL] } });
     const containers = listed.filter((container) => this.isOwnStack(container.Labels));
 
+    let removedContainers = 0;
+
     for (const container of containers) {
-      await this.docker.getContainer(container.Id).remove({ force: true, v: true });
-      console.log(`removed the leftover sandbox of ${container.Labels[SANDBOX_OWNER_LABEL] ?? "unknown"}`);
+      const owner = container.Labels[SANDBOX_OWNER_LABEL] ?? "unknown";
+
+      if (await this.removedLeftover(`the leftover sandbox of ${owner}`, () => this.docker.getContainer(container.Id).remove({ force: true, v: true }))) {
+        removedContainers++;
+      }
     }
 
     const volumes = ((await this.docker.listVolumes({ filters: { label: [SANDBOX_LABEL] } })).Volumes ?? []).filter((volume) => this.isOwnStack(volume.Labels));
 
     for (const volume of volumes) {
-      await this.docker.getVolume(volume.Name).remove();
+      await this.removedLeftover(`the leftover volume ${volume.Name}`, () => this.docker.getVolume(volume.Name).remove());
     }
 
-    return containers.length;
+    return removedContainers;
+  }
+
+  // One leftover that cannot be removed must not stop the service from starting: it is logged, and the rest go on.
+  private async removedLeftover(what: string, remove: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await remove();
+      console.log(`removed ${what}`);
+
+      return true;
+    } catch (error) {
+      console.error(`removing ${what} failed:`, error);
+
+      return false;
+    }
   }
 
   /** This stack's running sandbox containers: their memory and CPU go into the performance history (KI-038). */

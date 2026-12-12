@@ -11,13 +11,13 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
       return data ? { ok: true, value: flowOf(data) } : powerloomFailure(error, response);
     },
-    async deleteFlow(id) {
-      const { data, error, response } = await powerloom.DELETE("/api/flows/{id}", { params: { path: { id } } });
+    async deleteFlow(id, vault) {
+      const { data, error, response } = await powerloom.DELETE("/api/flows/{id}", { params: { path: { id }, query: { vault } } });
 
       return data ? { ok: true, value: data.name } : powerloomFailure(error, response);
     },
-    async moveFlow(id, position) {
-      const { data, error, response } = await powerloom.PUT("/api/flows/{id}/position", { params: { path: { id } }, body: { position } });
+    async moveFlow(id, vault, position) {
+      const { data, error, response } = await powerloom.PUT("/api/flows/{id}/position", { params: { path: { id } }, body: { vault, position } });
 
       return data ? { ok: true, value: { id: data.id, version: data.version, position: data.position } } : powerloomFailure(error, response);
     },
@@ -27,8 +27,8 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
       return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
     },
-    async cancelFlowExecution(id) {
-      const { data, error, response } = await powerloom.POST("/api/flow-executions/{id}/cancel", { params: { path: { id } } });
+    async cancelFlowExecution(id, vault) {
+      const { data, error, response } = await powerloom.POST("/api/flow-executions/{id}/cancel", { params: { path: { id } }, body: { vault } });
 
       return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
     },

@@ -38,6 +38,14 @@ Describe 'The apps in the compose file' -Skip:(-not $DockerCompose) {
         $config.services.Keys | Should -Contain 'db'
     }
 
+    It 'gives the person token to the API and the person-facing apps, never to the agent-facing callers' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,mcp', 'POWERLOOM_PERSON_TOKEN=person')
+
+        $config.services['powerloom'].environment['ServiceToken__PersonValue'] | Should -Be 'person'
+        @('web', 'flow', 'config') | ForEach-Object { $config.services[$_].environment['POWERLOOM_PERSON_TOKEN'] | Should -Be 'person' }
+        @('mcp', 'agent-runner') | ForEach-Object { $config.services[$_].environment.Keys | Should -Not -Contain 'POWERLOOM_PERSON_TOKEN' }
+    }
+
     It 'starts only Flow, and the other services still start, with Flow alone' {
         $config = Get-ComposeConfig @('COMPOSE_PROFILES=flow', 'WEB_URL=', 'CONFIG_URL=', 'MCP_URL=')
 

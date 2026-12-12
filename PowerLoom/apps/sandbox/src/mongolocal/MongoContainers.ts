@@ -17,7 +17,7 @@ import type { MongoContainerSpec } from "./models/MongoContainerSpec";
 import type { MongoInstance } from "./models/MongoInstance";
 import type { MongoLocalConfig } from "./models/MongoLocalConfig";
 import { mongoContainerOptions, ownLabels } from "./mongoContainerOptions";
-import { containerNameOf, dataVolumeOf, hostPortLabelKeyOf, labelKeyOf, vaultLabelKeyOf } from "./mongoLocalNames";
+import { containerNameOf, containerNamesOf, dataVolumesOf, hostPortLabelKeyOf, labelKeyOf, vaultLabelKeyOf } from "./mongoLocalNames";
 
 // A container is stopped with time to close Mongo's files cleanly, rather than killed.
 const STOP_SECONDS = 30;
@@ -89,9 +89,16 @@ export class MongoContainers {
     }
 
     await ensureImage(this.docker, this.config.image);
-    await this.docker.createVolume({ Name: dataVolumeOf(this.config.ownerPrefix, instance), Labels: ownLabels(this.config.ownerPrefix, instance) });
 
-    const spec = { image: this.config.image, network: network.value, memoryMb: memoryMb ?? this.config.memoryMb, hostPort: null };
+    const volume = await this.volumeToMount(instance);
+
+    if (!volume.ok) {
+      return volume;
+    }
+
+    await this.docker.createVolume({ Name: volume.value, Labels: ownLabels(this.config.ownerPrefix, instance) });
+
+    const spec = { image: this.config.image, network: network.value, memoryMb: memoryMb ?? this.config.memoryMb, volume: volume.value, hostPort: null };
     const started = await firstPortThatStarts(ports.value, (hostPort) => this.startContainer(instance, { ...spec, hostPort }));
 
     return started.ok ? this.find(instance) : started;
@@ -105,7 +112,7 @@ export class MongoContainers {
       return found;
     }
 
-    const container = this.docker.getContainer(containerNameOf(this.config.ownerPrefix, instance));
+    const container = this.docker.getContainer(found.value.host);
     const changed = await (running ? this.startQuietly(container) : this.stopQuietly(container));
 
     return changed.ok ? this.find(instance) : changed;
@@ -119,10 +126,10 @@ export class MongoContainers {
       return found;
     }
 
-    await this.docker.getContainer(containerNameOf(this.config.ownerPrefix, instance)).remove({ force: true, v: false });
+    await this.docker.getContainer(found.value.host).remove({ force: true, v: false });
 
     if (withVolume) {
-      await this.removeVolumeOf(instance, dataVolumeOf(this.config.ownerPrefix, instance));
+      await Promise.all(dataVolumesOf(this.config.ownerPrefix, instance).map((name) => this.removeVolumeOf(instance, name)));
     }
 
     return succeed(null);
@@ -136,8 +143,7 @@ export class MongoContainers {
     return hostPortCandidates(this.ports, { first: this.config.hostPortFirst, last: this.config.hostPortLast, settings: PORT_SETTINGS }, wish);
   }
 
-  // A container with the name that isn't this instance's (another vault/name pair that reads alike, or a stranger's)
-  // is a conflict, never adopted.
+  // A container with the name that isn't this instance's (a stranger's) is a conflict, never adopted.
   private async startContainer(instance: SqlInstanceName, spec: MongoContainerSpec): Promise<SqlLocalOutcome<null>> {
     try {
       const container = await this.docker.createContainer(mongoContainerOptions(this.config, instance, spec));
@@ -195,12 +201,31 @@ export class MongoContainers {
     }
   }
 
+  // The volume of an earlier instance of the name is picked up again, under its current or its legacy name, but only when its
+  // labels say it is this instance's: a legacy name is shared by two instances, and the other's data must not be mounted.
+  private async volumeToMount(instance: SqlInstanceName): Promise<SqlLocalOutcome<string>> {
+    const [current, legacy] = dataVolumesOf(this.config.ownerPrefix, instance);
+    const currentLabels = await volumeLabels(this.docker.getVolume(current));
+
+    if (currentLabels !== null) {
+      return this.isOwnVolume(instance, currentLabels) ? succeed(current) : refuse(409, `The volume ${current} exists and is not the data of the Local Mongo instance ${labelValueOf(instance)}`);
+    }
+
+    const legacyLabels = await volumeLabels(this.docker.getVolume(legacy));
+
+    return succeed(legacyLabels !== null && this.isOwnVolume(instance, legacyLabels) ? legacy : current);
+  }
+
+  private isOwnVolume(instance: SqlInstanceName, labels: Record<string, string>): boolean {
+    return labels[labelKeyOf(this.config.ownerPrefix)] === labelValueOf(instance);
+  }
+
   // A volume that is gone has no labels, so it is not ours to remove.
   private async removeVolumeOf(instance: SqlInstanceName, name: string): Promise<void> {
     const volume = this.docker.getVolume(name);
     const labels = await volumeLabels(volume);
 
-    if (labels[labelKeyOf(this.config.ownerPrefix)] === labelValueOf(instance)) {
+    if (labels !== null && this.isOwnVolume(instance, labels)) {
       await volume.remove();
     }
   }
@@ -209,16 +234,21 @@ export class MongoContainers {
 function instancesOf(ownerPrefix: string, container: ContainerInfo): MongoInstance[] {
   const instance = instanceOfLabel(container.Labels?.[labelKeyOf(ownerPrefix)]);
 
-  return instance ? [{ ...instance, host: containerNameOf(ownerPrefix, instance), state: container.State, createdAt: new Date(container.Created * 1000).toISOString(), hostPort: hostPortOf(ownerPrefix, container) }] : [];
+  return instance ? [{ ...instance, host: nameOfContainer(ownerPrefix, instance, container) ?? containerNameOf(ownerPrefix, instance), state: container.State, createdAt: new Date(container.Created * 1000).toISOString(), hostPort: hostPortOf(ownerPrefix, container) }] : [];
 }
 
 function trustedHostOf(ownerPrefix: string, network: string, container: ContainerInfo): SqlHostAddress[] {
   const instance = instanceOfLabel(container.Labels?.[labelKeyOf(ownerPrefix)]);
-  const host = instance ? containerNameOf(ownerPrefix, instance) : "";
+  const host = (instance && nameOfContainer(ownerPrefix, instance, container)) || "";
   const address = container.NetworkSettings?.Networks?.[network]?.IPAddress ?? "";
-  const isTrusted = host !== "" && container.State === "running" && (container.Names ?? []).includes(`/${host}`) && address !== "";
+  const isTrusted = host !== "" && container.State === "running" && address !== "";
 
   return isTrusted ? [{ host, address }] : [];
+}
+
+// The name the container really has, when it is one the instance's label derives (a label alone proves nothing).
+function nameOfContainer(ownerPrefix: string, instance: SqlInstanceName, container: ContainerInfo): string | undefined {
+  return containerNamesOf(ownerPrefix, instance).find((name) => (container.Names ?? []).includes(`/${name}`));
 }
 
 // The label, not Docker's port list: that is empty while the container is stopped.
@@ -228,12 +258,13 @@ function hostPortOf(ownerPrefix: string, container: ContainerInfo): number | nul
   return Number.isInteger(port) && port > 0 ? port : null;
 }
 
-async function volumeLabels(volume: Docker.Volume): Promise<Record<string, string>> {
+// null: there is no such volume.
+async function volumeLabels(volume: Docker.Volume): Promise<Record<string, string> | null> {
   try {
     return (await volume.inspect()).Labels ?? {};
   } catch (error) {
     if (isNotFound(error)) {
-      return {};
+      return null;
     }
 
     throw error;

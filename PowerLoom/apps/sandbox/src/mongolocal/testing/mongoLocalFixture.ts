@@ -6,7 +6,7 @@ import { MongoLocalService } from "../MongoLocalService";
 
 export const TOKEN = "test-service-token";
 export const INSTANCE: SqlInstanceName = { vault: "shop", name: "main" };
-export const CONTAINER = "powerloom-mongo-shop-main";
+export const CONTAINER = "powerloom-mongo2-4-shop-main";
 
 export interface MongoLocalFixture {
   docker: FakeDocker;

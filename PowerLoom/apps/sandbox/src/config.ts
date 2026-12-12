@@ -44,7 +44,7 @@ export function mongoLocalConfigFromEnv(token: string, env: NodeJS.ProcessEnv = 
     token,
     image: env.MONGO_LOCAL_IMAGE || DEFAULT_MONGO_IMAGE,
     network: env.MONGO_LOCAL_NETWORK || null,
-    memoryMb: number("MONGO_LOCAL_MEMORY_MB", 1024),
+    memoryMb: number("MONGO_LOCAL_MEMORY_MB", 1024, env),
     ownerPrefix: ownerPrefix(),
     ...portRange(env, "MONGO_LOCAL_PORT", DEFAULT_MONGO_PORT_FIRST, DEFAULT_MONGO_PORT_LAST),
   };
@@ -103,8 +103,8 @@ function required(name: string): string {
   return value;
 }
 
-function number(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
+function number(name: string, fallback: number, env: NodeJS.ProcessEnv = process.env): number {
+  const value = Number(env[name]);
 
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }

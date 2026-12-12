@@ -1,8 +1,10 @@
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
+import { pipeline } from "node:stream";
 import { readProxyToken } from "@powerloom/sandbox";
 import { OriginAllowlist } from "./OriginAllowlist";
 import { passwordOf } from "./requestAllowlist";
+import { OpenTunnels } from "./OpenTunnels";
 import { openTunnel, tunnelTargetOf, type TunnelTarget } from "./tunnel";
 
 const REALM = "powerloom-browser";
@@ -18,6 +20,7 @@ type Verdict = "ask" | "refuse" | "allow";
 // so the page keeps `localhost` while the connection goes there. Every request, allowed or refused, is logged.
 export class BrowserEgressProxy {
   private readonly server: Server;
+  private readonly tunnels = new OpenTunnels();
 
   constructor(
     private readonly secret: string,
@@ -37,11 +40,14 @@ export class BrowserEgressProxy {
 
   close(): Promise<void> {
     this.server.closeAllConnections();
+    this.tunnels.destroyAll();
 
     return new Promise((resolve) => this.server.close(() => resolve()));
   }
 
   private tunnel(request: IncomingMessage, client: Socket, head: Buffer): void {
+    this.tunnels.add(client);
+
     const target = tunnelTargetOf(request.url ?? "");
     const verdict = this.verdictOf(request, (allowlist) => allowlist.allowsTunnel(target.host, target.port));
 
@@ -100,11 +106,11 @@ export class BrowserEgressProxy {
   private send(request: IncomingMessage, response: ServerResponse, url: URL, target: TunnelTarget): void {
     const upstream = httpRequest({ host: target.host, port: target.port, method: request.method, path: `${url.pathname}${url.search}`, headers: forwardedHeaders(request.headers) }, (answer) => {
       response.writeHead(answer.statusCode ?? 502, answer.headers);
-      answer.pipe(response);
+      pipeline(answer, response, ignoreAborted);
     });
 
     upstream.on("error", (error) => badGateway(response, error));
-    request.pipe(upstream);
+    pipeline(request, upstream, ignoreAborted);
   }
 
   private verdictOf(request: IncomingMessage, allows: (allowlist: OriginAllowlist) => boolean): Verdict {
@@ -142,6 +148,9 @@ function absoluteHttpUrl(text: string): URL | null {
 function forwardedHeaders(headers: IncomingHttpHeaders): IncomingHttpHeaders {
   return Object.fromEntries(Object.entries(headers).filter(([name]) => !HOP_HEADERS.has(name)));
 }
+
+// pipeline has already destroyed both ends of a broken pair; the error itself needs no further answer.
+function ignoreAborted(): void {}
 
 function badGateway(response: ServerResponse, error: Error): void {
   if (response.headersSent) {

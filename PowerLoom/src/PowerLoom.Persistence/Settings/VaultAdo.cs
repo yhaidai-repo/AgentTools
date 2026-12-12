@@ -6,7 +6,7 @@ namespace PowerLoom.Persistence.Settings;
 // `enabled`, `orgUrl`, `project`, `team`, `user`, `pat`). A vault's integration is active when it is enabled and complete.
 public static class VaultAdo
 {
-    private const string Key = "ado";
+    public const string Key = "ado";
 
     private static readonly string[] Required = ["orgUrl", "project", "team", "user", "pat"];
 
@@ -14,6 +14,8 @@ public static class VaultAdo
     {
         return Parse(await VaultSettings.ReadRawAsync(db, vault, Key, cancellation));
     }
+
+    public static bool IsActive(string? json) => Parse(json) is { Enabled: true, Configured: true };
 
     private static (bool Enabled, bool Configured) Parse(string? json)
     {

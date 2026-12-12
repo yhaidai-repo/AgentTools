@@ -656,6 +656,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/status/pull-request-sync-failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_status_pull_request_sync_failures
+         * @description GET_api_status_pull_request_sync_failures
+         */
+        get: operations["GET_api_status_pull_request_sync_failures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/status": {
         parameters: {
             query?: never;
@@ -4084,6 +4104,9 @@ export interface components {
             p80: null | number;
             calibrated: boolean;
         };
+        CancelFlowExecutionInput: {
+            vault: string;
+        };
         CaptureDraftRequest: {
             project: string;
             name: string;
@@ -4803,6 +4826,7 @@ export interface components {
             deadLetterKinds: components["schemas"]["DeadLetterKind"][];
         };
         MoveFlowInput: {
+            vault: string;
             position: components["schemas"]["FlowPosition"];
         };
         MovedFlow: {
@@ -6852,6 +6876,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-PowerLoom-Actor"?: string;
+                "X-PowerLoom-Person-Token"?: string;
             };
             path: {
                 id: string;
@@ -6927,6 +6952,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccessRequested"];
                 };
+            };
+        };
+    };
+    GET_api_status_pull_request_sync_failures: {
+        parameters: {
+            query?: {
+                vault?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attention"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8266,7 +8320,9 @@ export interface operations {
     };
     DELETE_api_flows_id: {
         parameters: {
-            query?: never;
+            query?: {
+                vault?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -8321,7 +8377,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelFlowExecutionInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -11640,6 +11700,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-PowerLoom-Actor"?: string;
+                "X-PowerLoom-Person-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11666,6 +11727,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-PowerLoom-Actor"?: string;
+                "X-PowerLoom-Person-Token"?: string;
             };
             path?: never;
             cookie?: never;

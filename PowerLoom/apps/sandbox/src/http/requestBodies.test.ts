@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BadRequest } from "./BadRequest";
-import { commandRequest, openRequest, readFileRequest } from "./requestBodies";
+import { commandRequest, feedCredentialsOf, openRequest, packageAdditionsOf, packageHostsOf, readFileRequest } from "./requestBodies";
 
 test("an open takes the vault's image name and package cache, and none when they aren't sent", () => {
   const sent = openRequest({ owner: "powerloom-run-7", ttlMinutes: 30, image: "java", packageCache: "vault-a" });
@@ -40,4 +40,21 @@ test("a command is plain (no login profile) only when the request says so with t
   assert.equal("plain" in commandRequest(base), false);
   assert.equal("plain" in commandRequest({ ...base, plain: "true" }), false);
   assert.equal("plain" in commandRequest({ ...base, plain: 1 }), false);
+});
+
+test("a restore's feed credentials, hosts and additions are checked by shape", () => {
+  const credential = { urlPrefixes: ["https://feed.example/"], username: "u", password: "p" };
+
+  assert.deepEqual(feedCredentialsOf([credential]), [credential]);
+  assert.deepEqual(packageHostsOf(["api.nuget.org"]), ["api.nuget.org"]);
+  assert.deepEqual(packageAdditionsOf([{ project: "A.csproj", id: "Polly", version: "8.0.0" }, { project: "B.csproj", id: "xunit" }]), [{ project: "A.csproj", id: "Polly", version: "8.0.0" }, { project: "B.csproj", id: "xunit" }]);
+
+  for (const wrong of ["text", {}, [null], [{ urlPrefixes: "https://feed.example/", username: "u", password: "p" }], [{ urlPrefixes: [1], username: "u", password: "p" }], [{ urlPrefixes: [], username: "u" }]]) {
+    assert.throws(() => feedCredentialsOf(wrong), BadRequest, JSON.stringify(wrong));
+  }
+
+  assert.throws(() => packageHostsOf([1]), BadRequest);
+  assert.throws(() => packageHostsOf("api.nuget.org"), BadRequest);
+  assert.throws(() => packageAdditionsOf([{ project: "A.csproj" }]), BadRequest);
+  assert.throws(() => packageAdditionsOf([{ project: "A.csproj", id: "Polly", version: 8 }]), BadRequest);
 });

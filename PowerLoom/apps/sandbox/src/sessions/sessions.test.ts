@@ -58,12 +58,58 @@ test("a session ends with its exit code, is read once more, then forgotten", asy
   assert.equal(sessions.find(session.id).ok, false);
 });
 
+test("a read between the end of the output and the exit code still reports the process as running, and the code is not lost", async () => {
+  const sessions = new SessionRegistry(2);
+  const stream = new PassThrough();
+  let resolveExit: (code: number) => void = () => undefined;
+  const session = sessions.add("make", { stream, exitCode: () => new Promise<number>((resolve) => (resolveExit = resolve)) });
+
+  stream.end();
+
+  const early = await session.read(50, 100);
+
+  resolveExit(7);
+
+  const late = await session.read(1_000, 100);
+
+  assert.deepEqual({ running: early.running, exitCode: early.exitCode }, { running: true, exitCode: null });
+  assert.deepEqual({ running: late.running, exitCode: late.exitCode }, { running: false, exitCode: 7 });
+});
+
+test("a character split across two chunks of output comes out whole", async () => {
+  const sessions = new SessionRegistry(2);
+  const process = fakeProcess();
+  const session = sessions.add("echo", process);
+  const bytes = Buffer.from("é€", "utf8");
+
+  process.stream.write(bytes.subarray(0, 1));
+  process.stream.write(bytes.subarray(1, 4));
+  process.stream.write(bytes.subarray(4));
+  process.stream.end();
+
+  const output = await session.read(1_000, 100);
+
+  assert.equal(output.output, "é€");
+});
+
+test("concurrent starts can't take more slots than the limit, and a start that fails gives its slot back", () => {
+  const sessions = new SessionRegistry(2);
+
+  assert.equal(sessions.reserve().ok, true);
+  assert.equal(sessions.reserve().ok, true);
+  assert.equal(sessions.reserve().ok, false);
+
+  sessions.release();
+
+  assert.equal(sessions.reserve().ok, true);
+});
+
 test("the session limit refuses one more and lists the open ones", () => {
   const sessions = new SessionRegistry(1);
 
   sessions.add("npm run dev", fakeProcess());
 
-  const refused = sessions.canStart();
+  const refused = sessions.reserve();
 
   assert.equal(refused.ok, false);
   assert.match(refused.ok ? "" : refused.reason, /npm run dev/);

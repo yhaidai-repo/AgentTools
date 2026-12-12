@@ -33,11 +33,11 @@ export function editText(content: string, oldString: string, newString: string, 
 function inFileEndings(content: string, oldString: string, newString: string): [string, string] {
   const isCrlfFile = content.includes("\r\n");
 
-  if (!isCrlfFile || content.includes(oldString)) {
+  if (!isCrlfFile) {
     return [oldString, newString];
   }
 
-  return [toCrlf(oldString), toCrlf(newString)];
+  return [content.includes(oldString) ? oldString : toCrlf(oldString), toCrlf(newString)];
 }
 
 function toCrlf(text: string): string {

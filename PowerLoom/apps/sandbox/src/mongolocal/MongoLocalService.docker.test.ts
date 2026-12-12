@@ -16,8 +16,8 @@ const enabled = process.env.SANDBOX_DOCKER_IT === "1";
 const OWNER_PREFIX = "mltest-";
 const NETWORK = `${OWNER_PREFIX}net`;
 const INSTANCE: SqlInstanceName = { vault: "ittest", name: "tx" };
-const CONTAINER = `${OWNER_PREFIX}powerloom-mongo-ittest-tx`;
-const VOLUME = `${OWNER_PREFIX}powerloom-mongo-data-ittest-tx`;
+const CONTAINER = `${OWNER_PREFIX}powerloom-mongo2-6-ittest-tx`;
+const VOLUME = `${OWNER_PREFIX}powerloom-mongo2-data-6-ittest-tx`;
 const docker = new Docker();
 
 // Every document of the test has a string id of its own.

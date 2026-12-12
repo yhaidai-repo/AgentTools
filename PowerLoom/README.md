@@ -376,7 +376,7 @@ same folder. The optional `metadata:` → `category:` groups it in the Agents pa
   anything): run events by the Artefact cleanup's Run events days (a vault's successful runs, 90), Events of failed runs days (its
   failed, blocked, aborted or unfinished runs, 180, 0 keeps them) and Configuration → Sync → Log retention's Run events of no vault
   (a vault job or chat, a deleted task or vault; 90); the runs' tool call log, the outside reads log and
-  the failure reports and the dead letters (30) by Configuration → Sync → Log retention (`TOOL_CALL_RETENTION_DAYS`, `DATA_ACCESS_RETENTION_DAYS` are the defaults
+  the failure reports and the dead letters (7) by Configuration → Sync → Log retention (`TOOL_CALL_RETENTION_DAYS`, `DATA_ACCESS_RETENTION_DAYS` are the defaults
   the API reads while nothing is saved there; the tool calls never outlive the outside reads). The cleanup is a dry run until its switch is turned off.
 
 ## Updates

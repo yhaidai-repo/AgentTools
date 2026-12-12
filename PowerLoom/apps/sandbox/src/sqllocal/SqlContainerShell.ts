@@ -1,5 +1,6 @@
-import { PassThrough, type Duplex } from "node:stream";
+import { PassThrough } from "node:stream";
 import type Docker from "dockerode";
+import { ended, exitCodeOf, sendStdin } from "../docker/execStreams";
 import type { ExecResult } from "../models/ExecResult";
 import type { ShellOptions } from "./models/ShellOptions";
 
@@ -19,9 +20,7 @@ export class SqlContainerShell {
     sendStdin(stream, options.stdin);
     await ended(stream, options.deadlineMs);
 
-    const inspected = await exec.inspect();
-
-    return { exitCode: inspected.ExitCode ?? -1, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr).toString("utf8") };
+    return { exitCode: await exitCodeOf(exec), stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr).toString("utf8") };
   }
 }
 
@@ -31,38 +30,4 @@ function collector(chunks: Buffer[]): PassThrough {
   target.on("data", (chunk: Buffer) => chunks.push(chunk));
 
   return target;
-}
-
-// Closing our side of the stream is the process's end of input.
-function sendStdin(stream: Duplex, stdin: ShellOptions["stdin"]): void {
-  if (stdin === undefined) {
-    return;
-  }
-
-  if (Buffer.isBuffer(stdin)) {
-    stream.end(stdin);
-
-    return;
-  }
-
-  stdin.pipe(stream);
-}
-
-function ended(stream: Duplex, deadlineMs: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const deadline = setTimeout(() => stream.destroy(new Error(`the process didn't end within ${deadlineMs} ms`)), deadlineMs);
-    const finish = (error?: Error) => {
-      clearTimeout(deadline);
-
-      if (error) {
-        reject(error);
-      } else {
-        resolve();
-      }
-    };
-
-    stream.once("end", () => finish());
-    stream.once("close", () => finish());
-    stream.once("error", finish);
-  });
 }

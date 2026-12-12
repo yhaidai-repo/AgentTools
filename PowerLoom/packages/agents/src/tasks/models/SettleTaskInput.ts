@@ -4,7 +4,7 @@
 export interface SettleTaskInput {
   kind: "wait" | "release" | "budget" | "rerun" | "partial";
   ids: string[];
-  runId?: number | null;
+  runId: number;
   reason?: string | null;
   partialResults?: number;
 }

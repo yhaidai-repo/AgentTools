@@ -11,7 +11,9 @@ every use. `mongo_write` (stage 2, below) runs one transaction with a dry run th
   provision (`vault`, `name`, optional `memoryMb`, `hostPort`), `GET /mongo-local?vault=` list, `GET /mongo-local/hosts` the
   running containers that may be trusted as hosts, `GET /mongo-local/{vault}/{name}` connection, `POST .../start`,
   `POST .../stop`, `DELETE .../{vault}/{name}?volume=true` remove (the data volume only with `volume=true`).
-- **Containers:** `powerloom-mongo-<vault>-<name>` from `MONGO_LOCAL_IMAGE` (default `mongo:7`) on `MONGO_LOCAL_NETWORK`, one
+- **Containers:** `powerloom-mongo2-<vault length>-<vault>-<name>` (data volume `powerloom-mongo2-data-…`; the length keeps vault
+  `a-b` + name `c` apart from vault `a` + name `b-c`; instances made before 2026-12 keep `powerloom-mongo-<vault>-<name>` and are
+  found by their labels) from `MONGO_LOCAL_IMAGE` (default `mongo:7`) on `MONGO_LOCAL_NETWORK`, one
   named data volume, `restart: unless-stopped`, one port published on this PC's loopback only (`127.0.0.1:<port>`, from
   `MONGO_LOCAL_PORT_FIRST`..`MONGO_LOCAL_PORT_LAST`, default 27100 to 27199, or the port the call names). Labels
   `powerloom.mongo-local` (value `vault/name`), `.vault` and `.host-port`; only labelled containers and volumes are listed or

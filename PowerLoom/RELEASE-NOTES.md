@@ -23,6 +23,9 @@ PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Vers
 - Dashboard → Application shows the performance of every PowerLoom service, not only the API: pick API, Management, Flow, Configuration, MCP, agent-runner, the sandbox service, the sandboxes or the browser above the charts.
 - New charts: CPU use for each service, the agent-runner's runs in progress, MCP's requests in progress and the sandboxes running. The sandboxes and the browser show memory and CPU (with the sandbox option installed).
 - The history works without the telemetry viewer. PERFORMANCE_RETENTION_HOURS in .env keeps up to a week (24 hours by default), and PERFORMANCE_METRICS=off stops the services' samples.
+- The Coordinator now plans the work schedule after its workers estimate: a flow set to Auto saves it, a flow set to Ask asks you to apply the new work schedule.
+- Dead letters are now kept 7 days instead of 30, unless you saved your own period under Log retention.
+- A failed sync no longer leaves a dead letter. When an Azure DevOps PBI or pull request sync of a vault fails twice in a row, Status (and Reviews, for pull requests) warns you until a sync succeeds, and the Dead letters card counts the last 24 hours.
 
 ## 2026-12-05 - Saved test cases
 

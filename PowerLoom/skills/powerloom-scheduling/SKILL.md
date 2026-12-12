@@ -12,8 +12,9 @@ PowerLoom plans, from the latest estimates, when each open PBI and task of the v
 
 ## When to forecast
 - After `record_estimate` (when your tools include it), or when the latest estimate still holds and no saved schedule has your item.
+- In a coordinating run: after your workers recorded or changed estimates, even though you recorded none yourself.
 - Last: once your main output is saved and handed on, before `write_result`.
-- Once per run. Forecast again only after you recorded another estimate.
+- Once per run. Forecast again only after another estimate was recorded.
 - Calling `workSchedule_forecast` or `workSchedule_save` stores the estimate you recorded so far. Record it in full first.
 
 ## Reading the forecast

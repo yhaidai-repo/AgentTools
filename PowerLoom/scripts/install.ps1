@@ -491,6 +491,7 @@ if (Switch-ToReleaseBranch) {
 
 New-EnvFile
 Initialize-ServiceToken $EnvFile
+Initialize-PersonToken $EnvFile
 Initialize-HostTimeZone $EnvFile | Out-Null
 Add-UpdaterToken
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')

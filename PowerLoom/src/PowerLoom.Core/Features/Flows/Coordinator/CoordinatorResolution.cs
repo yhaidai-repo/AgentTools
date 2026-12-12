@@ -53,9 +53,14 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
     private async Task<Outcome<CoordinatorResolved>> ResolveInTransactionAsync(CoordinatedExecution execution, long runId, CoordinatorResolveRequest request, CancellationToken cancellation)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-        var entry = await TaskLocks.LockAsync(db, execution.EntryTaskId, cancellation);
+        var locked = await LockEntryAsync(execution, runId, cancellation);
+
+        if (!locked.Ok)
+            return Outcome<CoordinatorResolved>.Failure(locked.Problem);
+
+        var entry = locked.Value;
         var item = await CoordinatorItems.FindHeldAsync(db, execution, request.ItemId, cancellation);
-        var refusal = await RefusalAsync(execution, entry!, item, request, runId, cancellation);
+        var refusal = await RefusalAsync(execution, entry, item, request, runId, cancellation);
 
         if (refusal is not null)
         {
@@ -65,7 +70,7 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         }
 
         var applied = await ApplyAsync(execution, item!, request, runId, cancellation);
-        var recorded = applied.Ok ? RecordDecision(entry!, item!, request, runId) : null;
+        var recorded = applied.Ok ? RecordDecision(entry, item!, request, runId) : null;
 
         if (!applied.Ok || recorded is not null)
             return Outcome<CoordinatorResolved>.Failure(applied.Problem ?? recorded!);
@@ -74,6 +79,18 @@ public sealed class CoordinatorResolution(PowerLoomDbContext db, IMessageBus bus
         await transaction.CommitAsync(cancellation);
 
         return applied;
+    }
+
+    // The scope was read before the lock: while the call waited, the run may have ended or the execution been cancelled.
+    private async Task<Outcome<LocalItem>> LockEntryAsync(CoordinatedExecution execution, long runId, CancellationToken cancellation)
+    {
+        var entry = await TaskLocks.LockAsync(db, execution.EntryTaskId, cancellation);
+        var scope = await CoordinatorScope.OfRunAsync(db, runId, cancellation);
+
+        if (entry is null || !scope.Ok)
+            return Outcome<LocalItem>.Failure(scope.Problem ?? Problem.Forbidden($"RUN-{runId}'s entry task {execution.EntryTaskId} is gone: it may not answer or continue anything in a person's place."));
+
+        return Outcome<LocalItem>.Success(entry);
     }
 
     // An item it may not touch, or a cap that is reached, refuses the action; an item of its own execution it was refused is marked as shown

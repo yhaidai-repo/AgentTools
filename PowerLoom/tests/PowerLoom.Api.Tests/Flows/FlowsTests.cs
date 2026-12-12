@@ -1,5 +1,6 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
@@ -55,11 +56,74 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
 
         await host.Host.Scenario(scenario =>
         {
-            scenario.Delete.Url($"/api/flows/{created.Id}");
+            scenario.Delete.Url($"/api/flows/{created.Id}?vault={PowerLoomHost.Vault}");
             scenario.StatusCodeShouldBeOk();
         });
 
         Assert.False(await FlowExistsAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task A_save_that_loses_a_race_for_the_name_is_refused_as_a_conflict()
+    {
+        const string name = "Raced flow name";
+        using var scope = host.Host.Services.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().ChangeTracker.Tracked += (_, tracked) => InsertRivalWhenFlowIsAdded(tracked, name);
+
+        var saved = await scope.ServiceProvider.GetRequiredService<FlowCatalogue>().SaveAsync(Input(null, name), CancellationToken.None);
+
+        Assert.False(saved.Ok);
+        Assert.Equal(409, saved.Problem!.Status);
+        Assert.Contains($"already has a flow named \"{name}\"", saved.Problem.Detail);
+
+        await WithDbAsync(db => db.Flows.Where(flow => flow.Name == name).ExecuteDeleteAsync());
+    }
+
+    private void InsertRivalWhenFlowIsAdded(EntityTrackedEventArgs tracked, string name)
+    {
+        if (tracked.Entry is not { State: EntityState.Added, Entity: Flow })
+            return;
+
+        using var rivalScope = host.Host.Services.CreateScope();
+        var rival = rivalScope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        rival.Flows.Add(new Flow { Id = $"FL-rival-{Guid.NewGuid():N}"[..20], Vault = PowerLoomHost.Vault, Name = name, Version = 1, Definition = """{"nodes":[],"edges":[]}""", Approval = "ask" });
+        rival.SaveChanges();
+    }
+
+    // The delete's own transaction holds the flow's row before it looks for a running execution, so one that starts meanwhile is seen.
+    [Fact]
+    public async Task A_flow_whose_execution_starts_while_it_is_being_deleted_is_not_deleted()
+    {
+        var flow = await host.Host.PutJson(Input(null, "Deleted while running"), "/api/flows").Receive<SavedFlow>();
+
+        using var holderScope = host.Host.Services.CreateScope();
+        var holder = holderScope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await using var transaction = await holder.Database.BeginTransactionAsync();
+
+        await holder.Database.ExecuteSqlAsync($"select 1 from flow where id = {flow!.Id} for update");
+
+        var deleting = host.Host.Scenario(scenario =>
+        {
+            scenario.Delete.Url($"/api/flows/{flow.Id}?vault={PowerLoomHost.Vault}");
+            scenario.IgnoreStatusCode();
+        });
+
+        Assert.True(await HeldAdvisoryLock.StaysWaitingAsync(deleting));
+
+        await holder.Database.ExecuteSqlAsync($"insert into flow_execution (id, flow_id, flow_version, definition, vault, target_kind, target_pbi_id, status) values ('FX-DEL-RACE', {flow.Id}, 1, '{{\"nodes\": [], \"edges\": []}}'::jsonb, {PowerLoomHost.Vault}, 'task', 70398, 'running')");
+        await transaction.CommitAsync();
+
+        var result = await deleting;
+
+        Assert.Equal(409, result.Context.Response.StatusCode);
+        Assert.True(await FlowExistsAsync(flow.Id));
+        Assert.True(await ExecutionExistsAsync("FX-DEL-RACE"));
+
+        await WithDbAsync(db => db.FlowExecutions.Where(execution => execution.Id == "FX-DEL-RACE").ExecuteDeleteAsync());
+        await DeleteAsync(flow.Id);
     }
 
     [Fact]
@@ -68,14 +132,34 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var created = await host.Host.PutJson(Input(null, "Move me"), "/api/flows").Receive<SavedFlow>();
         var before = await LoadFlowAsync(created!.Id);
 
-        var moved = await host.Host.PutJson(new MoveFlowInput(new FlowPosition(120.5, 480)), $"/api/flows/{created.Id}/position").Receive<MovedFlow>();
+        var moved = await host.Host.PutJson(new MoveFlowInput(PowerLoomHost.Vault, new FlowPosition(120.5, 480)), $"/api/flows/{created.Id}/position").Receive<MovedFlow>();
         var after = await LoadFlowAsync(created.Id);
 
         Assert.Null(before.Position);
         Assert.Equal((created.Id, 1, new FlowPosition(120.5, 480)), (moved!.Id, moved.Version, moved.Position));
         Assert.Equal((1, before.Definition, before.UpdatedAt), (after.Version, after.Definition, after.UpdatedAt));
         Assert.Equal("""{"x": 120.5, "y": 480}""", after.Position);
-        Assert.Contains("doesn't exist", await RefusedAsync(new MoveFlowInput(new FlowPosition(0, 0)), "/api/flows/FL-nope/position", 404, put: true));
+        Assert.Contains("doesn't exist", await RefusedAsync(new MoveFlowInput(PowerLoomHost.Vault, new FlowPosition(0, 0)), "/api/flows/FL-nope/position", 404, put: true));
+
+        await DeleteAsync(created.Id);
+    }
+
+    [Fact]
+    public async Task Moving_deleting_or_cancelling_by_an_id_of_another_vault_is_refused_and_changes_nothing()
+    {
+        var created = await host.Host.PutJson(Input(null, "Other vault"), "/api/flows").Receive<SavedFlow>();
+        var execution = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId)), $"/api/flows/{created!.Id}/run").Receive<FlowExecutionView>();
+        const string otherVault = "not-this-vault";
+
+        Assert.Contains("doesn't exist", await RefusedAsync(new { vault = otherVault, position = new { x = 1, y = 2 } }, $"/api/flows/{created.Id}/position", 404, put: true));
+        Assert.Contains("doesn't exist", await RefusedDeleteAsync(created.Id, 404, otherVault));
+        Assert.Contains("doesn't exist", await RefusedAsync(new { vault = otherVault }, $"/api/flow-executions/{execution!.Id}/cancel", 404));
+
+        var flow = await LoadFlowAsync(created.Id);
+        var running = await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+
+        Assert.Null(flow.Position);
+        Assert.Equal("cancelled", running!.Status);
 
         await DeleteAsync(created.Id);
     }
@@ -159,12 +243,12 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains("has a running execution", await RefusedDeleteAsync(flow.Id, 409));
         await host.Host.PutJson(Input(flow.Id, "Run me v2"), "/api/flows").Receive<SavedFlow>();
 
-        var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{forPbi.Id}/cancel").Receive<FlowExecutionView>();
+        var cancelled = await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{forPbi.Id}/cancel").Receive<FlowExecutionView>();
 
         Assert.Equal(("cancelled", 1), (cancelled!.Status, cancelled.FlowVersion));
         Assert.NotNull(cancelled.FinishedAt);
-        Assert.Contains($"Execution {forPbi.Id} is already cancelled", await RefusedAsync(new { }, $"/api/flow-executions/{forPbi.Id}/cancel", 409));
-        Assert.Contains("doesn't exist", await RefusedAsync(new { }, "/api/flow-executions/FX-nope/cancel", 404));
+        Assert.Contains($"Execution {forPbi.Id} is already cancelled", await RefusedAsync(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{forPbi.Id}/cancel", 409));
+        Assert.Contains("doesn't exist", await RefusedAsync(new { vault = PowerLoomHost.Vault }, "/api/flow-executions/FX-nope/cancel", 404));
 
         // The task is on the same PBI, so it runs once the PBI's execution has ended.
         var forTask = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, TaskId)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
@@ -172,7 +256,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("task", (int?)AdoId, TaskId), (forTask!.TargetKind, forTask.PbiId, forTask.ItemId));
         Assert.Equal(["plan", "build"], forTask.Definition.Nodes.Select(node => node.Id));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
         await DeleteAsync(flow.Id);
 
         Assert.False(await ExecutionExistsAsync(forPbi.Id));
@@ -191,13 +275,13 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await WithDbAsync(db => _ado.SaveAsync(db, incomplete));
         var withIncompleteAdo = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId)), url).Receive<FlowExecutionView>();
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{withIncompleteAdo!.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{withIncompleteAdo!.Id}/cancel").Receive<FlowExecutionView>();
         await WithDbAsync(db => _ado.SaveAsync(db, disabled));
         var withAdoOff = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId, "Plan it again")), url).Receive<FlowExecutionView>();
 
         Assert.Equal([("task", (int?)AdoId), ("task", (int?)AdoId)], new[] { withIncompleteAdo!, withAdoOff! }.Select(execution => (execution.TargetKind, execution.PbiId)));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{withAdoOff!.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{withAdoOff!.Id}/cancel").Receive<FlowExecutionView>();
         await DeleteAsync(flow.Id);
     }
 
@@ -279,7 +363,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
             [Edge("e2", "plan", "build", "optional") with { MaxCalls = 3, Mode = "task" }, Edge("e4", "plan", "review"), Edge("e5", "build", "review", "optional")]);
         var switched = await host.Host.PutJson(Input(looped.Id, "Looped then orchestrated", orchestrated), "/api/flows").Receive<SavedFlow>();
         using var row = JsonDocument.Parse((await LoadFlowAsync(looped.Id)).Definition);
-        var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{running!.Id}/cancel").Receive<FlowExecutionView>();
+        var cancelled = await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{running!.Id}/cancel").Receive<FlowExecutionView>();
         var permission = switched!.Definition.Edges[0];
 
         Assert.Equal((2, FlowKinds.Orchestrated), (switched.Version, switched.Definition.Kind));
@@ -403,11 +487,11 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         return await DetailOfAsync(result);
     }
 
-    private async Task<string> RefusedDeleteAsync(string id, int status)
+    private async Task<string> RefusedDeleteAsync(string id, int status, string vault = PowerLoomHost.Vault)
     {
         var result = await host.Host.Scenario(scenario =>
         {
-            scenario.Delete.Url($"/api/flows/{id}");
+            scenario.Delete.Url($"/api/flows/{id}?vault={vault}");
             scenario.StatusCodeShouldBe(status);
         });
 
@@ -426,7 +510,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     {
         return host.Host.Scenario(scenario =>
         {
-            scenario.Delete.Url($"/api/flows/{id}");
+            scenario.Delete.Url($"/api/flows/{id}?vault={PowerLoomHost.Vault}");
             scenario.StatusCodeShouldBeOk();
         });
     }

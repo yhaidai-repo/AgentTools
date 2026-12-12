@@ -21,15 +21,15 @@ public static class FlowsEndpoints
     [WolverinePut("/api/flows/{id}/position")]
     public static async Task<Results<Ok<MovedFlow>, ProblemHttpResult>> Move(string id, MoveFlowInput input, FlowCatalogue catalogue, CancellationToken cancellation)
     {
-        var moved = await catalogue.MoveAsync(id, input.Position, cancellation);
+        var moved = await catalogue.MoveAsync(id, input.Vault, input.Position, cancellation);
 
         return moved.Ok ? TypedResults.Ok(new MovedFlow(moved.Value!.Id, moved.Value.Version, input.Position)) : moved.Problem.ToProblemResult();
     }
 
     [WolverineDelete("/api/flows/{id}")]
-    public static async Task<Results<Ok<DeletedFlow>, ProblemHttpResult>> Delete(string id, [FromServices] FlowCatalogue catalogue, CancellationToken cancellation)
+    public static async Task<Results<Ok<DeletedFlow>, ProblemHttpResult>> Delete(string id, string vault, [FromServices] FlowCatalogue catalogue, CancellationToken cancellation)
     {
-        var deleted = await catalogue.DeleteAsync(id, cancellation);
+        var deleted = await catalogue.DeleteAsync(id, vault, cancellation);
 
         return deleted.Ok ? TypedResults.Ok(new DeletedFlow(id, deleted.Value)) : deleted.Problem.ToProblemResult();
     }
@@ -43,10 +43,9 @@ public static class FlowsEndpoints
     }
 
     [WolverinePost("/api/flow-executions/{id}/cancel")]
-    // No body: the service is marked, or Wolverine would read it from the request.
-    public static async Task<Results<Ok<FlowExecutionView>, ProblemHttpResult>> Cancel(string id, [FromServices] FlowExecutions executions, CancellationToken cancellation)
+    public static async Task<Results<Ok<FlowExecutionView>, ProblemHttpResult>> Cancel(string id, CancelFlowExecutionInput input, FlowExecutions executions, CancellationToken cancellation)
     {
-        var cancelled = await executions.CancelAsync(id, cancellation);
+        var cancelled = await executions.CancelAsync(id, input.Vault, cancellation);
 
         return cancelled.Ok ? TypedResults.Ok(await executions.ViewAsync(cancelled.Value.Execution, cancellation, cancelled.Value.Warnings)) : cancelled.Problem.ToProblemResult();
     }

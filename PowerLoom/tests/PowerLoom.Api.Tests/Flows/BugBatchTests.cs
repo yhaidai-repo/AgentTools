@@ -113,7 +113,7 @@ public sealed class BugBatchTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal([53043], Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>()).Payload.Bugs!.Select(bug => bug.AdoId));
         Assert.Empty((await StartAsync(Parent)).Sent.MessagesOf<SyncTriggerRaised>());
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class BugBatchTests(PowerLoomHost host) : IAsyncLifetime
         }
 
         Assert.DoesNotContain((await StartAsync(null)).Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Payload.Bugs!.Any(bug => bug.AdoId == reported));
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{running.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{running.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // A report and a sync, or two reports, racing for one parent hand every bug over once: the eligible bugs are read again under the

@@ -6,9 +6,9 @@ namespace PowerLoom.Features.Vaults.Add;
 // What a vault needs for PowerLoom's maintenance (user decision 2026-10-05): rules and registers from the templates, the
 // drafts folder (VaultCapture), the usage log folder (VaultUsage), Obsidian's folder, so the vault is listed as one, and
 // the connection to PowerLoom's MCP server (user decision 2026-10-24). Creates whatever is missing; existing files are
-// never touched, except the files and the .mcp.json entry PowerLoom owns. Agent-app files (Claude's CLAUDE.md) are the
+// never touched, except the files, the .mcp.json entry and the .gitignore block PowerLoom owns. Agent-app files (Claude's CLAUDE.md) are the
 // app's own.
-public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> options, McpConnectionFile mcp, CodexConfigFile codex, TimeProvider clock)
+public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> options, McpConnectionFile mcp, CodexConfigFile codex, GitIgnoreFile gitIgnore, TimeProvider clock)
 {
     private static readonly string[] Folders = ["draft", ".usage", ".obsidian"];
 
@@ -44,6 +44,9 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
         if (await codex.EnsureAsync(root, vault, cancellation))
             created.Add(CodexConfigFile.FileName);
 
+        if (await gitIgnore.EnsureAsync(root, cancellation))
+            created.Add(GitIgnoreFile.FileName);
+
         return created;
     }
 
@@ -65,6 +68,7 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
 
         changed |= await mcp.EnsureAsync(root, vault, cancellation);
         changed |= await codex.EnsureAsync(root, vault, cancellation);
+        changed |= await gitIgnore.EnsureAsync(root, cancellation);
 
         return changed;
     }

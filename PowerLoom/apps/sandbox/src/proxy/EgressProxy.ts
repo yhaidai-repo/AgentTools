@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import type { RequestAllowlist } from "./requestAllowlist";
+import { OpenTunnels } from "./OpenTunnels";
 import { openTunnel, tunnelTargetOf } from "./tunnel";
 
 const HTTPS_PORT = 443;
@@ -13,6 +14,7 @@ const ASK_FOR_PASS = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authen
 // request (a restore's signed pass) or from one fixed list.
 export class EgressProxy {
   private readonly server: Server;
+  private readonly tunnels = new OpenTunnels();
 
   constructor(private readonly allowlistOf: RequestAllowlist) {
     this.server = createServer((request, response) => refusePlainHttp(request, response));
@@ -23,11 +25,20 @@ export class EgressProxy {
     this.server.listen(port);
   }
 
+  address(): number {
+    return (this.server.address() as { port: number }).port;
+  }
+
   close(): Promise<void> {
+    this.server.closeAllConnections();
+    this.tunnels.destroyAll();
+
     return new Promise((resolve) => this.server.close(() => resolve()));
   }
 
   private tunnel(request: IncomingMessage, client: Socket, head: Buffer): void {
+    this.tunnels.add(client);
+
     const { host, port } = tunnelTargetOf(request.url ?? "");
     const from = client.remoteAddress ?? "unknown";
     const allowlist = this.allowlistOf(request);

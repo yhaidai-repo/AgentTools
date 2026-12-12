@@ -38,7 +38,27 @@ function authLines(registry: string, credential: FeedCredential | null): string[
 }
 
 function credentialFor(url: string, credentials: FeedCredential[]): FeedCredential | null {
-  const lower = url.toLowerCase();
+  const target = parsedUrl(url);
 
-  return credentials.find((credential) => credential.urlPrefixes.some((prefix) => lower.startsWith(prefix.toLowerCase()))) ?? null;
+  return target ? credentials.find((credential) => credential.urlPrefixes.some((prefix) => covers(prefix, target))) ?? null : null;
+}
+
+function covers(prefix: string, target: URL): boolean {
+  const covering = parsedUrl(prefix);
+
+  if (!covering || covering.origin !== target.origin) {
+    return false;
+  }
+
+  const path = covering.pathname.toLowerCase().replace(/\/+$/, "");
+
+  return target.pathname.toLowerCase() === path || target.pathname.toLowerCase().startsWith(`${path}/`);
+}
+
+function parsedUrl(text: string): URL | null {
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
 }

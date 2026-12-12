@@ -17,7 +17,8 @@ const TRANSIENT = [
   /temporary failure in name resolution/i,
 ];
 
-const ANSWERED = [/not one of the vault's package hosts/i, /\b40[1347]\b/, /\b(?:NU1101|NU1102|NU1301)\b.*\b40[134]\b/];
+// A status counts only beside its own words: a bare 403 is as likely an SDK folder (sdk/8.0.403), a line number or a duration.
+const ANSWERED = [/not one of the vault's package hosts/i, /\b(?:HTTP\/[\d.]+|status(?: code)?(?: does not indicate success)?:?)\s*40[1347]\b/i, /\b40[1347]\s+\(?(?:Unauthorized|Forbidden|Not Found|Proxy Authentication Required)/i];
 
 export function isTransientNetworkFailure(output: string): boolean {
   return TRANSIENT.some((pattern) => pattern.test(output)) && !ANSWERED.some((pattern) => pattern.test(output));

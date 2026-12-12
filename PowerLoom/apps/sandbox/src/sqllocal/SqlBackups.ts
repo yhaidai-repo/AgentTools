@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { BackupFiles } from "./BackupFiles";
+import type { BackupMeta } from "./models/BackupMeta";
 import type { BackupKind } from "./models/BackupKind";
 import type { BackupRequest } from "./models/BackupRequest";
 import type { SqlBackup } from "./models/SqlBackup";
@@ -42,7 +43,7 @@ export class SqlBackups {
       return refuse(422, `Backing up ${request.database} failed: ${taken.reason}`);
     }
 
-    await this.files.save({ id, label: request.label ?? null, kind, database: request.database, createdAt: this.now().toISOString() });
+    await this.saveOrDiscard({ id, label: request.label ?? null, kind, database: request.database, createdAt: this.now().toISOString() });
     await this.pruneAutomatic(kind);
 
     return this.saved(id);
@@ -71,6 +72,17 @@ export class SqlBackups {
     await this.files.remove(id);
 
     return succeed(null);
+  }
+
+  // A .bak without its description is listed by nobody and would stay in the volume for good.
+  private async saveOrDiscard(meta: BackupMeta): Promise<void> {
+    try {
+      await this.files.save(meta);
+    } catch (error) {
+      await this.files.remove(meta.id).catch(() => undefined);
+
+      throw error;
+    }
   }
 
   private async byId(id: string, missing: string): Promise<SqlLocalOutcome<SqlBackup>> {

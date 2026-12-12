@@ -168,6 +168,7 @@ services:
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
       POWERLOOM_URL: http://powerloom:8080  # the trash actions; more features follow the delivery plan
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_PERSON_TOKEN: ${POWERLOOM_PERSON_TOKEN:-}  # lets this app act as a person ("human"); only the person-facing apps get it, never agent-runner or mcp
       PERFORMANCE_METRICS: ${PERFORMANCE_METRICS:-}  # off = this service sends no performance samples
       POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}
@@ -201,6 +202,7 @@ services:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # the flow commands write through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_PERSON_TOKEN: ${POWERLOOM_PERSON_TOKEN:-}  # lets this app act as a person ("human"); only the person-facing apps get it, never agent-runner or mcp
       PERFORMANCE_METRICS: ${PERFORMANCE_METRICS:-}  # off = this service sends no performance samples
       POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
@@ -234,6 +236,7 @@ services:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # every settings change goes through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
+      POWERLOOM_PERSON_TOKEN: ${POWERLOOM_PERSON_TOKEN:-}  # lets this app act as a person ("human"); only the person-facing apps get it, never agent-runner or mcp
       PERFORMANCE_METRICS: ${PERFORMANCE_METRICS:-}  # off = this service sends no performance samples
       POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       VAULT_PATH: ${VAULT_PATH}  # shown on the Settings page
@@ -510,6 +513,7 @@ services:
       # Writes need this token (Authorization: Bearer); GET, /health and the OAuth return pages stay open. Enforce=false is the
       # rollout switch (POWERLOOM_SERVICE_TOKEN_ENFORCE=false in .env) that lets every write through again.
       ServiceToken__Value: ${POWERLOOM_SERVICE_TOKEN:?set in .env}
+      ServiceToken__PersonValue: ${POWERLOOM_PERSON_TOKEN:-}  # only a caller with it acts as "human" (web, flow, config); empty = the actor header is trusted
       ServiceToken__Enforce: ${POWERLOOM_SERVICE_TOKEN_ENFORCE:-true}
       POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
       Vaults__Root: /vaults

@@ -69,3 +69,14 @@ test("knows the dropped-connection messages of Deno, npm and NuGet", () => {
     assert.equal(isTransientNetworkFailure(output), true, output);
   }
 });
+
+test("a status number inside a path, a line number or a duration does not make a dropped connection final", () => {
+  for (const output of ["/usr/share/dotnet/sdk/8.0.403/NuGet.targets(132,5): error: peer closed connection without sending TLS close_notify", "Program.cs:403 TLS handshake eof after 4.01s"]) {
+    assert.equal(isTransientNetworkFailure(output), true, output);
+  }
+});
+
+test("a dropped connection stays transient only when no status was answered", () => {
+  assert.equal(isTransientNetworkFailure("TLS handshake eof\nResponse status code does not indicate success: 403 (Forbidden)."), false);
+  assert.equal(isTransientNetworkFailure("TLS handshake eof\nHTTP/1.1 407 Proxy Authentication Required"), false);
+});

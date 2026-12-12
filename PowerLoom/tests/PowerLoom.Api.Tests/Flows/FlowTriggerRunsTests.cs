@@ -257,6 +257,23 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.DoesNotContain("sweep-new", keys);
     }
 
+    [Fact]
+    public async Task The_sweep_skips_an_event_whose_payload_cannot_be_read_and_still_lists_the_others()
+    {
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await db.Database.ExecuteSqlAsync($"insert into flow_trigger_event (vault, \"trigger\", subject_key, payload, outcome, raised_at) values ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, 'sweep-array', '[]'::jsonb, 'pending', now() - interval '10 minutes'), ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, 'sweep-null', 'null'::jsonb, 'pending', now() - interval '10 minutes'), ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, 'sweep-readable', '{{\"title\":\"x\",\"description\":\"\",\"pbiId\":71211}}'::jsonb, 'pending', now() - interval '10 minutes')");
+        }
+
+        var keys = await SweepKeysAsync();
+
+        Assert.Contains("sweep-readable", keys);
+        Assert.DoesNotContain("sweep-array", keys);
+        Assert.DoesNotContain("sweep-null", keys);
+    }
+
     // Events that wait for days on a busy PBI have their own cap, so a lost event is still recovered; only a waiting event whose holder
     // has ended is run again.
     [Fact]
@@ -514,7 +531,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
 
     private Task CancelAsync(string executionId)
     {
-        return host.Host.PostJson(new { }, $"/api/flow-executions/{executionId}/cancel").Receive<FlowExecutionView>();
+        return host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{executionId}/cancel").Receive<FlowExecutionView>();
     }
 
     private async Task HandleAsync(SyncTriggerRaised raised)

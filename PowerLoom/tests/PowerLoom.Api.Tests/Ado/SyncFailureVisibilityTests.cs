@@ -28,11 +28,10 @@ public sealed class SyncFailureVisibilityTests(PowerLoomHost host)
 
         ado.Outage = new AdoRequestException(0, unreachable);
 
-        var thrown = await Assert.ThrowsAsync<AdoRequestException>(HandleAsync);
+        await HandleAsync();
 
         ado.Outage = null;
 
-        Assert.Equal(unreachable, thrown.Message);
         Assert.Equal((RunOutcome.Failed, unreachable), await LastRunAsync());
 
         var logged = await WaitForLogAsync(unreachable);

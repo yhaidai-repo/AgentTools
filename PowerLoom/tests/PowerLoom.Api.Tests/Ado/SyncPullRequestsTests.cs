@@ -304,7 +304,7 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
             ado.Threads[7721] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "Same finding as #7722"), new AdoThreadComment(2, 1, "lee@x.io", DateTime.UtcNow, "Rename this variable")];
             ado.FailFullWorkItemReads = true;
 
-            await Assert.ThrowsAnyAsync<Exception>(Sync);
+            await Sync();
 
             Assert.DoesNotContain("2:1", await SeenCommentsAsync(7721));
 
