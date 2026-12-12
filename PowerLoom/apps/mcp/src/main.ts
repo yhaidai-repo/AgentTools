@@ -37,6 +37,7 @@ const sessions = new ChatSessions({
   agents: deps.config,
   usage: deps.usageStore,
   hostFolders: hostFolders(),
+  pageBases: { web: process.env.WEB_URL ?? "", flow: process.env.FLOW_URL ?? "" },
   // PowerLoom's own skills folder is the first one (SKILL_FOLDERS); the commands also edit the user's folders.
   skills: skillCatalogOf(() => skillFoldersOf(db, env.skillFolders, env.userSkillsRoot), (folder) => isWritableSkillFolder(folder, env.skillFolders[0] ?? null, env.userSkillsRoot)),
 });

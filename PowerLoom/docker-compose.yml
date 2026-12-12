@@ -299,6 +299,8 @@ services:
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       PERFORMANCE_METRICS: ${PERFORMANCE_METRICS:-}  # off = this service sends no performance samples
       POWERLOOM_TIME_ZONE: ${POWERLOOM_TIME_ZONE:-}  # this PC's IANA zone (install.ps1 and deploy-web.ps1 write it): the zone of whatever has none of its own; empty = UTC
+      WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: the page links a tool result carries (run, PBI and review)
+      FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the page links a tool result carries (task and execution)
       # The chat's Confluence tools use the vault's own account (Configuration → Integrations); these three are only the
       # fallback of a vault that has saved none yet.
       CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
