@@ -8,6 +8,9 @@ public interface IConfluenceClient
     // Throws ConfluenceRequestException when the site, account or token isn't accepted; the connection test uses it.
     Task CheckAccessAsync(CancellationToken cancellation);
 
+    // The page's current version number only: no body is fetched.
+    Task<int> PageVersionAsync(string url, CancellationToken cancellation);
+
     Task<ConfluencePage> PageAsync(string url, CancellationToken cancellation);
 
     // Every file attached to the page.

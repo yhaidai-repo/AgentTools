@@ -25,6 +25,31 @@ public sealed class ConfluenceClientBoundaryTests
     }
 
     [Fact]
+    public async Task The_page_version_is_read_without_the_body()
+    {
+        using var handler = new FakeHandler(_ => Json("""{"id":"123","title":"Demo","version":{"number":7}}"""));
+        using var http = new HttpClient(handler);
+        var client = new ConfluenceClient(http, "synthetic", "synthetic", Site);
+
+        var version = await client.PageVersionAsync(Page, CancellationToken.None);
+
+        Assert.Equal(7, version);
+        Assert.Equal(Site + "/wiki/api/v2/pages/123", handler.LastUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task The_page_version_of_an_untrusted_target_is_refused_before_a_request()
+    {
+        using var handler = new FakeHandler(_ => Json("{}"));
+        using var http = new HttpClient(handler);
+        var client = new ConfluenceClient(http, "synthetic", "synthetic", Site);
+
+        await Assert.ThrowsAsync<ConfluenceRequestException>(() => client.PageVersionAsync("https://foreign.example.invalid/wiki/pages/123", CancellationToken.None));
+
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
     public async Task Attachment_links_are_deserialized_and_all_pages_are_read()
     {
         using var handler = new FakeHandler(call => Json(call == 1
@@ -137,9 +162,11 @@ public sealed class ConfluenceClientBoundaryTests
     {
         public Func<int, HttpResponseMessage> Answer { get; set; } = answer;
         public int Calls { get; private set; }
+        public Uri? LastUri { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             AssertCredentialsStayOnSite(request);
+            LastUri = request.RequestUri;
             return Task.FromResult(Answer(++Calls));
         }
 

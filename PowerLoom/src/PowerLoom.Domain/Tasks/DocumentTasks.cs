@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
 
@@ -41,14 +42,25 @@ public static class DocumentTasks
     // asking for it is done, with how it was resolved.
     public static async Task ResolveAsync(PowerLoomDbContext db, int adoId, string url, string resolution, CancellationToken cancellation)
     {
-        var key = ItemKeys.DocumentKey(url);
-        var open = await db.LocalItems.FromSql($"select * from local_item where pbi_id = {adoId} and kind = 'human' and data->>'key' = {key}").Where(item => item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress).ToListAsync(cancellation);
+        var open = await OpenTasks(db, adoId, url).ToListAsync(cancellation);
 
         foreach (var task in open)
         {
             task.Resolution = resolution;
             await ItemStatusChange.SetAsync(db, task, ItemStatus.Done, Actor, null, cancellation);
         }
+    }
+
+    public static Task<bool> HasOpenTaskAsync(PowerLoomDbContext db, int adoId, string url, CancellationToken cancellation)
+    {
+        return OpenTasks(db, adoId, url).AnyAsync(cancellation);
+    }
+
+    private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, int adoId, string url)
+    {
+        var key = ItemKeys.DocumentKey(url);
+
+        return db.LocalItems.FromSql($"select * from local_item where pbi_id = {adoId} and kind = 'human' and data->>'key' = {key}").Where(item => item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress);
     }
 
     private static string? UrlOf(string data)

@@ -60,6 +60,62 @@ public sealed class ConfluencePagesTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task An_unchanged_version_fetches_no_body_and_an_unreachable_site_keeps_the_copy()
+    {
+        await SeedAsync();
+        var client = host.Host.Services.GetRequiredService<FakeConfluenceClientFactory>().Client;
+
+        client.Pages[PageUrl] = new ConfluencePage("1234", "Credit Rules", 5, "<p>Rules v5</p>");
+        await Tracked(bus => bus.PublishAsync(new SyncPbiPages(PowerLoomHost.Vault, AdoId, PageSyncScope.All)).AsTask());
+        var fetchedBefore = client.PageCalls;
+        var copiesBefore = (await LoadAttachmentsAsync()).Where(row => row.SourceUrl == PageUrl).Select(row => row.Id).ToList();
+
+        await Tracked(bus => bus.PublishAsync(new SyncPbiPages(PowerLoomHost.Vault, AdoId, PageSyncScope.All)).AsTask());
+
+        Assert.Equal(fetchedBefore, client.PageCalls);
+
+        client.PageFailure = new TimeoutException("the request timed out");
+
+        try
+        {
+            await Tracked(bus => bus.PublishAsync(new SyncPbiPages(PowerLoomHost.Vault, AdoId, PageSyncScope.All)).AsTask());
+        }
+        finally
+        {
+            client.PageFailure = null;
+        }
+
+        Assert.Equal(copiesBefore, (await LoadAttachmentsAsync()).Where(row => row.SourceUrl == PageUrl).Select(row => row.Id));
+    }
+
+    [Fact]
+    public async Task A_link_with_an_open_task_and_no_copy_is_not_fetched_again_by_a_sync()
+    {
+        await SeedAsync();
+        var client = host.Host.Services.GetRequiredService<FakeConfluenceClientFactory>().Client;
+
+        client.Pages[PageUrl] = new ConfluencePage("1234", "Credit Rules", 1, "<p>Rules v1</p>");
+        await Tracked(bus => bus.PublishAsync(new SyncPbiPages(PowerLoomHost.Vault, AdoId, PageSyncScope.All)).AsTask());
+        var taskCount = (await LoadTasksAsync()).Count(task => task.Body!.Contains(GoneUrl));
+        var callsBefore = client.PageCalls;
+
+        client.Pages[GoneUrl] = new ConfluencePage("9999", "Gone", 1, "<p>Back</p>");
+
+        try
+        {
+            await Tracked(bus => bus.PublishAsync(new SyncPbiPages(PowerLoomHost.Vault, AdoId, PageSyncScope.All)).AsTask());
+        }
+        finally
+        {
+            client.Pages.Remove(GoneUrl);
+        }
+
+        Assert.Equal(1, taskCount);
+        Assert.DoesNotContain(await LoadAttachmentsAsync(), row => row.SourceUrl == GoneUrl);
+        Assert.Equal(callsBefore, client.PageCalls);
+    }
+
+    [Fact]
     public async Task Loading_a_page_is_refused_with_the_reason_while_the_vaults_Confluence_is_off_or_incomplete()
     {
         await SeedAsync();

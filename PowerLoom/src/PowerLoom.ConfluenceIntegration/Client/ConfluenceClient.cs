@@ -27,11 +27,16 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
     private readonly AuthenticationHeaderValue _authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{email}:{apiToken}")));
     private readonly Uri _trustedSite = TrustedSite(site);
 
+    public async Task<int> PageVersionAsync(string url, CancellationToken cancellation)
+    {
+        var page = await GetJsonAsync<PageDto>(PageApiUrl(url), cancellation);
+
+        return page.Version.Number;
+    }
+
     public async Task<ConfluencePage> PageAsync(string url, CancellationToken cancellation)
     {
-        RequireTrusted(url);
-        var id = RequirePageId(url);
-        var page = await GetJsonAsync<PageDto>($"{ConfluencePageLinks.Site(url)}/wiki/api/v2/pages/{id}?body-format=view", cancellation);
+        var page = await GetJsonAsync<PageDto>($"{PageApiUrl(url)}?body-format=view", cancellation);
 
         return new ConfluencePage(page.Id, page.Title, page.Version.Number, page.Body?.View?.Value ?? "");
     }
@@ -70,6 +75,13 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
             throw Failure((int)response.StatusCode, $"download of {file.FileName}");
 
         return new DownloadedFile(file.FileName, response.Content.Headers.ContentType?.ToString() ?? file.MediaType, await response.Content.ReadAsByteArrayAsync(cancellation));
+    }
+
+    private string PageApiUrl(string url)
+    {
+        RequireTrusted(url);
+
+        return $"{ConfluencePageLinks.Site(url)}/wiki/api/v2/pages/{RequirePageId(url)}";
     }
 
     private async Task<T> GetJsonAsync<T>(string url, CancellationToken cancellation)

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Contracts.Confluence;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Persistence;
 using Wolverine;
 
@@ -23,7 +24,7 @@ public static class SyncPbiPagesHandler
         var changed = false;
 
         foreach (var url in links)
-            changed |= await SyncLinkAsync(message, url, sync, cancellation);
+            changed |= await SyncLinkAsync(message, url, db, sync, cancellation);
 
         logger.LogInformation("confluence PBI-{AdoId} ({Scope}): {Count} page link(s), {Changed}", message.AdoId, message.Scope, links.Count, changed ? "changed" : "unchanged");
 
@@ -31,11 +32,14 @@ public static class SyncPbiPagesHandler
             await bus.PublishAsync(new PbiChanged(message.Vault, message.AdoId));
     }
 
-    private static async Task<bool> SyncLinkAsync(SyncPbiPages message, string url, PageSync sync, CancellationToken cancellation)
+    private static async Task<bool> SyncLinkAsync(SyncPbiPages message, string url, PowerLoomDbContext db, PageSync sync, CancellationToken cancellation)
     {
         var copies = await sync.FetchedCopiesAsync(message.AdoId, url, cancellation);
 
         if (message.Scope == PageSyncScope.Missing && copies.Count > 0)
+            return false;
+
+        if (copies.Count == 0 && await DocumentTasks.HasOpenTaskAsync(db, message.AdoId, url, cancellation))
             return false;
 
         return await sync.SyncPageAsync(message.Vault, message.AdoId, url, copies, cancellation);

@@ -17,8 +17,25 @@ public sealed class FakeConfluenceClient : IConfluenceClient
 
     public Task CheckAccessAsync(CancellationToken cancellation) => CheckFailure is null ? Task.CompletedTask : Task.FromException(CheckFailure);
 
+    // Set to make a page read fail the way an unreachable site would.
+    public Exception? PageFailure { get; set; }
+
+    public int PageCalls { get; private set; }
+
+    public Task<int> PageVersionAsync(string url, CancellationToken cancellation)
+    {
+        if (PageFailure is not null)
+        {
+            return Task.FromException<int>(PageFailure);
+        }
+
+        return Pages.TryGetValue(url, out var page) ? Task.FromResult(page.Version) : throw new ConfluenceRequestException(404, "Confluence has no such page (moved, deleted, or not visible to the account)");
+    }
+
     public Task<ConfluencePage> PageAsync(string url, CancellationToken cancellation)
     {
+        PageCalls++;
+
         return Pages.TryGetValue(url, out var page) ? Task.FromResult(page) : throw new ConfluenceRequestException(404, "Confluence has no such page (moved, deleted, or not visible to the account)");
     }
 
