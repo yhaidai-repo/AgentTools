@@ -10,10 +10,12 @@ public static class ConfluenceIntegrationSetup
 {
     public const string HttpClientName = "confluence";
 
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
+
     public static WebApplicationBuilder AddConfluenceIntegration(this WebApplicationBuilder builder)
     {
         builder.Services.AddOptions<ConfluenceOptions>().BindConfiguration(ConfluenceOptions.Section);
-        builder.Services.AddHttpClient(HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        builder.Services.AddHttpClient(HttpClientName).ConfigureHttpClient(client => client.Timeout = RequestTimeout).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         builder.Services.AddSingleton<IConfluenceClientFactory, ConfluenceClientFactory>();
         builder.Services.AddScoped<PageSync>();
         builder.Services.AddScoped<ConfluenceSettingsStore>();

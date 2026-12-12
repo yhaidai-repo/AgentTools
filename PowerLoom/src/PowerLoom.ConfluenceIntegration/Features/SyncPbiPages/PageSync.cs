@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.ConfluenceIntegration.Client;
 using PowerLoom.ConfluenceIntegration.Client.Models;
+using PowerLoom.ConfluenceIntegration.Features.Pages.Models;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Infrastructure.Attachments;
@@ -19,38 +20,51 @@ namespace PowerLoom.ConfluenceIntegration.Features.Pages;
 // and the failure is logged (the agents keep reading the last fetched version). True when something changed.
 public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFactory clients, BacklogFiles files, ILogger<PageSync> logger)
 {
-    public Task<List<Attachment>> FetchedCopiesAsync(int adoId, string url, CancellationToken cancellation)
+    public Task<List<FetchedCopy>> FetchedCopiesAsync(int adoId, string url, CancellationToken cancellation)
     {
-        return db.Attachments.Where(row => row.PbiId == adoId && row.SourceUrl == url && row.Origin == AttachmentOrigin.Confluence).ToListAsync(cancellation);
+        return db.Attachments
+            .AsNoTracking()
+            .Where(row => row.PbiId == adoId && row.SourceUrl == url && row.Origin == AttachmentOrigin.Confluence)
+            .Select(row => new FetchedCopy(row.Id, row.SourceVersion, row.VaultPath))
+            .ToListAsync(cancellation);
     }
 
-    public async Task<bool> SyncPageAsync(string vault, int adoId, string url, List<Attachment> copies, CancellationToken cancellation)
+    public async Task<bool> SyncPageAsync(string vault, int adoId, string url, List<FetchedCopy> copies, CancellationToken cancellation)
     {
         try
         {
             return await FetchPageAsync(vault, adoId, url, copies, cancellation);
         }
-        catch (Exception error) when (error is ConfluenceRequestException or HttpRequestException or InvalidOperationException)
+        catch (Exception error) when (IsExpectedFailure(error) && !cancellation.IsCancellationRequested)
         {
             return await ReportFailureAsync(adoId, url, copies, error.Message, cancellation);
         }
     }
 
-    private async Task<bool> FetchPageAsync(string vault, int adoId, string url, List<Attachment> copies, CancellationToken cancellation)
+    private async Task<bool> FetchPageAsync(string vault, int adoId, string url, List<FetchedCopy> copies, CancellationToken cancellation)
     {
         var client = await ClientOfAsync(vault, cancellation);
-        var page = await client.PageAsync(url, cancellation);
-        var changed = copies.All(copy => copy.SourceVersion != page.Version);
+        var version = await client.PageVersionAsync(url, cancellation);
 
-        if (changed)
+        if (copies.Any(copy => copy.SourceVersion == version))
         {
-            await StorePageAsync(client, adoId, url, page, cancellation);
-            await RemoveCopiesAsync(vault, copies, cancellation);
+            await DocumentTasks.ResolveAsync(db, adoId, url, $"Fetched from Confluence (v{version}).", cancellation);
+
+            return false;
         }
 
+        var page = await client.PageAsync(url, cancellation);
+
+        await StorePageAsync(client, adoId, url, page, cancellation);
+        await RemoveCopiesAsync(vault, copies, cancellation);
         await DocumentTasks.ResolveAsync(db, adoId, url, $"Fetched from Confluence (v{page.Version}).", cancellation);
 
-        return changed;
+        return true;
+    }
+
+    private static bool IsExpectedFailure(Exception error)
+    {
+        return error is ConfluenceRequestException or HttpRequestException or InvalidOperationException or TaskCanceledException or TimeoutException;
     }
 
     // While the vault's Confluence is off or incomplete the reason says so; it becomes the user's task.
@@ -91,7 +105,7 @@ public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFac
         }
     }
 
-    private async Task<bool> ReportFailureAsync(int adoId, string url, List<Attachment> copies, string reason, CancellationToken cancellation)
+    private async Task<bool> ReportFailureAsync(int adoId, string url, List<FetchedCopy> copies, string reason, CancellationToken cancellation)
     {
         if (copies.Count > 0)
         {
@@ -105,13 +119,14 @@ public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFac
 
     // Earlier fetched copies of the link: their rows and their files in the vault. The user's own uploads are never
     // touched.
-    private async Task RemoveCopiesAsync(string vault, List<Attachment> copies, CancellationToken cancellation)
+    private async Task RemoveCopiesAsync(string vault, List<FetchedCopy> copies, CancellationToken cancellation)
     {
         foreach (var copy in copies.Where(copy => copy.VaultPath is not null))
             files.Remove(vault, copy.VaultPath!);
 
-        db.Attachments.RemoveRange(copies);
-        await db.SaveChangesAsync(cancellation);
+        var ids = copies.Select(copy => copy.Id).ToList();
+
+        await db.Attachments.Where(row => ids.Contains(row.Id)).ExecuteDeleteAsync(cancellation);
     }
 
     private static bool IsReadable(ConfluenceFile file)
