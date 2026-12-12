@@ -1,5 +1,6 @@
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Coordinator;
 using PowerLoom.Features.Tasks.RemoveDependency.Models;
 using PowerLoom.Infrastructure.AgentConfig;

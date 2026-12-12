@@ -80,6 +80,14 @@ describe("attentionOf", () => {
     assert.equal(attention.isStalled, false);
   });
 
+  it("calls the step startable, not held, once the answered question is off the holds that named it (KI-058, FX-303)", () => {
+    const waiting = [task("RT-1-001", "open", { heldBy: ["Waiting for the agents it called: waiting for Q-1-012, RT-1-003"] }), task("RT-1-003", "open", { heldBy: ["Waiting for you: Q-1-012"] })];
+    const cleaned = [task("RT-1-001", "open", { heldBy: ["Waiting for the agents it called: waiting for RT-1-003"] }), task("RT-1-003", "open", { heldBy: [] })];
+
+    assert.equal(attentionOf(waiting).startable, false);
+    assert.equal(attentionOf(cleaned).startable, true);
+  });
+
   it("calls open work with no run, no start, no one to wait for and no reason stalled, not running", () => {
     const attention = attentionOf([task("RT-1-001", "blocked"), task("DT-1-002", "in-progress", { runActive: false })]);
 
