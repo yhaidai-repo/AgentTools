@@ -50,7 +50,7 @@ export class ChatSessions {
 
   private async allocate(vault: string, client: string): Promise<ChatSession> {
     const id = randomUUID();
-    const deps = await this.host.deps.forVault(vault);
+    const deps = await this.host.deps.forVault(vault, CHAT_AGENT_ID);
     if (this.stopping) {
       await this.host.deps.closeAzure(deps.azure);
       throw new Error("MCP sessions are shutting down");

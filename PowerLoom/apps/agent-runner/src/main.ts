@@ -116,7 +116,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
 
   await runAcceptedJob(job, {
     execute: async () => {
-      const runDeps = await endingTaskOnError(taskEnding, job, async () => deps.forVault(await vaultOfJob(job)));
+      const runDeps = await endingTaskOnError(taskEnding, job, async () => deps.forVault(await vaultOfJob(job), job.agentId));
       devHub = runDeps.devHub;
       azure = runDeps.azure;
       const runWorktree: RunWorktreeSlot = { current: null };

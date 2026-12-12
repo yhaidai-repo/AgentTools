@@ -18,7 +18,6 @@ import { join } from "node:path";
 import { PostgresUsageStore, PriceBook } from "@agenttools/usage";
 import type { Pool } from "pg";
 import { AccessRequests } from "../AccessRequests";
-import { AZURE_ACCESS_NAMESPACES, COSMOS_NAMESPACE } from "../azure/azureTools";
 import { DataAccessLog } from "../DataAccessLog";
 import { DocUsageLog } from "../DocUsageLog";
 import { GitHubApi } from "../github/GitHubApi";
@@ -27,6 +26,9 @@ import type { AgentDeps } from "../models/AgentDeps";
 import type { ConfluenceAccess } from "../models/ConfluenceAccess";
 import { ProviderConnections } from "../providerConnections";
 import { SharedAzureServers } from "./SharedAzureServers";
+import { azureNamespacesOf } from "./azureNamespacesOf";
+import { startOrClose } from "./startOrClose";
+import { withinTime } from "./withinTime";
 import { loadCaptureRules } from "../vaultCapture";
 import { adoFeedCredential, adoFeedHosts } from "../sandbox/adoFeedCredential";
 import { sandboxMongoHosts } from "../sandbox/sandboxMongoHosts";
@@ -47,6 +49,10 @@ import { renameStoredDemonstration } from "./demonstrationRename/renameStoredDem
 import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
 const REPO_REFRESH_MINUTES = 30;
+const SHARED_AZURE_WAIT_MS = 30_000;
+const RUN_AZURE_WAIT_MS = 60_000;
+
+type IntegrationCheck = (integration: string) => boolean;
 
 type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "docUsageLog" | "sql" | "localSql" | "localMongo" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch" | "confluence">;
 
@@ -131,7 +137,7 @@ export class AgentDepsFactory {
 
   // The run reads docs from its vault, writes drafts, merges and the usage log into it, and reads the PBI note from the
   // vault's backlog. PowerLoom's note endpoints keep every write inside the vault; the tech-writer's tools refuse draft/ and root files.
-  async forVault(vault: string): Promise<AgentDeps> {
+  async forVault(vault: string, agentId: string): Promise<AgentDeps> {
     const root = `${this.env.vaultsRoot}/${vault}`;
 
     return {
@@ -147,13 +153,13 @@ export class AgentDepsFactory {
       localMongo: await this.localMongoAccessOf(vault),
       github: await this.gitHubAccessOf(vault),
       googleDrive: await this.googleDriveAccessOf(vault),
-      azure: await this.azureAccessOf(vault),
       devHub: await this.devHubAccessOf(vault),
       browser: await this.browserAccessOf(vault),
       ado: await this.adoAccessOf(vault),
       sandbox: await this.sandboxAccessOf(vault),
       webSearch: await this.webSearchAccess(),
       confluence: await this.confluenceAccessOf(vault),
+      azure: await this.azureAccessOf(vault, await this.integrationsOf(agentId)),
     };
   }
 
@@ -173,6 +179,12 @@ export class AgentDepsFactory {
     return { client: new ConfluenceClient({ email: settings.email.trim(), apiToken: settings.apiToken.trim(), site }), site, problem: null };
   }
 
+  private async integrationsOf(agentId: string): Promise<IntegrationCheck> {
+    const agent = await this.config.get(agentId);
+
+    return (integration) => agent?.capabilities.integrations?.[integration] === true;
+  }
+
   // The deps' Azure MCP server process ends with the run or session; a close that fails is logged, the outcome stands.
   async closeAzure(azure: AgentDeps["azure"]): Promise<void> {
     if (this.sharedAzure) {
@@ -190,9 +202,9 @@ export class AgentDepsFactory {
   // (POWERLOOM_RUNNER_URL with this start's secret, the vault), the tenant is the signed-in account's. The Mongo reads take the same sign-in's
   // tokens; the Service Bus peeks use each namespace's own connection string from Settings. Nobody signed in = every
   // call answers `denied`, which asks the user to sign in.
-  private async azureAccessOf(vault: string): Promise<AgentDeps["azure"]> {
+  private async azureAccessOf(vault: string, integrationOn: IntegrationCheck): Promise<AgentDeps["azure"]> {
     const settings = await readReadAzureSettings(this.db, vault);
-    const namespaces = [...(settings.enabledKinds.azureAccess ? AZURE_ACCESS_NAMESPACES : []), ...(settings.enabledKinds.cosmos ? [COSMOS_NAMESPACE] : [])];
+    const namespaces = azureNamespacesOf(settings, integrationOn);
     const mongoOn = settings.enabledKinds.mongo === true;
     const serviceBusOn = settings.enabledKinds.serviceBus === true;
 
@@ -212,15 +224,28 @@ export class AgentDepsFactory {
     };
   }
 
-  // One process per run (the runner), or the vault's shared one (the MCP server, whose sessions come and go).
-  private azureServerOf(vault: string, options: AzureMcpStart): Promise<AzureMcpServer> {
-    return this.sharedAzure ? this.sharedAzure.of(vault, options) : AzureMcpServer.start(options);
+  // One process per run (the runner), or the vault's shared one (the MCP server, whose sessions come and go). A start that
+  // fails or is slow leaves the agent without Azure tools; its other tools are not held up.
+  private async azureServerOf(vault: string, options: AzureMcpStart): Promise<AzureMcpServer | null> {
+    try {
+      const server = this.sharedAzure ? await withinTime(this.sharedAzure.of(vault, options), SHARED_AZURE_WAIT_MS) : await startOrClose(AzureMcpServer.start(options), RUN_AZURE_WAIT_MS);
+
+      if (!server) {
+        console.error(`the Azure MCP server of ${vault} is not ready yet: this session has no Azure tools`);
+      }
+
+      return server;
+    } catch (error) {
+      console.error(`the Azure MCP server of ${vault} did not start:`, error instanceof Error ? error.message : "unknown error");
+
+      return null;
+    }
   }
 
   /** Starts each vault's shared Azure server now, in the background, so the first chat doesn't wait for it; a vault whose start fails is logged. */
   warmUpAzure(vaults: string[]): void {
     for (const vault of vaults) {
-      void this.azureAccessOf(vault).catch((error) => console.error(`the Azure MCP server of ${vault} did not start:`, error));
+      void this.azureAccessOf(vault, () => true).catch((error) => console.error(`the Azure MCP server of ${vault} did not start:`, error));
     }
   }
 

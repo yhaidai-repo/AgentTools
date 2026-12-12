@@ -187,10 +187,10 @@ describe("MCP session resource lifetime", { timeout: 15_000 }, () => {
     const entered = deferred<void>();
     const proceed = deferred<void>();
     const original = f.host.deps.forVault.bind(f.host.deps);
-    const load = mock.method(f.host.deps, "forVault", async (vault: string) => {
+    const load = mock.method(f.host.deps, "forVault", async (vault: string, agentId: string) => {
       entered.resolve();
       await proceed.promise;
-      return original(vault);
+      return original(vault, agentId);
     });
     try {
       const opening = f.sessions.open("test", "test");
