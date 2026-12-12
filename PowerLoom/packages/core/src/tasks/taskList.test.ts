@@ -55,4 +55,15 @@ describe("taskListConditions", () => {
     assert.match(sql, /"local_item"\."pbi_id" is null/);
     assert.match(sql, /flow_execution/);
   });
+
+  it("filters the kind and the status bucket in the query when asked, and leaves both to the page otherwise", () => {
+    assert.doesNotMatch(queryOf(EVERY_TASK).sql, /"kind" = |jsonb_array_length/);
+
+    const { sql, params } = queryOf({ ...EVERY_TASK, kind: "planning", status: "held" });
+
+    assert.match(sql, /"local_item"\."kind" = \$\d+/);
+    assert.ok(params.includes("planning"));
+    assert.match(sql, /jsonb_array_length/);
+    assert.doesNotMatch(queryOf({ ...EVERY_TASK, kind: "", status: "all" }).sql, /"kind" = |jsonb_array_length/);
+  });
 });

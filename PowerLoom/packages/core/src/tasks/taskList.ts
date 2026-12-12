@@ -1,5 +1,5 @@
 import { localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, desc, eq, getTableColumns, gte, isNull, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import { flowScopeConditions } from "../flowScopeConditions";
 import { inFinishedExecution } from "../inFinishedExecution";
 import type { TaskFilter } from "../models/TaskFilter";
@@ -8,6 +8,8 @@ import type { TaskRow } from "../models/TaskRow";
 import { periodStart } from "../periods";
 import { RESULT_KINDS } from "./items";
 import { lastRunAt } from "./taskActivity";
+import { taskBucketCondition } from "./taskBucketCondition";
+import { taskListColumns } from "./taskListColumns";
 import { taskBucket } from "./taskLooks";
 
 export { TASK_KINDS } from "./taskKinds";
@@ -15,17 +17,18 @@ export { bucketOf, countBy, matchesTask, sortTasks } from "./taskRows";
 
 const LIST_LIMIT = 500;
 
-type TaskListFilter = Pick<TaskFilter, "pbi" | "range" | "flowId" | "executionId" | "flowRunsOnly">;
+type TaskListFilter = Pick<TaskFilter, "pbi" | "range" | "flowId" | "executionId" | "flowRunsOnly"> & Partial<Pick<TaskFilter, "kind" | "status">>;
 
 // Every task, question and finding of the vault in the period, across its PBIs plus those without one (e.g. a chat
-// draft's tech-writer task), latest change first. The kind and status pills count and filter these in the page. A flow
-// scope (the Flow app's lists) narrows them in the same query to the work of one flow, one execution or any execution. An
-// execution lists all its tasks, whenever they were created: a flow run claims an existing task for its first node.
+// draft's tech-writer task), latest change first. The Tasks page counts its kind and status pills over these and filters them
+// itself; a caller that wants one kind or status (task.list) passes it and the query filters. A flow scope (the Flow app's
+// lists) narrows them in the same query to the work of one flow, one execution or any execution. An execution lists all its
+// tasks, whenever they were created: a flow run claims an existing task for its first node.
 export async function loadTaskList(db: PowerLoomDb, filter: TaskListFilter, vault: string): Promise<TaskRow[]> {
   const since = filter.executionId ? null : await periodStart(db, filter.range, vault);
 
   return db
-    .select({ ...getTableColumns(localItem), runs: taskRuns(), lastRunAt: lastRunAt(), inFinishedExecution: inFinishedExecution() })
+    .select({ ...taskListColumns(), runs: taskRuns(), lastRunAt: lastRunAt(), inFinishedExecution: inFinishedExecution() })
     .from(localItem)
     .where(and(eq(localItem.vault, vault), ...taskListConditions(filter, since)))
     .orderBy(desc(localItem.updatedAt), desc(localItem.id))
@@ -57,9 +60,9 @@ function taskRuns(): SQL<{ id: number; outcome: string }[]> {
 }
 
 // What the list asks of the database: the period (none without a `since`, and none for an execution, whose tasks can be
-// older than it), the PBI choice and the flow scope.
+// older than it), the PBI choice, the flow scope and, when asked, the kind and the status bucket.
 export function taskListConditions(filter: TaskListFilter, since: Date | null): SQL[] {
-  return [...baseConditions(filter.pbi, filter.executionId ? null : since), ...flowScopeConditions(filter)];
+  return [...baseConditions(filter.pbi, filter.executionId ? null : since), ...flowScopeConditions(filter), ...kindAndStatusConditions(filter)];
 }
 
 function baseConditions(pbiFilter: string, since: Date | null): SQL[] {
@@ -75,4 +78,11 @@ function pbiCondition(pbi: string): SQL | null {
   }
 
   return /^\d+$/.test(pbi) ? eq(localItem.pbiId, Number(pbi)) : null;
+}
+
+function kindAndStatusConditions(filter: Pick<TaskListFilter, "kind" | "status">): SQL[] {
+  const kind = filter.kind ? [eq(localItem.kind, filter.kind)] : [];
+  const status = filter.status && filter.status !== "all" ? [taskBucketCondition(filter.status)] : [];
+
+  return [...kind, ...status];
 }

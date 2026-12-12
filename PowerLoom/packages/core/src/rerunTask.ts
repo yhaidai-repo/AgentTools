@@ -1,22 +1,21 @@
-import type { localItem } from "@powerloom/db";
 import { agentIdOf } from "./agentStages";
-import type { RerunCandidate } from "./models/RerunCandidate";
+import type { RerunnableItem } from "./models/RerunnableItem";
 
 const RERUNNABLE: string[] = ["done", "blocked", "cancelled"];
 
-type ItemRow = typeof localItem.$inferSelect;
+type ItemRow = RerunnableItem;
 
 // "Continue" and "Re-run" on a finished, blocked or cancelled agent task (user decision 2026-10-02; a cancel must be undoable, 2026-11-19), or on one that failed
 // and waits for another attempt (user request 2026-10-25), are PowerLoom's (TaskRerun). The task's page offers them for exactly these
 // tasks: an agent task (not a research result), not one waiting for a flow to take it, not a step of a finished execution (that
 // execution's own Continue and Re-run reopen it, and TaskRerun refuses it too), and one of: done, blocked (a Stop leaves it so), cancelled,
 // or open again after a failed or held attempt.
-export function isRerunnableTask(item: RerunCandidate): boolean {
+export function isRerunnableTask(item: RerunnableItem): boolean {
   return !item.inFinishedExecution && canBeReopened(item);
 }
 
 // A step of a finished execution that its execution reopens: the task's page then sends the person there, since its own Continue is refused.
-export function isReopenedByExecution(item: RerunCandidate): boolean {
+export function isReopenedByExecution(item: RerunnableItem): boolean {
   return item.inFinishedExecution === true && item.flowExecutionId !== null && canBeReopened(item);
 }
 
