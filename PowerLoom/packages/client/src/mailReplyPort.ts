@@ -1,6 +1,7 @@
 import type { MailReplyPort, MailReplyRequest } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import { powerloomFailure } from "./powerloomFailure";
+import { LONG_REQUEST_TIMEOUT_MS } from "./serviceToken";
 
 export function mailReplyPort(powerloom: PowerLoomClient): MailReplyPort {
   return {
@@ -19,5 +20,5 @@ export function mailReplyPort(powerloom: PowerLoomClient): MailReplyPort {
 
 // Who asks travels in the actor header, as for the other calls PowerLoom checks the caller of.
 function callOf({ actor, ...body }: MailReplyRequest) {
-  return { params: { header: { "X-PowerLoom-Actor": actor } }, body };
+  return { params: { header: { "X-PowerLoom-Actor": actor } }, body, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) };
 }

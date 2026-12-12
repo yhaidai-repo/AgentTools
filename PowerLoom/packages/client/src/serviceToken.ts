@@ -22,8 +22,13 @@ function personTokenFromEnvironment(): string | undefined {
   return process.env[PERSON_TOKEN_VARIABLE]?.trim() || undefined;
 }
 
-// A fetch that adds the service token to every request, unless the request has an Authorization of its own.
-export function withServiceToken(fetcher: typeof fetch = globalThis.fetch, token?: string): typeof fetch {
+export const REQUEST_TIMEOUT_MS = 30_000;
+export const LONG_REQUEST_TIMEOUT_MS = 10 * 60_000;
+
+// A fetch that adds the service token to every request, unless the request has an Authorization of its own, and stops a plain call the
+// API does not answer within 30 s. A caller's own signal is kept as it is. A Request always carries a signal, so its timeout is set by
+// whoever builds it (createPowerLoomClient does, per call).
+export function withServiceToken(fetcher: typeof fetch = globalThis.fetch, token?: string, timeoutMs: number = REQUEST_TIMEOUT_MS): typeof fetch {
   return (input, init) => {
     if (input instanceof Request) {
       addServiceToken(input.headers, token);
@@ -37,7 +42,7 @@ export function withServiceToken(fetcher: typeof fetch = globalThis.fetch, token
     addServiceToken(headers, token);
     addPersonToken(headers);
 
-    return fetcher(input, { ...init, headers });
+    return fetcher(input, { ...init, headers, signal: init?.signal ?? AbortSignal.timeout(timeoutMs) });
   };
 }
 

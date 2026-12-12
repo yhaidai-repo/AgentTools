@@ -1,5 +1,6 @@
 import type { BugReportOrigin, ChatTarget, CloseItemRequest, CreatePbiInput, DeadLetter, ItemStatus, Outcome, PbiSkillChoices, PowerLoomPort, ReportBugInput, SystemStatus } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
+import { LONG_REQUEST_TIMEOUT_MS } from "./serviceToken";
 import type { components } from "./schema";
 import { agentWorkPort } from "./agentWorkPort";
 import { diagnosticsPort } from "./diagnosticsPort";
@@ -42,7 +43,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
       }
     },
     async openChat(target, destination, handoff = null) {
-      const { data, error, response } = await powerloom.POST("/api/chats", { body: { ...chatRequest(target), destination, handoff } });
+      const { data, error, response } = await powerloom.POST("/api/chats", { body: { ...chatRequest(target), destination, handoff }, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
       return data ? { ok: true, value: { url: data.url, clipboardText: data.clipboardText } } : powerloomFailure(error, response);
     },
@@ -141,7 +142,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
 
       form.append("replace", String(replace));
 
-      const { data, error, response } = await powerloom.POST("/api/skills/upload", { body: form as never, bodySerializer: (body) => body as unknown as FormData });
+      const { data, error, response } = await powerloom.POST("/api/skills/upload", { body: form as never, bodySerializer: (body) => body as unknown as FormData, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },

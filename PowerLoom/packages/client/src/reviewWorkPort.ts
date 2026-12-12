@@ -2,22 +2,23 @@ import type { Outcome, QueuedReview, ReviewWorkPort } from "@powerloom/core";
 import { accepted } from "./accepted";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import { powerloomFailure } from "./powerloomFailure";
+import { LONG_REQUEST_TIMEOUT_MS } from "./serviceToken";
 import type { components } from "./schema";
 
 export function reviewWorkPort(powerloom: PowerLoomClient): ReviewWorkPort {
   return {
     async addReview(review) {
-      const { data, error, response } = await powerloom.POST("/api/reviews", { body: review });
+      const { data, error, response } = await powerloom.POST("/api/reviews", { body: review, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
     async addLocalReview(review) {
-      const { data, error, response } = await powerloom.POST("/api/reviews/local", { body: review });
+      const { data, error, response } = await powerloom.POST("/api/reviews/local", { body: review, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
     async queueReview(prId) {
-      const { data, error, response } = await powerloom.POST("/api/reviews/queue", { body: { prIds: [prId] } });
+      const { data, error, response } = await powerloom.POST("/api/reviews/queue", { body: { prIds: [prId] }, signal: AbortSignal.timeout(LONG_REQUEST_TIMEOUT_MS) });
 
       return data ? queuedReview(data) : powerloomFailure(error, response);
     },

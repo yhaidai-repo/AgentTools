@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { choicesOf, chosenNames, installFor, toggleChoice } from "../lib/newChoices";
 import { isUpdateActive, updateNotice } from "../lib/updateNotice";
 import type { UpdateNotice } from "../models/UpdateNotice";
+import { startChainedPoll } from "./chainedPoll";
 
 const IDLE_POLL_MS = 60_000;
 const ACTIVE_POLL_MS = 5_000;
@@ -118,10 +119,6 @@ function pollUpdateStatus(isActive: boolean, onStatus: (status: UpdateStatus | n
   let isStopped = false;
 
   const poll = async () => {
-    if (!isActive && document.visibilityState !== "visible") {
-      return;
-    }
-
     const next = await fetchUpdateStatus();
 
     if (!isStopped) {
@@ -129,12 +126,11 @@ function pollUpdateStatus(isActive: boolean, onStatus: (status: UpdateStatus | n
     }
   };
 
-  void poll();
-  const timer = setInterval(poll, isActive ? ACTIVE_POLL_MS : IDLE_POLL_MS);
+  const stop = startChainedPoll(poll, isActive ? ACTIVE_POLL_MS : IDLE_POLL_MS);
 
   return () => {
     isStopped = true;
-    clearInterval(timer);
+    stop();
   };
 }
 
