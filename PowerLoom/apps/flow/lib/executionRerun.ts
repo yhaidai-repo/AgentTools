@@ -24,22 +24,28 @@ export const HOW = "how";
 const COST = "These are paid agent runs, and they start at once.";
 
 /** An execution that was re-run is over: its successor carries on, so neither action is offered on it. Continue is offered on a running one only between runs, with a stopped step to pick up. */
-export function actionsOffered(view: Pick<ExecutionView, "status" | "startedOverAs" | "steps" | "attention">): ActionsOffered {
+export function actionsOffered(view: Pick<ExecutionView, "status" | "startedOverAs"> & ContinueFacts): ActionsOffered {
   const isReplaced = view.startedOverAs !== null;
 
   return { rerun: !isReplaced && canContinue(view), startOver: !isReplaced, cancel: view.status === "running" };
 }
 
-const NO_ATTENTION: ExecutionView["attention"] = { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] };
+/** What the Continue rule reads of a running execution: its steps and whether an agent run works now (a view, or core's state of the execution). */
+interface ContinueFacts {
+  steps: readonly Pick<StepView, "status" | "awaitsApproval" | "waitsOnPeople">[];
+  attention: Pick<ExecutionView["attention"], "runInProgress">;
+}
 
-/** What a grid line offers without knowing its steps: Stop while it runs, Resume where actionsOffered offers Continue for a stopped one (a done one's Continue picks steps, on the page). */
-export function gridActionsOffered(line: Pick<ExecutionView, "status" | "startedOverAs">): Pick<ActionsOffered, "rerun" | "cancel"> {
-  const offered = actionsOffered({ ...line, steps: [], attention: NO_ATTENTION });
+const NO_STATE: ContinueFacts = { steps: [], attention: { runInProgress: false } };
+
+/** What a grid line offers: Stop while it runs, Resume where actionsOffered offers Continue for a stopped one (a done one's Continue picks steps, on the page). Without the steps of a running one (`state`) Resume is not offered on it. */
+export function gridActionsOffered(line: Pick<ExecutionView, "status" | "startedOverAs">, state: ContinueFacts = NO_STATE): Pick<ActionsOffered, "rerun" | "cancel"> {
+  const offered = actionsOffered({ ...line, ...state });
 
   return { rerun: offered.rerun && line.status !== "done", cancel: offered.cancel };
 }
 
-function canContinue(view: Pick<ExecutionView, "status" | "steps" | "attention">): boolean {
+function canContinue(view: Pick<ExecutionView, "status"> & ContinueFacts): boolean {
   if (view.status !== "running") {
     return true;
   }
@@ -50,7 +56,7 @@ function canContinue(view: Pick<ExecutionView, "status" | "steps" | "attention">
 }
 
 /** A running execution's step that Continue picks up: blocked (a stopped, aborted or partial run), and not waiting for a person's question, task or approval. */
-function isContinuable(step: StepView): boolean {
+function isContinuable(step: ContinueFacts["steps"][number]): boolean {
   return step.status === "blocked" && personTaskOf(step) === undefined;
 }
 

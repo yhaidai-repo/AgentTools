@@ -153,8 +153,9 @@ button.execution-row:hover .execution-row-chevron {
   text-align: center;
 }
 
-/* A question and a finding are person's items too: the row keeps the human design under its own colour. */
-.flow-tasks .task-step.question {
+/* A question, a finding and a fact to confirm are person's items too: the row keeps the human design under its own colour. */
+.flow-tasks .task-step.question,
+.flow-tasks .task-step.fact {
   --human: var(--accent-2);
 }
 
@@ -281,6 +282,14 @@ button.execution-row:hover .execution-row-chevron {
   color: var(--accent);
 }
 
+/* Why the step's task is held or blocked, on its own line under the facts. */
+.flow-tasks .step-held {
+  grid-column: 3 / -1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--warn);
+}
+
 .flow-tasks .step-time {
   grid-column: 5 / 7;
   font-size: 12px;
@@ -309,6 +318,10 @@ button.execution-row:hover .execution-row-chevron {
 
   .flow-tasks .step-time {
     grid-column: auto;
+  }
+
+  .flow-tasks .step-held {
+    grid-column: 2 / -1;
   }
 
   .flow-tasks .step-facts,

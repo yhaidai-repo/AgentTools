@@ -1,7 +1,7 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type FlowExecutionStatus, type PowerLoomDb } from "@powerloom/db";
 import { and, count, desc, eq, getTableColumns, inArray, max, ne, sql, type SQL } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
-import { factProposalSql } from "./facts/factProposals";
+import { factProposalSql } from "./facts/factProposalSql";
 import { attentionOf, holdsPersonItemsAsFollowUp, openFactProposalsOf } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
 import type { RunModel } from "./models/RunModel";

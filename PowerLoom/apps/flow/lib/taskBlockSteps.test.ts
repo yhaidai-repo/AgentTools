@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
-import { blockStepsOf, stepAgentsOf } from "./taskBlockSteps";
+import { blockStepsOf, stepAgentsOf, waitingStepsOf } from "./taskBlockSteps";
 
 const at = { x: 0, y: 0 };
 
@@ -119,5 +119,56 @@ describe("blockStepsOf", () => {
 
     assert.equal(plan.bucket, null);
     assert.equal(plan.status, "skipped");
+  });
+});
+
+describe("why a step waits (FX-286)", () => {
+  const reason = "Budget exceeded: $5.95 of $5.00";
+  const heldOf = (tasks: TaskBlockTask[]) => stepsOf(tasks).flatMap((step) => (step.type === "agent" ? [step.heldReasons] : []));
+
+  it("names the reason its blocked task carries", () => {
+    const refinement = task("XT-1", "plan", { kind: "refinement", status: "blocked", heldBy: [reason], data: { key: "FX-1:plan", dependsOn: null } });
+
+    assert.deepEqual(heldOf([refinement]), [[reason], []]);
+  });
+
+  it("names what holds its open task, except that it waits for you (the items are listed first)", () => {
+    const held = task("XT-1", "plan", { status: "open", heldBy: ["Waiting for you: Q-2", "provider limit"], data: { key: "FX-1:plan", dependsOn: null } });
+
+    assert.deepEqual(heldOf([held]), [["provider limit"], []]);
+  });
+
+  it("says nothing for a step that is done, running or has no task", () => {
+    const done = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null }, heldBy: [reason] });
+    const running = task("XT-2", "build", { status: "in-progress", data: { key: "FX-1:build", dependsOn: null } });
+
+    assert.deepEqual(heldOf([done, running]), [[], []]);
+    assert.deepEqual(heldOf([]), [[], []]);
+  });
+});
+
+describe("the items an execution waits for (FX-236)", () => {
+  const waiting = { id: "Q-9", kind: "question", status: "open", title: "Which plan?", pbiId: 7, flowExecutionId: null, parentId: "RT-7", updatedAt: "2026-12-10T08:00:00.000Z" };
+
+  it("lists each as a blocking row of a person's question", () => {
+    assert.deepEqual(waitingStepsOf([waiting, { ...waiting, id: "HT-1", kind: "human" }]).map((step) => [step.key, step.kind, step.bucket, step.blocking]), [["Q-9", "question", "you", true], ["HT-1", "human", "you", true]]);
+  });
+
+  it("leaves a listed item out of its node position, so it shows once", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });
+    const asked = task("Q-9", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1" });
+    const other = task("Q-10", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1" });
+    const steps = blockStepsOf({ id: "FX-1", status: "running", tasks: [plan, asked, other] }, definition, agents, new Set(["Q-9"]));
+
+    assert.deepEqual(steps.map((step) => step.key), ["plan", "Q-10", "build"]);
+  });
+});
+
+describe("a fact proposal", () => {
+  it("is a person's row of its own kind, not a question", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });
+    const fact = task("Q-5", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1", data: { key: null, dependsOn: null, factProposal: true } });
+
+    assert.deepEqual(stepsOf([plan, fact]).flatMap((step) => (step.type === "human" ? [[step.kind, step.bucket]] : [])), [["fact", "you"]]);
   });
 });

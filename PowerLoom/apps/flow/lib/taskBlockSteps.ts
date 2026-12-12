@@ -1,6 +1,8 @@
+import { taskHeldReasons } from "@powerloom/core/src/flowAttention";
 import { flowStepsOf, type FlowTaskRow } from "@powerloom/core/src/flowSteps";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
+import type { PersonItem } from "@powerloom/core/src/models/PersonItem";
 import { activityTimeOf } from "@powerloom/core/src/tasks/taskActivityTime";
 import { isHumanWork, taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import { agentColorOf, type AgentColorSource } from "@powerloom/ui";
@@ -15,11 +17,11 @@ import { isOptionalNotCalled } from "./optionalSteps";
 import { isUncalledWorker } from "./orchestratedSteps";
 import { topologicalOrder } from "./stations";
 
-/** The agent steps of an execution in the order the flow runs them (as the stations line), each followed by the human tasks of its node; human tasks of no step come last. A step only optional connections reach shows once it has a task, as does a worker of an orchestrated flow. */
-export function blockStepsOf(row: Pick<TaskBlockRow, "id" | "status" | "tasks">, definition: FlowDefinition, agents: StepAgents): BlockStep[] {
+/** The agent steps of an execution in the order the flow runs them (as the stations line), each followed by the human tasks of its node; human tasks of no step come last. A step only optional connections reach shows once it has a task, as does a worker of an orchestrated flow. An item in `waitingIds` is left out: the block lists it first (waitingStepsOf). */
+export function blockStepsOf(row: Pick<TaskBlockRow, "id" | "status" | "tasks">, definition: FlowDefinition, agents: StepAgents, waitingIds: ReadonlySet<string> = new Set()): BlockStep[] {
   const steps = orderedSteps(flowStepsOf(row.id, row.status, definition, row.tasks.map(flowTaskRowOf)), definition).filter((step) => !isUnreachedOptional(step, definition) && !isUncalledWorker(definition, step));
   const tasks = new Map(row.tasks.map((task) => [task.id, task]));
-  const humans = humanTasksOf(row.tasks, steps);
+  const humans = humanTasksOf(row.tasks, steps).filter((task) => !waitingIds.has(task.id));
   const nodeIds = new Set(steps.map((step) => step.nodeId));
   const placed = steps.flatMap((step, index) => [agentStepOf(step, index + 1, tasks.get(step.itemId ?? ""), agents), ...humansAfter(step.nodeId, humans)]);
 
@@ -74,13 +76,31 @@ function agentStepOf(step: FlowExecutionStep, number: number, task: TaskBlockTas
     bucket: task ? taskBucket(task) : null,
     runs: task?.runs ?? [],
     updatedAt: task ? new Date(activityTimeOf(task)).toISOString() : null,
+    heldReasons: task ? heldReasonsOf(task) : [],
   };
 }
 
-function humanStepOf(task: TaskBlockTask): HumanBlockStep {
-  return { type: "human", kind: humanKindOf(task.kind), key: task.id, taskId: task.id, title: task.title, status: task.status, bucket: taskBucket(task), updatedAt: task.updatedAt };
+function heldReasonsOf(task: TaskBlockTask): string[] {
+  return task.status === "open" || task.status === "blocked" ? taskHeldReasons(task) : [];
 }
 
-function humanKindOf(kind: string): HumanItemKind {
+function humanStepOf(task: TaskBlockTask): HumanBlockStep {
+  return { type: "human", kind: humanKindOf(task.kind, task.data.factProposal === true), key: task.id, taskId: task.id, title: task.title, status: task.status, bucket: taskBucket(task), updatedAt: task.updatedAt };
+}
+
+/** The open items an execution's agent tasks wait for (core's attention.waitingFor), as the block's first rows. */
+export function waitingStepsOf(items: readonly PersonItem[]): HumanBlockStep[] {
+  return items.map(waitingStepOf);
+}
+
+function waitingStepOf(item: PersonItem): HumanBlockStep {
+  return { type: "human", kind: humanKindOf(item.kind, false), key: item.id, taskId: item.id, title: item.title, status: item.status as HumanBlockStep["status"], bucket: "you", updatedAt: item.updatedAt ?? "", blocking: true };
+}
+
+function humanKindOf(kind: string, isFact: boolean): HumanItemKind {
+  if (isFact) {
+    return "fact";
+  }
+
   return kind === "question" || kind === "finding" ? kind : "human";
 }

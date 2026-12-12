@@ -13,4 +13,6 @@ export interface HumanBlockStep {
   status: FlowStepStatus;
   bucket: TaskBucket;
   updatedAt: string;
+  /** An agent task of the execution waits for this item: the row is listed first and says it blocks the flow; left out otherwise. */
+  blocking?: boolean;
 }

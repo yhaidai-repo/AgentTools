@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { factProposalSql, isFactProposal } from "./factProposals";
+import { factProposalSql } from "./factProposalSql";
+import { isFactProposal } from "./factProposals";
 
 describe("isFactProposal", () => {
   it("is true for a question that carries a fact", () => {

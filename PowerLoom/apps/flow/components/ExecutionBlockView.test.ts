@@ -15,7 +15,7 @@ function block(changes: Partial<ExecutionBlock> = {}): ExecutionBlock {
 }
 
 function base(): ExecutionBlock {
-  return { id: "FX-1", flowName: "Flow", status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "RT-9", url: "/tasks/RT-9" }, targetTitle: "Research it", targetDeleted: false, startedOverAs: null, startedAt: STARTED, lastChangeAt: LAST_CHANGE, steps: [], progress: { done: 0, total: 0 } };
+  return { id: "FX-1", flowName: "Flow", status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "RT-9", url: "/tasks/RT-9" }, targetTitle: "Research it", targetDeleted: false, startedOverAs: null, startedAt: STARTED, lastChangeAt: LAST_CHANGE, waitingFor: [], offersContinue: false, steps: [], progress: { done: 0, total: 0 } };
 }
 
 describe("ExecutionBlockView", () => {
@@ -26,12 +26,14 @@ describe("ExecutionBlockView", () => {
     assert.doesNotMatch(html, new RegExp(STARTED));
   });
 
-  it("offers Stop while it runs, Resume once it was cancelled or failed, and neither when it is done", () => {
+  it("offers Stop while it runs and Resume only when the block says Continue is offered", () => {
     const actions = (changes: Partial<ExecutionBlock>) => renderWithRouter(createElement(ExecutionBlockView, { block: block(changes), defaultOpen: false, agentLabels: [] })).match(/<span class="grid-actions">.*?[<][/]span>/)?.[0] ?? "";
 
     assert.match(actions({}), />Stop[<][/]button>/);
-    assert.match(actions({ status: "cancelled" }), />Resume[<][/]button>/);
-    assert.match(actions({ status: "failed" }), />Resume[<][/]button>/);
+    assert.doesNotMatch(actions({}), />Resume[<][/]button>/);
+    assert.match(actions({ offersContinue: true }), />Resume[<][/]button>.*>Stop[<][/]button>/);
+    assert.match(actions({ status: "cancelled", offersContinue: true }), />Resume[<][/]button>/);
+    assert.match(actions({ status: "failed", offersContinue: true }), />Resume[<][/]button>/);
     assert.equal(actions({ status: "done" }), "");
     assert.equal(actions({ status: "cancelled", startedOverAs: "FX-2" }), "");
   });

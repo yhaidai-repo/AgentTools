@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { TimeAgo } from "@powerloom/ui";
+import { LocalText, TimeAgo } from "@powerloom/ui";
 import { stepTone } from "@/lib/stepLooks";
 import type { AgentBlockStep } from "@/models/AgentBlockStep";
 import { StatusBadge } from "./StatusBadge";
@@ -19,6 +19,7 @@ export function AgentStepRow({ step }: { step: AgentBlockStep }) {
       </span>
       <StatusBadge tone={stepTone(step.status)} label={step.status} />
       <span className="step-time">{step.updatedAt && <TimeAgo date={step.updatedAt} />}</span>
+      {step.heldReasons.length > 0 && <span className="step-held"><LocalText text={step.heldReasons.join("; ")} /></span>}
     </div>
   );
 }

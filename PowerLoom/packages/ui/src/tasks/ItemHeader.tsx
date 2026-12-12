@@ -1,5 +1,6 @@
 import { isCancellableTask } from "@powerloom/core/src/cancelTask";
 import { isDeletableItem } from "@powerloom/core/src/deleteItem";
+import { isFactProposal } from "@powerloom/core/src/facts/factProposals";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import { isRerunnableTask, isStoppableTask } from "@powerloom/core/src/rerunTask";
 import { taskBucket } from "@powerloom/core/src/tasks/taskLooks";
@@ -57,7 +58,7 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
       crumbs={hrefs.crumbs(item)}
       watch={<><AutoRefresh active={isRunning} intervalMs={GRID_REFRESH_MS} />{parts.watch}</>}
       id={item.id}
-      kind={<TaskKindTag kind={item.kind} />}
+      kind={<TaskKindTag kind={item.kind} isFactProposal={isFactProposal(item)} />}
       status={taskWorkStatus(item)}
       marks={<FlowTag item={item} executionHref={hrefs.execution} />}
       title={item.title}

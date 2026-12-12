@@ -28,6 +28,9 @@ const KIND_TAGS: Record<string, { label: string; tone: string }> = {
   "problem-report": { label: "Problem report", tone: "kind-human" },
 };
 
+// A fact proposal is a question to the person that holds nothing (core's isFactProposal).
+const FACT_TAG = { label: "Fact to confirm", tone: "kind-human" };
+
 // A custom task type an agent handles ("data-fix") reads as words ("Data fix"), never as a raw id.
 function readableKind(kind: string): string {
   const words = kind.replace(/[-_]+/g, " ").trim();
@@ -37,7 +40,11 @@ function readableKind(kind: string): string {
 
 const CLOSED_LABELS: Record<string, string> = { done: "Done", answered: "Answered", final: "Done", cancelled: "Cancelled", dismissed: "Dismissed", superseded: "Superseded", deleted: "Deleted" };
 
-export function kindTag(kind: string): { label: string; tone: string } {
+export function kindTag(kind: string, isFactProposal = false): { label: string; tone: string } {
+  if (isFactProposal) {
+    return FACT_TAG;
+  }
+
   return KIND_TAGS[kind] ?? { label: readableKind(kind), tone: "kind-docs" };
 }
 

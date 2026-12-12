@@ -14,6 +14,7 @@ import { StatusBadge } from "./StatusBadge";
 export function ExecutionBlockView({ block, defaultOpen, agentLabels }: { block: ExecutionBlock; defaultOpen: boolean; agentLabels: readonly (readonly [string, string])[] }) {
   return (
     <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} agentLabels={agentLabels} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.lastChangeAt} label="Last activity" />}>
+      {block.waitingFor.map((item) => <StepRow key={item.key} step={item} />)}
       {block.steps.map((step) => <StepRow key={step.key} step={step} />)}
     </BlockFold>
   );
@@ -29,7 +30,7 @@ function BlockHeader({ block, agentLabels }: { block: ExecutionBlock; agentLabel
         <span className="task-block-label"><Link href={executionUrl(block.id)} className="task-block-id">{block.id}</Link> {block.flowName}</span>
       </span>
       <StatusBadge tone={badge.tone} label={badge.label} title={badge.title} />
-      <ExecutionGridActions id={block.id} status={block.status} startedOverAs={block.startedOverAs} agentLabels={agentLabels} />
+      <ExecutionGridActions id={block.id} status={block.status} startedOverAs={block.startedOverAs} offersContinue={block.offersContinue} agentLabels={agentLabels} />
     </>
   );
 }

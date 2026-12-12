@@ -1,5 +1,3 @@
-import { sql, type SQL } from "drizzle-orm";
-
 // The key of a fact proposal's data is the backend's ItemData.FactProposalKey.
 const FACT_KEY = "fact";
 
@@ -10,11 +8,4 @@ export function isFactProposal(item: { kind: string; data?: unknown; isFactPropo
 
 function hasFactKey(data: unknown): boolean {
   return typeof data === "object" && data !== null && FACT_KEY in data;
-}
-
-/** The same test in SQL, for the rows of the table named `alias` in the query. */
-export function factProposalSql(alias: string): SQL {
-  const table = sql.identifier(alias);
-
-  return sql`(${table}.kind = 'question' and ${table}.data->'fact' is not null)`;
 }

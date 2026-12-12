@@ -33,7 +33,8 @@ async function seed(pool: Pool): Promise<void> {
     ('C-3', 'planning', 'superseded', 'agent:planning', 'v', 'Superseded', '[]', null, null, null, '2026-03-11T00:00:00Z'),
     ('X-1', 'planning', 'deleted', 'agent:planning', 'v', 'Deleted', '[]', null, null, null, '2026-03-12T00:00:00Z'),
     ('X-2', 'research-result', 'final', 'agent:research', 'v', 'Result', '[]', null, null, null, '2026-03-13T00:00:00Z'),
-    ('X-3', 'planning', 'open', 'agent:planning', 'other', 'Other vault', '[]', null, null, null, '2026-03-14T00:00:00Z')`);
+    ('X-3', 'planning', 'open', 'agent:planning', 'other', 'Other vault', '[]', null, null, null, '2026-03-14T00:00:00Z'),
+    ('F-1', 'question', 'open', 'human', 'v', 'A fact to confirm', '[]', null, null, '{"fact":{"claim":"x"},"guide":"big"}', '2026-03-15T00:00:00Z')`);
   await pool.query("insert into agent_run(item_id, outcome) values ('O-1', 'failed'), ('O-1', 'ok')");
 }
 
@@ -53,7 +54,7 @@ it("filters the kind and the status bucket in the query, to the same rows the pa
 
     const every = await loadTaskList(db, EVERY_TASK, "v");
 
-    assert.deepEqual(every.map((row) => row.id), ["C-3", "C-2", "C-1", "D-2", "D-1", "O-2", "O-1", "H-2", "H-1", "Y-2", "Y-1"]);
+    assert.deepEqual(every.map((row) => row.id), ["F-1", "C-3", "C-2", "C-1", "D-2", "D-1", "O-2", "O-1", "H-2", "H-1", "Y-2", "Y-1"]);
 
     for (const bucket of TASK_BUCKETS) {
       const inQuery = await loadTaskList(db, { ...EVERY_TASK, status: bucket }, "v");
@@ -71,6 +72,7 @@ it("filters the kind and the status bucket in the query, to the same rows the pa
     assert.equal("body" in you, false);
     assert.equal("resolution" in you, false);
     assert.deepEqual(you.data, { flowNodeId: "plan", flowRound: 2, forFlow: "FL-1" });
+    assert.deepEqual(every.find((row) => row.id === "F-1")!.data, { factProposal: true });
     assert.deepEqual(every.find((row) => row.id === "O-1")!.runs.map((run) => run.outcome), ["ok", "failed"]);
   } finally {
     await pool.end();

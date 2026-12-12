@@ -1,4 +1,6 @@
+import { factProposalSql } from "@powerloom/core/src/facts/factProposalSql";
 import { executionStartedOverAs, executionTargetTask } from "@powerloom/core/src/flowExecutionTarget";
+import { personItemIdsNamedBy } from "@powerloom/core/src/flows";
 import { flow, flowExecution, workItem } from "@powerloom/db";
 import { and, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import type { RunScope } from "@/models/RunScope";
@@ -70,12 +72,19 @@ export function blockOrder(): SQL[] {
 
 // The open statuses are core's isOpen; a human item (task, question, finding) is assigned to "human" (core's isHumanWork).
 export function waitsOnYou(): SQL<boolean> {
-  return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
+  return sql<boolean>`(exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.status in ('open', 'in-progress')) or ${namesOpenPersonItem()})`;
 }
 
-// Whether anything but a finding waits on a person: an open human task, question or approval. Without it a finished execution is in For you only for its findings.
+// Whether anything but a finding waits on a person: an open human task, question or approval. Without it a finished execution is in For you only for its findings, and one with only a fact to confirm after the executions with work (a fact proposal holds nothing).
 export function waitsOnYouForWork(): SQL<boolean> {
-  return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.kind <> 'finding' and h.status in ('open', 'in-progress'))`;
+  return sql<boolean>`(exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.kind <> 'finding' and h.status in ('open', 'in-progress') and not ${factProposalSql("h")}) or ${namesOpenPersonItem()})`;
+}
+
+// An open or blocked agent task of the execution names an open question or human task of a person, wherever that item lives (it may carry no flow_execution_id): core's personItemIdsNamedBy finds the ids.
+function namesOpenPersonItem(): SQL<boolean> {
+  const named = personItemIdsNamedBy(sql`t.data`, sql`t.held_by`, sql`t.status`);
+
+  return sql<boolean>`exists (select 1 from local_item t, local_item p where ${belongsToExecution("t")} and t.assignee like 'agent:%' and t.status in ('open', 'blocked') and p.id in (${named}) and p.assignee = 'human' and p.status in ('open', 'in-progress') and not ${factProposalSql("p")})`;
 }
 
 // What the execution created and the findings its tasks reported: every item of the execution carries its id (flow_execution_id).
@@ -94,7 +103,7 @@ export function lastChange(): SQL<Date> {
 function executionTasks(): SQL<TaskBlockTask[]> {
   return sql<TaskBlockTask[]>`(select coalesce(json_agg(json_build_object(
     'id', t.id, 'kind', t.kind, 'status', t.status, 'assignee', t.assignee, 'heldBy', t.held_by, 'parentId', t.parent_id, 'title', t.title,
-    'nodeId', coalesce(t.data->>'flowNodeId', (select o.data->>'flowNodeId' from local_item o where o.id = t.parent_id and t.kind = 'finding')), 'data', json_build_object('key', t.data->'key', 'dependsOn', t.data->'dependsOn'),
+    'nodeId', coalesce(t.data->>'flowNodeId', (select o.data->>'flowNodeId' from local_item o where o.id = t.parent_id and t.kind = 'finding')), 'data', json_build_object('key', t.data->'key', 'dependsOn', t.data->'dependsOn', 'factProposal', ${factProposalSql("t")}),
     'updatedAt', t.updated_at, 'lastRunAt', (select max(greatest(lr.started_at, lr.ended_at)) from agent_run lr where lr.item_id = t.id), 'runs', ${taskRuns()}
   ) order by t.created_at, t.id), '[]'::json) from local_item t where ${belongsToExecution("t")})`;
 }

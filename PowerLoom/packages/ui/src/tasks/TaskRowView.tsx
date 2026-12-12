@@ -1,3 +1,4 @@
+import type { TaskBucket } from "@powerloom/core/src/models/TaskBucket";
 import type { TaskRow } from "@powerloom/core/src/models/TaskRow";
 import { activityTimeOf } from "@powerloom/core/src/tasks/taskActivityTime";
 import { isSelectableTask } from "@powerloom/core/src/tasks/taskListActions";
@@ -12,6 +13,7 @@ import { HrefLink } from "../components/HrefLink";
 
 export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) {
   const bucket = taskBucket(row);
+  const isFact = row.data.factProposal === true;
   const classes = [isHumanWork(row) ? "human" : "", bucket === "you" ? "waiting" : "", bucket === "done" || bucket === "cancelled" ? "settled" : ""].filter(Boolean).join(" ");
 
   return (
@@ -21,9 +23,9 @@ export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) 
       <td className="title">
         <Link href={hrefs.task(row)} className="row-title" title={row.title}>{row.title}</Link>
         <div className="row-facts">
-          <TaskKindTag kind={row.kind} />
+          <TaskKindTag kind={row.kind} isFactProposal={isFact} />
           <FlowTag item={row} executionHref={hrefs.execution} />
-          {isHumanWork(row) && <span className="for-who">{bucket === "you" ? "for you" : "yours"}</span>}
+          {isHumanWork(row) && <span className="for-who">{forWhoOf(bucket, isFact)}</span>}
           {row.pbiId === null ? <span>no PBI</span> : <HrefLink href={hrefs.pbi(row.pbiId)}>PBI-{row.pbiId}</HrefLink>}
           {row.parentId && <span>from {row.parentId}</span>}
           <TaskRuns runs={row.runs} hrefs={hrefs} />
@@ -34,4 +36,13 @@ export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) 
       <td className="col-updated num"><TimeAgo date={activityTimeOf(row)} /></td>
     </tr>
   );
+}
+
+// A fact to confirm needs your answer but holds nothing.
+function forWhoOf(bucket: TaskBucket, isFact: boolean): string {
+  if (bucket !== "you") {
+    return "yours";
+  }
+
+  return isFact ? "doesn't block" : "for you";
 }

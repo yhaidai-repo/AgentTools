@@ -10,4 +10,6 @@ export interface ItemListRow {
   flowExecutionId: string | null;
   parentId: string | null;
   pbiId: number | null;
+  /** A fact proposal (core's isFactProposal), for a row whose `data` was not read; left out when not. */
+  isFactProposal?: boolean;
 }

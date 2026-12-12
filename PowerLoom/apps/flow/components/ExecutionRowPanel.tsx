@@ -7,6 +7,7 @@ import type { ExecutionView } from "@/lib/views";
 import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionReplies } from "./ExecutionReplies";
 import { ExecutionSteps } from "./ExecutionSteps";
+import { ExecutionWaitingItems } from "./ExecutionWaitingItems";
 
 const POLL_MS = 3000;
 
@@ -66,6 +67,7 @@ export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionR
     <div className="execution-row-panel">
       {view === null && !isMissing && <div className="execution-row-loading" role="status" aria-label="Loading"><span className="loading-ring" /></div>}
       {isMissing && view === null && <p className="faint">This execution could not be read.</p>}
+      {view !== null && <ExecutionWaitingItems execution={view} />}
       {view !== null && <ExecutionSteps view={view} agents={agents} framed={false} />}
       {view !== null && <ExecutionReplies sessions={view.runs.filter((run) => run.isLiveSession)} agents={agents} />}
     </div>

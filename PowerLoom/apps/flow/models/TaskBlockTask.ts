@@ -14,8 +14,8 @@ export interface TaskBlockTask {
   title: string;
   /** The node the task belongs to (data.flowNodeId; a finding's is its task's): a human item follows that node's step. */
   nodeId: string | null;
-  /** Only the keys flowStepsOf reads of `local_item.data`: the node's own task key and the reviews it waits behind. */
-  data: { key: unknown; dependsOn: unknown };
+  /** Only the keys flowStepsOf reads of `local_item.data`: the node's own task key and the reviews it waits behind; and whether the item is a fact proposal (core's factProposalSql). */
+  data: { key: unknown; dependsOn: unknown; factProposal?: boolean };
   updatedAt: string;
   /** The newest start or end of one of its runs; null without runs. */
   lastRunAt: string | null;

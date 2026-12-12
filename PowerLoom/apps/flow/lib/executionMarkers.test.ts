@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DiagramConnector } from "@/models/DiagramConnector";
-import { blockedReasonsOf, gatesBesideCards, gatesOnLines, heldReasonsOf, personTaskOf } from "./executionMarkers";
+import { blockedReasonsOf, gatesBesideCards, gatesOnLines, heldReasonsOf, markerItemOf, personTaskOf } from "./executionMarkers";
 
 const line = (id: string, from: string, to: string, kind: DiagramConnector["kind"] = "required"): DiagramConnector => ({ id, kind, from, to, path: "", midpoint: { x: 150, y: 60 }, bounds: { x: 100, y: 40, width: 100, height: 40 } });
 
@@ -15,7 +15,7 @@ describe("heldReasonsOf", () => {
 
 describe("gatesBesideCards", () => {
   it("puts the gate of a step no connection carries beside its card, and leaves the ones on a line there", () => {
-    const steps = [{ nodeId: "demo", awaitsApproval: "HT-1-002" }, { nodeId: "build", waitsOnPeople: ["Q-1-004"] }, { nodeId: "docs" }];
+    const steps = [{ nodeId: "demo", awaitsApproval: "HT-1-002" }, { nodeId: "build", personItemsShown: ["Q-1-004"] }, { nodeId: "docs" }];
     const gates = gatesOnLines([line("e1", "plan", "build")], new Map(steps.map((step) => [step.nodeId, step])));
 
     assert.deepEqual([...gatesBesideCards(steps, gates)], [["demo", "HT-1-002"]]);
@@ -58,8 +58,8 @@ describe("personTaskOf", () => {
 
 describe("a person's task named in a plain waiting-for hold (FX-056)", () => {
   const steps = new Map([
-    ["refine", { heldBy: ["Waiting for AT-1, Q-1, Q-2"], waitsOnPeople: ["Q-1", "Q-2"] }],
-    ["research", { heldBy: ["Waiting for Q-3"], waitsOnPeople: ["Q-3"] }],
+    ["refine", { heldBy: ["Waiting for AT-1, Q-1, Q-2"], waitsOnPeople: ["Q-1", "Q-2"], personItemsShown: ["Q-1", "Q-2"] }],
+    ["research", { heldBy: ["Waiting for Q-3"], waitsOnPeople: ["Q-3"], personItemsShown: ["Q-3"] }],
     ["build", { heldBy: ["Waiting for RT-1, AT-1"] }],
   ]);
 
@@ -94,5 +94,45 @@ describe("a person's task named in a plain waiting-for hold (FX-056)", () => {
 
     assert.equal(gates.some((gate) => gate.nodeId === "build"), false);
     assert.equal(personTaskOf(steps.get("build")), undefined);
+  });
+});
+
+describe("markerItemOf", () => {
+  it("takes the review a step waits behind, else the first item drawn on it, and skips an item another step's review claims", () => {
+    assert.equal(markerItemOf({ awaitsApproval: "HT-1-003", personItemsShown: ["Q-1-001"] }), "HT-1-003");
+    assert.equal(markerItemOf({ personItemsShown: ["Q-1-001", "HT-1-002"] }), "Q-1-001");
+    assert.equal(markerItemOf({ personItemsShown: ["Q-1-001", "HT-1-002"] }, new Set(["Q-1-001"])), "HT-1-002");
+    assert.equal(markerItemOf({ waitsOnPeople: ["Q-1-001"] }), undefined);
+    assert.equal(markerItemOf(undefined), undefined);
+  });
+});
+
+describe("a person's item asked by a done step (FX-235)", () => {
+  const steps = new Map([["refine", {}], ["implement", { personItemsShown: ["HT-42593-002"] }], ["review", {}]]);
+  const lines = [line("e1", "refine", "implement"), line("e2", "implement", "review")];
+
+  it("is marked at the step that asked it, on the line into it", () => {
+    assert.deepEqual(gatesOnLines(lines, steps).map((gate) => [gate.id, gate.nodeId, gate.reviewId]), [["e1:implement", "implement", "HT-42593-002"]]);
+  });
+
+  it("is marked beside the card of a step no connection carries it", () => {
+    const list = [{ nodeId: "implement", personItemsShown: ["HT-42593-002"] }, { nodeId: "review" }];
+
+    assert.deepEqual([...gatesBesideCards(list, gatesOnLines([], new Map(list.map((step) => [step.nodeId, step]))))], [["implement", "HT-42593-002"]]);
+  });
+
+  it("is not marked on a step that only waits for it", () => {
+    const waiting = new Map([["implement", { personItemsShown: ["HT-42593-002"] }], ["review", { waitsOnPeople: ["HT-42593-002"] }]]);
+    const gates = gatesOnLines([line("e2", "implement", "review")], waiting);
+
+    assert.equal(gates.some((gate) => gate.nodeId === "review"), false);
+  });
+
+  it("is drawn once when a step waits behind it as its review", () => {
+    const both = [{ nodeId: "plan", personItemsShown: ["HT-1-001"] }, { nodeId: "build", awaitsApproval: "HT-1-001" }];
+    const gates = gatesOnLines([line("e1", "plan", "build")], new Map(both.map((step) => [step.nodeId, step])));
+
+    assert.deepEqual(gates.map((gate) => [gate.nodeId, gate.reviewId]), [["build", "HT-1-001"]]);
+    assert.deepEqual([...gatesBesideCards(both, gates)], []);
   });
 });

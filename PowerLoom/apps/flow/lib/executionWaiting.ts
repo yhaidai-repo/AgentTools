@@ -12,3 +12,8 @@ export function waitingRowsOf(view: Pick<ExecutionView, "status" | "attention">)
 
   return (view.attention.waitingFor ?? []).map((item) => ({ ...item, assignee: HUMAN, heldBy: [], data: null }));
 }
+
+/** The execution's open fact proposals, as rows of the shared item list: they need your answer and block nothing. */
+export function factRowsOf(view: Pick<ExecutionView, "factsToConfirm">): ItemListRow[] {
+  return (view.factsToConfirm ?? []).map((item) => ({ ...item, assignee: HUMAN, heldBy: [], data: null }));
+}

@@ -1,4 +1,4 @@
-import { readExecutionAttentions } from "@powerloom/core/src/flows";
+import { readExecutionAttentions, type ExecutionState } from "@powerloom/core/src/flows";
 import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
 import type { FlowExecutionStatus } from "@powerloom/db";
 import type { ExecutionBadge } from "@/models/ExecutionBadge";
@@ -14,6 +14,11 @@ interface BadgeSubject {
 /** The one pill of an execution, on every page: from its status and, while it runs, its attention (executionStatusBadge). */
 export function badgesOf(subjects: readonly BadgeSubject[], attentions: ReadonlyMap<string, ExecutionAttention>): Map<string, ExecutionBadge> {
   return new Map(subjects.map((subject) => [subject.id, executionStatusBadge({ status: subject.status, attention: attentions.get(subject.id) ?? NO_ATTENTION })]));
+}
+
+/** The pills of the executions whose state the page already read (the Tasks grid), so the badge rule stays here. */
+export function badgesOfStates(subjects: readonly BadgeSubject[], states: ReadonlyMap<string, ExecutionState>): Map<string, ExecutionBadge> {
+  return badgesOf(subjects, new Map([...states].map(([id, state]) => [id, state.attention])));
 }
 
 // A running execution whose tasks were not read says nothing is held: it reads as running.

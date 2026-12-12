@@ -20,7 +20,7 @@ describe("taskEntries", () => {
   it("lists only executions under a scope", () => {
     const { sql } = render(taskEntries({ kind: "flow", id: "FL-1", label: "F" }, SINCE, "work"));
 
-    assert.doesNotMatch(sql, /union all/);
+    assert.doesNotMatch(sql, /union all select 'task'/);
   });
 
   it("counts a closed task as done unless it was cancelled, deleted, dismissed or superseded", () => {
@@ -52,7 +52,7 @@ describe("the For you list", () => {
   it("reads open work as an open human item that is not a finding, in the same query as the count", () => {
     const { sql } = render(taskEntries(null, SINCE, "work"));
 
-    assert.match(sql, /h\.assignee = 'human' and h\.kind <> 'finding' and h\.status in \('open', 'in-progress'\)\) as waits_for_work/);
+    assert.match(sql, /h\.assignee = 'human' and h\.kind <> 'finding' and h\.status in \('open', 'in-progress'\) and not \("h"\.kind = 'question' and "h"\.data->'fact' is not null\)\) or exists .*\) as waits_for_work/s);
     assert.equal(render(pillCondition("you")).sql, "e.waits");
   });
 });
@@ -95,7 +95,7 @@ describe("the search", () => {
     assert.match(sql, /m\.title ilike/);
     assert.match(sql, /p\.title ilike/);
     assert.match(sql, /t\.id ilike .* or t\.title ilike/);
-    assert.doesNotMatch(sql, /union all/);
+    assert.doesNotMatch(sql, /union all select 'task'/);
   });
 
   it("searches a task no flow touched by title and id", () => {

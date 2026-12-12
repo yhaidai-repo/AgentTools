@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { and, sql, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { blockConditions, blockOrder } from "./taskBlockRows";
+import { blockConditions, blockOrder, waitsOnYou, waitsOnYouForWork } from "./taskBlockRows";
 
 const SINCE = new Date("2026-11-01T00:00:00Z");
 
@@ -24,8 +24,37 @@ describe("blockOrder", () => {
     assert.ok(waits >= 0 && waits < running && running < latest, order);
   });
 
-  it("counts only an open human task as waiting on you", () => {
-    assert.match(orderOf(), /h\.status in \('open', 'in-progress'\)\) desc/);
+  it("counts an open human task as waiting on you", () => {
+    assert.match(orderOf(), /h\.status in \('open', 'in-progress'\)\) or exists .*\) desc/s);
+  });
+});
+
+describe("waitsOnYou", () => {
+  it("keeps a fact proposal of the execution: it needs your answer, so the execution stays in For you", () => {
+    const text = render(waitsOnYou()).sql;
+    const own = text.slice(0, text.indexOf(" or exists (select 1 from local_item t"));
+
+    assert.doesNotMatch(own, /fact/);
+  });
+
+  it("counts an open person item an open or blocked agent task names, wherever the item lives (FX-236)", () => {
+    const text = render(waitsOnYou()).sql;
+
+    assert.match(text, /t\.assignee like 'agent:%' and t\.status in \('open', 'blocked'\) and p\.id in \(select named\.id from jsonb_array_elements_text\(case when jsonb_typeof\(t\.data->'dependsOn'\)/);
+    assert.match(text, /hold\.reason like 'Waiting for you: %'/);
+    assert.match(text, /p\.assignee = 'human' and p\.status in \('open', 'in-progress'\) and not \("p"\.kind = 'question' and "p"\.data->'fact' is not null\)/);
+  });
+});
+
+describe("waitsOnYouForWork", () => {
+  it("leaves out a fact proposal of the execution, so one with only a fact to confirm comes after the ones with work", () => {
+    const text = render(waitsOnYouForWork()).sql;
+
+    assert.match(text, /h\.kind <> 'finding' and h\.status in \('open', 'in-progress'\) and not \("h"\.kind = 'question' and "h"\.data->'fact' is not null\)/);
+  });
+
+  it("counts an open person item an agent task names that is no fact proposal", () => {
+    assert.match(render(waitsOnYouForWork()).sql, /p\.id in \(select named\.id .* and not \("p"\.kind = 'question' and "p"\.data->'fact' is not null\)\)\)$/s);
   });
 });
 

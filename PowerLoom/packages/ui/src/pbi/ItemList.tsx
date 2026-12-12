@@ -1,3 +1,4 @@
+import { isFactProposal } from "@powerloom/core/src/facts/factProposals";
 import { isOpen } from "@powerloom/core/src/tasks/items";
 import { LocalText } from "../components/LocalText";
 import { FlowTag } from "../components/TaskTags";
@@ -54,7 +55,7 @@ function dotClass(item: ItemRow): string {
 
 function stateText(item: ItemRow): string {
   if (isOpen(item) && item.assignee === "human") {
-    return "waits for you";
+    return isFactProposal(item) ? "fact to confirm · doesn't block" : "waits for you";
   }
 
   return (item.data as { needsWeb?: boolean } | null)?.needsWeb ? `${item.status} · needs web` : item.status;

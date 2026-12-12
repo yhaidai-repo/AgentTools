@@ -15,6 +15,7 @@ const KINDS: Record<HumanItemKind, { mark: string; label: string }> = {
   human: { mark: "•", label: "Human task" },
   question: { mark: "?", label: "Question" },
   finding: { mark: "!", label: "Finding" },
+  fact: { mark: "✓", label: "Fact to confirm" },
 };
 
 // A person's task, question or finding between agent steps: its id and what it asks, whose it is, its status and its last
@@ -33,14 +34,35 @@ export function HumanStepRow({ step, panel }: { step: HumanBlockStep; panel: Rea
         {waitsForYou ? <StepToggle open={open} onToggle={() => setOpen(!open)}>{label}</StepToggle> : <StepTaskLink taskId={step.taskId} className="step-human">{label}</StepTaskLink>}
         <span className="step-facts">
           <StepTaskTitle taskId={step.taskId} title={step.title} />
-          <span className="for-who">{waitsForYou ? "for you" : "yours"}</span>
+          <span className="for-who">{forWhoOf(step, waitsForYou)}</span>
         </span>
-        {waitsForYou ? <StatusBadge tone="waits" label="waits for you" /> : <StatusBadge tone={stepTone(step.status)} label={step.status} />}
-        <span className="step-time"><TimeAgo date={step.updatedAt} /></span>
+        <RowBadge step={step} waitsForYou={waitsForYou} />
+        <span className="step-time">{step.updatedAt && <TimeAgo date={step.updatedAt} />}</span>
       </div>
       {waitsForYou && open && panel && <div className="step-inline">{panel}<p className="step-inline-page"><Link href={taskUrl(step.taskId)}>Open {step.taskId}</Link></p></div>}
     </>
   );
+}
+
+// A fact to confirm needs your answer but holds nothing; an item an agent task waits for blocks the flow.
+function forWhoOf(step: HumanBlockStep, waitsForYou: boolean): string {
+  if (!waitsForYou) {
+    return "yours";
+  }
+
+  if (step.kind === "fact") {
+    return "doesn't block";
+  }
+
+  return step.blocking ? "blocks this flow" : "for you";
+}
+
+function RowBadge({ step, waitsForYou }: { step: HumanBlockStep; waitsForYou: boolean }) {
+  if (!waitsForYou) {
+    return <StatusBadge tone={stepTone(step.status)} label={step.status} />;
+  }
+
+  return step.kind === "fact" ? <StatusBadge tone="open" label="to confirm" /> : <StatusBadge tone="waits" label="waits for you" />;
 }
 
 // The row's name as a button covering the row, where a link to the item's page would be.

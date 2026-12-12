@@ -4,8 +4,8 @@ import { kindTag, taskState } from "../lib/taskLooks";
 import { HrefLink } from "./HrefLink";
 
 // A task's kind as a tag: warm for human work, cool for agent work.
-export function TaskKindTag({ kind }: { kind: string }) {
-  const tag = kindTag(kind);
+export function TaskKindTag({ kind, isFactProposal = false }: { kind: string; isFactProposal?: boolean }) {
+  const tag = kindTag(kind, isFactProposal);
 
   return <span className={`kind-tag ${tag.tone}`}>{tag.label}</span>;
 }

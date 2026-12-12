@@ -4,6 +4,7 @@ import type { FlowExecutionBug } from "@powerloom/core/src/models/FlowExecutionB
 import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
 import type { FlowLoopRounds } from "@powerloom/core/src/models/FlowLoopRounds";
+import type { PersonItem } from "@powerloom/core/src/models/PersonItem";
 import type { WorkTotals } from "@powerloom/ui";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import type { ExecutionProgress } from "@/models/ExecutionProgress";
@@ -79,6 +80,8 @@ export interface ExecutionView {
   bugs: BugView[];
   /** What its open tasks say about it (core's FlowExecution.attention): the pill's waits for you or blocked. */
   attention: ExecutionAttention;
+  /** The open fact proposals of the execution (core's FlowExecution.factsToConfirm): they need your answer and hold nothing; left out: none. */
+  factsToConfirm?: PersonItem[];
   /** The title of the item attention.waitingForItemId names, for the card's header; null or left out without one. */
   waitingTitle?: string | null;
   /** Changes when one of the execution's agent sessions or items does (core's readCoordinationSignature); read for the execution page alone. */
@@ -107,6 +110,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, usag
     startedOverAs: execution.startedOverAs,
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
     attention: execution.attention,
+    factsToConfirm: execution.factsToConfirm,
   };
 }
 

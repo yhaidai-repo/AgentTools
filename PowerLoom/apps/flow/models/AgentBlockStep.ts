@@ -22,4 +22,6 @@ export interface AgentBlockStep {
   bucket: TaskBucket | null;
   runs: StepRun[];
   updatedAt: string | null;
+  /** Why the dispatcher holds the step's open task, or the agents stopped its blocked one; empty otherwise. */
+  heldReasons: string[];
 }
