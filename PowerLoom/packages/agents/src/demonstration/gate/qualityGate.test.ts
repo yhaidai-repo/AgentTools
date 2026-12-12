@@ -30,7 +30,7 @@ function raster(varied = true, width = VIEWPORT.width, height = VIEWPORT.height)
 }
 
 function shot(moment: RenderedShot["moment"], overrides: Partial<RenderedShot> = {}): RenderedShot {
-  return { step: moment === "final" ? null : 0, moment, frames: [], raster: raster(), masks: 0, hidden: 0, sha256: "a".repeat(64), ...overrides };
+  return { step: moment === "final" ? null : 0, moment, frames: [], raster: raster(), width: VIEWPORT.width, height: VIEWPORT.height, masks: 0, hidden: 0, sha256: "a".repeat(64), ...overrides };
 }
 
 function render(overrides: Partial<RenderResult> = {}): RenderResult {
@@ -69,7 +69,7 @@ describe("quality gate", () => {
 
   it("fails when any frame needed a mask or left the fixed viewport", () => {
     const masked = gateReport(scenario, render({ shots: [shot("before", { masks: 2 }), shot("final")] }), GIF, "now");
-    const resized = gateReport(scenario, render({ shots: [shot("before", { raster: raster(true, 800, 600) }), shot("final")] }), GIF, "now");
+    const resized = gateReport(scenario, render({ shots: [shot("before", { raster: raster(true, 800, 600), width: 800, height: 600 }), shot("final")] }), GIF, "now");
 
     assert.match(masked.problems.join(" "), /2 region\(s\) would need a mask/);
     assert.equal(masked.maskedRegions, 2);

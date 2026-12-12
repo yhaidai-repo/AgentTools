@@ -1,3 +1,4 @@
+import type { GifFrame } from "../media/models/GifFrame";
 import type { Raster } from "../media/models/Raster";
 import { drawClickPulse, drawPointer } from "../media/overlay";
 import { copyRaster, scaleDown } from "../media/raster";
@@ -5,20 +6,27 @@ import type { PlannedFrame } from "./models/PlannedFrame";
 import type { RenderedShot } from "./models/RenderedShot";
 import { GIF_WIDTH } from "./timing";
 
-type OutputFrame = { raster: Raster; delayMs: number };
-
-// The GIF's frames: each screenshot scaled to the GIF width once, the cursor and pulse drawn per planned frame, and a
-// frame identical to the one before merged into it (a longer delay instead of a repeated image).
-export function composeFrames(shots: RenderedShot[]): OutputFrame[] {
-  const frames = shots.flatMap((shot) => framesOf(shot));
-
-  return frames.reduce<OutputFrame[]>(mergeRepeat, []);
+// The GIF's frames, one at a time: each screenshot scaled to the GIF width once, the cursor and pulse drawn per planned
+// frame. A screenshot's full raster is released once it is scaled, except the last one, which the agent still gets.
+// The event loop gets a turn between frames.
+export async function* composeFrames(shots: RenderedShot[]): AsyncGenerator<GifFrame> {
+  for (const [index, shot] of shots.entries()) {
+    yield* framesOf(shot, index === shots.length - 1);
+  }
 }
 
-function framesOf(shot: RenderedShot): OutputFrame[] {
-  const { raster, scale } = scaleDown(shot.raster, GIF_WIDTH);
+async function* framesOf(shot: RenderedShot, isLast: boolean): AsyncGenerator<GifFrame> {
+  const { raster, scale } = scaleDown(shot.raster!, GIF_WIDTH);
 
-  return shot.frames.map((frame) => ({ raster: drawn(raster, frame, scale), delayMs: frame.delayMs }));
+  if (!isLast) {
+    shot.raster = null;
+  }
+
+  for (const frame of shot.frames) {
+    await new Promise(setImmediate);
+
+    yield { raster: drawn(raster, frame, scale), delayMs: frame.delayMs };
+  }
 }
 
 function drawn(base: Raster, frame: PlannedFrame, scale: number): Raster {
@@ -38,18 +46,4 @@ function drawn(base: Raster, frame: PlannedFrame, scale: number): Raster {
   drawPointer(raster, x, y);
 
   return raster;
-}
-
-function mergeRepeat(frames: OutputFrame[], frame: OutputFrame): OutputFrame[] {
-  const last = frames.at(-1);
-
-  if (last && last.raster.width === frame.raster.width && last.raster.data.equals(frame.raster.data)) {
-    last.delayMs += frame.delayMs;
-
-    return frames;
-  }
-
-  frames.push(frame);
-
-  return frames;
 }
