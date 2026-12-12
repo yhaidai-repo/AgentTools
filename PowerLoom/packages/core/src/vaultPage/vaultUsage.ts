@@ -25,9 +25,24 @@ export function loggedAgentId(agent: string): string {
 // unused note shows when it was last used, if ever.
 export function noteUsage(notes: VaultNote[], events: VaultUsageEvent[], since: Date, agent: string): NoteUsage[] {
   const byAgent = eventsByAgent(events, agent);
-  const inPeriod = byAgent.filter((event) => event.at >= since);
+  const everByFile = groupByFile(byAgent);
+  const inPeriodByFile = groupByFile(byAgent.filter((event) => event.at >= since));
 
-  return notes.map((note) => usageOf(note, inPeriod.filter((event) => event.file === note.path), byAgent.filter((event) => event.file === note.path)));
+  return notes.map((note) => usageOf(note, inPeriodByFile.get(note.path) ?? [], everByFile.get(note.path) ?? []));
+}
+
+// Each note's events in one pass over the log, so a note reads only its own events.
+function groupByFile(events: VaultUsageEvent[]): Map<string, VaultUsageEvent[]> {
+  const byFile = new Map<string, VaultUsageEvent[]>();
+
+  for (const event of events) {
+    const group = byFile.get(event.file) ?? [];
+
+    group.push(event);
+    byFile.set(event.file, group);
+  }
+
+  return byFile;
 }
 
 // The log's events in the period by the chosen agent: the Usage events tile counts them, as the panels below do.
