@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ActivityBar, AdminMailPopup, AppHeader, ConfirmHost, NoticeStack, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
-import { chatLauncherState } from "@powerloom/client";
+import { cachedChatLauncherState } from "@powerloom/client";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
 import { dismissNotificationAction } from "@/app/notificationActions";
@@ -48,6 +48,7 @@ const FONTS_URL = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;6
 // one the web app selected (its cookie, shared on 127.0.0.1); the switch stays there.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { vaults, current } = await vaultChoice();
+  const [freeFolders, launcher] = await Promise.all([freeVaultFolders(vaults), cachedChatLauncherState(powerloom)]);
 
   return (
     <html lang="en">
@@ -62,7 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           homeHref="/"
           appName="Flow"
           nav={<NavLinks webUrl={webUrl()} configUrl={configUrl()} />}
-          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncherState(powerloom)} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={freeFolders} launcher={launcher} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
         />
         <main>{children}</main>
         <ConfirmHost />

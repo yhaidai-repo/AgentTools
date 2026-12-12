@@ -52,6 +52,7 @@ const FONTS_URL = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;6
 // the vault switcher, no logo yet) over the page.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { vaults, current } = await vaultChoice();
+  const [freeFolders, launcher] = await Promise.all([freeVaultFolders(vaults), chatLauncher()]);
 
   return (
     <html lang="en">
@@ -66,7 +67,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           homeHref="/dashboard"
           appName="Management"
           nav={<NavLinks flowUrl={flowUrl()} configUrl={configUrl()} />}
-          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncher()} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={freeFolders} launcher={launcher} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
         />
         <main>{children}</main>
         <ConfirmHost />
