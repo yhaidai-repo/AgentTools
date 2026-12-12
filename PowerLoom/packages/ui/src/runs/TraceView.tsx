@@ -41,21 +41,23 @@ export function TraceFilterPills({ events, filter, onChange }: { events: StoredT
 }
 
 export function TraceLineView({ line }: { line: TraceLine }) {
-  if (line.kind === "phases") {
-    return <PhasesFold events={line.events} />;
-  }
+  return line.kind === "phases" ? <PhasesFold events={line.events} /> : <TraceEventLine event={line.event} />;
+}
 
-  const look = eventLook(line.event);
+// The payload is drawn only once the line opens: a long run has thousands of lines and most stay closed.
+function TraceEventLine({ event }: { event: StoredTraceEvent }) {
+  const look = eventLook(event);
+  const [isOpen, setOpen] = useState(look.open);
 
   return (
-    <details className={`trace-line ${look.className}`} open={look.open}>
+    <details className={`trace-line ${look.className}`} open={isOpen} onToggle={(toggled) => setOpen(toggled.currentTarget.open)}>
       <summary>
         <span className="trace-icon" aria-hidden="true">{look.icon}</span>
-        <span className="trace-time"><LocalTime date={line.event.at} shows="time" /></span>
+        <span className="trace-time"><LocalTime date={event.at} shows="time" /></span>
         <span className="trace-kind">{look.label}</span>
-        <span className="trace-text">{summaryOf(line.event)}</span>
+        <span className="trace-text">{summaryOf(event)}</span>
       </summary>
-      <pre className="trace-payload">{JSON.stringify(line.event.payload, null, 2)}</pre>
+      {isOpen && <pre className="trace-payload">{JSON.stringify(event.payload, null, 2)}</pre>}
     </details>
   );
 }

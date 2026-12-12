@@ -61,9 +61,8 @@ export function createAgentDocTools(deps: AgentDeps, agentId: string, session: s
 
 // Every doc a run opened with read_doc, from its trace: the automatic part of the handoff to the next stage.
 export async function docsReadInRun(deps: AgentDeps, runId: number): Promise<string[]> {
-  const events = await conversationTrace(deps, runId);
-  const paths = events
-    .filter((event) => event.type === "tool_call" && event.payload.name === "read_doc")
+  const [calls] = await conversationTrace(deps, runId, { types: ["tool_call"], toolNames: ["read_doc"] });
+  const paths = calls
     .map((event) => String((event.payload.input as { path?: string } | undefined)?.path ?? ""))
     .filter(Boolean);
 
@@ -77,10 +76,10 @@ export function outsideAccessContext(agentId: string, runId: number, task: { id:
 
 // Confluence pages the agent read successfully in this run (read_confluence_page calls whose result wasn't an error).
 export async function confluencePagesReadInRun(deps: AgentDeps, runId: number): Promise<string[]> {
-  const events = await conversationTrace(deps, runId);
-  const failed = new Set(events.filter((event) => event.type === "tool_result" && event.payload.isError === true).map((event) => String(event.payload.callId)));
-  const urls = events
-    .filter((event) => event.type === "tool_call" && event.payload.name === "read_confluence_page" && !failed.has(String(event.payload.callId)))
+  const [calls, failures] = await conversationTrace(deps, runId, { types: ["tool_call"], toolNames: ["read_confluence_page"] }, { types: ["tool_result"], isError: true });
+  const failed = new Set(failures.map((event) => String(event.payload.callId)));
+  const urls = calls
+    .filter((event) => !failed.has(String(event.payload.callId)))
     .map((event) => String((event.payload.input as { url?: string } | undefined)?.url ?? ""))
     .filter(Boolean);
 

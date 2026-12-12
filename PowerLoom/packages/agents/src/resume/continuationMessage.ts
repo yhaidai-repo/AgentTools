@@ -23,9 +23,8 @@ export async function loadPreviousRunFacts(usageStore: UsageStore, previous: Pre
   if (!previous.commitStartedAt && !previous.commitCompletedAt && previous.outputs?.length) {
     throw new PreviousCommitStateError(`RUN-${previous.id} has legacy persisted outputs without a commit journal; reconcile them before resuming its drafts`);
   }
-  const trace = await usageStore.trace(String(previous.id));
-  const phases = trace.filter((entry) => entry.type === "phase");
-  const agentPhase = phases.find((entry) => entry.payload.name === "agent")?.payload ?? {};
+  const { events } = await usageStore.traceQuery({ runIds: [String(previous.id)], types: ["phase"], payloadName: "agent", limit: 1 });
+  const agentPhase = events[0]?.payload ?? {};
   const from = new Date(previous.startedAt.getTime() - CLOCK_SLACK_MS);
   const [record] = await usageStore.records({ from, match: { run: String(previous.id) } }, 1);
 

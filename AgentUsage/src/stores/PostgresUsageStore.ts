@@ -1,7 +1,10 @@
 import type { Pool } from "pg";
 import type { RunOutcome } from "../models/RunOutcome";
 import type { StoredTraceEvent } from "../models/StoredTraceEvent";
+import type { SubAgentTurnTotals } from "../models/SubAgentTurnTotals";
 import type { SubscriptionUsage } from "../models/SubscriptionUsage";
+import type { TracePage } from "../models/TracePage";
+import type { TraceQuery } from "../models/TraceQuery";
 import type { UsageLabels } from "../models/UsageLabels";
 import type { UsageQuery } from "../models/UsageQuery";
 import type { UsageRecord } from "../models/UsageRecord";
@@ -10,6 +13,7 @@ import type { UsageSpend } from "../models/UsageSpend";
 import type { UsageTotals } from "../models/UsageTotals";
 import { SCHEMA_SQL, SPEND_BY_AGENT_SINCE_SQL, SPEND_SINCE_SQL } from "./postgresSchema";
 import { runSchemaScript } from "./runSchemaScript";
+import { SUB_AGENT_TURNS_SQL, TRACE_COUNT_SQL, traceFilterParameters, tracePageSql } from "./traceQuerySql";
 import { NOT_FAILED_OUTCOMES } from "../outcome";
 
 type Row = Record<string, any>;
@@ -108,9 +112,29 @@ export class PostgresUsageStore implements UsageStore {
       [runId, sessionId ?? null],
     );
 
-    return result.rows.map((row: Row) => ({ runId: row.run_id, seq: row.seq, at: row.at, type: row.type, payload: row.payload }));
+    return result.rows.map(toTraceEvent);
   }
 
+  async traceQuery(query: TraceQuery): Promise<TracePage> {
+    const runIds = [...new Set(query.runIds)];
+    const filters = traceFilterParameters(query, runIds);
+    const [total, page] = await Promise.all([
+      this.pool.query(TRACE_COUNT_SQL, filters),
+      query.limit === 0 ? { rows: [] } : this.pool.query(tracePageSql(runIds.length), [...filters, query.offset ?? 0, query.limit ?? null]),
+    ]);
+
+    return { events: page.rows.map(toTraceEvent), total: Number(total.rows[0].total) };
+  }
+
+  async subAgentTurns(runId: string): Promise<SubAgentTurnTotals> {
+    const result = await this.pool.query(SUB_AGENT_TURNS_SQL, [runId]);
+
+    return { subAgents: Number(result.rows[0].sub_agents), turns: Number(result.rows[0].turns) };
+  }
+}
+
+function toTraceEvent(row: Row): StoredTraceEvent {
+  return { runId: row.run_id, seq: row.seq, at: row.at, type: row.type, payload: row.payload };
 }
 
 function toTotals(row: Row): UsageTotals {
