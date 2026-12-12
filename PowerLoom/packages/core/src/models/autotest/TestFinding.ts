@@ -1,4 +1,4 @@
-import type { Evidence } from "@powerloom/core";
+import type { Evidence } from "../Evidence";
 
 export type TestFindingKind = "missing_test_case" | "test_case_without_criterion" | "contradiction" | "missing_test_data" | "ambiguous_expectation" | "outdated_case" | "other";
 

@@ -33,6 +33,16 @@
   border-radius: 4px;
 }
 
+/* A result row of a test report: the screenshots of its cell are thumbnails that open the file. */
+.markdown td img {
+  display: inline-block;
+  max-width: 96px;
+  max-height: 64px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
 .recording-download {
   display: inline-block;
   margin-top: 8px;

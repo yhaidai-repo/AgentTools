@@ -1,6 +1,6 @@
 import { defineTool } from "@agenttools/runtime";
 import { z } from "zod";
-import { evidenceInput } from "@powerloom/core";
+import { evidenceInput, type TestReport } from "@powerloom/core";
 import { resultStatusInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
@@ -9,7 +9,6 @@ import type { SuiteRunState } from "../testSuite/models/SuiteRunState";
 import { regressionReportProblems } from "../testSuite/regressionReportProblems";
 import { suiteReportProblems } from "../testSuite/suiteReportProblems";
 import type { AutotestDraft } from "./models/AutotestDraft";
-import type { TestReport } from "./models/TestReport";
 
 type Input = z.infer<z.ZodObject<typeof INPUT>>;
 

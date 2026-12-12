@@ -1,7 +1,5 @@
-import type { CaseResult } from "./models/CaseResult";
-import type { PlannedCase } from "./models/PlannedCase";
 import type { PreviousReport } from "./models/PreviousReport";
-import type { TestReport } from "./models/TestReport";
+import type { CaseResult, PlannedCase, TestReport } from "@powerloom/core";
 
 const VERDICTS: CaseResult["verdict"][] = ["pass", "fail", "blocked", "not_run"];
 

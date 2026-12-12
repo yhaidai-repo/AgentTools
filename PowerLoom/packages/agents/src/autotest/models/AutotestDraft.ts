@@ -1,6 +1,6 @@
 import type { CaptureDraft } from "../../models/CaptureDraft";
 import type { CreatedTask } from "../../taskCreation/models/CreatedTask";
-import type { TestReport } from "./TestReport";
+import type { TestReport } from "@powerloom/core";
 
 // Collected in memory during a run and written to the DB only if the run succeeds.
 export interface AutotestDraft {

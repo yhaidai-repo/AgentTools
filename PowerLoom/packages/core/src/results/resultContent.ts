@@ -1,5 +1,6 @@
 import { agentRun, codeReviewVersion, design, localItem, pbiEstimate, refinement, reviewComment, runResult, type PowerLoomDb } from "@powerloom/db";
 import { and, asc, eq } from "drizzle-orm";
+import { withKeptRecordings } from "../autotest/keptRecordings";
 import type { AgentResult } from "../models/AgentResult";
 import type { ResultKind } from "../models/ResultKind";
 import type { ResultOwner } from "../models/ResultOwner";
@@ -46,7 +47,7 @@ async function loadResultItem(db: PowerLoomDb, id: string): Promise<AgentResult 
     return null;
   }
 
-  return { kind: "item", row, question: row.kind === "research-result" ? await questionOf(db, row.parentId) : null };
+  return { kind: "item", row: await withKeptRecordings(db, row), question: row.kind === "research-result" ? await questionOf(db, row.parentId) : null };
 }
 
 // The research task's question and goal, which its result answers (user, 2026-10-21: the goal belongs with the result).

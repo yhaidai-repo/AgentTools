@@ -1,5 +1,4 @@
 import type { AgentDeps } from "../models/AgentDeps";
-import type { TestReport } from "../autotest/models/TestReport";
 import type { SavedSuiteCases } from "./models/SavedSuiteCases";
 import type { SuiteEntry } from "./models/SuiteEntry";
 import type { SuiteSaving } from "./models/SuiteSaving";
@@ -9,6 +8,7 @@ import { postTestCases } from "./postTestCases";
 import { suiteChangesOf } from "./suiteChangesOf";
 import { suiteEntries } from "./suiteEntries";
 import { suiteIdOfEntry } from "./suiteIdOfEntry";
+import type { TestReport } from "@powerloom/core";
 
 
 // The API takes at most this many cases and results in a call.

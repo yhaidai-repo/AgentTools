@@ -1,5 +1,5 @@
-import type { TestReport } from "../autotest/models/TestReport";
 import type { SuiteRunState } from "./models/SuiteRunState";
+import type { TestReport } from "@powerloom/core";
 
 // A regression's report is the whole regression so far: the batches an earlier run of the task replayed (their cases, results and findings) stay in it, so
 // the next run, which reads only the latest report, knows what is done. The earlier run's `Last result` lines are saved already; only this run's batch is sent.

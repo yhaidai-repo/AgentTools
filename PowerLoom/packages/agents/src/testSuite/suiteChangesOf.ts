@@ -1,9 +1,8 @@
-import type { SuiteChange } from "../autotest/models/SuiteChange";
-import type { TestReport } from "../autotest/models/TestReport";
 import type { SuiteEntry } from "./models/SuiteEntry";
 import type { SuiteRunState } from "./models/SuiteRunState";
 import { textChanged } from "./suiteCaseText";
 import { suiteIdOfEntry } from "./suiteIdOfEntry";
+import type { SuiteChange, TestReport } from "@powerloom/core";
 
 // What a save did to the suite, for the report: the cases it added, the saved cases whose text it changed (with the reason), and those it refused.
 // A case it reused unchanged, or merged into an existing one, is no change.

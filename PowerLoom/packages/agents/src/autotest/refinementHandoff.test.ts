@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { z } from "zod";
-import { CREATABLE_TASK_TYPES } from "@powerloom/core";
+import { CREATABLE_TASK_TYPES, type TestReport } from "@powerloom/core";
 import type { localItem, PowerLoomDb, workItem } from "@powerloom/db";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { AGENT_DEFAULTS } from "../agentDefaults";
@@ -13,7 +13,6 @@ import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { commitCreatedTasks, type ItemSpecInput } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { commitTestReport } from "./commitTestReport";
-import type { TestReport } from "./models/TestReport";
 
 // Autotest's missing test data goes to refinement through hand_off v1 (intent ask): the test waits and runs again.
 function refinementHandOff(goal: string) {

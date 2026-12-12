@@ -1,4 +1,3 @@
-import type { TestReport } from "../autotest/models/TestReport";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { ItemRow } from "../models/ItemRow";
 import { regressionHasMore, withEarlierBatches } from "./earlierBatches";
@@ -7,6 +6,7 @@ import { saveSuiteCases } from "./saveSuiteCases";
 import { suiteBuild } from "./suiteBuild";
 import { unsavedSuiteCases } from "./unsavedSuiteCases";
 import { withSuite } from "./withSuite";
+import type { TestReport } from "@powerloom/core";
 
 /** The report as the commit stores it, and whether the run's regression has another batch. */
 export interface SuiteReport {

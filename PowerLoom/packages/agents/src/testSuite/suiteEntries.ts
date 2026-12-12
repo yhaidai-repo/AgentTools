@@ -1,8 +1,5 @@
 import { createHash } from "node:crypto";
-import type { TestCase } from "@powerloom/core";
-import type { CaseResult } from "../autotest/models/CaseResult";
-import type { PlannedCase } from "../autotest/models/PlannedCase";
-import type { TestReport } from "../autotest/models/TestReport";
+import type { CaseResult, PlannedCase, TestCase, TestReport } from "@powerloom/core";
 import type { SuiteEntries } from "./models/SuiteEntries";
 import type { SuiteEntry } from "./models/SuiteEntry";
 import type { SuiteEntryInput } from "./models/SuiteEntryInput";

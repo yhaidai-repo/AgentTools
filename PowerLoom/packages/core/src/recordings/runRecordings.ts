@@ -1,33 +1,17 @@
 import type { Dirent } from "node:fs";
 import { constants } from "node:fs";
 import { open, readdir, realpath, stat } from "node:fs/promises";
-import { join, posix, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { ownerPrefix } from "@powerloom/sandbox";
 import type { RecordingFile } from "../models/RecordingFile";
-import type { RecordingRef } from "../models/RecordingRef";
 import type { RecordingType } from "../models/RecordingType";
 import type { RunRecording } from "../models/RunRecording";
+import { isRecordingPath, MAX_FILE_PARTS, NAME, RUN_FOLDER, RUN_OWNER, typeOf } from "./recordingPaths";
 
-// The browser service records a run's cases under this owner name, behind the stack's own prefix (the agents'
-// RUN_OWNER_PREFIX; core doesn't depend on the agents package).
-export const RUN_OWNER = "powerloom-run-";
-const RUN_FOLDER = new RegExp(`${RUN_OWNER}([0-9]+)$`);
-// Each part of a case or file path as browser_open and the MCP make them: no separators and no leading dot, so never "..".
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-// A screenshot the agent saved in a folder of its case (shots/after.png) is a few levels deep at most.
-const MAX_FILE_PARTS = 4;
 // Linux refuses to open a link with it; Windows has no such flag, and the real-path check covers it there.
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 // What a file or folder that the daily cleanup or the browser service removed meanwhile answers with.
 const GONE = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
-const TYPES: Record<string, RecordingType> = {
-  ".webm": { kind: "video", contentType: "video/webm" },
-  ".png": { kind: "image", contentType: "image/png" },
-  ".jpg": { kind: "image", contentType: "image/jpeg" },
-  ".jpeg": { kind: "image", contentType: "image/jpeg" },
-  ".webp": { kind: "image", contentType: "image/webp" },
-  ".zip": { kind: "trace", contentType: "application/zip" },
-};
 
 // The browser-recordings volume, mounted read-only into the web and Flow apps (compose services `web` and `flow`).
 export function recordingsRoot(): string {
@@ -66,23 +50,6 @@ export async function findRunRecording(runId: number, caseName: string, filePart
   } catch (error) {
     return whenGone(error);
   }
-}
-
-// Which recording a path the browser service listed (`/recordings/<prefix>powerloom-run-<id>/<case>/<file>`) is, by the
-// same rules the file route applies; anything else (no run folder, a dot or separator in a part, a file that isn't a
-// recording) is null.
-export function recordingRefOf(path: string): RecordingRef | null {
-  const parts = path.split("/").filter((part) => part !== "");
-  const runIndex = parts.findIndex((part) => RUN_FOLDER.test(part));
-  const [caseName, ...fileParts] = parts.slice(runIndex + 1);
-  const file = fileParts.join("/");
-  const type = typeOf(file);
-
-  if (runIndex < 0 || !type || !parts.every((part) => NAME.test(part)) || !isRecordingPath([caseName, ...fileParts])) {
-    return null;
-  }
-
-  return { runId: Number(RUN_FOLDER.exec(parts[runIndex])![1]), caseName, file, kind: type.kind };
 }
 
 async function openInside(folder: string, path: string, names: { caseName: string; file: string; type: RecordingType }): Promise<RecordingFile | null> {
@@ -146,12 +113,4 @@ async function readEntries(folder: string, recursive: boolean): Promise<Dirent[]
   const entries = await readdir(folder, { withFileTypes: true, recursive }).catch(() => [] as Dirent[]);
 
   return entries.sort((a, b) => join(a.parentPath, a.name).localeCompare(join(b.parentPath, b.name)));
-}
-
-function isRecordingPath(parts: string[]): boolean {
-  return parts.length >= 2 && parts.length <= MAX_FILE_PARTS + 1 && parts.every((part) => NAME.test(part));
-}
-
-function typeOf(file: string): RecordingType | null {
-  return TYPES[posix.extname(file).toLowerCase()] ?? null;
 }

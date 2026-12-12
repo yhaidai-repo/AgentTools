@@ -1,5 +1,5 @@
-import type { CaseResult } from "./models/CaseResult";
-import type { TestReport } from "./models/TestReport";
+import type { CaseResult } from "../models/autotest/CaseResult";
+import type { TestReport } from "../models/autotest/TestReport";
 
 const VERDICTS: CaseResult["verdict"][] = ["pass", "fail", "blocked", "not_run"];
 

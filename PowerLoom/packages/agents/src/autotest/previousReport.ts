@@ -1,7 +1,7 @@
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, ne } from "drizzle-orm";
 import type { PreviousReport } from "./models/PreviousReport";
-import type { TestReport } from "./models/TestReport";
+import type { TestReport } from "@powerloom/core";
 
 // The task's latest test report (a TR item under the task), so the next run continues from its plan instead of
 // deriving it again; null when the task never wrote one.

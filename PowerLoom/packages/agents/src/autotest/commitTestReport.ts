@@ -1,10 +1,9 @@
 import type { localItem, workItem } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
-import type { RunStep } from "@powerloom/core";
+import type { RunStep, TestReport } from "@powerloom/core";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
-import type { TestReport } from "./models/TestReport";
-import { renderTestReport, resolveNewIds } from "./renderTestReport";
+import { renderTestReport, resolveNewIds } from "@powerloom/core";
 
 const ACTOR = "agent:autotest";
 const REPORT_VERSION = 2;

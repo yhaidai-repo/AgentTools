@@ -8,7 +8,7 @@ import type { TaskContext } from "../models/TaskContext";
 import { noRepos } from "../repos/openRepos";
 import { AutotestWriter } from "./AutotestWriter";
 import { commitTestReport } from "./commitTestReport";
-import type { TestReport } from "./models/TestReport";
+import type { TestReport } from "@powerloom/core";
 
 type ItemRow = typeof localItem.$inferSelect;
 

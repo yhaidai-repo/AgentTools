@@ -1,6 +1,5 @@
-import { parseTestCaseFile } from "@powerloom/core";
+import { parseTestCaseFile, type TestReport } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
-import type { TestReport } from "../autotest/models/TestReport";
 import { emptySuiteState } from "./emptySuiteState";
 import type { SuiteRunState } from "./models/SuiteRunState";
 import { regressionBatch } from "./regressionBatch";

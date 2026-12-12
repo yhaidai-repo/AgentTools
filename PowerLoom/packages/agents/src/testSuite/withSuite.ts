@@ -1,9 +1,8 @@
-import type { PlannedCase } from "../autotest/models/PlannedCase";
-import type { TestReport } from "../autotest/models/TestReport";
 import type { SavedSuiteCases } from "./models/SavedSuiteCases";
 import type { SuiteRunState } from "./models/SuiteRunState";
 import { findSuiteCase } from "./suiteCaseRefs";
 import { repoOfCase } from "./suiteRepo";
+import type { PlannedCase, TestReport } from "@powerloom/core";
 
 const NO_REPO = "The run has no repo (no test-suite block, and the task opened none), so its cases were not saved.";
 

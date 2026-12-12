@@ -21,10 +21,10 @@ import { suiteInputProblem } from "../testSuite/taskSuite";
 import { maxRegressionCasesOf } from "./autotestOptions";
 import { commitTestReport } from "./commitTestReport";
 import type { AutotestDraft } from "./models/AutotestDraft";
-import type { TestReport } from "./models/TestReport";
 import { buildRegressionMessage } from "./regressionMessage";
 import { createReportTool, REPORT_TOOL } from "./reportTool";
 import { buildTaskTestMessage, buildTestMessage } from "./testMessage";
+import type { TestReport } from "@powerloom/core";
 
 type ItemRow = typeof localItem.$inferSelect;
 type WorkItemRow = typeof workItem.$inferSelect;

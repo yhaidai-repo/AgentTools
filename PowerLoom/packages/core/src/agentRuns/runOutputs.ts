@@ -2,7 +2,7 @@ import { agentRun, localItem, refinement, workItem, type PowerLoomDb } from "@po
 import { and, eq, inArray } from "drizzle-orm";
 import type { RunOutputsPbi } from "../models/RunOutputsPbi";
 import type { RunOutputsView } from "../models/RunOutputsView";
-import { recordingRefOf } from "../recordings/runRecordings";
+import { recordingRefOf } from "../recordings/recordingPaths";
 
 type RunRow = typeof agentRun.$inferSelect;
 

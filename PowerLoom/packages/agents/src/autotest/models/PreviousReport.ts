@@ -1,4 +1,4 @@
-import type { TestReport } from "./TestReport";
+import type { TestReport } from "@powerloom/core";
 
 // The latest test report of a task, as the next run of the task continues from it.
 export interface PreviousReport {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PlannedCase } from "../autotest/models/PlannedCase";
 import type { SaveTestCasesBody } from "./models/SaveTestCasesBody";
 import { saveSuiteCases } from "./saveSuiteCases";
 import { blockOf, reportOf, stateOf, taskWith } from "./suiteTestFixtures";
 import { withSuite } from "./withSuite";
+import type { PlannedCase } from "@powerloom/core";
 
 const deps = { powerloomUrl: "http://pl", docsVaultName: "personal" };
 const context = { taskId: "TT-001", runId: 9, build: "abc123", date: "2026-12-05" };

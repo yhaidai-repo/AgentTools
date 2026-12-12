@@ -3,10 +3,9 @@ import { describe, it } from "node:test";
 import type { localItem } from "@powerloom/db";
 import { noRepos } from "../repos/openRepos";
 import type { ChildBug } from "./models/ChildBug";
-import type { TestReport } from "./models/TestReport";
 import { childBugsBlock } from "./renderChildBugs";
-import { renderTestReport } from "./renderTestReport";
 import { composeTestMessage } from "./testMessage";
+import { renderTestReport, type TestReport } from "@powerloom/core";
 
 type ItemRow = typeof localItem.$inferSelect;
 

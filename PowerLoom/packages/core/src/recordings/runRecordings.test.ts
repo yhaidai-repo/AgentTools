@@ -4,7 +4,8 @@ import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, before, describe, it } from "node:test";
-import { findRunRecording, listRunRecordings, recordingRefOf } from "./runRecordings";
+import { recordingRefOf } from "./recordingPaths";
+import { findRunRecording, listRunRecordings } from "./runRecordings";
 
 const root = mkdtempSync(join(tmpdir(), "recordings-"));
 const outside = mkdtempSync(join(tmpdir(), "outside-"));

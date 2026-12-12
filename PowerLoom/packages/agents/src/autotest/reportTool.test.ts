@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ReadLog } from "../evidence/ReadLog";
 import type { AutotestDraft } from "./models/AutotestDraft";
-import { renderTestReport, resolveNewIds } from "./renderTestReport";
 import { emptySuiteState } from "../testSuite/emptySuiteState";
 import type { SuiteRunState } from "../testSuite/models/SuiteRunState";
 import { blockOf, stateOf, taskWith } from "../testSuite/suiteTestFixtures";
 import { createReportTool } from "./reportTool";
+import { renderTestReport, resolveNewIds } from "@powerloom/core";
 
 const evidence = [{ source: "S0", ref: "PBI-1 acceptance criteria", note: "AC 2 expects a warning" }];
 

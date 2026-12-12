@@ -2,7 +2,6 @@ import { handoffContextOf } from "@powerloom/core/src/handoffs/handoffContextOf"
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import type { ItemDetail } from "@powerloom/core/src/models/ItemDetail";
 import { isOpen } from "@powerloom/core/src/tasks/items";
-import { MarkdownBlock } from "../components/MarkdownBlock";
 import { MarkdownInline } from "../components/MarkdownInline";
 import { MarkdownText } from "../components/MarkdownText";
 import { PbiLinkedText } from "../components/PbiLinkedText";
@@ -12,6 +11,7 @@ import { ContextSection } from "./ContextSection";
 import { DemonstrationContent } from "./DemonstrationContent";
 import { HumanTaskContent } from "./HumanTaskContent";
 import { ExternalLink } from "../components/ExternalLink";
+import { TestReportContent } from "./TestReportContent";
 
 type ItemRow = ItemDetail["item"];
 
@@ -123,11 +123,6 @@ function ResearchTaskContent(item: ItemRow, data: ItemData, editable: boolean, h
       <p className="muted">Depth {data.depth ?? 1} · attempts {item.attempts}</p>
     </>
   );
-}
-
-// The Autotest agent's report (TR): analysis, plan and, later, verdicts, written as markdown by renderTestReport.
-function TestReportContent(item: ItemRow) {
-  return item.body ? <MarkdownBlock text={item.body} /> : <p className="muted">–</p>;
 }
 
 function ResearchResultContent(item: ItemRow, data: ItemData, _editable: boolean, hrefs: TaskHrefs) {

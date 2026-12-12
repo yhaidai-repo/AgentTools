@@ -1,17 +1,19 @@
 import { bugRetestLines } from "./bugRetests";
-import type { CaseResult } from "./models/CaseResult";
-import type { PlannedCase } from "./models/PlannedCase";
-import type { TestFinding } from "./models/TestFinding";
-import type { TestReport } from "./models/TestReport";
+import type { CaseResult } from "../models/autotest/CaseResult";
+import type { PlannedCase } from "../models/autotest/PlannedCase";
+import type { RenderTestReportOptions } from "../models/autotest/RenderTestReportOptions";
+import type { TestFinding } from "../models/autotest/TestFinding";
+import type { TestReport } from "../models/autotest/TestReport";
 import { regressionSection, suiteChangesSection } from "./renderSuiteSections";
 
 // The report as the item page and the next run read it: findings and cases with their ids resolved. The agent names
 // tasks it created as new:<n> anywhere (a blocked_by list, a step's data), so the whole text is resolved at the end.
-export function renderTestReport(report: TestReport, taskIds: string[]): string {
-  return resolveNewIds(renderUnresolved(report), taskIds);
+// The body agents read has no options; a page can fill the Recording cell with links.
+export function renderTestReport(report: TestReport, taskIds: string[], options: RenderTestReportOptions = {}): string {
+  return resolveNewIds(renderUnresolved(report, options), taskIds);
 }
 
-function renderUnresolved(report: TestReport): string {
+function renderUnresolved(report: TestReport, options: RenderTestReportOptions): string {
   const resolve = (ref: string) => ref;
 
   return [
@@ -23,7 +25,7 @@ function renderUnresolved(report: TestReport): string {
     "## Plan",
     report.cases.length === 0 ? "No case planned." : report.cases.map((planned, index) => caseBlock(planned, index + 1, resolve)).join("\n\n"),
     ...(report.services.length > 0 ? ["## Services", report.services.map((service) => `- ${service.name}: ${service.why}`).join("\n")] : []),
-    ...(report.results.length > 0 ? ["## Results", resultsTable(report.results)] : []),
+    ...(report.results.length > 0 ? ["## Results", resultsTable(report.results, options)] : []),
     ...bugsRetestedSection(report),
     ...regressionSection(report),
     ...suiteChangesSection(report),
@@ -38,10 +40,15 @@ export function resolveNewIds(text: string, taskIds: string[]): string {
   return text.replace(/\bnew:(\d+)\b/g, (whole, number: string) => taskIds[Number(number) - 1] ?? whole);
 }
 
-function resultsTable(results: CaseResult[]): string {
-  const rows = results.map((result) => `| ${result.case} | ${result.verdict} | ${result.observed.replaceAll("|", "/")} | ${result.bug ?? ""} | ${result.artifacts.map((path) => path.split("/").pop()).join(", ")} |`);
+function resultsTable(results: CaseResult[], options: RenderTestReportOptions): string {
+  const recordingCell = options.recordingCell ?? fileNames;
+  const rows = results.map((result) => `| ${result.case} | ${result.verdict} | ${result.observed.replaceAll("|", "/")} | ${result.bug ?? ""} | ${recordingCell(result)} |`);
 
   return ["| Case | Verdict | Observed | Bug | Recording |", "|---|---|---|---|---|", ...rows].join("\n");
+}
+
+function fileNames(result: CaseResult): string {
+  return result.artifacts.map((path) => path.split("/").pop()).join(", ");
 }
 
 function bugsRetestedSection(report: TestReport): string[] {

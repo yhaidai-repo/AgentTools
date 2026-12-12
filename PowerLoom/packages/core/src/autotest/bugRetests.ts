@@ -1,5 +1,5 @@
-import type { CaseResult } from "./models/CaseResult";
-import type { TestReport } from "./models/TestReport";
+import type { CaseResult } from "../models/autotest/CaseResult";
+import type { TestReport } from "../models/autotest/TestReport";
 
 // A PBI bug's ref, as the first message names it (PBI-<ado id>).
 const BUG_REF = /^PBI-\d+$/;

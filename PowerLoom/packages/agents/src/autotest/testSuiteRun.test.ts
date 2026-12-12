@@ -11,7 +11,7 @@ import type { SuiteReport } from "../testSuite/reportWithSuite";
 import { reportWithSuite } from "../testSuite/reportWithSuite";
 import { NOTE, NOTE_PATH, blockOf, reportOf, stateOf, taskWith } from "../testSuite/suiteTestFixtures";
 import { AutotestWriter } from "./AutotestWriter";
-import { renderTestReport } from "./renderTestReport";
+import { renderTestReport } from "@powerloom/core";
 
 let root = "";
 

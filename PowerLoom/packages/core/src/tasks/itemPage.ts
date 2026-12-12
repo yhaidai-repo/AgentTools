@@ -1,6 +1,7 @@
 import { workItem, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import { workItemUrl } from "../adoLinks";
+import { withKeptRecordings } from "../autotest/keptRecordings";
 import { handoffChatSection } from "../handoffs/renderHandoff";
 import { loadHandoffContext } from "../handoffs/handoffContext";
 import type { ItemDetail } from "../models/ItemDetail";
@@ -37,7 +38,7 @@ export async function loadItemPage(db: PowerLoomDb, itemId: string): Promise<Ite
 
   const [handoff, resultSets, planned] = await Promise.all([loadHandoff(db, detail.item), loadTaskResultSets(db, detail.item, detail.runs.map((run) => run.id)), loadPlan(db, detail.item)]);
 
-  return { detail, pbi: await loadPbi(db, detail.item), handoff, resultSets, planned };
+  return { detail: { ...detail, item: await withKeptRecordings(db, detail.item) }, pbi: await loadPbi(db, detail.item), handoff, resultSets, planned };
 }
 
 // A PBI's tasks are planned as their PBI, whose page shows the dates.
