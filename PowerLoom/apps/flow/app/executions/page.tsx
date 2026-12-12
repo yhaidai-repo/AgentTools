@@ -8,6 +8,7 @@ import { currentVault } from "@/lib/currentVault";
 import { executionsUrl } from "@/lib/executionsUrl";
 import { loadExecutionRowPage } from "@/lib/executionRows";
 import { unlessFlowTablesMissing } from "@/lib/flowTables";
+import { webUrl } from "@/lib/webUrl";
 import type { TaskPageParams } from "@/models/TaskPageParams";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: P
         <h1>Executions</h1>
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
       </div>
-      {loaded.rows.length === 0 ? <p className="empty-note">No executions yet</p> : <div className="execution-rows">{loaded.rows.map((row, index) => <ExecutionEntry key={row.id} row={row} previous={loaded.rows[index - 1]} agentLabels={agentLabels} agentColors={palette.colors} />)}</div>}
+      {loaded.rows.length === 0 ? <p className="empty-note">No executions yet</p> : <div className="execution-rows">{loaded.rows.map((row, index) => <ExecutionEntry key={row.id} row={row} previous={loaded.rows[index - 1]} agentLabels={agentLabels} agentColors={palette.colors} webUrl={webUrl()} />)}</div>}
       {loaded.total > 0 && <Pager page={loaded.page} size={loaded.size} sizes={TASK_PAGE_SIZES} pages={loaded.pages} total={loaded.total} noun="executions" hrefOf={(change) => executionsUrl(change.page ?? loaded.page, change.size ?? loaded.size)} />}
     </div>
   );

@@ -11,6 +11,11 @@ export function managementHref(path: string): string {
   return appHref("management", webUrl(), path);
 }
 
+// The path in the web app of a PBI's latest result of a kind (refinement, plan, build, design or estimate).
+export function pbiResultPath(adoId: number, kind: string): string {
+  return `/results/${kind}/PBI-${adoId}`;
+}
+
 // A task's page in Flow (it has no PBI redirect: a task of a PBI opens here too).
 export function taskUrl(itemId: string): string {
   return `/tasks/${encodeURIComponent(itemId)}`;
