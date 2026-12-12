@@ -1,6 +1,6 @@
 import type { localItem } from "@powerloom/db";
 
-type TaskRow = typeof localItem.$inferSelect;
+type TaskRow = Pick<typeof localItem.$inferSelect, "status">;
 
 // Why a run's task can't be continued right now, in words: it already runs again (open: queued for its agent's next
 // dispatch; in progress: running, or claimed and waiting for the agent-runner). Null for every other state.

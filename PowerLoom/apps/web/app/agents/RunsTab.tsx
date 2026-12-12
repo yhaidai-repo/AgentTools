@@ -20,7 +20,7 @@ export async function RunsTab({ vault, params, tabs }: { vault: string; params: 
   const agents = colors.map((agent) => agent.id);
   const agent = agents.find((choice) => choice === params.agent) ?? "";
   const outcome = outcomeKeyOf(params.outcome);
-  const rows = await loadRunList({ agent, range, outcome: "" }, await periodStart(range, vault), vault);
+  const list = await loadRunList({ agent, range, outcome: "" }, await periodStart(range, vault), vault, { outcome, page: params.page, size: params.size });
   const keep = { tab: "runs", range, agent, outcome };
 
   return (
@@ -32,7 +32,7 @@ export async function RunsTab({ vault, params, tabs }: { vault: string; params: 
           <LinkPicker label="Agent" value={agent} choices={[{ key: "", label: "All agents", href: agentsUrl({ ...keep, agent: "" }) }, ...agents.map((id) => ({ key: id, label: agentLabelOf(colors, id), href: agentsUrl({ ...keep, agent: id }) }))]} />
         </div>
       </div>
-      <RunsList rows={rows} outcome={outcome} paging={params} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} rerunSelected={rerunSelected} hrefOf={(change) => agentsUrl({ ...keep, ...change })} />
+      <RunsList list={list} outcome={outcome} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} rerunSelected={rerunSelected} hrefOf={(change) => agentsUrl({ ...keep, ...change })} />
     </>
   );
 }

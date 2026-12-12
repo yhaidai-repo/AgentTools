@@ -80,7 +80,7 @@ function AgentRow({ agent, color, totals, counts, spentToday, range, paused }: A
         </div>
       </td>
       <td className="col-runs num">
-        <Link href={agentsUrl({ tab: "runs", agent: agent.id, range })} title={`${counts?.totalRuns ?? 0} in all`}>{counts?.runs ?? 0}</Link>
+        <Link href={agentsUrl({ tab: "runs", agent: agent.id, range })} title={`${counts?.runs ?? 0} in this period`}>{counts?.runs ?? 0}</Link>
         <RunsNote counts={counts} />
       </td>
       <td className="col-cost num">

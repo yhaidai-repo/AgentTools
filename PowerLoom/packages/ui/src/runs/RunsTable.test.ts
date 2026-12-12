@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { RunListRow } from "@powerloom/core";
+import type { RunsListRow } from "@powerloom/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RunsTable } from "./RunsTable";
 
 const HREFS = { run: (id: number) => `/runs/${id}`, task: () => "/tasks/XT-1", pbi: () => "/pbis/1" };
 
-function rowOf(model: string | null): RunListRow {
+function rowOf(model: string | null): RunsListRow {
   const run = { id: 7, stage: "research", model, promptVersion: "v1", outcome: "success", startedAt: new Date(), pbiId: null, continuesRunId: null, error: null };
 
-  return { run, task: null, usage: null } as unknown as RunListRow;
+  return { run, task: null, usage: null } as unknown as RunsListRow;
 }
 
 function render(model: string | null): string {

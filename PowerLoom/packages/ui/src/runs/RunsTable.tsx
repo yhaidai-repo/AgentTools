@@ -1,5 +1,5 @@
 import type { RunSubscriptionShare } from "@agenttools/usage";
-import type { RunListRow } from "@powerloom/core";
+import type { RunsListRow } from "@powerloom/core";
 import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import { USAGE_LIMIT_OUTCOME, isFailedOutcome } from "@powerloom/core/src/outcomeRules";
 import Link from "next/link";
@@ -15,7 +15,7 @@ import { RunSelect } from "./RunSelect";
 import { HrefLink } from "../components/HrefLink";
 
 interface RunsTableProps {
-  rows: RunListRow[];
+  rows: RunsListRow[];
   shares: Map<string, RunSubscriptionShare[]>;
   palette: AgentColorSource[];
   hrefs: RunHrefs;
@@ -46,7 +46,7 @@ export function RunsTable({ rows, shares, palette, hrefs }: RunsTableProps) {
   );
 }
 
-function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: RunSubscriptionShare[]; palette: AgentColorSource[]; hrefs: RunHrefs }) {
+function RunRowView({ row, shares, palette, hrefs }: { row: RunsListRow; shares: RunSubscriptionShare[]; palette: AgentColorSource[]; hrefs: RunHrefs }) {
   const { run, task, usage } = row;
   const tokens = usage ? usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0;
 

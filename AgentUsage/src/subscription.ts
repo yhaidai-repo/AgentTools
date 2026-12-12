@@ -21,25 +21,24 @@ export function addSubscriptionSample(windows: Map<string, SubscriptionUsage>, s
 // (see SubscriptionPeriod). `records` (newest first) should cover the longest window, e.g. the last 8 days for a weekly limit.
 export function subscriptionStatus(records: UsageRecord[]): SubscriptionStatus[] {
   const providers = new Set(records.flatMap(providersOf));
+  const changes = periodChanges(records);
 
-  return [...providers].map((provider) => providerStatus(provider, records));
+  return [...providers].map((provider) => providerStatus(provider, records, changes));
 }
 
-function providerStatus(provider: string, records: UsageRecord[]): SubscriptionStatus {
+function providerStatus(provider: string, records: UsageRecord[], changes: Map<string, number>): SubscriptionStatus {
   const latestRun = records.find((record) => providersOf(record).includes(provider)) ?? null;
   const readings = runReadings(latestRun, provider);
 
   return {
     provider,
     asOf: latestRun?.endedAt ?? null,
-    windows: readings.map((reading) => ({ ...reading, share: periodChange(records, provider, reading) })),
+    windows: readings.map((reading) => ({ ...reading, share: changes.get(periodKey(provider, reading.window, reading.resetsAt)) ?? 0 })),
   };
 }
 
-function periodChange(records: UsageRecord[], provider: string, reading: Reading): number {
-  const key = periodKey(provider, reading.window, reading.resetsAt);
-
-  return subscriptionPeriods(records).find((period) => periodKey(period.provider, period.window, period.resetsAt) === key)?.change ?? 0;
+function periodChanges(records: UsageRecord[]): Map<string, number> {
+  return new Map(subscriptionPeriods(records).map((period) => [periodKey(period.provider, period.window, period.resetsAt), period.change]));
 }
 
 function runReadings(record: UsageRecord | null, provider: string): Reading[] {

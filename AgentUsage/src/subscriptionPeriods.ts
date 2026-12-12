@@ -16,7 +16,13 @@ export function subscriptionPeriods(records: UsageRecord[]): SubscriptionPeriod[
   for (const entry of runWindows(records)) {
     const key = periodKey(entry.usage.provider, entry.usage.window, entry.usage.resetsAt);
 
-    byPeriod.set(key, [...(byPeriod.get(key) ?? []), entry]);
+    const entries = byPeriod.get(key);
+
+    if (entries) {
+      entries.push(entry);
+    } else {
+      byPeriod.set(key, [entry]);
+    }
   }
 
   return [...byPeriod.values()].map(toPeriod);

@@ -1,7 +1,7 @@
 import { withoutRetiredAgents } from "@powerloom/core";
 import type { ReactNode } from "react";
 import { PeriodPicker } from "@/components/PeriodPicker";
-import { getAgentConfig } from "@/lib/agentConfig";
+import { listAgentDefinitions } from "@/lib/agentConfig";
 import { loadAgentColors } from "@/lib/loadAgentColors";
 import { loadAgentTotals } from "@/lib/agentTotals";
 import { spentTodayByAgent } from "@/lib/budgetUsage";
@@ -19,8 +19,16 @@ import { SubscriptionMeters } from "./SubscriptionMeters";
 export async function OverviewTab({ vault, params, tabs, paused }: { vault: string; params: { range?: string }; tabs: ReactNode; paused: boolean }) {
   const range = periodOf(params.range);
   const since = await periodStart(range, vault);
-  const agents = withoutRetiredAgents(await getAgentConfig().list());
-  const statuses = statusesInUse(await loadSubscriptionStatus(), providersInUse(agents));
+  const agentsRead = activeAgents();
+  const [agents, subscription, palette, totals, counts, spentToday] = await Promise.all([
+    agentsRead,
+    loadSubscriptionStatus(),
+    loadAgentColors(),
+    loadAgentTotals(since, vault),
+    loadRunCounts(since, vault),
+    agentsRead.then((agents) => spentTodayByAgent(agents.map((agent) => agent.id))),
+  ]);
+  const statuses = statusesInUse(subscription, providersInUse(agents));
 
   return (
     <>
@@ -29,7 +37,11 @@ export async function OverviewTab({ vault, params, tabs, paused }: { vault: stri
         <div className="tab-filters"><PeriodPicker value={range} path="/agents" keep={{ tab: "overview" }} /></div>
       </div>
       <SubscriptionMeters statuses={statuses} />
-      <AgentsTable agents={agents} palette={await loadAgentColors()} totals={await loadAgentTotals(since, vault)} counts={await loadRunCounts(since, vault)} spentToday={await spentTodayByAgent(agents.map((agent) => agent.id))} range={range} paused={paused} />
+      <AgentsTable agents={agents} palette={palette} totals={totals} counts={counts} spentToday={spentToday} range={range} paused={paused} />
     </>
   );
+}
+
+async function activeAgents() {
+  return withoutRetiredAgents(await listAgentDefinitions());
 }

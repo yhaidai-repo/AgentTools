@@ -36,7 +36,7 @@ interface AgentListEntry {
   period: AgentPeriodStats;
 }
 
-const NO_COUNTS: RunCounts = { runs: 0, totalRuns: 0, running: 0, failures: 0, lastStartedAt: null, lastOutcome: null };
+const NO_COUNTS: RunCounts = { runs: 0, running: 0, failures: 0, lastStartedAt: null, lastOutcome: null };
 
 const NO_TOTALS: AgentTotals = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
 
