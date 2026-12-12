@@ -25,7 +25,7 @@ describe("blockOrder", () => {
   });
 
   it("counts an open human task as waiting on you", () => {
-    assert.match(orderOf(), /h\.status in \('open', 'in-progress'\)\) or exists .*\) desc/s);
+    assert.match(orderOf(), /h\.status in \('open', 'in-progress'\) and not .*\) or exists .*\) desc/s);
   });
 });
 
@@ -54,7 +54,26 @@ describe("waitsOnYouForWork", () => {
   });
 
   it("counts an open person item an agent task names that is no fact proposal", () => {
-    assert.match(render(waitsOnYouForWork()).sql, /p\.id in \(select named\.id .* and not \("p"\.kind = 'question' and "p"\.data->'fact' is not null\)\)\)$/s);
+    assert.match(render(waitsOnYouForWork()).sql, /p\.id in \(select named\.id .* and not \("p"\.kind = 'question' and "p"\.data->'fact' is not null\) and not .*\)\)$/s);
+  });
+});
+
+// FX-304: the Coordinator approves a worker's hand-off question itself on Auto, so it is not for you (core's coordinatorHandOffSql).
+describe("a hand-off the Coordinator decides", () => {
+  const handOff = (alias: string) => new RegExp(String.raw`and not \("${alias}"\.kind = 'question' and "${alias}"\.data->'workerHandOff' is not null`);
+
+  it("does not make an execution wait on you, as an item of its own or one a task names", () => {
+    const text = render(waitsOnYou()).sql;
+
+    assert.match(text, handOff("h"));
+    assert.match(text, handOff("p"));
+  });
+
+  it("does not count as work for you either", () => {
+    const text = render(waitsOnYouForWork()).sql;
+
+    assert.match(text, handOff("h"));
+    assert.match(text, handOff("p"));
   });
 });
 

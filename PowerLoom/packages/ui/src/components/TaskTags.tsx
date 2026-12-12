@@ -4,15 +4,15 @@ import { kindTag, taskState } from "../lib/taskLooks";
 import { HrefLink } from "./HrefLink";
 
 // A task's kind as a tag: warm for human work, cool for agent work.
-export function TaskKindTag({ kind, isFactProposal = false }: { kind: string; isFactProposal?: boolean }) {
-  const tag = kindTag(kind, isFactProposal);
+export function TaskKindTag({ kind, isFactProposal = false, isCoordinatorHandOff = false }: { kind: string; isFactProposal?: boolean; isCoordinatorHandOff?: boolean }) {
+  const tag = kindTag(kind, isFactProposal, isCoordinatorHandOff);
 
   return <span className={`kind-tag ${tag.tone}`}>{tag.label}</span>;
 }
 
 // A task's state as a pill.
-export function TaskStatePill({ task }: { task: TaskLike }) {
-  const state = taskState(task);
+export function TaskStatePill({ task, isCoordinatorHandOff = false }: { task: TaskLike; isCoordinatorHandOff?: boolean }) {
+  const state = taskState(task, isCoordinatorHandOff);
 
   return <span className={`task-pill ${state.tone}`}>{state.label}</span>;
 }

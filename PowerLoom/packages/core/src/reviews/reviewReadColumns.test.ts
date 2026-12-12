@@ -25,6 +25,7 @@ const TABLES = [
     severity text not null, category text, body_md text not null, code_snippet text not null, snippet_start_line integer not null, status text not null default 'open', answer_md text, answered_at timestamptz,
     agent_reply_md text, created_at timestamptz not null default now(), updated_at timestamptz not null default now())`,
   "create table work_item(ado_id integer primary key, type text not null, title text not null, ado_state text not null, pipeline_status text not null, vault text not null)",
+  "create table flow_execution(id text primary key, definition jsonb not null)",
   "create table pr_comment_work_item(pr_id integer not null, work_item_id integer not null)",
   "create table fix_task_work_item(task_id text not null, work_item_id integer not null)",
 ];

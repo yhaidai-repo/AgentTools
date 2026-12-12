@@ -114,6 +114,20 @@ describe("a worker's hand-off to another node of an orchestrated flow", () => {
     assert.match(String(hold.data.handoffContext), /The plan is in RUN-7/);
   });
 
+  // FX-304 / Q-39391-007: the node's title template "{kind} for {flow}" was shown as it was saved.
+  it("fills the placeholders of the next node's title in the question's title and body, and leaves no template text", async () => {
+    const base = orchestrated(TWO_EDGES_AWAY, "auto");
+    const templated = { ...base, nodes: base.nodes.map((node) => (node.id === "review" ? { ...node, title: "{kind} for {flow}" } : node)) } as unknown as FlowDefinition;
+    const task = { assignee: "reviewer", kind: "task", title: "Plan the new NJ Medicaid delta", goal: "Plan the delta.", doneWhen: "Done", outOfScope: null, effort: "trace", reason: "Needed.", evidence: [], blocking: true, dependsOn: [], options: [], steps: [], form: null, docPath: null, handoff: { intent: "continue", gate: "none", package: { body: "The refinement", refs: { results: [], items: [], notes: [] } } } } as unknown as CreatedTask;
+
+    const [output] = await createdTaskOutputs(orchestratedDb(templated), contextOf("plan"), [task]);
+    const [hold] = (output.payload as Items).items;
+
+    assert.equal(hold.title, "Start reviewer for Delivery: Plan the new NJ Medicaid delta");
+    assert.match(hold.body, /hands on to reviewer \(reviewer for Delivery\): Plan the delta\./);
+    assert.doesNotMatch(`${hold.title} ${hold.body}`, /\{/);
+  });
+
   it("asks the person nothing else in an Ask flow: the question is the approval, and the worker is not waiting for it", async () => {
     const run = await runOf("plan", TWO_EDGES_AWAY, "ask");
 

@@ -31,6 +31,9 @@ const KIND_TAGS: Record<string, { label: string; tone: string }> = {
 // A fact proposal is a question to the person that holds nothing (core's isFactProposal).
 const FACT_TAG = { label: "Fact to confirm", tone: "kind-human" };
 
+// A worker's hand-off question that the flow's Coordinator decides (core's isCoordinatorHandOff): the person may still answer it.
+const HAND_OFF_TAG = { label: "Coordinator decides", tone: "kind-human" };
+
 // A custom task type an agent handles ("data-fix") reads as words ("Data fix"), never as a raw id.
 function readableKind(kind: string): string {
   const words = kind.replace(/[-_]+/g, " ").trim();
@@ -40,20 +43,24 @@ function readableKind(kind: string): string {
 
 const CLOSED_LABELS: Record<string, string> = { done: "Done", answered: "Answered", final: "Done", cancelled: "Cancelled", dismissed: "Rejected", superseded: "Superseded", deleted: "Deleted" };
 
-export function kindTag(kind: string, isFactProposal = false): { label: string; tone: string } {
+export function kindTag(kind: string, isFactProposal = false, isCoordinatorHandOff = false): { label: string; tone: string } {
   if (isFactProposal) {
     return FACT_TAG;
+  }
+
+  if (isCoordinatorHandOff) {
+    return HAND_OFF_TAG;
   }
 
   return KIND_TAGS[kind] ?? { label: readableKind(kind), tone: "kind-docs" };
 }
 
 // The status pill: "Waits for you" pulses amber, a running agent task pulses cyan, held is dashed, closed is quiet.
-export function taskState(task: TaskLike): { label: string; tone: string } {
+export function taskState(task: TaskLike, isCoordinatorHandOff = false): { label: string; tone: string } {
   const bucket = taskBucket(task);
 
   if (bucket === "you") {
-    return { label: "Waits for you", tone: "task-wait" };
+    return isCoordinatorHandOff ? { label: "With the Coordinator", tone: "task-open" } : { label: "Waits for you", tone: "task-wait" };
   }
 
   if (bucket === "held") {

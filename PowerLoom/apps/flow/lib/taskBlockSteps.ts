@@ -85,7 +85,7 @@ function heldReasonsOf(task: TaskBlockTask): string[] {
 }
 
 function humanStepOf(task: TaskBlockTask): HumanBlockStep {
-  return { type: "human", kind: humanKindOf(task.kind, task.data.factProposal === true), key: task.id, taskId: task.id, title: task.title, status: task.status, bucket: taskBucket(task), updatedAt: task.updatedAt };
+  return { type: "human", kind: humanKindOf(task.kind, specialKindOf(task.data)), key: task.id, taskId: task.id, title: task.title, status: task.status, bucket: taskBucket(task), updatedAt: task.updatedAt };
 }
 
 /** The open items an execution's agent tasks wait for (core's attention.waitingFor), as the block's first rows. */
@@ -94,12 +94,21 @@ export function waitingStepsOf(items: readonly PersonItem[]): HumanBlockStep[] {
 }
 
 function waitingStepOf(item: PersonItem): HumanBlockStep {
-  return { type: "human", kind: humanKindOf(item.kind, false), key: item.id, taskId: item.id, title: item.title, status: item.status as HumanBlockStep["status"], bucket: "you", updatedAt: item.updatedAt ?? "", blocking: true };
+  return { type: "human", kind: humanKindOf(item.kind, null), key: item.id, taskId: item.id, title: item.title, status: item.status as HumanBlockStep["status"], bucket: "you", updatedAt: item.updatedAt ?? "", blocking: true };
 }
 
-function humanKindOf(kind: string, isFact: boolean): HumanItemKind {
-  if (isFact) {
+// A fact proposal and a hand-off the Coordinator decides have rows of their own, whatever their kind.
+function specialKindOf(data: TaskBlockTask["data"]): "fact" | "handoff" | null {
+  if (data.factProposal === true) {
     return "fact";
+  }
+
+  return data.coordinatorHandOff === true ? "handoff" : null;
+}
+
+function humanKindOf(kind: string, special: "fact" | "handoff" | null): HumanItemKind {
+  if (special !== null) {
+    return special;
   }
 
   return kind === "question" || kind === "finding" ? kind : "human";

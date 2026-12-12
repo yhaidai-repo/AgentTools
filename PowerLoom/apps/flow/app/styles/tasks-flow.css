@@ -153,9 +153,10 @@ button.execution-row:hover .execution-row-chevron {
   text-align: center;
 }
 
-/* A question, a finding and a fact to confirm are person's items too: the row keeps the human design under its own colour. */
+/* A question, a finding, a fact to confirm and a hand-off the Coordinator decides are person's items too: the row keeps the human design under its own colour. */
 .flow-tasks .task-step.question,
-.flow-tasks .task-step.fact {
+.flow-tasks .task-step.fact,
+.flow-tasks .task-step.handoff {
   --human: var(--accent-2);
 }
 

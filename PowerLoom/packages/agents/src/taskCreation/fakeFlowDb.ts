@@ -9,7 +9,7 @@ type Row = Record<string, any>;
 // A database for the tests of what a run creates inside a flow execution: it holds the execution's snapshot, the only thing the
 // builders read (what exists when the step writes is PowerLoom's to decide).
 export function fakeFlowDb(options: { definition: FlowDefinition; targetData?: unknown }): { db: PowerLoomDb } {
-  const rows = [{ flowId: "FL-1", flowVersion: 2, definition: options.definition, data: options.targetData ?? null }];
+  const rows = [{ flowId: "FL-1", flowVersion: 2, definition: options.definition, flowName: "Delivery", itemId: null, pbiId: null, data: options.targetData ?? null }];
   const from = () => {
     const chain = { where: async () => rows, innerJoin: () => chain };
 

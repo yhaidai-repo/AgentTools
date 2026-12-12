@@ -1,4 +1,4 @@
-import { HANDOFF_CONTEXT_KEY, ITEM_TEXT_LIMITS, PERMISSION_APPROVE_OPTION, PERMISSION_REJECT_OPTION, permissionForm, type FlowAgentNode, type WorkerHandOffMark } from "@powerloom/core";
+import { HANDOFF_CONTEXT_KEY, ITEM_TEXT_LIMITS, PERMISSION_APPROVE_OPTION, PERMISSION_REJECT_OPTION, nodeTitleOf, permissionForm, type FlowAgentNode, type NodeTitleNames, type WorkerHandOffMark } from "@powerloom/core";
 import type { ItemSpecInput } from "./commitCreatedTasks";
 import { flowData, flowExecutionIdOf, inheritedRound } from "./taskFlowData";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -11,6 +11,8 @@ export interface WorkerHandOffHoldInput {
   context: TaskCommitContext;
   task: CreatedTask;
   node: FlowAgentNode;
+  /** What the node's title is filled from. */
+  names: NodeTitleNames;
   item: ItemSpecInput;
   alias: string;
   vault: string | null;
@@ -24,8 +26,9 @@ export interface WorkerHandOffHoldInput {
  * as the hand-off would have written it; PowerLoom writes that task when the hand-off is approved, as the flow's Coordinator on Auto or a
  * person on Ask, and leaves it unwritten when it is rejected.
  */
-export function workerHandOffHold({ context, task, node, item, alias, vault, packageMarkdown }: WorkerHandOffHoldInput): ItemSpecInput {
+export function workerHandOffHold({ context, task, node, names, item, alias, vault, packageMarkdown }: WorkerHandOffHoldInput): ItemSpecInput {
   const flow = context.flow!;
+  const step = nodeTitleOf(node, names);
   const mark: WorkerHandOffMark = {
     executionId: flow.flowExecutionId,
     fromTaskId: context.parentTaskId,
@@ -40,7 +43,7 @@ export function workerHandOffHold({ context, task, node, item, alias, vault, pac
 
   return {
     alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault, parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context),
-    title: `Start ${node.title}: ${task.title}`.slice(0, TITLE_MAX), status: "open", assignee: "human", body: `${context.agent} hands on to ${node.agent} (${node.title}): ${task.goal}`.slice(0, ITEM_TEXT_LIMITS.question),
+    title: `Start ${step}: ${task.title}`.slice(0, TITLE_MAX), status: "open", assignee: "human", body: `${context.agent} hands on to ${node.agent} (${step}): ${task.goal}`.slice(0, ITEM_TEXT_LIMITS.question),
     data, output: true, createdByRun: true, handoff: null, autoAnswer: null,
   };
 }

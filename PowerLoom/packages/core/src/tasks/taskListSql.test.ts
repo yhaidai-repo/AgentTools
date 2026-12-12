@@ -15,7 +15,7 @@ async function createTables(pool: Pool): Promise<void> {
     body text, data jsonb, resolution text, held_by jsonb not null default '[]', handed_on_at timestamptz, attempts integer not null default 0, start_over boolean not null default false,
     priority smallint, created_by_run bigint, vault_path text, vault text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), closed_at timestamptz)`);
   await pool.query("create table agent_run(id serial primary key, item_id text not null, outcome text, started_at timestamptz, ended_at timestamptz)");
-  await pool.query("create table flow_execution(id text primary key, status text not null, flow_id text)");
+  await pool.query("create table flow_execution(id text primary key, status text not null, flow_id text, definition jsonb)");
 }
 
 async function seed(pool: Pool): Promise<void> {
@@ -34,7 +34,12 @@ async function seed(pool: Pool): Promise<void> {
     ('X-1', 'planning', 'deleted', 'agent:planning', 'v', 'Deleted', '[]', null, null, null, '2026-03-12T00:00:00Z'),
     ('X-2', 'research-result', 'final', 'agent:research', 'v', 'Result', '[]', null, null, null, '2026-03-13T00:00:00Z'),
     ('X-3', 'planning', 'open', 'agent:planning', 'other', 'Other vault', '[]', null, null, null, '2026-03-14T00:00:00Z'),
-    ('F-1', 'question', 'open', 'human', 'v', 'A fact to confirm', '[]', null, null, '{"fact":{"claim":"x"},"guide":"big"}', '2026-03-15T00:00:00Z')`);
+    ('F-1', 'question', 'open', 'human', 'v', 'A fact to confirm', '[]', null, null, '{"fact":{"claim":"x"},"guide":"big"}', '2026-03-15T00:00:00Z'),
+    ('Q-H', 'question', 'open', 'human', 'v', 'Start planning for Delivery', '[]', null, null, '{"workerHandOff":{"toNodeId":"plan"},"guide":"big"}', '2026-03-16T00:00:00Z'),
+    ('Q-A', 'question', 'open', 'human', 'v', 'Start planning in an ask flow', '[]', null, null, '{"workerHandOff":{"toNodeId":"plan"}}', '2026-03-17T00:00:00Z')`);
+  await pool.query("update local_item set flow_execution_id = 'FX-9' where id = 'Q-H'");
+  await pool.query("update local_item set flow_execution_id = 'FX-8' where id = 'Q-A'");
+  await pool.query(`insert into flow_execution(id, status, definition) values ('FX-9', 'running', '{"kind":"orchestrated","approval":"auto","nodes":[],"edges":[]}'), ('FX-8', 'running', '{"kind":"orchestrated","approval":"ask","nodes":[],"edges":[]}')`);
   await pool.query("insert into agent_run(item_id, outcome) values ('O-1', 'failed'), ('O-1', 'ok')");
 }
 
@@ -54,7 +59,7 @@ it("filters the kind and the status bucket in the query, to the same rows the pa
 
     const every = await loadTaskList(db, EVERY_TASK, "v");
 
-    assert.deepEqual(every.map((row) => row.id), ["F-1", "C-3", "C-2", "C-1", "D-2", "D-1", "O-2", "O-1", "H-2", "H-1", "Y-2", "Y-1"]);
+    assert.deepEqual(every.map((row) => row.id), ["Q-A", "Q-H", "F-1", "C-3", "C-2", "C-1", "D-2", "D-1", "O-2", "O-1", "H-2", "H-1", "Y-2", "Y-1"]);
 
     for (const bucket of TASK_BUCKETS) {
       const inQuery = await loadTaskList(db, { ...EVERY_TASK, status: bucket }, "v");
@@ -73,6 +78,8 @@ it("filters the kind and the status bucket in the query, to the same rows the pa
     assert.equal("resolution" in you, false);
     assert.deepEqual(you.data, { flowNodeId: "plan", flowRound: 2, forFlow: "FL-1" });
     assert.deepEqual(every.find((row) => row.id === "F-1")!.data, { factProposal: true });
+    assert.deepEqual(every.find((row) => row.id === "Q-H")!.data, { coordinatorHandOff: true });
+    assert.deepEqual(every.find((row) => row.id === "Q-A")!.data, {});
     assert.deepEqual(every.find((row) => row.id === "O-1")!.runs.map((run) => run.outcome), ["ok", "failed"]);
   } finally {
     await pool.end();

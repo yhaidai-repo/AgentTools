@@ -2,6 +2,7 @@ import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workIt
 import { and, count, desc, eq, getTableColumns, inArray, max, ne, sql, type SQL } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
 import { factProposalSql } from "./facts/factProposalSql";
+import { coordinatorHandOffSql } from "./flowHandOffSql";
 import { attentionOf, holdsPersonItemsAsFollowUp, openFactProposalsOf } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
 import type { RunModel } from "./models/RunModel";
@@ -13,6 +14,7 @@ import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
 import type { FlowExecutionBug } from "./models/FlowExecutionBug";
+import type { ExecutionSnapshot } from "./models/ExecutionSnapshot";
 import type { FlowExecutionStep } from "./models/FlowExecutionStep";
 import type { ExecutionAttention } from "./models/ExecutionAttention";
 import type { PersonItem } from "./models/PersonItem";
@@ -79,19 +81,12 @@ async function readRetiredFollowUps(db: PowerLoomDb, executionId: string): Promi
   return db.select({ id: localItem.id, title: localItem.title }).from(localItem).where(and(sql`${localItem.data}->>'retiredBy' = ${executionId}`, ne(localItem.status, "deleted"))).orderBy(localItem.id);
 }
 
-/** What an execution started from: its flow, the flow's version and the definition snapshot. */
-export interface ExecutionSnapshot {
-  flowId: string;
-  flowVersion: number;
-  definition: FlowDefinition;
-}
-
-// The snapshot an execution started from; null when the execution is gone or its row no longer parses.
+// The snapshot an execution started from, with the flow's name from the same query; null when the execution is gone or its row no longer parses.
 export async function readExecutionSnapshot(db: PowerLoomDb, id: string): Promise<ExecutionSnapshot | null> {
-  const [row] = await db.select({ flowId: flowExecution.flowId, flowVersion: flowExecution.flowVersion, definition: flowExecution.definition }).from(flowExecution).where(eq(flowExecution.id, id));
+  const [row] = await db.select({ flowId: flowExecution.flowId, flowVersion: flowExecution.flowVersion, definition: flowExecution.definition, flowName: sql<string>`(select name from flow where flow.id = ${flowExecution.flowId})`, itemId: flowExecution.itemId, pbiId: flowExecution.pbiId }).from(flowExecution).where(eq(flowExecution.id, id));
   const parsed = row ? flowDefinitionSchema.safeParse(row.definition) : null;
 
-  return row && parsed?.success ? { flowId: row.flowId, flowVersion: row.flowVersion, definition: parsed.data } : null;
+  return row && parsed?.success ? { flowId: row.flowId, flowVersion: row.flowVersion, definition: parsed.data, flowName: row.flowName, itemId: row.itemId, pbiId: row.pbiId } : null;
 }
 
 // The model its person chose for the task an execution runs for (its target): what the node tasks made in the execution inherit. Null
@@ -213,7 +208,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 
   const executionId = sql<string>`${localItem.flowExecutionId}`;
   const rows = await db
-    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, pbiId: localItem.pbiId, updatedAt: localItem.updatedAt, isFactProposal: factProposalSql("local_item").mapWith(Boolean), status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, isStarting: sql<boolean>`(${localItem.status} = 'in-progress' and ${localItem.updatedAt} > now() - interval '5 minutes')`, waitsOnPeople: personItemsWaitedOn() })
+    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, pbiId: localItem.pbiId, updatedAt: localItem.updatedAt, isFactProposal: factProposalSql("local_item").mapWith(Boolean), isCoordinatorHandOff: coordinatorHandOffSql("local_item").mapWith(Boolean), status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, isStarting: sql<boolean>`(${localItem.status} = 'in-progress' and ${localItem.updatedAt} > now() - interval '5 minutes')`, waitsOnPeople: personItemsWaitedOn() })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
     .where(executionTaskConditions(executionIds))
@@ -234,23 +229,24 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 }
 
 // A person's own row (assignee "human") is what a list row needs of it, for the items an execution still needs closed once no agent task is open.
-function personOf(row: { id: string; kind: string; status: string; assignee: string; title: string; pbiId: number | null; parentId: string | null; executionId: string; updatedAt: Date; isFactProposal: boolean }): { person?: PersonItem } {
+function personOf(row: { id: string; kind: string; status: string; assignee: string; title: string; pbiId: number | null; parentId: string | null; executionId: string; updatedAt: Date; isFactProposal: boolean; isCoordinatorHandOff: boolean }): { person?: PersonItem } {
   if (row.assignee !== "human") {
     return {};
   }
 
-  return { person: { id: row.id, kind: row.kind, status: row.status, title: row.title, pbiId: row.pbiId, flowExecutionId: row.executionId, parentId: row.parentId, updatedAt: row.updatedAt.toISOString(), ...(row.isFactProposal ? { isFactProposal: true } : {}) } };
+  return { person: { id: row.id, kind: row.kind, status: row.status, title: row.title, pbiId: row.pbiId, flowExecutionId: row.executionId, parentId: row.parentId, updatedAt: row.updatedAt.toISOString(), ...(row.isFactProposal ? { isFactProposal: true } : {}), ...(row.isCoordinatorHandOff ? { isCoordinatorHandOff: true } : {}) } };
 }
 
 // The unsettled questions and human tasks (assignee "human") a task waits for, oldest id first, as a correlated subquery of the task's
 // row: those its dependsOn and its plain "Waiting for XT-1, Q-1" hold name while it is open or blocked (a stop keeps its questions in
 // dependsOn), and those of the dispatcher's "Waiting for you: Q-1, HT-2" hold while it is open (a blocked task's is left from before it
 // stopped). A hold is the dispatcher's last check, so an item a person has closed since is left out. A fact proposal is never waited
-// for: it holds nothing (core's isFactProposal). Its updatedAt is spelled as Date.toISOString spells it, as personOf's is.
+// for: it holds nothing (core's isFactProposal). A hand-off the Coordinator decides is listed, flagged, as the task does wait for it, but not for the
+// person (core's isCoordinatorHandOff). Its updatedAt is spelled as Date.toISOString spells it, as personOf's is.
 function personItemsWaitedOn() {
   const named = personItemIdsNamedBy(sql`${localItem.data}`, sql`${localItem.heldBy}`, sql`${localItem.status}`);
 
-  return sql<PersonItem[]>`(select coalesce(jsonb_agg(jsonb_build_object('id', person.id, 'kind', person.kind, 'status', person.status, 'title', person.title, 'pbiId', person.pbi_id, 'flowExecutionId', person.flow_execution_id, 'parentId', person.parent_id, 'updatedAt', to_char(person.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) order by person.id), '[]'::jsonb)
+  return sql<PersonItem[]>`(select coalesce(jsonb_agg(jsonb_build_object('id', person.id, 'kind', person.kind, 'status', person.status, 'title', person.title, 'pbiId', person.pbi_id, 'flowExecutionId', person.flow_execution_id, 'parentId', person.parent_id, 'updatedAt', to_char(person.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) || case when ${coordinatorHandOffSql("person")} then jsonb_build_object('isCoordinatorHandOff', true) else '{}'::jsonb end order by person.id), '[]'::jsonb)
     from local_item person
     where person.assignee = 'human' and person.status in ('open', 'in-progress', 'blocked', 'draft') and not ${factProposalSql("person")} and person.id in (${named}))`;
 }

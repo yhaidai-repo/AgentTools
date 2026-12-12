@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { UsageStore } from "@agenttools/usage";
-import { entryNodeOf, flowApprovalOf, permissionsOf, readFlowExecution, type FlowExecution, type FlowExecutionStep } from "@powerloom/core";
+import { entryNodeOf, flowApprovalOf, nodeTitleNamesOf, nodeTitleOf, permissionsOf, readFlowExecution, type FlowExecution, type FlowExecutionStep, type NodeTitleNames } from "@powerloom/core";
 import type { AgentDeps } from "../../models/AgentDeps";
 import type { ReviewScopeTask } from "../reviews/models/ReviewScopeTask";
 import { reviewsOfExecution } from "../reviews/reviewScope";
@@ -26,11 +26,13 @@ export async function loadExecutionFlow(deps: AgentDeps, executionId: string, ta
   const [name, results, agents, reviews, budgetLeft] = await Promise.all([readFlowName(deps.db, execution.flowId, task.vault), readStepResults(deps.db, taskIds), deps.config.list(), reviewsOfExecution(deps.db, task), budget()]);
   const costs = await costsOf(deps.usageStore, execution, [...results.values()]);
 
-  return { executionId, flowName: name ?? execution.flowId, approval: flowApprovalOf(execution.definition), nodes: nodesOf(execution, results, agents, costs), reviews, budget: budgetLeft };
+  const flowName = name ?? execution.flowId;
+
+  return { executionId, flowName, approval: flowApprovalOf(execution.definition), nodes: nodesOf(execution, nodeTitleNamesOf(execution, flowName), results, agents, costs), reviews, budget: budgetLeft };
 }
 
-/** The nodes connected to the entry, the entry first and then in the order its edges give (nearest first), each with its step. */
-export function nodesOf(execution: FlowExecution, results: ReadonlyMap<string, StepResult>, agents: readonly AgentDefinition[], costs: ReadonlyMap<number, number>): ExecutionFlowNode[] {
+/** The nodes connected to the entry, the entry first and then in the order its edges give (nearest first), each with its step and its title filled from `names`. */
+export function nodesOf(execution: FlowExecution, names: NodeTitleNames, results: ReadonlyMap<string, StepResult>, agents: readonly AgentDefinition[], costs: ReadonlyMap<number, number>): ExecutionFlowNode[] {
   const { definition } = execution;
   const entry = entryNodeOf(definition)!;
   const permissions = permissionsOf(definition, entry.id);
@@ -42,7 +44,7 @@ export function nodesOf(execution: FlowExecution, results: ReadonlyMap<string, S
     const description = agents.find((agent) => agent.id === node?.agent)?.description ?? "";
     const step = id === entry.id ? null : stepOf(execution.steps.find((candidate) => candidate.nodeId === id), results, costs);
 
-    return node ? [{ id, title: node.title, agent: node.agent, kind: node.kind, description, isEntry: id === entry.id, leadsTo, step }] : [];
+    return node ? [{ id, title: nodeTitleOf(node, names), agent: node.agent, kind: node.kind, description, isEntry: id === entry.id, leadsTo, step }] : [];
   });
 }
 

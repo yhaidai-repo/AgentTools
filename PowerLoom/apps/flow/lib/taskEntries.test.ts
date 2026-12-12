@@ -52,7 +52,7 @@ describe("the For you list", () => {
   it("reads open work as an open human item that is not a finding, in the same query as the count", () => {
     const { sql } = render(taskEntries(null, SINCE, "work"));
 
-    assert.match(sql, /h\.assignee = 'human' and h\.kind <> 'finding' and h\.status in \('open', 'in-progress'\) and not \("h"\.kind = 'question' and "h"\.data->'fact' is not null\)\) or exists .*\) as waits_for_work/s);
+    assert.match(sql, /h\.assignee = 'human' and h\.kind <> 'finding' and h\.status in \('open', 'in-progress'\) and not \("h"\.kind = 'question' and "h"\.data->'fact' is not null\) and not .*\) or exists .*\) as waits_for_work/s);
     assert.equal(render(pillCondition("you")).sql, "e.waits");
   });
 });

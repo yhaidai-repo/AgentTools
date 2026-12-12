@@ -39,6 +39,19 @@ describe("a fact to confirm", () => {
   });
 });
 
+describe("a hand-off the Coordinator decides", () => {
+  it("reads Coordinator decides, doesn't need you and with the Coordinator, never waits for you", () => {
+    const html = drawn(human({ kind: "handoff" }));
+
+    assert.match(html, /Coordinator decides/);
+    assert.match(html, /doesn&#x27;t need you/);
+    assert.match(html, />with the Coordinator</);
+    assert.doesNotMatch(html, /waits for you/);
+    assert.doesNotMatch(html, /blocks this flow/);
+    assert.doesNotMatch(html, /task-step human handoff waits/);
+  });
+});
+
 describe("a row the flow waits for", () => {
   it("says it blocks the flow", () => {
     assert.match(drawn(human({ blocking: true })), /blocks this flow/);

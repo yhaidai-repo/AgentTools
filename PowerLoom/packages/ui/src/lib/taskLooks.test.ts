@@ -17,6 +17,14 @@ test("a fact proposal reads as a fact to confirm, whatever its kind", () => {
   assert.equal(kindTag("question").label, "Question");
 });
 
+test("a hand-off question the Coordinator decides reads as that, and a fact proposal stays a fact", () => {
+  assert.equal(kindTag("question", false, true).label, "Coordinator decides");
+  assert.equal(kindTag("question", true, true).label, "Fact to confirm");
+  assert.equal(taskState({ kind: "question", status: "open", assignee: "human", heldBy: [] }, true).label, "With the Coordinator");
+  assert.equal(taskState({ kind: "question", status: "open", assignee: "human", heldBy: [] }).label, "Waits for you");
+  assert.equal(taskState({ kind: "question", status: "answered", assignee: "human", heldBy: [] }, true).label, "Answered");
+});
+
 test("a dismissed question reads as rejected", () => {
   assert.equal(taskState({ kind: "question", status: "dismissed", assignee: "human", heldBy: [] }).label, "Rejected");
 });
