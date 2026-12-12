@@ -74,10 +74,10 @@ public static class TaskClaims
             """, cancellation);
     }
 
-    public static Task HoldAsync(PowerLoomDbContext db, string taskId, IReadOnlyList<string> reasons, CancellationToken cancellation)
+    public static Task<int> HoldAsync(PowerLoomDbContext db, string taskId, IReadOnlyList<string> reasons, CancellationToken cancellation)
     {
         var held = JsonSerializer.Serialize(reasons);
 
-        return db.LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.HeldBy, held), cancellation);
+        return db.LocalItems.Where(item => item.Id == taskId && item.HeldBy != held).ExecuteUpdateAsync(set => set.SetProperty(item => item.HeldBy, held), cancellation);
     }
 }

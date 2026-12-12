@@ -2,7 +2,9 @@ using PowerLoom.Contracts.Confluence;
 using PowerLoom.Contracts.Documents;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.AgentRun;
+using PowerLoom.Features.Agents.Dispatch.Models;
 using PowerLoom.Features.Flows.Coordinator;
+using PowerLoom.Features.Flows.Coordinator.Models;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.AgentConfig.Models;
@@ -26,6 +28,10 @@ public static class DispatchAgentHandler
 
     // How many open tasks one query hands out; a batch is usually a few.
     private const int PageSize = 50;
+
+    // A held task stays open and every dispatch checks it again, so one message checks at most this many tasks (plan decision D30);
+    // when that leaves tasks unchecked and room in the batch, the message sends itself on after the last task it checked.
+    private const int MaxChecked = 100;
 
     // A task whose previous run's saga is still alive is skipped; up to this many follow-up passes come after these delays. A task
     // whose row outlives them waits for the next scheduled dispatch, which deletes the row once it is stale.
@@ -75,17 +81,25 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var started = await StartTasksAsync(db, bus, global, agent, batch, message.Explicit, sagaLiveSince, logger, cancellation);
+        var room = message.Resume is null ? batch : Math.Min(batch, message.Resume.Room);
+        var walk = await StartTasksAsync(db, bus, global, agent, room, message.Explicit, message.Resume?.After, sagaLiveSince, logger, cancellation);
 
+        await ContinueAsync(bus, message, walk.Next);
         await RecheckWhenFinishingAsync(db, bus, agent, message, sagaLiveSince, cancellation);
 
-        logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, started, open);
+        logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, walk.Started, open);
+    }
+
+    private static async Task ContinueAsync(IMessageBus bus, DispatchAgent message, DispatchResume? next)
+    {
+        if (next is not null)
+            await bus.PublishAsync(message with { Resume = next });
     }
 
     // One follow-up per pass, never explicit (a person's run must not keep starting by-hand tasks later), at most SagaRecheckDelays.Length per trigger.
     private static async Task RecheckWhenFinishingAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, DispatchAgent message, DateTime sagaLiveSince, CancellationToken cancellation)
     {
-        if (message.Recheck >= SagaRecheckDelays.Length)
+        if (message.Recheck >= SagaRecheckDelays.Length || message.Resume is not null)
             return;
 
         if (await OpenAgentTasks.AnyFinishingAsync(db, agent.Id, agent.Handles, sagaLiveSince, message.Explicit, cancellation))
@@ -127,24 +141,33 @@ public static class DispatchAgentHandler
         logger.LogInformation("dispatch {Agent}: {Task} {Result}", agent.Id, task.Id, isStarted ? "started" : "not started");
     }
 
-    // Walks the open tasks in dispatch order, a page at a time, until the batch is started. A held task stays open and is
-    // skipped, so a page may start nothing; the next one leaves out the tasks already seen.
-    private static async Task<int> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, int batch, bool explicitRun, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    // Walks the open tasks in dispatch order, a page at a time, until the batch is started or MaxChecked tasks were checked. A held
+    // task stays open and is skipped, so a page may start nothing; the next one starts after the last task of the one before. A walk
+    // that stops at MaxChecked with room left hands the rest to the next message (the first one already scheduled the saga rechecks).
+    private static async Task<DispatchWalk> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, int batch, bool explicitRun, OpenTaskKey? after, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
-        var seen = new List<string>();
+        var last = after;
+        var checkedTasks = 0;
         var started = 0;
         var isLastPage = false;
 
-        while (started < batch && !isLastPage)
+        while (started < batch && !isLastPage && checkedTasks < MaxChecked)
         {
-            var page = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, sagaLiveSince, explicitRun, seen, PageSize, cancellation);
+            var take = Math.Min(PageSize, MaxChecked - checkedTasks);
+            var page = await OpenAgentTasks.PageAfterAsync(db, agent.Id, agent.Handles, sagaLiveSince, explicitRun, last, take, cancellation);
 
-            started += await StartPageAsync(db, bus, global, agent, page, batch - started, ClaimActorOf(explicitRun), sagaLiveSince, logger, cancellation);
-            seen.AddRange(page.Select(task => task.Id));
-            isLastPage = page.Count < PageSize;
+            started += await StartPageAsync(db, bus, global, agent, page.Tasks, batch - started, ClaimActorOf(explicitRun), sagaLiveSince, logger, cancellation);
+            checkedTasks += page.Tasks.Count;
+            last = page.Last ?? last;
+            isLastPage = page.Tasks.Count < take;
         }
 
-        return started;
+        if (started >= batch || isLastPage)
+            return new DispatchWalk(started, null);
+
+        logger.LogInformation("dispatch {Agent}: checked {Checked} open tasks and started {Started}; the next message goes on after them", agent.Id, checkedTasks, started);
+
+        return new DispatchWalk(started, new DispatchResume(last!, batch - started));
     }
 
     private static string ClaimActorOf(bool explicitRun) => explicitRun ? TaskClaims.PersonStartActor : Actor;
@@ -200,11 +223,8 @@ public static class DispatchAgentHandler
             return false;
         }
 
-        await CollectDocumentsAsync(bus, agent, task);
-        await SyncPagesAsync(bus, task, PageSyncScope.Missing);
-
         var wakeUp = await CoordinatorWake.CheckAsync(db, task, cancellation);
-        var reasons = await TaskValidation.ValidateAsync(db, task, agent.Id, agent.WaitFor, agent.WebAccess, wakeUp.WaivedExecution, cancellation);
+        var reasons = await ReasonsToWaitAsync(db, bus, agent, task, wakeUp, cancellation);
 
         if (reasons.Count > 0)
         {
@@ -225,6 +245,24 @@ public static class DispatchAgentHandler
         await PbiChanges.PublishItemAsync(db, bus, task.PbiId, task.Id, Actor, cancellation);
 
         return true;
+    }
+
+    // Collecting the documents and fetching the missing pages call ADO and Confluence, so a task held for another reason is not given
+    // them every pass. They run when the first check passes, or when the agent waits for linked documents (they are what settles that
+    // wait, so without them such a task would never leave it); the check that decides is made after them.
+    private static async Task<List<string>> ReasonsToWaitAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, LocalItem task, CoordinatorWakeUp wakeUp, CancellationToken cancellation)
+    {
+        var reasons = await TaskValidation.ValidateAsync(db, task, agent.Id, agent.WaitFor, agent.WebAccess, wakeUp.WaivedExecution, cancellation);
+
+        if (reasons.Count > 0 && !agent.WaitFor.Contains(TaskValidation.LinkedDocuments))
+        {
+            return reasons;
+        }
+
+        await CollectDocumentsAsync(bus, agent, task);
+        await SyncPagesAsync(bus, task, PageSyncScope.Missing);
+
+        return await TaskValidation.ValidateAsync(db, task, agent.Id, agent.WaitFor, agent.WebAccess, wakeUp.WaivedExecution, cancellation);
     }
 
     // A task with a model of its own (data.runModel) runs on that model's provider, which the runner checks (withTaskModel): the
