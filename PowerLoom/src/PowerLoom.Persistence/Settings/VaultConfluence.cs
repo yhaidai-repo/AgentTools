@@ -4,7 +4,7 @@ namespace PowerLoom.Persistence.Settings;
 // TypeScript side uses. Null until the vault's integration was saved once.
 public static class VaultConfluence
 {
-    private const string Key = "confluence";
+    public const string Key = "confluence";
 
     public static Task<ConfluenceSettings?> ReadAsync(PowerLoomDbContext db, string vault, CancellationToken cancellation)
     {

@@ -88,6 +88,7 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("Mcp__Url", "http://127.0.0.1:3110/mcp");
         Environment.SetEnvironmentVariable("Mcp__Token", "test-token");
         Environment.SetEnvironmentVariable("Updates__Token", UpdaterToken);
+        Environment.SetEnvironmentVariable("Status__CacheSeconds", "0");
         Environment.SetEnvironmentVariable("Backlog__Root", BacklogRoot);
         Environment.SetEnvironmentVariable("Repos__Mount", ReposRoot);
         Environment.SetEnvironmentVariable("Skills__Folders__0", Path.Combine(SkillsRoot, "own"));

@@ -17,7 +17,7 @@ public static class VaultAdo
 
     public static bool IsActive(string? json) => Parse(json) is { Enabled: true, Configured: true };
 
-    private static (bool Enabled, bool Configured) Parse(string? json)
+    public static (bool Enabled, bool Configured) Parse(string? json)
     {
         if (json is null)
             return (false, false);

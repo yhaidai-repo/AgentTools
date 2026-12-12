@@ -70,6 +70,25 @@ public sealed class CronDueTests
         Assert.Equal(tooOften, CronDue.FiresMoreOftenThan(cron, TimeSpan.FromMinutes(15), new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)));
     }
 
+    [Theory]
+    [InlineData("*/15 * * * *", 2026, 1, 1, 10, 0)]
+    [InlineData("5 * * * *", 2026, 1, 1, 10, 5)]
+    [InlineData("0 3 * * *", 2026, 1, 1, 3, 0)]
+    [InlineData("0 6 * * 1", 2025, 12, 29, 6, 0)]
+    public void The_latest_occurrence_is_found_in_the_smallest_window_that_has_one(string cron, int year, int month, int day, int hour, int minute)
+    {
+        Assert.Equal(new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.Zero), CronDue.LatestBefore(cron, TenPast));
+    }
+
+    [Fact]
+    public void The_latest_occurrence_at_the_asked_moment_counts_and_one_beyond_thirty_days_does_not()
+    {
+        Assert.Equal(TenPast, CronDue.LatestBefore("10 10 * * *", TenPast));
+        Assert.Null(CronDue.LatestBefore("0 3 1 6 *", TenPast));
+        Assert.Null(CronDue.LatestBefore("not a cron", TenPast));
+        Assert.Null(CronDue.LatestBefore("* * * * *", TenPast, "Mars/Base"));
+    }
+
     [Fact]
     public void An_unknown_zone_is_never_due_and_a_zone_left_out_is_utc()
     {
