@@ -12,6 +12,7 @@ import { agentFilesOnBranch, agentFilesStaged } from "./agentFilesAdded";
 import { agentFilesRefusal, branchFilesRefusal } from "./agentWorkingFiles";
 import { excludeAgentFiles } from "./excludeAgentFiles";
 import { git } from "./git";
+import { exitCodeOf } from "./GitCommandError";
 import { CommitRefusedError } from "./CommitRefusedError";
 import { CommonConfigGuard } from "./CommonConfigGuard";
 import { ForeignRefGuard } from "./ForeignRefGuard";
@@ -206,7 +207,7 @@ export class RepoCache {
 
       return true;
     } catch (error) {
-      if (String(error).includes("exit code 2:")) {
+      if (exitCodeOf(error) === 2) {
         return false;
       }
 
@@ -228,7 +229,7 @@ export class RepoCache {
 
       return true;
     } catch (error) {
-      if (String(error).includes("exit code 2:")) {
+      if (exitCodeOf(error) === 2) {
         return false;
       }
 

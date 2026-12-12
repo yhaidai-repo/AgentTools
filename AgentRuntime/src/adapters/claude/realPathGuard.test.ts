@@ -115,6 +115,19 @@ describe("realPathGuard", () => {
     assert.equal((await guard({ ...call("Read", { file_path: secret }), cwd: outsideFolder })).allow, true);
   });
 
+  it("denies a link named like '..x' that leads out of the folder, and lets a real folder of that name through", { skip: !linkable }, async () => {
+    const { worktree, secret } = scratch();
+
+    symlinkSync(secret, join(worktree, "..x"));
+    mkdirSync(join(worktree, "..y"));
+    writeFileSync(join(worktree, "..y", "b.ts"), "export {};\n");
+
+    const guard = realPathGuard(worktree);
+
+    assert.equal((await guard(call("Read", { file_path: "..x" }))).allow, false);
+    assert.deepEqual(await guard(call("Read", { file_path: "..y/b.ts" })), { allow: true });
+  });
+
   it("denies a loop of links, and lets a link that stays inside the folder through", { skip: !linkable }, async () => {
     const { worktree } = scratch();
 

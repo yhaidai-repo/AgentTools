@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { exitCodeOf } from "./GitCommandError";
 import type { RepoRefReader } from "../models/RepoRefReader";
 import type { RefReaderHooks } from "../models/RefReaderHooks";
 import type { RemoteBranchState } from "../models/RemoteBranchState";
@@ -126,7 +127,7 @@ export class GitRefReader implements RepoRefReader {
   }
 
   private async remoteStateAfterFailure(repo: string, branch: string, error: unknown): Promise<RemoteBranchState> {
-    if (!String(error).includes("exit code 2:")) {
+    if (exitCodeOf(error) !== 2) {
       return { status: "unreachable" };
     }
 
@@ -209,7 +210,7 @@ function treeEntryName(line: string): string {
 
 // git grep exits with 1 when nothing matches.
 function noMatches(error: unknown): string {
-  if (String(error).includes("exit code 1")) {
+  if (exitCodeOf(error) === 1) {
     return "";
   }
 
@@ -218,7 +219,7 @@ function noMatches(error: unknown): string {
 
 // merge-base --is-ancestor exits with 1 when it is not an ancestor; any other failure is a real one.
 function noAncestry(error: unknown): boolean {
-  if (String(error).includes("exit code 1:")) {
+  if (exitCodeOf(error) === 1) {
     return false;
   }
 

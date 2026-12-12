@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { toRelative } from "./safePath";
 import { z } from "zod";
 import { defineTool } from "../defineTool";
 import type { DocToolOptions } from "../models/DocToolOptions";
@@ -9,6 +10,7 @@ import { DocScope } from "./DocScope";
 const DEFAULT_READ_LINES = 400;
 const DEFAULT_SEARCH_RESULTS = 50;
 const DEFAULT_EXTENSIONS = [".md", ".txt"];
+const SEARCH_BATCH_SIZE = 16;
 
 // Read-only access to a docs folder. The same three tools work for every model provider.
 export function createDocTools(options: DocToolOptions): ToolDefinition<any>[] {
@@ -97,27 +99,49 @@ async function reportUse(options: DocToolOptions, paths: string[], kind: "read" 
 }
 
 async function listFiles(scope: DocScope, folder: string, extensions: string[]): Promise<string[]> {
-  const entries = await readdir(folder, { withFileTypes: true, recursive: true });
+  const root = await scope.realRoot();
+  const files: string[] = [];
+  const pending = [folder];
 
-  const files = entries
-    .filter((entry) => entry.isFile() && extensions.includes(extname(entry.name)))
-    .map((entry) => join(entry.parentPath, entry.name));
-  const visible = await Promise.all(files.map((path) => scope.isVisible(path)));
-  return files.filter((_path, index) => visible[index]);
+  while (pending.length > 0) {
+    const found = await listFolder(scope, root, pending.pop()!, extensions);
+
+    files.push(...found.files);
+    pending.push(...found.folders);
+  }
+
+  return files;
+}
+
+// Links are not followed, so a folder or file that is not hidden or excluded by its own path is safe to list.
+async function listFolder(scope: DocScope, root: string, folder: string, extensions: string[]): Promise<{ files: string[]; folders: string[] }> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const allowed = entries.filter((entry) => scope.allows(toRelative(root, join(folder, entry.name))));
+
+  return {
+    files: allowed.filter((entry) => entry.isFile() && extensions.includes(extname(entry.name))).map((entry) => join(folder, entry.name)),
+    folders: allowed.filter((entry) => entry.isDirectory()).map((entry) => join(folder, entry.name)),
+  };
 }
 
 async function findMatches(scope: DocScope, files: string[], query: string, maxResults: number): Promise<string[]> {
   const matches: string[] = [];
-  let index = 0;
+  let start = 0;
 
-  while (index < files.length && matches.length < maxResults) {
-    const file = await scope.resolve(await scope.relative(files[index]));
+  while (start < files.length && matches.length < maxResults) {
+    const batch = await Promise.all(files.slice(start, start + SEARCH_BATCH_SIZE).map((file) => matchesOfFile(scope, file, query)));
 
-    matches.push(...matchLines(await scope.relative(file), await readFile(file, "utf8"), query));
-    index += 1;
+    matches.push(...batch.flat());
+    start += SEARCH_BATCH_SIZE;
   }
 
   return matches.slice(0, maxResults);
+}
+
+async function matchesOfFile(scope: DocScope, file: string, query: string): Promise<string[]> {
+  const canonical = await scope.resolve(await scope.relative(file));
+
+  return matchLines(await scope.relative(canonical), await readFile(canonical, "utf8"), query);
 }
 
 function matchLines(path: string, text: string, query: string): string[] {

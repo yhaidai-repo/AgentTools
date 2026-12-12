@@ -60,3 +60,17 @@ it("keeps checkout aliases within the selected allowed repo", async (t) => {
   assert.match((await tool(tools, "search_code").handler({ query: "synthetic" })).text, /synthetic allowed/);
   await assert.rejects(tool(tools, "search_code").handler({ query: "synthetic", repo: "repo-b" }));
 });
+
+it("searches nested docs, prunes hidden and excluded folders before descending, and finds matches across batches", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "doc-search-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const root = join(folder, "docs");
+  for (const name of ["deep/er", ".git/objects", "excluded/inner", ".hidden"]) await mkdir(join(root, name), { recursive: true });
+  for (let index = 0; index < 40; index += 1) await writeFile(join(root, "deep", "er", `note-${index}.md`), `needle ${index}`);
+  for (const name of [".git/objects/a.md", "excluded/inner/a.md", ".hidden/a.md", "deep/skip.bin"]) await writeFile(join(root, name), "needle hidden");
+  const tools = createDocTools({ root, exclude: ["excluded"], maxSearchResults: 100 });
+  const found = (await tool(tools, "search_docs").handler({ dir: "", query: "needle" })).text.split("\n");
+  assert.equal(found.length, 40);
+  assert.ok(found.every((line) => line.startsWith("deep/er/note-")));
+  assert.equal((await tool(tools, "search_docs").handler({ dir: "deep", query: "needle 7" })).text.split("\n").length, 1);
+});
