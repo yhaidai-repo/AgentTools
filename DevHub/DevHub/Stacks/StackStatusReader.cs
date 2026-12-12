@@ -46,13 +46,30 @@ public sealed class StackStatusReader(AppHostDriver driver, SourceIdentity ident
 
         return states
             .Where(state => manifest.Resources.ContainsKey(state.Name) && (desired?.Resources.Contains(state.Name) == true || ResourceStates.IsStarted(state)))
-            .Select(state => ToStatus(state, urls.GetValueOrDefault(state.Name), WorkersOf(manifest.Resources[state.Name], desired)))
+            .Select(state => ToStatus(stack, state, urls.GetValueOrDefault(state.Name), manifest.Resources[state.Name], desired))
             .OrderBy(service => service.Name, StringComparer.Ordinal)
             .ToArray();
     }
 
-    private static ServiceStatus ToStatus(ResourceState state, string? localUrl, string[]? workers) =>
-        new(state.Name, ResourceStates.IsRunning(state), localUrl ?? state.Urls.FirstOrDefault(), null, null, workers, state.State, state.Health, state.Targets);
+    private static ServiceStatus ToStatus(ProjectStack stack, ResourceState state, string? localUrl, PlannedResource resource, DesiredStack? desired)
+    {
+        var workers = WorkersOf(resource, desired);
+        var check = workers is null ? null : WorkerChecks.Read(stack, resource.Name);
+
+        return new ServiceStatus(
+            state.Name,
+            ResourceStates.IsRunning(state),
+            localUrl ?? state.Urls.FirstOrDefault(),
+            null,
+            null,
+            workers,
+            state.State,
+            state.Health,
+            state.Targets,
+            check?.WorkersSeen,
+            workers is null ? null : WorkerChecks.SummaryOf(resource, check)
+        );
+    }
 
     private static string[]? WorkersOf(PlannedResource resource, DesiredStack? desired)
     {

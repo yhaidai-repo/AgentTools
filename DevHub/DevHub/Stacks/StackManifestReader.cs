@@ -13,7 +13,7 @@ public static class StackManifestReader
         var repos = ReposOf(stack.Project.Directory, stack.Files.ReadMap(), manifest);
         var resources = DevSecretsFiles.ResourcesOf(manifest)
             .Where(entry => ManifestResources.IsStartable(entry.Value!.AsObject()))
-            .ToDictionary(entry => entry.Key, entry => ToResource(entry.Key, entry.Value!.AsObject()));
+            .ToDictionary(entry => entry.Key, entry => ToResource(entry.Key, entry.Value!.AsObject(), manifest));
 
         return new StackManifest(resources, repos, ManifestResources.Text(manifest, "defaultEnvironment"));
     }
@@ -31,14 +31,15 @@ public static class StackManifestReader
 
     private static IEnumerable<KeyValuePair<string, JsonNode?>> RepoEntries(JsonObject file) => file["repos"] as JsonObject ?? [];
 
-    private static PlannedResource ToResource(string name, JsonObject resource) =>
+    private static PlannedResource ToResource(string name, JsonObject resource, JsonObject manifest) =>
         new(
             name,
             ManifestResources.Text(resource, "repo"),
             Texts(resource, "dependsOn"),
             PortsOf(resource),
             resource["health"] is JsonObject { Count: > 0 },
-            Texts(resource, "configurable")
+            Texts(resource, "configurable"),
+            WorkerCheckHook.IsConfigured(manifest, resource)
         );
 
     private static string[] Texts(JsonObject resource, string property) =>

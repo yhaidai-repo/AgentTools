@@ -74,10 +74,82 @@ function Prepare-WorkerConfigs([string] $ProjectPath, [string] $LaunchProfile, [
 
     $existed = Test-Path -LiteralPath $path
     return @{
-        file = $path; workers = @($Workers.Keys | Sort-Object); environment = Get-ContentRootEnvironment $outputDir
+        file = $path; workers = @($Workers.Keys | Sort-Object)
+        outputDir = $outputDir; environmentName = $environment; environment = Get-HostEnvironment $outputDir $environment
         content = $document | ConvertTo-Json -Depth 4
         existed = $existed; previous = if ($existed) { [Convert]::ToBase64String([IO.File]::ReadAllBytes($path)) } else { $null }
         published = $false
+    }
+}
+
+function Set-Owner([hashtable] $Prepared, [string] $StackDirectory, [string] $Resource) {
+    $Prepared.stackDir = $StackDirectory
+    $Prepared.resource = $Resource
+    $Prepared.claim = Get-ClaimPath $Prepared.file
+}
+
+function Get-StateFilePath([string] $StackDirectory, [string] $Resource) {
+    return Join-Path $StackDirectory "worker-config-$Resource.json"
+}
+
+function Get-ClaimPath([string] $OverridePath) {
+    return "$OverridePath.claim"
+}
+
+function Format-FolderName([string] $Folder) {
+    return [IO.Path]::GetFullPath($Folder).TrimEnd('\', '/')
+}
+
+function Test-IsOwner([hashtable] $Claim, [hashtable] $Prepared) {
+    return (Format-FolderName $Claim.stackDir) -ieq (Format-FolderName $Prepared.stackDir) -and $Claim.resource -eq $Prepared.resource
+}
+
+# The restore of one stack puts back the file another stack of the same build output wrote: one stack at a time.
+# A claim whose stack kept no restore state was left by a restore that did not get to remove it.
+function Assert-OutputFree([hashtable] $Prepared) {
+    if (-not (Test-Path -LiteralPath $Prepared.claim)) {
+        return
+    }
+
+    $claim = Get-Content -Raw -LiteralPath $Prepared.claim | ConvertFrom-Json -AsHashtable
+
+    if (Test-IsOwner $claim $Prepared) {
+        return
+    }
+
+    if (-not (Test-Path -LiteralPath (Get-StateFilePath $claim.stackDir $claim.resource))) {
+        Remove-Item -LiteralPath $Prepared.claim -Force
+
+        return
+    }
+
+    throw "The build output $($Prepared.outputDir) is in use by service $($claim.resource) of the stack kept in $($claim.stackDir): stop that stack first, or run hooks/Restore-WorkerConfig.ps1 -Resource $($claim.resource) with LOCAL_STACK_DIR set to that folder."
+}
+
+# A start that finds the state of its own earlier run (the stack ended without its restore hook) keeps that state's
+# original file: the file on disk is already this stack's override.
+function Use-EarlierOriginal([hashtable] $Prepared, [hashtable] $Earlier) {
+    if (-not $Earlier -or -not $Earlier.published -or $Earlier.file -ne $Prepared.file) {
+        return
+    }
+
+    $Prepared.existed = $Earlier.existed
+    $Prepared.previous = $Earlier.previous
+}
+
+function Write-Claim([hashtable] $Prepared) {
+    @{ stackDir = $Prepared.stackDir; resource = $Prepared.resource } | ConvertTo-Json | Set-Content -LiteralPath $Prepared.claim -Encoding utf8NoBOM
+}
+
+function Remove-OwnClaim([hashtable] $Prepared) {
+    if (-not $Prepared.claim -or -not (Test-Path -LiteralPath $Prepared.claim)) {
+        return
+    }
+
+    $claim = Get-Content -Raw -LiteralPath $Prepared.claim | ConvertFrom-Json -AsHashtable
+
+    if (Test-IsOwner $claim $Prepared) {
+        Remove-Item -LiteralPath $Prepared.claim -Force
     }
 }
 
@@ -88,18 +160,29 @@ function Publish-WorkerConfigs([hashtable] $Prepared) {
 }
 
 function Restore-WorkerConfigs([hashtable] $Prepared) {
-    if (-not $Prepared.published) { return }
+    if ($Prepared.published) {
+        Restore-OverrideFile $Prepared
+        $Prepared.published = $false
+    }
+
+    Remove-OwnClaim $Prepared
+}
+
+function Restore-OverrideFile([hashtable] $Prepared) {
     if ($Prepared.existed) {
         [IO.File]::WriteAllBytes($Prepared.file, [Convert]::FromBase64String($Prepared.previous))
+
+        return
     }
-    elseif (Test-Path -LiteralPath $Prepared.file) {
+
+    if (Test-Path -LiteralPath $Prepared.file) {
         Remove-Item -LiteralPath $Prepared.file -Force -ErrorAction Stop
     }
-    $Prepared.published = $false
 }
 
 # The host reads its workerConfigs files from the content root, which is the working directory of `dotnet run`: the
-# project's source folder. Pointing it at the build output makes the host read the file written there.
-function Get-ContentRootEnvironment([string] $OutputDir) {
-    return @{ DOTNET_CONTENTROOT = $OutputDir }
+# project's source folder. Pointing it at the build output makes the host read the file written there. The environment
+# name is set as well: the host reads the file named after it, and the launch profile's name must win on every start path.
+function Get-HostEnvironment([string] $OutputDir, [string] $EnvironmentName) {
+    return @{ DOTNET_CONTENTROOT = $OutputDir; DOTNET_ENVIRONMENT = $EnvironmentName; ASPNETCORE_ENVIRONMENT = $EnvironmentName }
 }
