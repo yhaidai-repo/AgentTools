@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using PowerLoom.Features.Vaults.WorkHours;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.AgentConfig.Models;
@@ -15,6 +16,7 @@ namespace PowerLoom.Features.Agents.Dispatch;
 public sealed class AgentCronSource(IServiceScopeFactory scopes, TimeProvider clock, HostTimeZone host) : ICronSource
 {
     private static readonly TimeSpan CatchUpBelow = TimeSpan.FromHours(1);
+    private static readonly ConcurrentDictionary<string, bool> FiresOftenByCron = new();
 
     public async Task<IReadOnlyList<CronEntry>> EntriesAsync(CancellationToken cancellation)
     {
@@ -28,7 +30,10 @@ public sealed class AgentCronSource(IServiceScopeFactory scopes, TimeProvider cl
 
     private CronEntry EntryOf(AgentSummary agent, string zone)
     {
-        var isRare = !CronDue.FiresMoreOftenThan(agent.Schedule!, CatchUpBelow, clock.GetUtcNow());
+        var isRare = !FiresOften(agent.Schedule!);
+
         return new CronEntry($"agent:{agent.Id}", agent.Schedule!, new DispatchAgent(agent.Id), zone, isRare ? DateTimeOffset.MinValue : null);
     }
+
+    private bool FiresOften(string cron) => FiresOftenByCron.GetOrAdd(cron, text => CronDue.FiresMoreOftenThan(text, CatchUpBelow, clock.GetUtcNow()));
 }

@@ -16,7 +16,10 @@ public static class ScheduleAttentionRules
 
     public static IEnumerable<Attention> MissedRuns(IEnumerable<ScheduledJob> jobs, DateTimeOffset now)
     {
-        return jobs.Where(job => IsOverdue(job, now)).Select(job => new Attention(JobsComponent, StateLevel.Degraded, $"The scheduled job {job.Key} last ran {job.LastFiredAt:u}, more than twice its usual gap ({GapOf(job, now)})."));
+        return jobs.Where(job => job.LastFiredAt is not null)
+            .Select(job => (Job: job, Gap: CronDue.IntervalAround(job.Cron, now, job.TimeZone)))
+            .Where(entry => IsOverdue(entry.Job, entry.Gap, now))
+            .Select(entry => new Attention(JobsComponent, StateLevel.Degraded, $"The scheduled job {entry.Job.Key} last ran {entry.Job.LastFiredAt:u}, more than twice its usual gap ({GapOf(entry.Gap!.Value)})."));
     }
 
     public static IEnumerable<Attention> StalledTasks(IEnumerable<StalledScheduledTask> tasks, DateTimeOffset now)
@@ -25,14 +28,12 @@ public static class ScheduleAttentionRules
     }
 
     // A job never recorded has nothing to compare with; one whose cron can't be read has no gap.
-    private static bool IsOverdue(ScheduledJob job, DateTimeOffset now)
+    private static bool IsOverdue(ScheduledJob job, TimeSpan? gap, DateTimeOffset now)
     {
-        var gap = CronDue.IntervalAround(job.Cron, now, job.TimeZone);
-
         return job.LastFiredAt is not null && gap is not null && now - job.LastFiredAt.Value > gap.Value * MissedGaps;
     }
 
-    private static string GapOf(ScheduledJob job, DateTimeOffset now) => $"every {Hours(CronDue.IntervalAround(job.Cron, now, job.TimeZone)!.Value)}";
+    private static string GapOf(TimeSpan gap) => $"every {Hours(gap)}";
 
     private static string Hours(TimeSpan span) => span.TotalHours >= 1 ? $"{Math.Round(span.TotalHours)} h" : $"{Math.Round(span.TotalMinutes)} min";
 }

@@ -6,6 +6,8 @@ namespace PowerLoom.Infrastructure.Scheduling;
 // Five-field cron, minute resolution (what pg-boss ran until now): read in UTC, or in the IANA time zone an entry names.
 public static class CronDue
 {
+    private static readonly TimeSpan[] LatestSearchWindows = [TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(30)];
+
     public static bool IsValid(string cron, string? timeZone = null) => TryParse(cron, out _) && TryZone(timeZone, out _);
 
     // Due when the minute is an occurrence of the expression. A tick never catches up on missed minutes. The occurrence after the
@@ -51,7 +53,7 @@ public static class CronDue
         return expression.GetOccurrences(at.AddHours(-12), at.AddHours(12), zone, fromInclusive: true, toInclusive: true).Take(2).Count() > 1;
     }
 
-    // Two occurrences less than `gap` apart in the year after `from`; found by walking the occurrences, which stops at the first pair.
+    // Two occurrences less than `gap` apart in the year after `from`; found by walking the occurrences once, which stops at the first pair.
     public static bool FiresMoreOftenThan(string cron, TimeSpan gap, DateTimeOffset from)
     {
         if (!TryParse(cron, out var expression))
@@ -61,15 +63,33 @@ public static class CronDue
 
         var start = from.UtcDateTime;
         var occurrences = expression.GetOccurrences(start, start.AddDays(366), fromInclusive: true, toInclusive: false);
+        DateTime? previous = null;
 
-        return occurrences.Zip(occurrences.Skip(1), (first, second) => second - first).Any(between => between < gap);
+        foreach (var occurrence in occurrences)
+        {
+            if (previous is not null && occurrence - previous.Value < gap)
+            {
+                return true;
+            }
+
+            previous = occurrence;
+        }
+
+        return false;
+    }
+
+    // The latest occurrence at or before `at`, looked for in the 30 days before it; null for none, or for an invalid expression or zone.
+    // The search widens (1 hour, 1 day, 30 days) and stops at the first hit, so a frequent cron isn't enumerated over the whole month.
+    public static DateTimeOffset? LatestBefore(string cron, DateTimeOffset at, string? timeZone = null)
+    {
+        return LatestSearchWindows.Select(window => LatestBetween(cron, at - window, at, timeZone)).FirstOrDefault(latest => latest is not null);
     }
 
     // The gap between the latest occurrence at or before `at` (looked for in the 30 days before) and the next one after it; null when
     // either is missing, or for an invalid expression or zone.
     public static TimeSpan? IntervalAround(string cron, DateTimeOffset at, string? timeZone = null)
     {
-        var previous = LatestBetween(cron, at.AddDays(-30), at, timeZone);
+        var previous = LatestBefore(cron, at, timeZone);
         var next = NextAfter(cron, at, timeZone);
 
         return previous is null || next is null ? null : next - previous;

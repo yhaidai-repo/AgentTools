@@ -31,11 +31,13 @@ public sealed class SystemStatusReader(
     CleanupStatusProbe cleanups,
     ConfluenceStatusProbe confluence,
     ReplacedEditsStore replacedEdits,
+    CronEntryReader cronEntries,
     TimeProvider clock)
 {
     public async Task<SystemStatus> ReadAsync(string? vault, CancellationToken cancellation)
     {
         var now = clock.GetUtcNow();
+        var entries = await cronEntries.ReadForVaultAsync(vault, cancellation);
         var database = await DatabaseAsync(cancellation);
         var tickerStatus = Ticker(now);
         var runnerStatus = await RunnerAsync(cancellation);
@@ -44,9 +46,9 @@ public sealed class SystemStatusReader(
         var syncs = await runs.RecentSyncsAsync(cancellation);
         var budgetStatus = await budget.ReadAsync(now, cancellation);
         var outsideReport = OutsideAccessRules.Evaluate(await outside.ReadAsync(now, vault, cancellation));
-        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, budgetStatus).Concat(await SyncFailureAttentionAsync(vault, cancellation)).Concat(outsideReport.Attention).Concat(await ScheduleAttentionAsync(now, vault, cancellation)).Concat(ReplacedEditsAttention.Of(await replacedEdits.ListAsync(cancellation))).ToList();
+        var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, budgetStatus).Concat(await SyncFailureAttentionAsync(vault, cancellation)).Concat(outsideReport.Attention).Concat(await ScheduleAttentionAsync(now, entries, vault, cancellation)).Concat(ReplacedEditsAttention.Of(await replacedEdits.ListAsync(cancellation))).ToList();
 
-        return new SystemStatus(now, database, tickerStatus, runnerStatus, await confluence.IsConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, await schedules.ReadAsync(now, vault, cancellation), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
+        return new SystemStatus(now, database, tickerStatus, runnerStatus, await confluence.IsConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, schedules.Read(now, entries), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
     }
 
     private async Task<IEnumerable<Attention>> SyncFailureAttentionAsync(string? vault, CancellationToken cancellation)
@@ -56,9 +58,9 @@ public sealed class SystemStatusReader(
         return SyncFailureRules.Warnings(streaks);
     }
 
-    private async Task<List<Attention>> ScheduleAttentionAsync(DateTimeOffset now, string? vault, CancellationToken cancellation)
+    private async Task<List<Attention>> ScheduleAttentionAsync(DateTimeOffset now, IReadOnlyList<CronEntry> entries, string? vault, CancellationToken cancellation)
     {
-        var jobs = await scheduledJobs.ReadAsync(vault, cancellation);
+        var jobs = await scheduledJobs.ReadAsync(entries, cancellation);
         var tasks = await stalledTasks.ReadAsync(now - ScheduleAttentionRules.StalledTaskAfter, vault, cancellation);
 
         return ScheduleAttentionRules.MissedRuns(jobs, now).Concat(ScheduleAttentionRules.StalledTasks(tasks, now)).ToList();

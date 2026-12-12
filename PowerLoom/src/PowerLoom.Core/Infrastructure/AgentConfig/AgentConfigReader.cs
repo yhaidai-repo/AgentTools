@@ -15,6 +15,9 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
     private const int DefaultBatchSize = AgentSummaryDefaults.BatchSize;
 
     private static readonly AgentsGlobal DefaultGlobal = new(false, null, 10);
+    private static readonly JsonElement NoOptions = JsonDocument.Parse("{}").RootElement.Clone();
+
+    private Task<IReadOnlyList<AgentSummary>>? _agents;
 
     // Null for an unknown agent, and until the module has created its schema (the agent-runner does at its start).
     public async Task<AgentSummary?> ReadAsync(string agentId, CancellationToken cancellation)
@@ -24,11 +27,15 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
         return definitions.Count == 0 ? null : Parse(definitions[0]);
     }
 
-    public async Task<IReadOnlyList<AgentSummary>> ListAsync(CancellationToken cancellation)
+    // Read once per reader (one scope): a status request asks for the list four times. A read that failed or was cancelled is asked again.
+    public Task<IReadOnlyList<AgentSummary>> ListAsync(CancellationToken cancellation)
     {
-        var definitions = await QueryAsync($"select definition::text as \"Value\" from agent_config.agent order by id", cancellation);
+        if (_agents is null || _agents.IsFaulted || _agents.IsCanceled)
+        {
+            _agents = ReadListAsync(cancellation);
+        }
 
-        return definitions.Select(Parse).ToList();
+        return _agents;
     }
 
     public async Task<AgentsGlobal> GlobalAsync(CancellationToken cancellation)
@@ -64,6 +71,13 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
         return rows.Count == 0 ? null : ParseTime(rows[0]);
     }
 
+    private async Task<IReadOnlyList<AgentSummary>> ReadListAsync(CancellationToken cancellation)
+    {
+        var definitions = await QueryAsync($"select definition::text as \"Value\" from agent_config.agent order by id", cancellation);
+
+        return definitions.Select(Parse).ToList();
+    }
+
     private async Task<List<string>> QueryAsync(FormattableString sql, CancellationToken cancellation)
     {
         try
@@ -80,7 +94,7 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
     {
         using var document = JsonDocument.Parse(definition);
         var root = document.RootElement;
-        var options = root.TryGetProperty("options", out var found) ? found.Clone() : JsonDocument.Parse("{}").RootElement.Clone();
+        var options = root.TryGetProperty("options", out var found) ? found.Clone() : NoOptions;
 
         return new AgentSummary(
             Text(root, "id") ?? "",

@@ -17,12 +17,14 @@ public sealed class ConfluenceStatusProbe(PowerLoomDbContext db)
     {
         var fallback = await ReadFallbackAsync(cancellation);
         var vaults = await db.Vaults.AsNoTracking().Where(vault => vault.RemovedAt == null).Select(vault => vault.Name).ToListAsync(cancellation);
-        var settings = new List<ConfluenceSettings>();
+        var rows = await VaultSettingRows.ReadAsync(db, vaults, [VaultConfluence.Key], cancellation);
 
-        foreach (var vault in vaults)
-            settings.Add(await VaultConfluence.ReadAsync(db, vault, cancellation) ?? fallback);
+        return vaults.Any(vault => SettingsOf(vault, rows, fallback).IsActive);
+    }
 
-        return settings.Any(vault => vault.IsActive);
+    private static ConfluenceSettings SettingsOf(string vault, Dictionary<string, string> rows, ConfluenceSettings fallback)
+    {
+        return VaultSettingRows.Parse<ConfluenceSettings>(rows, vault, VaultConfluence.Key) ?? fallback;
     }
 
     // Only whether the token is set is known here; the placeholder stands for it.

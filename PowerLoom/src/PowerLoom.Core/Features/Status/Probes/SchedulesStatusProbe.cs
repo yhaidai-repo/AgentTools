@@ -4,13 +4,11 @@ using PowerLoom.Infrastructure.Scheduling;
 namespace PowerLoom.Features.Status.Probes;
 
 // Every cron line the ticker would run, with its next minute.
-public sealed class SchedulesStatusProbe(CronEntryReader entries)
+public sealed class SchedulesStatusProbe
 {
-    public async Task<List<ScheduleStatus>> ReadAsync(DateTimeOffset now, string? vault, CancellationToken cancellation)
+    public List<ScheduleStatus> Read(DateTimeOffset now, IReadOnlyList<CronEntry> entries)
     {
-        var all = await entries.ReadForVaultAsync(vault, cancellation);
-
-        return all.Select(entry => new ScheduleStatus(entry.Key, entry.Cron, entry.Message.GetType().Name, CronDue.NextAfter(entry.Cron, now, entry.TimeZone)))
+        return entries.Select(entry => new ScheduleStatus(entry.Key, entry.Cron, entry.Message.GetType().Name, CronDue.NextAfter(entry.Cron, now, entry.TimeZone)))
             .OrderBy(entry => entry.NextDueAt ?? DateTimeOffset.MaxValue).ThenBy(entry => entry.Key).ToList();
     }
 }

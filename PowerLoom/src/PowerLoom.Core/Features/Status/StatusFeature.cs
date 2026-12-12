@@ -9,6 +9,7 @@ public static class StatusFeature
     public static IServiceCollection AddStatusFeature(this IServiceCollection services)
     {
         services.AddScoped<SystemStatusReader>();
+        services.AddSingleton(provider => new StatusCache(provider.GetRequiredService<IServiceScopeFactory>(), provider.GetRequiredService<TimeProvider>(), StatusCache.TtlFrom(provider.GetRequiredService<IConfiguration>())));
         services.AddHttpClient(AspireTelemetryReader.HttpClientName);
         services.AddScoped<AspireTelemetryReader>();
         services.AddSingleton<PerformanceAccumulator>();
