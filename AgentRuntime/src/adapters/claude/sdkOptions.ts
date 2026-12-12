@@ -7,7 +7,7 @@ import { allPolicies } from "./allPolicies";
 import { autoAllowedBuiltInTools, builtInTools, permissionMode, projectSkillTools, writesUnattended } from "./builtInTools";
 import { childEnv } from "./childEnv";
 import type { SdkOptionsHost } from "./models/SdkOptionsHost";
-import { secretsGuard } from "./secretsGuard";
+import { secretsGuardFor } from "./secretsGuard";
 import { TOOL_SERVER_NAME, createToolServer, sdkToolNamer, sdkToolNames, withSdkToolNaming } from "./toSdkTools";
 import { cliSpawner } from "./spawnCli";
 import { realPathGuard } from "./realPathGuard";
@@ -53,7 +53,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     canUseTool: unattendedPermission,
     strictMcpConfig: true,
     ...cliProcessOptions(),
-    ...policyOptions(toolPolicies(request, cwd, host.subAgentPolicy), request.shellRoute ?? null, hostingOf(request)),
+    ...policyOptions(toolPolicies(request, cwd, host), request.shellRoute ?? null, hostingOf(request)),
     ...conversationOptions(host),
   };
 }
@@ -93,13 +93,13 @@ const unattendedPermission: CanUseTool = async (toolName, _input, options) => {
 
 // A run with built-in tools always gets the secrets guard, one that writes also the guard of its folder; the
 // request's own policy comes on top of them, never instead.
-function toolPolicies(request: AgentRequest, cwd: string, subAgentPolicy: ToolPolicy | undefined): ToolPolicy[] {
+function toolPolicies(request: AgentRequest, cwd: string, host: SdkOptionsHost): ToolPolicy[] {
   const hasBuiltInTools = builtInTools(request.capabilities).length > 0;
   const guards = [
-    ...(hasBuiltInTools ? [secretsGuard] : []),
+    ...(hasBuiltInTools ? [secretsGuardFor({ configDir: runEnv(request, host).CLAUDE_CONFIG_DIR, sessionId: host.conversation?.id })] : []),
     ...(hasBuiltInTools && request.cwd ? [realPathGuard(cwd)] : []),
     ...(writesUnattended(request.capabilities) ? [workspaceGuard(cwd)] : []),
-    ...(request.capabilities?.subAgents && subAgentPolicy ? [subAgentPolicy] : []),
+    ...(request.capabilities?.subAgents && host.subAgentPolicy ? [host.subAgentPolicy] : []),
   ];
 
   return request.toolPolicy ? [...guards, request.toolPolicy] : guards;

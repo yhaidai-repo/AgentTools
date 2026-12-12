@@ -18,7 +18,7 @@ export { WorktreeFsError } from "./repos/WorktreeFsError";
 export { ensureWorktreeFolder, isPlainEntry, readWorktreeText, writeWorktreeText } from "./repos/worktreeFs";
 export { networkEnv } from "./shell/cliBaseEnv";
 export { withShellEnvironment } from "./shell/withShellEnvironment";
-export { secretsGuard } from "./adapters/claude/secretsGuard";
+export { secretsGuard, secretsGuardFor } from "./adapters/claude/secretsGuard";
 export { buildSdkOptions } from "./adapters/claude/sdkOptions";
 export { toolPolicyHook } from "./adapters/claude/toolPolicyHook";
 export { RunAbort } from "./RunAbort";
