@@ -22,7 +22,7 @@ function withSource(result: ToolResult, input: Record<string, unknown>, log: Rea
     return result;
   }
 
-  const id = log.add(sourceText(input, result.text), { tool, resultText: result.text, fresh: true });
+  const id = log.add(sourceText(input, result.text), { tool, input, resultText: result.text, fresh: true });
 
   return { ...result, text: `${result.text}\n\n[source ${id}]` };
 }
@@ -31,7 +31,7 @@ function restoreSource(input: unknown, output: string, log: ReadLog, tool: strin
   const match = SOURCE_SUFFIX.exec(output);
 
   if (match) {
-    log.restore(match[1], sourceText(input, output.slice(0, match.index)), { tool, resultText: output.slice(0, match.index), fresh: false });
+    log.restore(match[1], sourceText(input, output.slice(0, match.index)), { tool, input, resultText: output.slice(0, match.index), fresh: false });
   }
 }
 

@@ -107,6 +107,7 @@ import { executionFlowBlock, executionFlowUnavailable } from "../coordinator/exe
 import { loadExecutionFlow } from "../coordinator/executionFlow/loadExecutionFlow";
 import { executionBudgetOf } from "../coordinator/coordinatorTools";
 import { createResolveItemTool } from "../coordinator/resolveItemTool";
+import { PbiDocumentCheck } from "../coordinator/PbiDocumentCheck";
 import { approvalOfTask } from "../questions/autoAnswer";
 import type { SessionAccess } from "../agentSessions/models/SessionAccess";
 import { openAgentSessions } from "../agentSessions/openAgentSessions";
@@ -151,6 +152,7 @@ export class AgentToolset {
   private executionFlow = "";
   private calledWorkerTasks: string[] = [];
   private closedCalls: string[] = [];
+  private documentCheck = PbiDocumentCheck.none();
   /** Asks the person before a user action that needs their yes. */
   private readonly actionApprover: RunActionApprover;
   /** The web pages the run read, shared by fetch_document and read_web_page. */
@@ -209,8 +211,15 @@ export class AgentToolset {
 
     await toolset.holdOpenActionApprovals();
     await toolset.readExecutionFlow();
+    await toolset.readPbiDocuments();
 
     return toolset;
+  }
+
+  private async readPbiDocuments(): Promise<void> {
+    if (this.flowWorkers?.isCoordinator && this.task.pbiId !== null) {
+      this.documentCheck = await PbiDocumentCheck.open(this.context.deps.db, this.task.pbiId);
+    }
   }
 
   // An agent session's task row is never written, so it asked nothing.
@@ -394,7 +403,7 @@ export class AgentToolset {
   }
 
   private handOffProblem(task: CreatedTask, earlier: readonly CreatedTask[]): string | null {
-    return this.writers.map((writer) => writer.handOffProblem?.(task, earlier) ?? null).find((problem) => problem !== null) ?? null;
+    return this.writers.map((writer) => writer.handOffProblem?.(task, earlier) ?? null).find((problem) => problem !== null) ?? this.documentCheck.problemOfTask(task, this.readLog);
   }
 
   /** What the granted writers' outputs say about the task's end (see WriterSettlement). */
@@ -546,7 +555,7 @@ export class AgentToolset {
 
     const shared = [
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard, (task, earlier) => this.handOffProblem(task, earlier), this.refusedChoices)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [stagedActionToolOf(createTaskAction, actionContext, stagedTaskCreation(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard))] : [] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [stagedActionToolOf(createTaskAction, actionContext, stagedTaskCreation(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard, (task) => this.documentCheck.problemOfTask(task, log)))] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [actionToolOf(proposeFactAction, actionContext)] },
@@ -594,7 +603,7 @@ export class AgentToolset {
 
   // A refinement of a task without a PBI has no write_refinement to hold it to the estimate, so write_result does.
   private resultTool(log: ReadLog): ToolDefinition<any> {
-    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem(), (ids) => closedItemsOf(this.context.deps.db, ids), this.resultFormat());
+    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem(), (ids) => closedItemsOf(this.context.deps.db, ids), this.resultFormat(), (text) => this.documentCheck.problemIn(text, log));
 
     return this.isTaskRefinement() ? withEstimateFirst(tool, this.estimate) : tool;
   }
