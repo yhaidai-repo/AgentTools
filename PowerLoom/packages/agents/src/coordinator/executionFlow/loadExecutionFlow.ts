@@ -59,7 +59,7 @@ function stepOf(step: FlowExecutionStep | undefined, results: ReadonlyMap<string
 
 // The step's task status in the words the prompt uses.
 function stateOf(step: FlowExecutionStep): string {
-  const states: Record<string, string> = { done: "done", answered: "done", "in-progress": "running", blocked: "blocked", open: "waiting", pending: "not started", skipped: "not started", cancelled: "cancelled", dismissed: "cancelled", deleted: "cancelled" };
+  const states: Record<string, string> = { done: "done", answered: "done", "in-progress": "running", blocked: "blocked", open: "waiting", pending: "not started", skipped: "not started", cancelled: "cancelled", dismissed: "rejected", deleted: "cancelled" };
 
   return states[step.status] ?? step.status;
 }

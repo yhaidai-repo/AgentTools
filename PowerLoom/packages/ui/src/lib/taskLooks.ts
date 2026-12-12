@@ -38,7 +38,7 @@ function readableKind(kind: string): string {
   return words.length === 0 ? kind : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const CLOSED_LABELS: Record<string, string> = { done: "Done", answered: "Answered", final: "Done", cancelled: "Cancelled", dismissed: "Dismissed", superseded: "Superseded", deleted: "Deleted" };
+const CLOSED_LABELS: Record<string, string> = { done: "Done", answered: "Answered", final: "Done", cancelled: "Cancelled", dismissed: "Rejected", superseded: "Superseded", deleted: "Deleted" };
 
 export function kindTag(kind: string, isFactProposal = false): { label: string; tone: string } {
   if (isFactProposal) {

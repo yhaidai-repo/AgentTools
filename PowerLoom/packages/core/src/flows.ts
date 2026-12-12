@@ -202,7 +202,8 @@ export function executionTaskConditions(executionIds: string[]): SQL {
 }
 
 // Every task of the executions, a deleted one too (it still stands for its node, and the execution fails on it), with its
-// run count and latest run, by execution, oldest first.
+// run count and latest run, by execution, oldest first. A claimed task's run starts after the runner's slot check and the saga's
+// busy retries (a run began 59 s after its claim): for 5 minutes after the claim (updated_at) a task with no run is starting, past that it is stalled (KI-013).
 async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, FlowTaskRow[]>> {
   const byExecution = new Map<string, FlowTaskRow[]>();
 
@@ -212,7 +213,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 
   const executionId = sql<string>`${localItem.flowExecutionId}`;
   const rows = await db
-    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, pbiId: localItem.pbiId, updatedAt: localItem.updatedAt, isFactProposal: factProposalSql("local_item").mapWith(Boolean), status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, waitsOnPeople: personItemsWaitedOn() })
+    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, pbiId: localItem.pbiId, updatedAt: localItem.updatedAt, isFactProposal: factProposalSql("local_item").mapWith(Boolean), status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')`, isStarting: sql<boolean>`(${localItem.status} = 'in-progress' and ${localItem.updatedAt} > now() - interval '5 minutes')`, waitsOnPeople: personItemsWaitedOn() })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
     .where(executionTaskConditions(executionIds))
@@ -225,7 +226,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     const tasks = byExecution.get(row.executionId) ?? [];
     const openDependencies = dependenciesOf(row.data).filter((id) => open.has(id) && id !== row.id);
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: row.waitsOnPeople, ...personOf(row) });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, isStarting: row.isStarting, openDependencies, waitsOnPeople: row.waitsOnPeople, ...personOf(row) });
     byExecution.set(row.executionId, tasks);
   }
 

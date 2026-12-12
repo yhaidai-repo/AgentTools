@@ -7,7 +7,8 @@ namespace PowerLoom.Domain.Tasks;
 
 // Gated dependencies (hand-off v1, user decision 2026-10-28): a task that depends on an item a hand-off gates starts only
 // as the gate allows, unlike TaskDependencies' any-close release. `approve`: the review human task closed done with
-// `approve` as its first answer; `answer`: an answered question or a done human task. Anything else is a refusal the
+// `approve` as its first answer; `answer`: an answered question or a done human task; a person's reject or cancel of it
+// releases the task too, which then goes on without the answer (user decision 2026-12-08, P44). Anything else is a refusal the
 // dispatcher blocks the task with, worded so the receiving agent and the person can act on it. A task whose agent reads
 // the review itself (`data.readsReview`, the planning agent's implementation task, user decision 2026-10-29) also starts
 // on a review that asked for changes: its agent hands the changes back to planning.
@@ -20,6 +21,7 @@ public static class HandoffGates
     private const string NextHeading = "\n### ";
 
     private static readonly string[] Answered = ["answered", "done"];
+    private static readonly string[] Declined = ["dismissed", "cancelled"];
     private static readonly char[] DecisionWrapping = ['`', '"', '\'', '*', '.', '!', ' ', '\n', '\r', '\t'];
 
     public static async Task<List<string>> RefusalsAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
@@ -47,9 +49,12 @@ public static class HandoffGates
     public static string? RefusalOf(GatedDependency dependency, bool readsReview = false) => dependency.Gate switch
     {
         Approve => ApprovalRefusal(dependency, readsReview),
-        Answer => Answered.Contains(dependency.Status) ? null : $"{dependency.ItemId} was {dependency.Status} without an answer",
+        Answer => AnswerRefusal(dependency),
         _ => null,
     };
+
+    private static string? AnswerRefusal(GatedDependency dependency) =>
+        Answered.Contains(dependency.Status) || Declined.Contains(dependency.Status) ? null : $"{dependency.ItemId} was {dependency.Status} without an answer";
 
     private static string? ApprovalRefusal(GatedDependency dependency, bool readsReview)
     {

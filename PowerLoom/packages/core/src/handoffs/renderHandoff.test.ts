@@ -35,10 +35,19 @@ describe("handoffContextBlock", () => {
     assert.equal(handoffContextBlock({ incoming: [], dependencies: [], previous: null }), "");
   });
 
-  it("says when a dependency's target closed without an answer", () => {
-    const block = handoffContextBlock({ incoming: [], dependencies: [view({ status: "closed", targetStatus: "cancelled" })], previous: null });
+  it("tells the sender a target the user rejected or cancelled closed without an answer and is not to be asked again", () => {
+    const rejected = handoffContextBlock({ incoming: [], dependencies: [view({ status: "closed", gate: "answer", targetStatus: "dismissed" })], previous: null });
+    const cancelled = handoffContextBlock({ incoming: [], dependencies: [view({ status: "closed", targetStatus: "cancelled" })], previous: null });
 
-    assert.match(block, /status="cancelled">\n\(no answer\)\n<\/handoff-outcome>/);
+    assert.match(rejected, /status="rejected">\nrejected by the user: go on without this answer and don't ask it again, also not reworded\n<\/handoff-outcome>/);
+    assert.match(cancelled, /status="cancelled">\nrejected by the user: go on without this answer and don't ask it again, also not reworded\n<\/handoff-outcome>/);
+    assert.doesNotMatch(rejected, /\(no answer\)/);
+  });
+
+  it("says (no answer) for a target that closed in another way without one", () => {
+    const block = handoffContextBlock({ incoming: [], dependencies: [view({ status: "closed", targetStatus: "superseded" })], previous: null });
+
+    assert.match(block, /status="superseded">\n\(no answer\)\n<\/handoff-outcome>/);
   });
 });
 

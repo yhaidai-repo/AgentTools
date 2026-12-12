@@ -5,6 +5,7 @@ import type { NewHandoff } from "../models/NewHandoff";
 import type { PreviousResult } from "../models/PreviousResult";
 import type { WorkerResult } from "../models/WorkerResult";
 import { UNTRUSTED_REPORT_NOTE, hasInspectorBlock } from "../inspection/inspectionReportText";
+import { REJECTED_BY_USER, itemStatusLabel } from "../tasks/itemStatusLabel";
 import { AGENT_DATA_NOTE } from "./agentDataNote";
 import { escapeBlockText } from "./escapeBlockText";
 
@@ -87,11 +88,21 @@ function incomingElement(handoff: HandoffView): string {
 }
 
 function outcomeElement(handoff: HandoffView): string {
-  const attributes = `item="${handoff.toItemId}" intent="${handoff.intent}" gate="${handoff.gate}" status="${handoff.targetStatus}"`;
+  const attributes = `item="${handoff.toItemId}" intent="${handoff.intent}" gate="${handoff.gate}" status="${itemStatusLabel({ status: handoff.targetStatus })}"`;
 
-  const resolution = handoff.targetResolution === null ? "(no answer)" : asData(handoff.targetResolution);
+  return [`<handoff-outcome ${attributes}>`, ...outcomeLines(handoff).map(asData), "</handoff-outcome>"].join("\n");
+}
 
-  return [`<handoff-outcome ${attributes}>`, resolution, "</handoff-outcome>"].join("\n");
+// A reject or a cancel is a person's "no": the sender goes on without the answer, so it is told that, then any reason given.
+function outcomeLines({ targetStatus, targetResolution }: HandoffView): string[] {
+  const note = declinedNote(targetStatus);
+  const reason = targetResolution === null ? [] : [targetResolution];
+
+  return note === null && reason.length === 0 ? ["(no answer)"] : [...(note === null ? [] : [note]), ...reason];
+}
+
+function declinedNote(targetStatus: string): string | null {
+  return targetStatus === "dismissed" || targetStatus === "cancelled" ? REJECTED_BY_USER : null;
 }
 
 function previousElement(previous: PreviousResult | null): string[] {
@@ -124,9 +135,11 @@ function packageMarkdown(handoff: NewHandoff): string {
 }
 
 function outcomeMarkdown(handoff: HandoffView): string {
-  const closed = handoff.status === "closed" ? `closed ${handoff.targetStatus}` : `still ${handoff.targetStatus}`;
+  const targetStatus = itemStatusLabel({ status: handoff.targetStatus });
+  const closed = handoff.status === "closed" ? `closed ${targetStatus}` : `still ${targetStatus}`;
+  const note = declinedNote(handoff.targetStatus);
 
-  return [`**${handoff.toItemId}** (${handoff.intent}, gate ${handoff.gate}): ${closed}.`, ...(handoff.targetResolution ? [handoff.targetResolution] : [])].join("\n\n");
+  return [`**${handoff.toItemId}** (${handoff.intent}, gate ${handoff.gate}): ${closed}.`, ...(note === null ? [] : [note]), ...(handoff.targetResolution ? [handoff.targetResolution] : [])].join("\n\n");
 }
 
 function runAttribute(runId: number | null): string {

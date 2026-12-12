@@ -76,3 +76,34 @@ it("reads every open person's item an execution's agent tasks wait for in the ta
     await admin.end();
   }
 });
+
+it("reads a task claimed within the last 5 minutes as starting, an older claim and an open task as not", { skip: !databaseUrl }, async () => {
+  const target = new URL(databaseUrl!);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.pathname, "/synthetic_access");
+  const namespace = `flowstarting_${randomUUID().replaceAll("-", "")}`;
+  const admin = new Pool({ connectionString: databaseUrl });
+  const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${namespace} -c timezone=UTC` });
+
+  try {
+    await admin.query(`create schema ${namespace}`);
+    await pool.query("create table local_item(id text primary key, pbi_id integer, kind text not null, title text not null, status text not null, assignee text not null, parent_id text, flow_execution_id text, data jsonb, attempts integer not null default 0, held_by jsonb not null default '[]', created_at timestamptz not null default now(), updated_at timestamptz not null default now())");
+    await pool.query("create table agent_run(id bigserial primary key, item_id text, outcome text not null, started_at timestamptz not null default now(), ended_at timestamptz)");
+    await pool.query("create table flow_execution(id text primary key, definition jsonb not null)");
+    await pool.query(`insert into flow_execution(id, definition) select id, '{"nodes":[{"id":"refine","type":"agent","agent":"refinement","kind":"refinement","title":"Refine","position":{"x":1,"y":0},"entry":true}],"edges":[]}'::jsonb from (values ('FX-1'), ('FX-2'), ('FX-3')) as executions(id)`);
+    await pool.query(`insert into local_item(id, pbi_id, kind, title, status, assignee, flow_execution_id, data, updated_at) values
+      ('RT-8-001', 8, 'refinement', 'Refine', 'in-progress', 'agent:refinement', 'FX-1', '{"flowNodeId":"refine","key":"FX-1:refine"}', now() - interval '1 minute'),
+      ('RT-8-002', 8, 'refinement', 'Refine', 'in-progress', 'agent:refinement', 'FX-2', '{"flowNodeId":"refine","key":"FX-2:refine"}', now() - interval '10 minutes'),
+      ('RT-8-003', 8, 'refinement', 'Refine', 'open', 'agent:refinement', 'FX-3', '{"flowNodeId":"refine","key":"FX-3:refine"}', now() - interval '1 minute')`);
+    const db = drizzle(pool) as unknown as PowerLoomDb;
+
+    const attentions = await readExecutionAttentions(db, ["FX-1", "FX-2", "FX-3"]);
+
+    assert.deepEqual(["FX-1", "FX-2", "FX-3"].map((id) => attentions.get(id)?.isStarting), [true, undefined, undefined]);
+    assert.deepEqual(["FX-1", "FX-2", "FX-3"].map((id) => attentions.get(id)?.isStalled), [false, true, false]);
+  } finally {
+    await pool.end();
+    await admin.query(`drop schema ${namespace} cascade`);
+    await admin.end();
+  }
+});

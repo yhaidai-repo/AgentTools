@@ -1,4 +1,4 @@
-import { textSimilarity } from "@powerloom/core";
+import { itemStatusLabel, textSimilarity } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, eq, inArray } from "drizzle-orm";
 import type { KnownItem } from "./models/KnownItem";
@@ -35,13 +35,19 @@ export class DuplicateGuard {
       return null;
     }
 
-    const advice = match.status === "deleted" ? "The user deleted it: don't create it again." : `Use ${match.id} instead of creating a new one.`;
-
-    return `Not created: it repeats ${match.id} (${match.status}): "${match.text.slice(0, 160)}". ${advice}`;
+    return `Not created: it repeats ${match.id} (${itemStatusLabel(match)}): "${match.text.slice(0, 160)}". ${adviceFor(match)}`;
   }
 
   // Items noted earlier in this run count too, so the agent can't create the same one twice in one run.
   remember(kind: string, label: string, text: string): void {
     this.known.push({ id: label, kind, status: "created in this run", text });
   }
+}
+
+function adviceFor(match: KnownItem): string {
+  if (match.status === "deleted") {
+    return "The user deleted it: don't create it again.";
+  }
+
+  return match.status === "dismissed" ? "The user rejected it: go on without it and don't ask it again." : `Use ${match.id} instead of creating a new one.`;
 }

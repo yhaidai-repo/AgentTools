@@ -42,3 +42,11 @@ describe("ref_read of an item with a form", () => {
     assert.deepEqual([view.form, view.answer], [null, null]);
   });
 });
+
+describe("<existing-items> with a rejected item", () => {
+  it("tells the agent the user rejected it and it is not to be asked again, also not reworded", () => {
+    const block = itemsBlock([{ ...OPEN, id: "Q-7-004", status: "dismissed" }]);
+
+    assert.match(block, /- Q-7-004 \(question, rejected by the user: go on without this answer and don't ask it again, also not reworded\): Is the plan right\?/);
+  });
+});

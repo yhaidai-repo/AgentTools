@@ -81,17 +81,43 @@ public sealed class HandoffGatesTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task An_answer_gate_refuses_a_dismissed_question_and_no_gate_releases_on_any_close()
+    public async Task An_answer_gate_lets_the_asker_go_on_when_the_question_is_rejected_or_cancelled_and_no_gate_releases_on_any_close()
     {
-        var answer = await SeedReviewChainAsync(63105, "answer");
+        var rejected = await SeedReviewChainAsync(63105, "answer");
+        var cancelled = await SeedReviewChainAsync(63109, "answer");
         var none = await SeedReviewChainAsync(63106, "none");
 
-        await CloseAsync(answer.Review, ItemStatus.Dismissed, null);
+        await CloseAsync(rejected.Review, ItemStatus.Dismissed, null);
+        await CloseAsync(cancelled.Review, ItemStatus.Cancelled, null);
         await CloseAsync(none.Review, ItemStatus.Cancelled, null);
 
-        Assert.Equal([$"{answer.Review} was dismissed without an answer"], await RefusalsOfAsync(answer.Task));
+        Assert.Empty(await RefusalsOfAsync(rejected.Task));
+        Assert.Empty(await ReasonsOfAsync(rejected.Task));
+        Assert.Empty(await RefusalsOfAsync(cancelled.Task));
+        Assert.Empty(await ReasonsOfAsync(cancelled.Task));
         Assert.Empty(await RefusalsOfAsync(none.Task));
         Assert.Empty(await ReasonsOfAsync(none.Task));
+    }
+
+    [Fact]
+    public async Task An_answer_gate_still_holds_the_asker_while_the_question_is_open_and_refuses_a_deleted_one()
+    {
+        var open = await SeedReviewChainAsync(63110, "answer");
+        var deleted = await SeedReviewChainAsync(63111, "answer");
+
+        await CloseAsync(deleted.Review, ItemStatus.Deleted, null);
+
+        Assert.Equal([$"Waiting for {open.Review}"], await ReasonsOfAsync(open.Task));
+        Assert.Empty(await RefusalsOfAsync(open.Task));
+        Assert.Equal([$"{deleted.Review} was deleted without an answer"], await RefusalsOfAsync(deleted.Task));
+    }
+
+    [Fact]
+    public void An_approve_gate_still_refuses_a_dismissed_review()
+    {
+        var refusal = HandoffGates.RefusalOf(new GatedDependency("HT-1", "approve", "dismissed", null));
+
+        Assert.Equal("HT-1 was dismissed: the review never approved it", refusal);
     }
 
     [Theory]

@@ -1,5 +1,6 @@
 "use client";
 
+import { itemStatusLabel } from "@powerloom/core/src/tasks/itemStatusLabel";
 import { TimeAgo } from "@powerloom/ui";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -59,7 +60,7 @@ function forWhoOf(step: HumanBlockStep, waitsForYou: boolean): string {
 
 function RowBadge({ step, waitsForYou }: { step: HumanBlockStep; waitsForYou: boolean }) {
   if (!waitsForYou) {
-    return <StatusBadge tone={stepTone(step.status)} label={step.status} />;
+    return <StatusBadge tone={stepTone(step.status)} label={itemStatusLabel(step)} />;
   }
 
   return step.kind === "fact" ? <StatusBadge tone="open" label="to confirm" /> : <StatusBadge tone="waits" label="waits for you" />;

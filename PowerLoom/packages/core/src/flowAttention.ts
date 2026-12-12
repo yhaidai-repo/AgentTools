@@ -22,12 +22,19 @@ export function attentionOf(tasks: readonly FlowTaskRow[], isFollowUpForPerson =
     heldReasons: [...new Set(agentTasks.filter(isHeld).flatMap(taskHeldReasons))],
   };
 
-  return { ...attention, isStalled: isStalled(agentTasks, attention) };
+  const isStarting = agentTasks.some(isStartingTask);
+
+  return { ...attention, isStalled: !isStarting && isStalled(agentTasks, attention), ...(isStarting ? { isStarting } : {}) };
 }
 
 // Running means an agent run is active (KI-013): a task marked in progress whose run ended, or that has none, is not running.
 function hasActiveRun(task: FlowTaskRow): boolean {
   return task.status === "in-progress" && task.runActive !== false;
+}
+
+// A task an agent claimed a moment ago has no active run yet: not running, but not stuck either.
+function isStartingTask(task: FlowTaskRow): boolean {
+  return task.status === "in-progress" && task.runActive === false && task.isStarting === true;
 }
 
 // Every task an agent had was cancelled, dismissed or deleted by a person: nothing is left for anyone to wait for, so its open

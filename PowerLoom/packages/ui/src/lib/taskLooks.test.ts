@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindTag } from "./taskLooks";
+import { kindTag, taskState } from "./taskLooks";
 
 test("the coordinator's and the Inspector's kinds read as words", () => {
   assert.equal(kindTag("coordination").label, "Coordination");
@@ -15,4 +15,8 @@ test("a fact proposal reads as a fact to confirm, whatever its kind", () => {
   assert.equal(kindTag("question", true).label, "Fact to confirm");
   assert.equal(kindTag("question", true).tone, "kind-human");
   assert.equal(kindTag("question").label, "Question");
+});
+
+test("a dismissed question reads as rejected", () => {
+  assert.equal(taskState({ kind: "question", status: "dismissed", assignee: "human", heldBy: [] }).label, "Rejected");
 });

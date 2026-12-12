@@ -5,6 +5,7 @@ import { and, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { AttachmentSummary } from "../models/AttachmentSummary";
 import type { ExistingItem } from "../models/ExistingItem";
 import type { PbiInputs } from "../models/PbiInputs";
+import { REJECTED_BY_USER } from "../tasks/itemStatusLabel";
 import { itemAndBelow, LOCAL_ITEMS } from "../work/itemChain";
 
 export const LISTED_KINDS = ["question", "human", "research"] as const;
@@ -56,9 +57,17 @@ export function itemsBlock(items: ExistingItem[], owner = "PBI"): string {
 }
 
 function itemLine(item: ExistingItem): string {
-  const status = item.status === "deleted" ? "deleted by the user: never create it again" : item.status;
+  const status = statusText(item.status);
 
   return `- ${item.id} (${item.kind}, ${status}): ${item.text}${formPart(item)}${answerPart(item)}`;
+}
+
+function statusText(status: string): string {
+  if (status === "deleted") {
+    return "deleted by the user: never create it again";
+  }
+
+  return status === "dismissed" ? REJECTED_BY_USER : status;
 }
 
 // A form the person has yet to fill in, so a later agent knows what the item asks for.

@@ -1,5 +1,6 @@
 import { isFactProposal } from "@powerloom/core/src/facts/factProposals";
 import { isOpen } from "@powerloom/core/src/tasks/items";
+import { itemStatusLabel } from "@powerloom/core/src/tasks/itemStatusLabel";
 import { LocalText } from "../components/LocalText";
 import { FlowTag } from "../components/TaskTags";
 import { HrefLink } from "../components/HrefLink";
@@ -58,7 +59,9 @@ function stateText(item: ItemRow): string {
     return isFactProposal(item) ? "fact to confirm · doesn't block" : "waits for you";
   }
 
-  return (item.data as { needsWeb?: boolean } | null)?.needsWeb ? `${item.status} · needs web` : item.status;
+  const status = itemStatusLabel(item);
+
+  return (item.data as { needsWeb?: boolean } | null)?.needsWeb ? `${status} · needs web` : status;
 }
 
 // The task's current result: the final one, else the newest.

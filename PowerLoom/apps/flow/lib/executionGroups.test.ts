@@ -15,6 +15,7 @@ describe("executionGroups", () => {
   it("puts a running execution that needs no one under Running, and every finished one under Finished", () => {
     assert.equal(groupOf(badge("running"), true), "running");
     assert.equal(groupOf(badge("queued"), true), "running");
+    assert.equal(groupOf({ tone: "running", label: "starting" }, true), "running");
 
     for (const tone of ["done", "failed", "cancelled"]) {
       assert.equal(groupOf(badge(tone), false), "finished", tone);

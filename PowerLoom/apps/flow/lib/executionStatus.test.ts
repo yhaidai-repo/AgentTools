@@ -28,6 +28,12 @@ describe("executionStatusBadge", () => {
     assert.deepEqual(badge, { tone: "queued", label: "queued", title: "Ready; waits for a free agent slot" });
   });
 
+  it("says starting, not stalled or queued, while an agent has just got a task and its run is not active yet", () => {
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, isStarting: true, startable: true } });
+
+    assert.deepEqual(badge, { tone: "running", label: "starting", title: "An agent got the task; its run is starting" });
+  });
+
   it("keeps the status of an execution that is over, whatever is left open", () => {
     const badges = (["done", "failed", "cancelled"] as const).map((status) => executionStatusBadge({ status, attention: { ...idle, waitingForItemId: "HT-1-001" } }));
 

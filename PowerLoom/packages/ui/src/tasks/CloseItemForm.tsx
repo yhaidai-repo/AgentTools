@@ -11,13 +11,24 @@ import { KeptForm } from "../components/KeptForm";
 import type { ActionResult } from "../models/ActionResult";
 import type { FormAction } from "../models/FormAction";
 import { isImplicitSubmit } from "../lib/isImplicitSubmit";
+import { hasOwnReject } from "../lib/hasOwnReject";
 import { missingAnswers } from "../lib/missingAnswers";
 
 const BUTTONS: Record<string, { decision: string; label: string; secondary?: boolean }[]> = {
-  question: [{ decision: "answer", label: "Answer" }, { decision: "dismiss", label: "Dismiss", secondary: true }],
+  question: [{ decision: "answer", label: "Answer" }, { decision: "dismiss", label: "Reject", secondary: true }],
   human: [{ decision: "done", label: "Done" }, { decision: "cancel", label: "Cancel task", secondary: true }],
-  finding: [{ decision: "answer", label: "Close with answer" }, { decision: "dismiss", label: "Dismiss", secondary: true }],
+  finding: [{ decision: "answer", label: "Close with answer" }, { decision: "dismiss", label: "Reject", secondary: true }],
 };
+
+type DecisionButton = (typeof BUTTONS)[string][number];
+
+// With the form's own buttons the main button is theirs, and a form that offers Reject itself keeps that one "no".
+function decisionButtons(kind: string, form: AnswerForm | null): DecisionButton[] {
+  const hasFormButtons = form?.fields.some((field) => field.kind === "buttons") ?? false;
+  const buttons = (BUTTONS[kind] ?? []).filter((button) => button.secondary || !hasFormButtons);
+
+  return hasOwnReject(form) ? buttons.filter((button) => button.decision !== "dismiss") : buttons;
+}
 
 // One open question, human task or finding: a text answer and/or files, then the decision button.
 // A structured human task gets one card per step with its answer box inside (user decisions 2026-10-05, 2026-10-18), the
@@ -52,7 +63,7 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
     }
   }
 
-  // A dismissal or a cancellation needs no answers: only an answer is held back for a required field left empty.
+  // A reject or a cancel needs no answers: only an answer is held back for a required field left empty.
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const { submitter } = event.nativeEvent as SubmitEvent;
     const isDecline = submitter?.hasAttribute("formnovalidate") ?? false;
@@ -74,7 +85,7 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
       <FileInput name="file" accept={accept} />
       <div className="actions">
         {buttonsField && <AnswerButtons field={buttonsField} disabled={isPending} hasComment={hasComment} recommended={recommended} />}
-        {BUTTONS[kind]?.filter((button) => !(buttonsField && !button.secondary)).map((button) => (
+        {decisionButtons(kind, form).map((button) => (
           <button key={button.decision} type="submit" name="decision" value={button.decision} disabled={isPending} formNoValidate={button.secondary} className={button.secondary ? "secondary" : undefined}>
             {button.label}
           </button>

@@ -16,4 +16,6 @@ export interface ExecutionAttention {
   heldReasons: string[];
   /** Open work, but no run, nothing startable, nobody to wait for and no reason: it is stuck (KI-013), not running. */
   isStalled?: boolean;
+  /** An agent got a task a moment ago and its run is not active yet; left out otherwise. */
+  isStarting?: boolean;
 }

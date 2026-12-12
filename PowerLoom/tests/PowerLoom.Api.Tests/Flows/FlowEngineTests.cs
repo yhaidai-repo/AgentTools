@@ -817,6 +817,31 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    // FX-043: a person's reject of the question a task asked (gate answer) lets the task go on without the answer; before, the
+    // dispatcher blocked it with "was dismissed without an answer" and the execution sat in Needs you.
+    [Fact]
+    public async Task A_task_waiting_for_an_answer_stays_open_and_startable_when_its_question_is_rejected()
+    {
+        var flow = await SaveFlowAsync("Rejected question", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+        var question = await SeedQuestionAsync(plan);
+
+        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+
+        var asker = await HandOffAsync(execution.Id, plan, "build", Building, Builder, question);
+
+        Assert.Equal([question], await OpenDependenciesAsync(asker));
+
+        await CloseAsync(question, ItemStatus.Dismissed, "not needed");
+
+        Assert.Empty(await OpenDependenciesAsync(asker));
+        Assert.Empty(await RefusalsOfAsync(asker.Id));
+        Assert.Equal(ItemStatus.Open, (await LoadTaskAsync(asker.Id)).Status);
+
+        await host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
     [Fact]
     public async Task A_start_node_of_the_implement_kind_reads_its_review_and_another_kind_does_not()
     {
@@ -1058,6 +1083,20 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Human, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, FlowExecutionId = from.FlowExecutionId, Title = "Review the plan", Status = status, Assignee = "human", Data = data, HeldBy = "[]" });
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({from.Id}, {Builder}, 'human', {id}, 'review', 'approve', 'Review the plan.')");
+
+        return id;
+    }
+
+    // A question the sender's agent handed to a person, with the answer gate its asker's task waits behind.
+    private async Task<string> SeedQuestionAsync(LocalItem from)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var id = $"Q-{from.Id}-{Guid.NewGuid():N}"[..24];
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Question, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = "Which way?", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({from.Id}, {Builder}, 'question', {id}, 'ask', 'answer', 'Which way?')");
 
         return id;
     }

@@ -20,7 +20,7 @@ describe("ItemOpenForms", () => {
   it("gives a finding Submit to vault, then the close form", () => {
     const html = forms(item("finding", "open", { type: "issue", project: "shop" }));
 
-    assert.match(html, /<h2>Submit to vault<\/h2>[\s\S]*<h2>Or close it here<\/h2>[\s\S]*Dismiss/);
+    assert.match(html, /<h2>Submit to vault<\/h2>[\s\S]*<h2>Or close it here<\/h2>[\s\S]*Reject/);
     assert.ok(html.indexOf("Submit to vault") < html.indexOf("Or close it here"));
   });
 
@@ -28,7 +28,7 @@ describe("ItemOpenForms", () => {
     const html = forms(item("finding", "in-progress", { type: "issue", project: "shop" }));
 
     assert.match(html, /Being added to the register/);
-    assert.doesNotMatch(html, /<form|Dismiss/);
+    assert.doesNotMatch(html, /<form|Reject/);
   });
 
   it("gives a question its answer form", () => {

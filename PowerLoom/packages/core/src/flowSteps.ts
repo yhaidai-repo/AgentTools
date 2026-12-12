@@ -44,6 +44,8 @@ export interface FlowTaskRow {
   heldBy?: string[];
   /** Whether an agent run of the task is active now; left out, an in-progress task counts as running (KI-013). */
   runActive?: boolean;
+  /** Claimed by an agent less than 5 minutes ago: its run is on the way, so no run yet is not a stall; left out, false. */
+  isStarting?: boolean;
   /** The items in its dependsOn that are still unsettled: the task can't start while any is; left out, none. */
   openDependencies?: string[];
   /** The open questions and human tasks it waits for (its dependsOn and the dispatcher's "Waiting for …" holds name them); left out, none. */

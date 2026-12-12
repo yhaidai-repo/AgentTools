@@ -55,6 +55,23 @@ describe("attentionOf", () => {
     assert.equal(attention.isStalled, true);
   });
 
+  // FX-044: a task claimed a moment ago has no run yet, and the execution said "stalled" and landed in Needs you.
+  it("does not call a just-claimed task stalled while its run is on the way, and says it is starting", () => {
+    const tasks = [task("WT-1-206", "in-progress", { runActive: false, isStarting: true }), task("HT-1-027", "cancelled", { kind: "human", assignee: "human" })];
+    const attention = attentionOf(tasks);
+
+    assert.equal(attention.runInProgress, false);
+    assert.equal(attention.isStarting, true);
+    assert.equal(attention.isStalled, false);
+  });
+
+  it("calls a claimed task stalled once the starting window is over", () => {
+    const attention = attentionOf([task("WT-1-206", "in-progress", { runActive: false, isStarting: false })]);
+
+    assert.equal(attention.isStarting, undefined);
+    assert.equal(attention.isStalled, true);
+  });
+
   it("does not call an open task startable while an item it depends on is still open, and says what it waits for", () => {
     const attention = attentionOf([task("RT-1-001", "open", { openDependencies: ["AT-1-002"] })]);
 
