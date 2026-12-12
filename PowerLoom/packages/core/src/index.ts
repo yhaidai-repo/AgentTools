@@ -141,6 +141,7 @@ export * from "./textSimilarity";
 export type { RegisterJob } from "./models/RegisterJob";
 export * from "./findings";
 export * from "./pbiRepos";
+export * from "./pbiPage";
 export * from "./pbiConfluencePages";
 export * from "./pbiAdmin";
 // Commands: contracts for every caller (web actions now, an MCP server later).

@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import { listSkills, readSkill, type SkillSummary } from "@agenttools/runtime/skills";
-import { CHARS_PER_TOKEN } from "@/lib/pbiContextSize";
+import { CHARS_PER_TOKEN } from "@powerloom/core";
 import { estimateTokens, skillParts } from "@/lib/skillParts";
 import type { SkillFolder } from "@/models/SkillFolder";
 import type { SkillListRow } from "./models/SkillListRow";

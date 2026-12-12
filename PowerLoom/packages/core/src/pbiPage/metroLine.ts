@@ -1,9 +1,8 @@
-import type { PipelineStatus } from "@powerloom/core";
-import { agentRun, localItem, statusHistory } from "@powerloom/db";
+import { agentRun, localItem, statusHistory, type PowerLoomDb } from "@powerloom/db";
 import { and, asc, count, eq, like } from "drizzle-orm";
-import type { MetroStation } from "@/models/MetroStation";
-import type { StageTask } from "@/models/StageTask";
-import { getDb } from "./db";
+import type { MetroStation } from "../models/MetroStation";
+import type { PipelineStatus } from "../models/PipelineStatus";
+import type { StageTask } from "../models/StageTask";
 
 // The metro line's stations and the statuses each covers. Waiting on you, stale and closed aren't stations: the PBI
 // stays at the station it was at, and the page tells why.
@@ -28,8 +27,8 @@ interface Stay {
 
 // The PBI's stations: where it has been and for how long (from its status history), what its agent tasks did there,
 // where it is now.
-export async function loadMetroLine(adoId: number, current: PipelineStatus): Promise<MetroStation[]> {
-  const [stays, tasks] = await Promise.all([loadStays(adoId), loadStageTasks(adoId)]);
+export async function loadMetroLine(db: PowerLoomDb, adoId: number, current: PipelineStatus): Promise<MetroStation[]> {
+  const [stays, tasks] = await Promise.all([loadStays(db, adoId), loadStageTasks(db, adoId)]);
   const here = currentStation(current, stays);
 
   return skipPassedOver(STATIONS.map((station, index) => toStation(station, index, here, stays, tasks)));
@@ -52,8 +51,8 @@ function toStation(station: (typeof STATIONS)[number], index: number, here: numb
 }
 
 // The PBI's agent tasks with their runs.
-async function loadStageTasks(adoId: number): Promise<StageTask[]> {
-  const rows = await getDb()
+async function loadStageTasks(db: PowerLoomDb, adoId: number): Promise<StageTask[]> {
+  const rows = await db
     .select({ kind: localItem.kind, status: localItem.status, runs: count(agentRun.id) })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
@@ -64,8 +63,8 @@ async function loadStageTasks(adoId: number): Promise<StageTask[]> {
 }
 
 // Each status the PBI left, with how long it stayed; the stay at the current status runs until now.
-async function loadStays(adoId: number): Promise<Stay[]> {
-  const rows = await getDb()
+async function loadStays(db: PowerLoomDb, adoId: number): Promise<Stay[]> {
+  const rows = await db
     .select({ toStatus: statusHistory.toStatus, at: statusHistory.at })
     .from(statusHistory)
     .where(and(eq(statusHistory.entityKind, "pbi"), eq(statusHistory.entityId, String(adoId))))

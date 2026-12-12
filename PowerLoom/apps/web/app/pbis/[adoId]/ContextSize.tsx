@@ -1,11 +1,13 @@
+import { loadPbiContextSize } from "@powerloom/core";
+import { backlogMount } from "@/lib/backlogMount";
+import { getDb } from "@/lib/db";
 import { formatPercent, formatTokens } from "@/lib/format";
-import { loadPbiContextSize } from "@/lib/pbiContextSize";
 import type { PbiDetail } from "@/lib/pbiDetail";
 
 // The header chip: how big the context is that every agent run and chat on this PBI starts with, and which part weighs
 // what (user request 2026-10-13), so a growing PBI shows before its runs get expensive.
 export async function ContextSize({ pbi }: { pbi: PbiDetail["pbi"] }) {
-  const size = await loadPbiContextSize(pbi);
+  const size = await loadPbiContextSize(getDb(), backlogMount(), pbi);
 
   return (
     <details className="context-size">

@@ -1,4 +1,4 @@
-import { readActiveAdoSettings } from "@powerloom/core";
+import { loadMetroLine, readActiveAdoSettings } from "@powerloom/core";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -6,7 +6,6 @@ import { loadChangedAt } from "@/lib/backlogRows";
 import { getDb } from "@/lib/db";
 import { isOpen } from "@/lib/items";
 import { loadPbiDetail } from "@/lib/pbiDetail";
-import { loadMetroLine } from "@/lib/pipelineMetro";
 import type { Crumb } from "@/models/Crumb";
 import { AdoTab } from "./AdoTab";
 import { AgentsTab } from "./AgentsTab";
@@ -33,7 +32,7 @@ export default async function PbiPage({ params, searchParams }: { params: Promis
   }
 
   const ado = await readActiveAdoSettings(getDb(), detail.pbi.vault);
-  const [stations, changedAt] = await Promise.all([loadMetroLine(adoId, detail.pbi.pipelineStatus), loadChangedAt(getDb(), adoId)]);
+  const [stations, changedAt] = await Promise.all([loadMetroLine(getDb(), adoId, detail.pbi.pipelineStatus), loadChangedAt(getDb(), adoId)]);
   const waiting = detail.items.filter((item) => isOpen(item) && item.assignee === "human" && item.kind !== "finding").length;
   // The Notes tab has no grid and is where the user types, so it isn't re-rendered under them.
   const isRefreshed = tab !== "notes";

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@agenttools/config": "*",
+    "@agenttools/runtime": "*",
     "@agenttools/usage": "*",
     "@powerloom/attachments": "*",
     "@powerloom/client": "*",

@@ -8,6 +8,8 @@ export { isScheduleForm, saveScheduleFromForm } from "./scheduleForm";
 export { OTHER_ANSWER, OTHER_ANSWER_TEXT, isOtherAnswer } from "./otherAnswer";
 export { agentModelByType } from "./agentModelByType";
 export { modelPickerOf } from "./modelPicker";
+export { addConfluenceLinkFromForm, addPbiAttachmentFromForm, savePbiBranchFromForm, savePbiReposFromForm, savePbiSkillsFromForm, savePbiUserNotesFromForm } from "./pbiForms";
+export { closePbiMessage, deletePbiMessage, loadConfluenceMessage, planPbiMessage, preparePbiMessage, removeConfluenceLink, reopenPbiMessage } from "./pbiPageActions";
 export { attachTaskFilesFromForm, editTaskFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm } from "./taskForms";
 export { actOnSelectedTasksFromForm } from "./taskListForm";
 export { uploadTaskFiles } from "./uploadTaskFiles";

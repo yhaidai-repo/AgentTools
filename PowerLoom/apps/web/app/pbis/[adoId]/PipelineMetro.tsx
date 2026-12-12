@@ -1,7 +1,6 @@
-import type { PipelineStatus } from "@powerloom/core";
+import type { MetroStation, PipelineStatus } from "@powerloom/core";
 import { StationLine, type Station } from "@powerloom/ui";
 import { formatHours } from "@/lib/format";
-import type { MetroStation } from "@/models/MetroStation";
 
 const PAUSES: Partial<Record<PipelineStatus, string>> = { "waiting-human": "waiting on you", stale: "stale", closed: "closed" };
 

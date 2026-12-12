@@ -1,83 +1,75 @@
 "use server";
 
-import { addConfluenceLinkAction, loadConfluencePageAction, removeConfluenceLinkAction, savePbiReposAction, savePbiSkillsAction, savePbiUserNotesAction } from "@powerloom/core";
+import {
+  addConfluenceLinkFromForm,
+  addPbiAttachmentFromForm,
+  loadConfluenceMessage,
+  removeConfluenceLink as removeConfluenceLinkOf,
+  savePbiBranchFromForm,
+  savePbiReposFromForm,
+  savePbiSkillsFromForm,
+  savePbiUserNotesFromForm,
+} from "@powerloom/core";
 import { revalidatePath } from "next/cache";
+import { webActionContext } from "@/lib/actionContext";
 import { afterItemChange } from "@/lib/afterItemChange";
-import { runWebAction, uploadAttachments } from "@/lib/actionContext";
-import { formText, readUploads } from "@/lib/formFields";
 import type { ActionResult } from "@/models/ActionResult";
 
-// One or more files, chosen, pasted or dropped (user decision 2026-10-09).
 export async function addAttachment(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const adoId = Number(form.get("adoId"));
-  const files = await readUploads(form, "file");
+  const result = await addPbiAttachmentFromForm(webActionContext(), form);
 
-  if (files.length === 0) {
-    return { ok: false, message: "Choose, paste or drop a file." };
+  if (result.ok) {
+    await afterItemChange(Number(form.get("adoId")));
   }
 
-  const stored = await uploadAttachments(adoId, files, { itemId: null, sourceUrl: null });
-
-  if (!stored.ok) {
-    return { ok: false, message: stored.error };
-  }
-
-  await afterItemChange(adoId);
-
-  return { ok: true, message: `Uploaded as ${stored.value.join(", ")}.` };
+  return result;
 }
 
-// The user's repo list (user decision 2026-10-02); answers refinement's open repo question too.
 export async function saveRepos(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const adoId = Number(form.get("adoId"));
-  const saved = await runWebAction(savePbiReposAction, { adoId, repos: form.getAll("repo").map(String) });
+  const result = await savePbiReposFromForm(webActionContext(), form);
 
-  revalidatePath(`/pbis/${adoId}`, "layout");
+  revalidatePath(`/pbis/${Number(form.get("adoId"))}`, "layout");
 
-  return saved.ok ? { ok: true, message: `Saved ${saved.value.saved} repo(s). Research and design clone these.` } : { ok: false, message: saved.error };
+  return result;
 }
 
-// "Load from Confluence" for a linked page whose content is missing: PowerLoom holds the token, so it fetches the page;
-// it also closes the task asking for the content, and a failure becomes (or stays) that task with the reason.
 export async function loadFromConfluence(adoId: number, url: string): Promise<ActionResult> {
-  const loading = await runWebAction(loadConfluencePageAction, { adoId, url });
-
-  return loading.ok ? { ok: true, message: "Loading from Confluence; reload in a few seconds." } : { ok: false, message: loading.error };
+  return loadConfluenceMessage(webActionContext(), adoId, url);
 }
 
-// A Confluence page added to the PBI's attachments as a link (user decision 2026-10-02): listed for the later agents with
-// why, opened by agents with the Confluence tools; not fetched. A page already listed keeps its entry.
 export async function addConfluenceLink(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const adoId = Number(form.get("adoId"));
-  const added = await runWebAction(addConfluenceLinkAction, { adoId, url: formText(form, "url") ?? "", why: formText(form, "why") });
+  const result = await addConfluenceLinkFromForm(webActionContext(), form);
 
-  revalidatePath(`/pbis/${adoId}`);
+  revalidatePath(`/pbis/${Number(form.get("adoId"))}`);
 
-  return added.ok ? { ok: true, message: "Link added. Later agents on this PBI get it with why." } : { ok: false, message: added.error };
+  return result;
 }
 
 export async function removeConfluenceLink(adoId: number, url: string): Promise<void> {
-  await runWebAction(removeConfluenceLinkAction, { adoId, url });
+  await removeConfluenceLinkOf(webActionContext(), adoId, url);
   revalidatePath(`/pbis/${adoId}`);
 }
 
-// The user's list for the PBI's later agents; from now on refinement leaves it. Skills kept from the list keep who added them.
 export async function saveSkills(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const adoId = Number(form.get("adoId"));
-  const skills = form.getAll("skill").map(String).map((name) => ({ name, reason: formText(form, `reason:${name}`) ?? "" }));
-  const saved = await runWebAction(savePbiSkillsAction, { adoId, skills });
+  const result = await savePbiSkillsFromForm(webActionContext(), form);
 
-  revalidatePath(`/pbis/${adoId}`);
+  revalidatePath(`/pbis/${Number(form.get("adoId"))}`);
 
-  return saved.ok ? { ok: true, message: `Saved ${saved.value.saved} skill(s). The next agent runs on this PBI load them.` } : { ok: false, message: saved.error };
+  return result;
 }
 
-// The user's own notes: the PBI note's `## Notes` section, read by the agents with the note (user decision 2026-10-13).
 export async function saveUserNotes(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const adoId = Number(form.get("adoId"));
-  const saved = await runWebAction(savePbiUserNotesAction, { adoId, text: String(form.get("text") ?? ""), loadedText: String(form.get("loaded") ?? "") });
+  const result = await savePbiUserNotesFromForm(webActionContext(), form);
 
-  revalidatePath(`/pbis/${adoId}`);
+  revalidatePath(`/pbis/${Number(form.get("adoId"))}`);
 
-  return saved.ok ? { ok: true, message: "Saved to the PBI note. The next agent runs on this PBI read it." } : { ok: false, message: saved.error };
+  return result;
+}
+
+export async function saveBranch(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const result = await savePbiBranchFromForm(webActionContext(), form);
+
+  revalidatePath(`/pbis/${Number(form.get("adoId"))}`);
+
+  return result;
 }

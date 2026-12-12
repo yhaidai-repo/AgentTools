@@ -1,8 +1,8 @@
 import { dirname } from "node:path";
 import { readSkill, type SkillFile } from "@agenttools/runtime/skills";
+import { CHARS_PER_TOKEN } from "@powerloom/core";
 import type { SkillPageData } from "@/app/agents/skills/models/SkillPageData";
 import { getAgentConfig } from "@/lib/agentConfig";
-import { CHARS_PER_TOKEN } from "@/lib/pbiContextSize";
 import { contentHash, loadRevisions, loadShippedSkill, loadSkillFile } from "@/lib/skillEditing";
 import { skillFolders } from "@/lib/skills";
 import type { SkillFolder } from "@/models/SkillFolder";

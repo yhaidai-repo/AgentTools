@@ -1,6 +1,6 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiAction, createPbiFromForm, createdPbiHref, planPbisAction, preparePbisAction, reopenPbiAction, readSyncSettings, saveSyncSettings, searchPbis, syncPbisAction, PBI_CHOICE_LIMIT, type Outcome, type PbiChoice } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiMessage, createPbiFromForm, createdPbiHref, deletePbiMessage, planPbiMessage, planPbisAction, preparePbiMessage, preparePbisAction, reopenPbiMessage, readSyncSettings, saveSyncSettings, searchPbis, syncPbisAction, PBI_CHOICE_LIMIT, type ActionMessage, type PbiChoice } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runWebAction, webActionContext } from "@/lib/actionContext";
@@ -52,15 +52,15 @@ export async function planSelected(_previous: ActionResult | null, form: FormDat
 
 // The PBI page's Prepare (user decision 2026-10-06: the Backlog's actions on the PBI too).
 export async function preparePbiAction(adoId: number): Promise<ActionResult> {
-  return startPbi(preparePbisAction, adoId);
+  const result = await preparePbiMessage(webActionContext(), adoId);
+
+  revalidatePath(`/pbis/${adoId}`);
+
+  return result;
 }
 
 export async function planPbiAction(adoId: number): Promise<ActionResult> {
-  return startPbi(planPbisAction, adoId);
-}
-
-async function startPbi(command: typeof preparePbisAction, adoId: number): Promise<ActionResult> {
-  const result = await startPbis(command, [adoId]);
+  const result = await planPbiMessage(webActionContext(), adoId);
 
   revalidatePath(`/pbis/${adoId}`);
 
@@ -106,22 +106,20 @@ async function changeSelected(form: FormData, path: "/api/pbis/close" | "/api/pb
 
 // The PBI page's Close and Reopen.
 export async function closePbiServerAction(adoId: number): Promise<ActionResult> {
-  return pageResult(adoId, await runWebAction(closePbiAction, { adoId }));
+  return revalidatedAfterChange(adoId, await closePbiMessage(webActionContext(), adoId));
 }
 
 export async function reopenPbiServerAction(adoId: number): Promise<ActionResult> {
-  return pageResult(adoId, await runWebAction(reopenPbiAction, { adoId }));
+  return revalidatedAfterChange(adoId, await reopenPbiMessage(webActionContext(), adoId));
 }
 
-function pageResult(adoId: number, outcome: Outcome<{ message: string }>): ActionResult {
-  if (!outcome.ok) {
-    return { ok: false, message: outcome.error };
+function revalidatedAfterChange(adoId: number, result: ActionMessage): ActionResult {
+  if (result.ok) {
+    revalidatePath(`/pbis/${adoId}`);
+    revalidatePath("/pbis");
   }
 
-  revalidatePath(`/pbis/${adoId}`);
-  revalidatePath("/pbis");
-
-  return { ok: true, message: outcome.value.message };
+  return result;
 }
 
 // The Backlog's Delete (user decision 2026-10-06): the selected PBIs in one request; a refused one is reported.
@@ -179,14 +177,10 @@ export async function syncOnePbi(_previous: ActionResult | null, form: FormData)
 
 // Deletes in PowerLoom only, through PowerLoom (it removes the PBI's notes too). Refused while an agent runs on it.
 export async function deletePbiAction(adoId: number): Promise<ActionResult> {
-  const deleted = await powerloom.DELETE("/api/pbis", { body: { adoIds: [adoId] } });
+  const deleted = await deletePbiMessage(webActionContext(), adoId);
 
-  if (!deleted.response.ok || !deleted.data) {
-    return powerloomResult(deleted, "");
-  }
-
-  if (deleted.data.refused.length > 0) {
-    return { ok: false, message: deleted.data.refused[0] };
+  if (!deleted.ok) {
+    return deleted;
   }
 
   revalidatePath("/pbis");

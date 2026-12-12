@@ -1,3 +1,4 @@
+import { userSkillsRoot } from "@powerloom/core";
 import { loadAgentColors } from "@/lib/loadAgentColors";
 import type { ReactNode } from "react";
 import { LinkPicker } from "@/components/LinkPicker";
@@ -7,7 +8,7 @@ import { agentsUrl } from "@/lib/agentsUrl";
 import { getDb } from "@/lib/db";
 import { periodStart } from "@/lib/periodStart";
 import { periodOf } from "@/lib/ranges";
-import { skillFolders, userSkillsRoot } from "@/lib/skills";
+import { skillFolders } from "@/lib/skills";
 import { loadSkillUsage } from "@/lib/skillUsage";
 import { AddSkills } from "./skills/AddSkills";
 import { categoriesOf, matchingSkills, skillGroups } from "./skills/skillGroups";

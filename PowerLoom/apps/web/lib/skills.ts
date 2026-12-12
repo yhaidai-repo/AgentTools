@@ -1,5 +1,5 @@
 import { listSkills, type SkillCatalog } from "@agenttools/runtime/skills";
-import { isWritableSkillFolder, skillFoldersOf } from "@powerloom/core";
+import { envSkillFolderPaths, isWritableSkillFolder, userSkillsRoot } from "@powerloom/core";
 import type { SkillFolder } from "@/models/SkillFolder";
 import type { SkillSource } from "@/models/SkillSource";
 import { getDb } from "./db";
@@ -15,7 +15,7 @@ export async function loadSkillCatalog(): Promise<SkillCatalog> {
 
 // SKILL_FOLDERS with the user's root replaced by the folders Settings → Agents switches on (as every host resolves it).
 export function skillFolderPaths(): Promise<string[]> {
-  return skillFoldersOf(getDb(), baseSkillFolders(), userSkillsRoot());
+  return envSkillFolderPaths(getDb());
 }
 
 // Where each folder lives on the host, so the user knows where to add a skill.
@@ -33,17 +33,8 @@ export function isEditableSkillFolder(path: string): boolean {
   return isWritableSkillFolder(path, POWERLOOM_SKILLS_FOLDER, userSkillsRoot());
 }
 
-// Where the user's skills root (SKILLS_PATH on the PC) is mounted; null when this install has none.
-export function userSkillsRoot(): string | null {
-  return process.env.USER_SKILLS_ROOT?.trim() || null;
-}
-
 export function userSkillsHostRoot(): string {
   return process.env.SKILLS_PATH ?? "SKILLS_PATH in .env";
-}
-
-function baseSkillFolders(): string[] {
-  return (process.env.SKILL_FOLDERS ?? "").split(":").filter(Boolean);
 }
 
 function sourceOf(path: string): SkillSource {

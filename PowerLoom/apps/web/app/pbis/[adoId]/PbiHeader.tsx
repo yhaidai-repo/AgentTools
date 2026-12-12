@@ -1,4 +1,4 @@
-import { workItemUrl, type AdoSettings } from "@powerloom/core";
+import { workItemUrl, type AdoSettings, type MetroStation, type PbiStarter } from "@powerloom/core";
 import { InFlowTags, PlannedDates, WorkEffortStats, WorkFact, WorkHeader, WorkStat, pbiWorkStatus } from "@powerloom/ui";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,8 +15,6 @@ import type { PbiDetail } from "@/lib/pbiDetail";
 import { personName } from "@/lib/personName";
 import { runHrefs } from "@/lib/runHrefs";
 import { sprintName } from "@/lib/sprintProgress";
-import type { MetroStation } from "@/models/MetroStation";
-import type { PbiStarter } from "@/models/PbiStarter";
 import { ContextSize } from "./ContextSize";
 import { MoreActions } from "./MoreActions";
 import { PipelineMetro } from "./PipelineMetro";

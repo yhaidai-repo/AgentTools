@@ -1,8 +1,6 @@
-import { pbiContextBlocks } from "@powerloom/core";
-import type { workItem } from "@powerloom/db";
-import type { PbiContextSize } from "@/models/PbiContextSize";
-import { backlogMount } from "./backlogMount";
-import { getDb } from "./db";
+import type { PowerLoomDb, workItem } from "@powerloom/db";
+import type { PbiContextSize } from "../models/PbiContextSize";
+import { pbiContextBlocks } from "../pbiContext/buildPbiContext";
 
 type WorkItemRow = typeof workItem.$inferSelect;
 
@@ -11,8 +9,8 @@ export const CHARS_PER_TOKEN = 4;
 
 // The context every agent run and Continue chat on the PBI starts with (ref.read), measured part by part. References
 // an agent reads on top (ref_read, attachments) aren't counted.
-export async function loadPbiContextSize(pbi: WorkItemRow): Promise<PbiContextSize> {
-  const blocks = await pbiContextBlocks(getDb(), backlogMount(), pbi);
+export async function loadPbiContextSize(db: PowerLoomDb, backlogMount: string, pbi: WorkItemRow): Promise<PbiContextSize> {
+  const blocks = await pbiContextBlocks(db, backlogMount, pbi);
   const parts = blocks.map((block) => ({ name: block.name, chars: block.text.length, tokens: estimateTokens(block.text.length) }));
   const chars = parts.reduce((sum, part) => sum + part.chars, 0);
 

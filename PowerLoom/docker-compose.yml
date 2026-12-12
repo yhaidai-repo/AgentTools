@@ -220,11 +220,20 @@ services:
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}  # the repos folder as the PC sees it: New item's PC checkout list builds its paths from it
       REPOS_MOUNT: /repos  # … and lists each local repo's worktrees from its git dir here
+      VAULT_PATH: ${VAULT_PATH}  # same as web: the PBI page reads the PBI note and the user's notes
+      BACKLOG_MOUNT: /vault  # same as web, read-only here
+      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills  # same as web: the PBI page's skill picker lists the skills an agent may use
+      USER_SKILLS_ROOT: /skills  # same as web
+      SKILLS_PATH: ${SKILLS_PATH}  # same as web
     ports:
       - "127.0.0.1:${FLOW_PORT:-3120}:3000"
     volumes:
+      - ${VAULT_PATH:?set in .env}:/vault:ro  # same as web
       - ${VAULTS_ROOT:?set in .env}:/vaults:ro
       - ${REPOS_ROOT:?set in .env}:/repos:ro
+      - ${SKILLS_PATH:?set in .env}:/skills:ro  # same as web
+      - ./skills:/app/PowerLoom/skills:ro  # same as web
+      - ../DevHub/skills:/app/DevHub/skills:ro  # same as web
     depends_on:
       powerloom:
         condition: service_healthy
