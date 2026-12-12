@@ -1,4 +1,4 @@
-import { loadRunPage, obsidianLink, runVaultOf } from "@powerloom/core";
+import { listRunRecordings, loadRunPage, obsidianLink, runVaultOf } from "@powerloom/core";
 import { OtherVaultPage, RunDetail, RunRerun, otherVaultOf } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NoVault } from "@/components/NoVault";
@@ -41,7 +41,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
   return (
     <div className="ui-views">
-      <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} noteHref={obsidianLink} />
+      <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} noteHref={obsidianLink} recordings={await listRunRecordings(run.id)} />
     </div>
   );
 }

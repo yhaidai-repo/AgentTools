@@ -22,6 +22,7 @@ import "@powerloom/ui/vault-switch.css";
 import "@powerloom/ui/runs.css";
 import "@powerloom/ui/tasks.css";
 import "@powerloom/ui/results.css";
+import "@powerloom/ui/recordings.css";
 import "@xyflow/react/dist/style.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";

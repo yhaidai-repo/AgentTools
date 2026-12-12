@@ -1,6 +1,6 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import { loadRunTotals, type ItemPage } from "@powerloom/core";
-import { ItemView, type ItemActions, type ItemParts } from "@powerloom/ui";
+import { loadRunTotals, taskRunRecordings, type ItemPage } from "@powerloom/core";
+import { ItemView, TaskRecordings, type ItemActions, type ItemParts } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { CancelTaskButton } from "@/components/CancelTaskButton";
 import { ContinueTask } from "@/components/ContinueTask";
@@ -41,7 +41,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 
   return (
     <div className="ui-views">
-      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page), usage }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} />, watch: <RunWatch /> }} loadResult={loadResult} />
+      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page), usage }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} />, watch: <RunWatch />, recordings: <TaskRecordings runs={await taskRunRecordings(page)} hrefs={taskHrefs} /> }} loadResult={loadResult} />
     </div>
   );
 }

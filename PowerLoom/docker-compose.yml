@@ -225,6 +225,7 @@ services:
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills  # same as web: the PBI page's skill picker lists the skills an agent may use
       USER_SKILLS_ROOT: /skills  # same as web
       SKILLS_PATH: ${SKILLS_PATH}  # same as web
+      BROWSER_RECORDINGS: /recordings  # the run and task pages play and link a run's browser recordings (KI-030)
     ports:
       - "127.0.0.1:${FLOW_PORT:-3120}:3000"
     volumes:
@@ -234,6 +235,7 @@ services:
       - ${SKILLS_PATH:?set in .env}:/skills:ro  # same as web
       - ./skills:/app/PowerLoom/skills:ro  # same as web
       - ../DevHub/skills:/app/DevHub/skills:ro  # same as web
+      - browser-recordings:/recordings:ro  # read-only: Flow serves only a run's own folder; the browser service writes it
     depends_on:
       powerloom:
         condition: service_healthy

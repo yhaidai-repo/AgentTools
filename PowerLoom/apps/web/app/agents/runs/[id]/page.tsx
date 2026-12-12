@@ -1,4 +1,4 @@
-import { loadRunPage, runVaultOf } from "@powerloom/core";
+import { listRunRecordings, loadRunPage, runVaultOf } from "@powerloom/core";
 import { OtherVaultPage, RunDetail, RunRerun, otherVaultOf } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NoVault } from "@/components/NoVault";
@@ -8,7 +8,6 @@ import { vaultChoice } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { obsidianLink } from "@/lib/obsidian";
 import { runHrefs } from "@/lib/runHrefs";
-import { listRunRecordings } from "@/lib/runRecordings";
 import { getUsageStore } from "@/lib/usage";
 import { RerunTaskButton } from "@/app/items/RerunTaskButton";
 import { StopTaskButton } from "@/app/items/StopTaskButton";

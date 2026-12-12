@@ -1,9 +1,19 @@
 import { posix } from "node:path";
 import { Readable } from "node:stream";
-import type { RecordingFile } from "./models/RecordingFile";
-import type { RequestedRange } from "./models/RequestedRange";
+import { findRunRecording, isRunInVault, type RecordingFile, type RequestedRange } from "@powerloom/core";
+import type { PowerLoomDb } from "@powerloom/db";
 
 const SINGLE_RANGE = /^bytes=(\d*)-(\d*)$/;
+
+// One file of a run's browser recordings (KI-030): the video plays, a screenshot shows, the trace downloads. Only the
+// run's own folder of the recordings volume, by case and file path (`shots/after.png`); a run of another vault is not
+// found, as on its page. Shared by every app's recording route.
+export async function runRecordingResponse(db: PowerLoomDb, vault: string | null, runId: number, caseName: string, fileParts: string[], rangeHeader: string | null): Promise<Response> {
+  const isFound = vault !== null && Number.isInteger(runId) && (await isRunInVault(db, runId, vault));
+  const recording = isFound ? await findRunRecording(runId, caseName, fileParts) : null;
+
+  return recording ? recordingResponse(recording, rangeHeader) : new Response("Not found", { status: 404 });
+}
 
 // A recording as the browser needs it: a video seeks with Range requests (206), a trace downloads, the rest shows inline.
 // The body streams from the recording's open handle and closes it at the end; an answer without a body closes it now.

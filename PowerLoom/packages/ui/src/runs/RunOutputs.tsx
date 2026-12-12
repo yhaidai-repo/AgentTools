@@ -12,13 +12,14 @@ interface RunOutputsProps {
 }
 
 // What the run made, as status rows like the PBI page's items: the PBI note and refinement version, the items it
-// created, and the notes the tech-writer wrote (its outputs that are no item). `producers` names the sub-session that
-// made an output, when one did.
+// created, and the notes the tech-writer wrote (its outputs that are no item), with one row for the recording files
+// a browser case made (they show in the Recordings panel). `producers` names the sub-session that made an output, when
+// one did.
 export function RunOutputs({ outputs, producers = {}, hrefs, noteHref }: RunOutputsProps) {
-  const { pbi, refinementVersion, items, notes } = outputs;
+  const { pbi, refinementVersion, items, notes, recordingFiles } = outputs;
   const pbiPath = pbi?.vaultPath;
 
-  if (refinementVersion === null && items.length === 0 && notes.length === 0) {
+  if (refinementVersion === null && items.length === 0 && notes.length === 0 && recordingFiles === 0) {
     return <p className="hint">None.</p>;
   }
 
@@ -34,6 +35,7 @@ export function RunOutputs({ outputs, producers = {}, hrefs, noteHref }: RunOutp
           <span className="item-state">{item.kind} · {item.status}{producedBy(producers, item.id)}</span>
         </div>
       ))}
+      {recordingFiles > 0 && <div className="item-row"><span className="dot ok" /><a href="#recordings">Recordings ({recordingFiles} {recordingFiles === 1 ? "file" : "files"})</a></div>}
       {notes.map((note) => <div key={note} className="item-row"><span className="dot ok" /><span className="item-title mono">{note}</span><span className="item-state">{producedBy(producers, note)}</span></div>)}
     </div>
   );

@@ -4,7 +4,7 @@ import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, before, describe, it } from "node:test";
-import { findRunRecording, listRunRecordings } from "./runRecordings";
+import { findRunRecording, listRunRecordings, recordingRefOf } from "./runRecordings";
 
 const root = mkdtempSync(join(tmpdir(), "recordings-"));
 const outside = mkdtempSync(join(tmpdir(), "outside-"));
@@ -111,5 +111,33 @@ describe("findRunRecording", () => {
     await rm(join(root, "powerloom-run-10"), { recursive: true });
 
     assert.equal(await findRunRecording(10, "case", ["video.webm"], root), null);
+  });
+});
+
+describe("recordingRefOf", () => {
+  it("names the run, case and file of a path the browser service listed, whatever prefix the stack gives its runs", () => {
+    assert.deepEqual(recordingRefOf("/recordings/flowdev-powerloom-run-8238/login/shots/after.png"), { runId: 8238, caseName: "login", file: "shots/after.png", kind: "image" });
+    assert.deepEqual(recordingRefOf("/recordings/powerloom-run-7/login/video-1.webm"), { runId: 7, caseName: "login", file: "video-1.webm", kind: "video" });
+    assert.deepEqual(recordingRefOf("/recordings/powerloom-run-7/login/trace.zip"), { runId: 7, caseName: "login", file: "trace.zip", kind: "trace" });
+  });
+
+  it("is null for a path the file route would refuse", () => {
+    const refused = [
+      "/recordings/powerloom-run-7/login/../../powerloom-run-8/case/video.webm",
+      "/recordings/../powerloom-run-7/login/video.webm",
+      "/recordings/powerloom-run-7/login/.hidden.png",
+      "/recordings/powerloom-run-7/login/shots/.hidden/secret.png",
+      "/recordings/powerloom-run-7/login/page-1.yml",
+      "/recordings/powerloom-run-7/login/console-1.log",
+      "/recordings/powerloom-run-7/login/a/b/c/d/after.png",
+      "/recordings/powerloom-run-7/login",
+      "/recordings/powerloom-run-7/video.webm",
+      "/recordings/login/video.webm",
+      "C:\recordings\powerloom-run-7\login\video.webm",
+      "notes/summary.md",
+      "",
+    ];
+
+    assert.deepEqual(refused.map((path) => recordingRefOf(path)), refused.map(() => null));
   });
 });

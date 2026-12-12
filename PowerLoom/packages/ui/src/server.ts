@@ -8,5 +8,6 @@ export { rerunSelectedRuns } from "./server/rerunSelectedRuns";
 export { pbiAttachmentResponse } from "./server/pbiAttachmentResponse";
 export { runningRunsResponse } from "./server/runningRunsResponse";
 export { runExportResponse } from "./server/runExportResponse";
+export { runRecordingResponse } from "./server/recordingResponse";
 export type { RerunTask } from "./models/RerunTask";
 export { notInstalledRoute } from "./server/notInstalledRoute";

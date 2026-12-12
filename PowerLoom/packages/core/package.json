@@ -12,6 +12,7 @@
     "@agenttools/usage": "*",
     "@powerloom/confluence": "*",
     "@powerloom/db": "*",
+    "@powerloom/sandbox": "*",
     "@powerloom/sql": "*",
     "@powerloom/vault": "*",
     "drizzle-orm": "^0.45.3",

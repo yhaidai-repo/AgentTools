@@ -36,6 +36,10 @@ services:
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}  # a run's recordings folder carries the prefix
 
+  flow:
+    environment:
+      POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}  # same as web
+
   sandbox:
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}

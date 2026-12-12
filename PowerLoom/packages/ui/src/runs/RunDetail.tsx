@@ -7,6 +7,7 @@ import { LocalNote } from "../components/LocalNote";
 import { Panel } from "../components/Panel";
 import { CoordinationRecordLists } from "./CoordinationRecordLists";
 import { upperFirst } from "../lib/format";
+import { recordingHref } from "../lib/recordingHref";
 import { traceCountLabel } from "../lib/traceCountLabel";
 import { runWorkStatus } from "../lib/workStatus";
 import { runEndPanel } from "../lib/runOutcomes";
@@ -44,7 +45,7 @@ interface RunDetailProps {
 }
 
 // One run, the same page in every app (KI-025): its header, then the body as wide as it (user, 2026-11-28: the header
-// was full width, the body a narrow column): a failure first, its outputs with the first message folded under them
+// was full width, the body a narrow column): a failure first, the run's recordings (the proof), its outputs with the first message folded under them
 // (user, 2026-11-29: side by side left a lone box beside them), the other panels, and the trace across the page. A run whose agent started sub-agents shows its trace by session (user decision
 // 2026-10-28); one without looks as before.
 export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref, recordings = [] }: RunDetailProps) {
@@ -60,6 +61,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       <RunHeader run={run} task={task} usage={usage} turns={data.turnLimits} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="run-body">
         {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{upperFirst(runWorkStatus(run.outcome).label)}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
+        <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
         <Panel title="Outputs">
           <RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} />
           <details className="run-input-fold">
@@ -67,7 +69,6 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
             <pre className="run-input">{run.input ?? "–"}</pre>
           </details>
         </Panel>
-        <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
         <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} loadRunEvents={loadRunEvents} isLive={run.outcome === "running"} sharedError={run.error} agents={palette} />
         {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
         <RunCaptures captures={data.captures} />
@@ -78,12 +79,6 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       </div>
     </>
   );
-}
-
-function recordingHref(runHref: string, recording: RunRecording): string {
-  const fileParts = recording.file.split("/").map(encodeURIComponent);
-
-  return `${runHref}/recordings/${encodeURIComponent(recording.caseName)}/${fileParts.join("/")}`;
 }
 
 function mainEvents(sessions: RunSessionTrace): RunSessionTrace["events"] {

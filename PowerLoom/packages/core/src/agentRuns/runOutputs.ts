@@ -2,13 +2,15 @@ import { agentRun, localItem, refinement, workItem, type PowerLoomDb } from "@po
 import { and, eq, inArray } from "drizzle-orm";
 import type { RunOutputsPbi } from "../models/RunOutputsPbi";
 import type { RunOutputsView } from "../models/RunOutputsView";
+import { recordingRefOf } from "../recordings/runRecordings";
 
 type RunRow = typeof agentRun.$inferSelect;
 
 // What the run made: the PBI and refinement version it wrote, the items it created, and its outputs that are no item
-// (the notes the tech-writer wrote).
+// (the notes the tech-writer wrote); the recording files a browser case listed are counted, not listed.
 export async function loadRunOutputs(db: PowerLoomDb, run: RunRow): Promise<RunOutputsView> {
-  const ids = (run.outputs ?? []).filter((output) => !output.includes("refinement"));
+  const outputs = (run.outputs ?? []).filter((output) => !output.includes("refinement"));
+  const ids = outputs.filter((output) => recordingRefOf(output) === null);
   const items = ids.length > 0 ? await db.select().from(localItem).where(inArray(localItem.id, ids)) : [];
 
   return {
@@ -16,6 +18,7 @@ export async function loadRunOutputs(db: PowerLoomDb, run: RunRow): Promise<RunO
     refinementVersion: await refinementVersionOf(db, run),
     items,
     notes: ids.filter((output) => !items.some((item) => item.id === output)),
+    recordingFiles: outputs.length - ids.length,
   };
 }
 

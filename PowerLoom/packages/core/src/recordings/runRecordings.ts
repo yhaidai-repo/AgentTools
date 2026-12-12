@@ -2,14 +2,16 @@ import type { Dirent } from "node:fs";
 import { constants } from "node:fs";
 import { open, readdir, realpath, stat } from "node:fs/promises";
 import { join, posix, relative, sep } from "node:path";
-import type { RunRecording } from "@powerloom/core";
 import { ownerPrefix } from "@powerloom/sandbox";
-import type { RecordingFile } from "./models/RecordingFile";
-import type { RecordingType } from "./models/RecordingType";
+import type { RecordingFile } from "../models/RecordingFile";
+import type { RecordingRef } from "../models/RecordingRef";
+import type { RecordingType } from "../models/RecordingType";
+import type { RunRecording } from "../models/RunRecording";
 
 // The browser service records a run's cases under this owner name, behind the stack's own prefix (the agents'
-// RUN_OWNER_PREFIX; the web app doesn't depend on the agents package).
-const RUN_OWNER = "powerloom-run-";
+// RUN_OWNER_PREFIX; core doesn't depend on the agents package).
+export const RUN_OWNER = "powerloom-run-";
+const RUN_FOLDER = new RegExp(`${RUN_OWNER}([0-9]+)$`);
 // Each part of a case or file path as browser_open and the MCP make them: no separators and no leading dot, so never "..".
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // A screenshot the agent saved in a folder of its case (shots/after.png) is a few levels deep at most.
@@ -27,7 +29,7 @@ const TYPES: Record<string, RecordingType> = {
   ".zip": { kind: "trace", contentType: "application/zip" },
 };
 
-// The browser-recordings volume, mounted read-only into the web app (compose service `web`).
+// The browser-recordings volume, mounted read-only into the web and Flow apps (compose services `web` and `flow`).
 export function recordingsRoot(): string {
   return process.env.BROWSER_RECORDINGS || "/recordings";
 }
@@ -64,6 +66,23 @@ export async function findRunRecording(runId: number, caseName: string, filePart
   } catch (error) {
     return whenGone(error);
   }
+}
+
+// Which recording a path the browser service listed (`/recordings/<prefix>powerloom-run-<id>/<case>/<file>`) is, by the
+// same rules the file route applies; anything else (no run folder, a dot or separator in a part, a file that isn't a
+// recording) is null.
+export function recordingRefOf(path: string): RecordingRef | null {
+  const parts = path.split("/").filter((part) => part !== "");
+  const runIndex = parts.findIndex((part) => RUN_FOLDER.test(part));
+  const [caseName, ...fileParts] = parts.slice(runIndex + 1);
+  const file = fileParts.join("/");
+  const type = typeOf(file);
+
+  if (runIndex < 0 || !type || !parts.every((part) => NAME.test(part)) || !isRecordingPath([caseName, ...fileParts])) {
+    return null;
+  }
+
+  return { runId: Number(RUN_FOLDER.exec(parts[runIndex])![1]), caseName, file, kind: type.kind };
 }
 
 async function openInside(folder: string, path: string, names: { caseName: string; file: string; type: RecordingType }): Promise<RecordingFile | null> {
