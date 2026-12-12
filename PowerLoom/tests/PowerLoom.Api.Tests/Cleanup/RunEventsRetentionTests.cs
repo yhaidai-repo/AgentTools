@@ -47,17 +47,29 @@ public sealed class RunEventsRetentionTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_dry_run_reports_what_each_cleaner_would_take_and_deletes_nothing()
+    public async Task A_preview_reports_what_each_cleaner_would_take_and_deletes_nothing()
     {
         await SeedAsync();
 
-        var results = await CleanAsync(dryRun: true);
+        var results = await CleanAsync(dryRun: false, preview: true);
 
         Assert.Equal("2 rows", results[RunEventsCleaner.StoreName].Note);
         Assert.Equal("4 rows", results[FailedRunEventsCleaner.StoreName].Note);
         Assert.Equal("4 rows", results[UnattributedRunEventsCleaner.StoreName].Note);
         Assert.All(results.Values, result => Assert.All(result.Actions, action => Assert.False(action.Deleted)));
         Assert.Equal(AllEventRows, await AllEventRowsAsync());
+    }
+
+    [Fact]
+    public async Task The_vault_dry_run_setting_does_not_keep_the_rows()
+    {
+        await SeedAsync();
+
+        await CleanAsync(dryRun: true);
+
+        Assert.Equal(0, await EventRowsAsync([successRun]));
+        Assert.Equal(0, await EventRowsAsync([oldFailedRun]));
+        Assert.Equal(1, await EventRowsAsync(OrphanRun));
     }
 
     [Fact]
@@ -115,7 +127,7 @@ public sealed class RunEventsRetentionTests(PowerLoomHost host) : IAsyncLifetime
         await SeedAsync();
         await SaveUnattributedDaysAsync(5);
 
-        var results = await CleanAsync(dryRun: true);
+        var results = await CleanAsync(dryRun: false, preview: true);
 
         Assert.Equal("6 rows", results[UnattributedRunEventsCleaner.StoreName].Note);
     }

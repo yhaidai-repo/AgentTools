@@ -155,6 +155,7 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         RequireContained(vault, trashed);
         ReplaceInTrash(source, target);
+        TrashStamp.Touch(target);
     }
 
     // The one place every write passes, so no writer creates the vault's backlog folder when it may be an unmounted one. A

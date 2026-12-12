@@ -2,8 +2,8 @@ using PowerLoom.Features.Cleanup.Models;
 
 namespace PowerLoom.Features.Cleanup.Cleaners;
 
-// A store of database rows past a retention buffer: a dry run reports what is due, a real run deletes it. The
-// vault's dry-run setting decides (the context), never the cleaner.
+// A store of database rows past a retention buffer: a preview reports what is due, every other run deletes it. The
+// vault's dry-run setting is for file stores: row stores free no files to inspect first and grow without it.
 public abstract class DueRowsCleaner : IArtefactCleaner, IStorageArea
 {
     public abstract string Store { get; }
@@ -30,7 +30,7 @@ public abstract class DueRowsCleaner : IArtefactCleaner, IStorageArea
 
         var target = TargetOf(cutoff.Value);
 
-        if (context.DryRun)
+        if (context.Preview)
             return new CleanerResult([CleanupAction.Planned(Store, target, due.Bytes)], $"{due.Rows} rows");
 
         var deleted = await DeleteAsync(context.Vault, cutoff.Value, cancellation);

@@ -52,11 +52,11 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task A_dry_run_reports_the_rows_past_the_default_retention_and_deletes_nothing()
+    public async Task A_preview_reports_the_rows_past_the_default_retention_and_deletes_nothing()
     {
         await SeedAsync();
 
-        var results = await CleanAsync(dryRun: true);
+        var results = await CleanAsync(dryRun: false, preview: true);
 
         Assert.Equal("2 rows", results[ToolCallLogCleaner.StoreName].Note);
         Assert.Equal("1 rows", results[OutsideReadsLogCleaner.StoreName].Note);
@@ -82,6 +82,17 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task The_vault_dry_run_setting_does_not_keep_the_rows()
+    {
+        await SeedAsync();
+
+        var results = await CleanAsync(dryRun: true);
+
+        Assert.All(results.Values, result => Assert.All(result.Actions, action => Assert.True(action.Deleted)));
+        Assert.Equal([10, 100], await DataAccessAgesAsync());
+    }
+
+    [Fact]
     public async Task A_preview_deletes_nothing_even_when_the_settings_say_to_delete()
     {
         await SeedAsync();
@@ -99,7 +110,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
         await SeedAsync();
         await SaveRetentionAsync(toolCallDays: 5, dataAccessDays: 20);
 
-        var results = await CleanAsync(dryRun: true);
+        var results = await CleanAsync(dryRun: false, preview: true);
 
         Assert.Equal("3 rows", results[ToolCallLogCleaner.StoreName].Note);
         Assert.Equal("2 rows", results[OutsideReadsLogCleaner.StoreName].Note);
@@ -112,7 +123,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
         await SeedAsync();
         await SaveRetentionAsync(toolCallDays: 200, dataAccessDays: 50);
 
-        var results = await CleanAsync(dryRun: true);
+        var results = await CleanAsync(dryRun: false, preview: true);
 
         Assert.Equal("2 rows", results[ToolCallLogCleaner.StoreName].Note);
         Assert.Equal("2 rows", results[OutsideReadsLogCleaner.StoreName].Note);

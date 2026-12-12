@@ -87,7 +87,7 @@ public sealed class SqlCleanupJobTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(1, dryRun.Items);
         Assert.True(Directory.Exists(old));
-        Assert.Contains(await LogRowsAsync(), row => row.Resource == SqlSnapshotsCleaner.StoreName && row.Outcome == CleanupLog.Planned && row.Request == "dry-run");
+        Assert.DoesNotContain(await LogRowsAsync(), row => row.Request == "dry-run");
 
         await SaveSettingsAsync(dryRun: false);
         await RunAsync();

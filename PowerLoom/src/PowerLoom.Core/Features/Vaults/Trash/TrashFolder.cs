@@ -122,6 +122,7 @@ public sealed class TrashFolder(VaultRoots roots)
         }
 
         File.Move(source, checkedTarget.Value, overwrite: true);
+        TrashStamp.Touch(checkedTarget.Value);
 
         return Outcome<bool>.Success(true);
     }
