@@ -330,7 +330,7 @@ export class ScenarioRenderer {
       return `Screenshot failed: ${captured.problem}`;
     }
 
-    result.shots.push({ ...planned, ...captured });
+    result.shots.push({ ...planned, ...captured, width: captured.raster.width, height: captured.raster.height });
 
     return null;
   }

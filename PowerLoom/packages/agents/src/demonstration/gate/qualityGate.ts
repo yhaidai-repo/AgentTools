@@ -33,8 +33,8 @@ function stepProblems(scenario: Scenario, render: RenderResult): string[] {
 
 function captureProblems(render: RenderResult): string[] {
   const masked = render.shots.reduce((sum, shot) => sum + shot.masks, 0);
-  const sizes = render.shots.filter((shot) => shot.raster.width !== VIEWPORT.width || shot.raster.height !== VIEWPORT.height)
-    .map((shot) => `A screenshot is ${shot.raster.width}×${shot.raster.height}, not the fixed ${VIEWPORT.width}×${VIEWPORT.height} viewport.`);
+  const sizes = render.shots.filter((shot) => shot.width !== VIEWPORT.width || shot.height !== VIEWPORT.height)
+    .map((shot) => `A screenshot is ${shot.width}×${shot.height}, not the fixed ${VIEWPORT.width}×${VIEWPORT.height} viewport.`);
   const problems = masked > 0 ? [`${masked} region(s) would need a mask (a filled password field or a task mask selector is on screen); run against the demo vault's data.`] : [];
 
   return [...problems, ...sizes.slice(0, 1)];
@@ -44,7 +44,7 @@ function limitProblems(gif: EncodedGif): string[] {
   const problems: string[] = [];
 
   if (gif.frames > MAX_FRAMES) {
-    problems.push(`${gif.frames} frames; the limit is ${MAX_FRAMES}.`);
+    problems.push(`More than ${MAX_FRAMES} frames, the limit.`);
   }
 
   if (gif.durationMs > MAX_DURATION_MS) {
@@ -67,7 +67,7 @@ function endStateProblems(scenario: Scenario, render: RenderResult): string[] {
   const pathProblem = expected && render.endState.path !== expected ? [`The final page is ${render.endState.path ?? "unknown"}, not ${expected}.`] : [];
   const textProblems = render.endState.missingText.map((text) => `The final frame does not show "${text}".`);
   const final = render.shots.find((shot) => shot.moment === "final");
-  const blank = final && isBlank(final.raster) ? ["The final frame is blank."] : [];
+  const blank = final?.raster && isBlank(final.raster) ? ["The final frame is blank."] : [];
 
   return [...pathProblem, ...textProblems, ...blank];
 }

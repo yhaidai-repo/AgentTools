@@ -8,7 +8,7 @@ import type { RenderedShot } from "./models/RenderedShot";
 import { ScenarioRenderer } from "./ScenarioRenderer";
 import { scenarioSchema } from "./scenarioSchema";
 import { planScenario } from "./framePlan";
-import { GIF_WIDTH, VIEWPORT } from "./timing";
+import { GIF_WIDTH, MAX_FRAMES, VIEWPORT } from "./timing";
 
 const scenario = scenarioSchema.parse({
   name: "save-hosts",
@@ -56,6 +56,26 @@ function localPaletteAfter(gif: Buffer, descriptor: number): string {
   const start = descriptor + IMAGE_DESCRIPTOR_SIZE;
 
   return gif.subarray(start, start + 3 * (2 << (packed & 7))).toString("hex");
+}
+
+async function* streamed<T>(items: T[]): AsyncGenerator<T> {
+  yield* items;
+}
+
+async function collected<T>(items: AsyncIterable<T>): Promise<T[]> {
+  const all: T[] = [];
+
+  for await (const item of items) {
+    all.push(item);
+  }
+
+  return all;
+}
+
+async function encoded(frames: { raster: Raster; delayMs: number }[]): Promise<Buffer> {
+  const encoding = await encodeGif(streamed(frames), MAX_FRAMES);
+
+  return encoding.gif!;
 }
 
 function withPixel(raster: Raster, pixel: number): Raster {
@@ -228,50 +248,92 @@ describe("scenario renderer", () => {
 
 describe("GIF frames", () => {
   function shot(value: number, frames: RenderedShot["frames"]): RenderedShot {
-    return { step: 0, moment: "before", frames, raster: solid(VIEWPORT.width, VIEWPORT.height, value), masks: 0, hidden: 0, sha256: "0".repeat(64) };
+    return { step: 0, moment: "before", frames, raster: solid(VIEWPORT.width, VIEWPORT.height, value), width: VIEWPORT.width, height: VIEWPORT.height, masks: 0, hidden: 0, sha256: "0".repeat(64) };
   }
 
-  it("scales to the GIF width, draws the cursor where planned and merges repeated frames", () => {
-    const frames = composeFrames([shot(200, [
+  it("scales to the GIF width, draws the cursor where planned and merges repeated frames", async () => {
+    const plan = [
       { cursor: { x: 640, y: 400 }, pulse: null, delayMs: 900 },
       { cursor: { x: 640, y: 400 }, pulse: null, delayMs: 40 },
       { cursor: { x: 700, y: 420 }, pulse: null, delayMs: 40 },
-    ])]);
+    ];
+    const frames = await collected(composeFrames([shot(200, plan)]));
+    const encoding = await encodeGif(composeFrames([shot(200, plan)]), MAX_FRAMES);
     const tip = (frames[0].raster.data.readUInt32LE(((400 * 0.75) * GIF_WIDTH + 640 * 0.75) * 4));
 
-    assert.equal(frames.length, 2);
-    assert.equal(frames[0].delayMs, 940);
+    assert.equal(frames.length, 3);
+    assert.equal(encoding.frames, 2);
+    assert.equal(encoding.durationMs, 980);
     assert.equal(frames[0].raster.width, GIF_WIDTH);
+    assert.equal(encoding.width, GIF_WIDTH);
     assert.notEqual(tip, frames[0].raster.data.readUInt32LE(0), "the cursor's tip is drawn at the scaled point");
   });
 
-  it("redraws the whole frame on a new page, so the old page leaves no ghost", () => {
+  it("redraws the whole frame on a new page, so the old page leaves no ghost", async () => {
     const page = solid(20, 20, 40);
     const frames = [page, withPixel(page, 5), solid(20, 20, 200)].map((raster) => ({ raster, delayMs: 100 }));
 
-    assert.deepEqual(framesOf(encodeGif(frames)).map((frame) => frame.transparent), [false, true, false]);
+    assert.deepEqual(framesOf(await encoded(frames)).map((frame) => frame.transparent), [false, true, false]);
   });
 
-  it("draws small changes in one palette, so a cursor leaves no trail", () => {
+  it("draws small changes in one palette, so a cursor leaves no trail", async () => {
     const page = solid(20, 20, 40);
     const frames = [page, withPixel(page, 5), withPixel(page, 6), withPixel(page, 7)].map((raster) => ({ raster, delayMs: 100 }));
-    const [, first, second, third] = framesOf(encodeGif(frames));
+    const [, first, second, third] = framesOf(await encoded(frames));
 
     assert.ok(first.palette.length > 0);
     assert.equal(second.palette, first.palette);
     assert.equal(third.palette, first.palette);
   });
 
-  it("encodes only the changed pixels after the first frame", () => {
+  it("encodes only the changed pixels after the first frame", async () => {
     const busy = shot(0, Array.from({ length: 10 }, (_, index) => ({ cursor: { x: 100 + index * 40, y: 300 }, pulse: null, delayMs: 40 })));
 
-    busy.raster.data.forEach((_, offset) => { busy.raster.data[offset] = offset % 4 === 3 ? 255 : (offset * 7919) % 251; });
+    busy.raster!.data.forEach((_, offset) => { busy.raster!.data[offset] = offset % 4 === 3 ? 255 : (offset * 7919) % 251; });
 
-    const glide = composeFrames([busy]);
-    const single = encodeGif(glide.slice(0, 1));
-    const animated = encodeGif(glide);
+    const glide = await collected(composeFrames([busy]));
+    const single = await encoded(glide.slice(0, 1));
+    const animated = await encoded(glide);
 
     assert.equal(animated.subarray(0, 6).toString("latin1"), "GIF89a");
     assert.ok(animated.length < single.length * 3, `${animated.length} bytes for 10 frames vs ${single.length} for one`);
+  });
+
+  it("merges repeats while streaming, across screenshots, and adds their delays", async () => {
+    const page = solid(20, 20, 40);
+    const encoding = await encodeGif(streamed([page, page, withPixel(page, 5), withPixel(page, 5), withPixel(page, 5)].map((raster) => ({ raster, delayMs: 100 }))), MAX_FRAMES);
+
+    assert.equal(encoding.frames, 2);
+    assert.equal(encoding.durationMs, 500);
+    assert.deepEqual([encoding.width, encoding.height], [20, 20]);
+    assert.equal(framesOf(encoding.gif!).length, 2);
+  });
+
+  it("stops without a GIF once the merged frames pass the limit", async () => {
+    let read = 0;
+    const page = solid(20, 20, 40);
+
+    async function* endless(): AsyncGenerator<{ raster: Raster; delayMs: number }> {
+      for (let pixel = 0; pixel < 50; pixel++) {
+        read++;
+
+        yield { raster: withPixel(page, pixel), delayMs: 40 };
+      }
+    }
+
+    const encoding = await encodeGif(endless(), 5);
+
+    assert.equal(encoding.gif, null);
+    assert.equal(encoding.frames, 6);
+    assert.equal(read, 6);
+  });
+
+  it("releases each full screenshot once scaled, except the last", async () => {
+    const shots = [shot(10, [{ cursor: null, pulse: null, delayMs: 40 }]), shot(20, [{ cursor: null, pulse: null, delayMs: 40 }])];
+
+    await collected(composeFrames(shots));
+
+    assert.equal(shots[0].raster, null);
+    assert.notEqual(shots[1].raster, null);
   });
 });
