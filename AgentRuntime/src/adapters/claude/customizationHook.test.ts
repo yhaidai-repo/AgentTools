@@ -35,6 +35,7 @@ describe("a .claude folder below the worktree's root or in the run's git dir", (
 
       assert.equal(specific?.permissionDecision, "deny", tool);
       assert.match(specific?.permissionDecisionReason ?? "", /web\/\.claude.*top-level \.claude/s, tool);
+      assert.match(specific?.permissionDecisionReason ?? "", /tracks unchanged is allowed; this one differs from the start commit/, tool);
     }
   });
 

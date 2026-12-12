@@ -7,6 +7,7 @@ import type { SandboxAccess } from "./models/SandboxAccess";
 import { createSandboxShell } from "./createSandboxShell";
 import { SandboxShell } from "./SandboxShell";
 import { customizationLookCommand } from "./customizationLook";
+import type { StartCommit } from "./models/StartCommit";
 
 const WORKTREE = "/repo-cache/.worktrees/team/app/feature-1";
 const worktree: RunWorktree = { repo: "app", path: WORKTREE, runRepo: "/repo-cache/.runs/team/app/run-9", objectsDir: "/repo-cache/team/app/.git/objects" };
@@ -251,6 +252,23 @@ describe("SandboxShell.customizationLook", () => {
     assert.equal(sent?.command, customizationLookCommand(WORKTREE, worktree.runRepo ?? null));
     assert.equal(sent?.plain, true, "the runner's own look reads no profile of the agent's");
     assert.equal(service.commands.filter((entry) => entry.command.includes("find ")).length, 1, "one command, not one for the processes and one for the folders");
+  });
+
+  it("compares the nested folders with the start commit of the run when the mounted worktree has one", async () => {
+    const service = new FakeService();
+    const started = { ...worktree, startCommit: "0123456789abcdef0123456789abcdef01234567" };
+    const { shell } = shellFor(service, { current: started });
+    const start: StartCommit = { commit: started.startCommit, objectsDir: started.objectsDir ?? "" };
+
+    await shell.run(call());
+    service.answers.push(() => lookOf("#PROCESSES", "#FOLDERS", "#PROCESSES"));
+    await shell.customizationLook();
+
+    const sent = service.commands.at(-1)?.command;
+
+    assert.equal(sent, customizationLookCommand(WORKTREE, worktree.runRepo ?? null, start));
+    assert.ok(sent?.includes(`git ls-tree -r -z --full-tree ${started.startCommit}`), "the look reads the start commit's tree");
+    assert.notEqual(sent, customizationLookCommand(WORKTREE, worktree.runRepo ?? null));
   });
 
   it("looks again at every call and remembers nothing: a folder a delayed process wrote after an empty look shows at the next", async () => {

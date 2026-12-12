@@ -80,7 +80,7 @@ export class WorkspaceResolver {
     try {
       prepared = await this.openWorktree(workspace, worktree, identity, isSandboxed ? request.runId : null, gsdRuntimeOf(request.model.provider));
 
-      this.runWorktree.current = { repo: workspace.repo.name, path: worktree, ...(prepared.run ? { runRepo: prepared.run.runRepo, objectsDir: prepared.run.objectsDir } : {}) };
+      this.runWorktree.current = { repo: workspace.repo.name, path: worktree, ...(prepared.run ? { runRepo: prepared.run.runRepo, objectsDir: prepared.run.objectsDir, startCommit: prepared.run.base } : {}) };
       this.runWorktree.last = this.runWorktree.current;
 
       if (!prepared.run) {

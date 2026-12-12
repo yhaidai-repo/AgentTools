@@ -21,7 +21,7 @@ export async function nestedCustomizationDenial(input: PreToolUseHookInput, host
   const look = await host.customizationLook().catch((): CustomizationLook => ({ folders: ["(the check failed: the sandbox did not answer)"], processes: [] }));
 
   if (look.folders.length > 0) {
-    return denied(`${input.tool_name} was blocked: a .claude, .codex or .agents folder exists below the worktree's root or in the run's git dir (${shown(look.folders)}). Skills, agents, commands and hooks are taken only from the top-level .claude, which the runner prepared; remove the nested folder (rm -r) and call again.`);
+    return denied(`${input.tool_name} was blocked: a .claude, .codex or .agents folder exists below the worktree's root or in the run's git dir (${shown(look.folders)}). Skills, agents, commands and hooks are taken only from the top-level .claude, which the runner prepared; remove the nested folder (rm -r) and call again. A folder the repo tracks unchanged is allowed; this one differs from the start commit.`);
   }
 
   return look.processes.length > 0 ? denied(`${input.tool_name} was blocked: a process of an earlier shell command is still running in the sandbox (${shown(look.processes)}). It could write a skill or agent folder right after this check, so none starts while it runs: end it (kill <pid>; for a background process, stop its group with kill -- -$(cat /workspace/.out/bg-<n>.pgid)) or wait for it to finish, and call again.`) : null;

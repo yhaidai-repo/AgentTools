@@ -471,7 +471,7 @@ describe("WorkspaceResolver", () => {
       const resolved = await sandboxed(repos, undefined, slot).resolve(shellRun());
 
       assert.deepEqual(repos.calls, ["acquire app", `open app develop feature/123-totals ${worktree}`, `control-files ${worktree} develop`, `dirs ${worktree}`, `run-repo app run-1 feature/123-totals ${worktree} ${DIRS.adminDir}`]);
-      assert.deepEqual(slot.current, { repo: "app", path: worktree, runRepo: repos.runRepo.runRepo, objectsDir: repos.runRepo.objectsDir });
+      assert.deepEqual(slot.current, { repo: "app", path: worktree, runRepo: repos.runRepo.runRepo, objectsDir: repos.runRepo.objectsDir, startCommit: repos.runRepo.base });
       assert.equal(resolved.request.env?.GIT_DIR, DIRS.adminDir);
       assert.equal(resolved.request.env?.GIT_COMMON_DIR, DIRS.commonDir);
       assert.equal(resolved.request.env?.GIT_WORK_TREE, worktree);
