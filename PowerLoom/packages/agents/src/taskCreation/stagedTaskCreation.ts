@@ -33,7 +33,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // A run's call of task.create (chaining v2): work for another agent, among the task types the agent's config lets it
 // create; any agent that handles the type takes it. Nothing waits for it: handing work on, to an agent or a person, is
 // hand_off's (user decision 2026-10-28). Tasks are only noted here; the run's commit writes them.
-export function stagedTaskCreation(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard, joinGuard?: JoinGuard): StagedCall<Input> {
+export function stagedTaskCreation(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard, joinGuard?: JoinGuard, documentGuard?: (task: CreatedTask) => string | null): StagedCall<Input> {
   const targets = allowedTargets(canAssign);
 
   return {
@@ -43,6 +43,12 @@ export function stagedTaskCreation(canAssign: string[], tasks: CreatedTask[], gu
       const task = toCreatedTask(input);
 
       const problems = [...runModelProblems(input), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
+
+      const documentProblem = documentGuard?.(task);
+
+      if (documentProblem) {
+        problems.push(documentProblem);
+      }
 
       return outcomeOf(await noteCheckedTask(task, problems, tasks, guard, workerGuard, joinGuard));
     },

@@ -1,4 +1,5 @@
 import type { AgentEvent } from "@agenttools/runtime";
+import type { ReadInput } from "../models/ReadInput";
 import type { ReadSource } from "../models/ReadSource";
 import { WebReads } from "./WebReads";
 
@@ -33,6 +34,10 @@ export class ReadLog {
 
   find(id: string): ReadSource | undefined {
     return this.sources.get(id.trim().toUpperCase());
+  }
+
+  inputs(): ReadInput[] {
+    return [...this.sources.values()].flatMap((source) => (source.tool === undefined ? [] : [{ tool: source.tool, input: source.input }]));
   }
 
   /** Every agent event of the run; only the SDK's web tools are kept (see WebReads). */

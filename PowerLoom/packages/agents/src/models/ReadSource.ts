@@ -3,6 +3,7 @@ export interface ReadSource {
   id: string;
   text: string;
   tool?: string;
+  input?: unknown;
   resultText?: string;
   fresh?: boolean;
 }

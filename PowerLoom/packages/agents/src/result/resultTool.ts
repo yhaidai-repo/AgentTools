@@ -31,10 +31,10 @@ const INPUT = {
 // `closedOf` names the waiting_for items that are closed already: a task never waits for those, so a live call naming one
 // is refused while the agent can still read it and go on; a call taken again on resume is kept, and the settlement
 // releases the task instead.
-export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null, closedOf: (ids: string[]) => Promise<ClosedItem[]> = async () => [], format: ResultFormat | null = null): ToolDefinition<any> {
+export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null, closedOf: (ids: string[]) => Promise<ClosedItem[]> = async () => [], format: ResultFormat | null = null, documentProblem: (text: string) => string | null = () => null): ToolDefinition<any> {
   const record = async (input: Input, isLive: boolean) => {
     const closed = isLive ? closedWaitProblems(await closedOf(existingRefs(input.waiting_for ?? []))) : [];
-    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem), ...summaryProblems(input), ...(format?.problems(input.status, input.data) ?? [])];
+    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem), ...summaryProblems(input), ...unnamedDocumentProblems(input, documentProblem), ...(format?.problems(input.status, input.data) ?? [])];
 
     if (problems.length > 0) {
       return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
@@ -68,6 +68,13 @@ function closedWaitProblems(closed: ClosedItem[]): string[] {
 
 function summaryProblems(input: Input): string[] {
   const problem = input.status === "blocked" ? blockedSummaryProblem(input.body) : null;
+
+  return problem === null ? [] : [problem];
+}
+
+// A partial result is the checkpoint before long work; only the result that ends the work must name the unread documents.
+function unnamedDocumentProblems(input: Input, documentProblem: (text: string) => string | null): string[] {
+  const problem = input.status === "partial" ? null : documentProblem(`${input.body}\n${input.details ?? ""}`);
 
   return problem === null ? [] : [problem];
 }
