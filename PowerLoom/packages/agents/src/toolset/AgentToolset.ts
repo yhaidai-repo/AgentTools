@@ -386,6 +386,11 @@ export class AgentToolset {
     return { turns: this.meter.toolCalls, maxTurns: limits.maxTurns, subAgentTurns: this.meter.subAgentTurns, subAgentMaxTurns: subAgentTurnLimitOf(agent), spentUsd: this.session.spentUsd, budgetUsd: limits.budgetUsd };
   }
 
+  /** A granted writer's output is its run's work (a review's comments): the run keeps it at any early stop. */
+  keepsStagedOutput(): boolean {
+    return this.writers.some((writer) => writer.keepsStagedOnCheckpoint === true);
+  }
+
   /** A run its turns or time stopped: only its result, as a checkpoint. What it staged (tasks, captures, the writers'
    *  outputs, the estimate) isn't committed; the next run continues the conversation and makes those calls again. */
   async commitCheckpoint(runId: number): Promise<void> {

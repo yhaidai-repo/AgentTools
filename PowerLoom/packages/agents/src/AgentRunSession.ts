@@ -15,6 +15,7 @@ import { continuationMessage, loadPreviousRunFacts, PreviousCommitStateError } f
 import type { ConversationPlan } from "./resume/models/ConversationPlan";
 import type { PreviousRun } from "./resume/models/PreviousRun";
 import type { RunOpening } from "./resume/models/RunOpening";
+import { withFreshStartNote } from "./resume/freshStartNote";
 import { clearStartOver, planConversation } from "./resume/planConversation";
 import { replayDraft } from "./resume/replayDraft";
 import { RunObserver } from "./RunObserver";
@@ -184,7 +185,7 @@ export class AgentRunSession {
   // A continued run first rebuilds its draft from the earlier conversation, then opens with the continuation note. If the
   // earlier conversation can't be read, the run starts fresh after all and no longer counts as continuing it.
   private async opening(conversations: ConversationStore | null, input: AgentRunInput, info: AgentRunInfo): Promise<RunOpening> {
-    const fresh = { firstMessage: input.firstMessage, conversation: this.plan.id ? { id: this.plan.id, continues: null } : undefined };
+    const fresh = this.freshOpening(input, this.plan.droppedStaged === true);
     const previous = this.plan.continues;
 
     if (info.agentSession) {
@@ -202,8 +203,12 @@ export class AgentRunSession {
       await this.phase("resume", { from: previous.id, freshBecause: errorMessage(error) });
       await this.deps.db.update(agentRun).set({ continuesRunId: null }).where(eq(agentRun.id, this.runId));
 
-      return fresh;
+      return this.freshOpening(input, previous.commitCompletedAt === null);
     }
+  }
+
+  private freshOpening(input: AgentRunInput, droppedStaged: boolean): RunOpening {
+    return { firstMessage: droppedStaged ? withFreshStartNote(input.firstMessage) : input.firstMessage, conversation: this.plan.id ? { id: this.plan.id, continues: null } : undefined };
   }
 
   private async continuation(conversations: ConversationStore, input: AgentRunInput, previous: PreviousRun, id: string, itemId: string | undefined): Promise<RunOpening> {

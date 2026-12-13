@@ -19,4 +19,8 @@ describe("early stops", () => {
   it("keep only the result when turns or time ran out or on Stop, everything at a budget stop", () => {
     assert.deepEqual(["max-turns", "timeout", "aborted", "budget-exceeded", "success"].map((outcome) => keepsOnlyResult(outcome as never)), [true, true, true, false, false]);
   });
+
+  it("keep everything at any early stop when a writer keeps its staged output, and a success stays no stop", () => {
+    assert.deepEqual(["max-turns", "timeout", "aborted", "budget-exceeded", "success"].map((outcome) => keepsOnlyResult(outcome as never, true)), [false, false, false, false, false]);
+  });
 });

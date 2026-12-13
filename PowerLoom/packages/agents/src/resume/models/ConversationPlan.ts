@@ -6,4 +6,6 @@ export interface ConversationPlan {
   id: string | null;
   continues: PreviousRun | null;
   skipped: string | null;
+  /** The earlier run that isn't continued never committed what it staged, so nothing of it is in this run's draft. */
+  droppedStaged?: boolean;
 }

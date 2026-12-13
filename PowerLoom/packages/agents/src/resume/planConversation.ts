@@ -57,12 +57,12 @@ async function continuation(db: PowerLoomDb, conversations: ConversationStore, i
   const kept = await runWithConversation(db, conversations, previous);
 
   if (!kept) {
-    return { continues: null, skipped: `run ${previous.id} kept no conversation` };
+    return { continues: null, skipped: `run ${previous.id} kept no conversation`, droppedStaged: previous.commitCompletedAt === null };
   }
 
   const mismatch = mismatchReason(info, kept);
 
-  return mismatch ? { continues: null, skipped: mismatch } : { continues: kept, skipped: null };
+  return mismatch ? { continues: null, skipped: mismatch, droppedStaged: kept.commitCompletedAt === null } : { continues: kept, skipped: null };
 }
 
 // A run that failed before its agent started (e.g. a repo didn't open) wrote no conversation; the run it was to

@@ -20,6 +20,8 @@ export interface RunWriter {
   readonly integration: string;
   /** The writer's save and the tasks the run created commit as one: a save that fails takes the tasks back (a refinement never ends half done, KI-017). */
   readonly savesWithTasks?: boolean;
+  /** A run of turns, time or Stop that ends early commits everything it staged, as a budget stop does, instead of keeping only its result (user decision 2026-12-13: a review's comments are its output). */
+  readonly keepsStagedOnCheckpoint?: true;
   tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[];
   /** The built-in actions the grant also gives; the toolset offers them as the run calls them, in the docs vault. */
   readonly actions?: Action<any, unknown>[];

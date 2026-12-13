@@ -16,9 +16,10 @@ export function isEarlyStop(outcome: RunOutcome): outcome is EarlyStop {
 }
 
 /** Turns or time ran out, or Stop (user decision 2026-10-26): only the result is kept, as a checkpoint; what the run
- *  staged isn't committed. A budget stop commits everything (user decision 2026-10-13). */
-export function keepsOnlyResult(outcome: RunOutcome): boolean {
-  return outcome === "max-turns" || outcome === "timeout" || outcome === "aborted";
+ *  staged isn't committed. A budget stop commits everything (user decision 2026-10-13), and so does any early stop of a
+ *  run whose writer keeps its staged output (a review's comments, user decision 2026-12-13). */
+export function keepsOnlyResult(outcome: RunOutcome, writerKeepsStaged = false): boolean {
+  return !writerKeepsStaged && (outcome === "max-turns" || outcome === "timeout" || outcome === "aborted");
 }
 
 /** The result of a run stopped early before it called write_result: partial, with the agent's last words. */
