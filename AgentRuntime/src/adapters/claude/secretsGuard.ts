@@ -1,6 +1,8 @@
 import type { ToolPolicy } from "../../models/ToolPolicy";
 import type { ToolPolicyCall } from "../../models/ToolPolicyCall";
 import type { ToolPolicyDecision } from "../../models/ToolPolicyDecision";
+import type { OwnToolResultScope } from "./models/OwnToolResultScope";
+import { isOwnToolResult } from "./ownToolResult";
 
 // Claude Code's file and shell tools, with the input fields that name a path or a command. Grep's `pattern` is the
 // text it searches for, not a path, so only Glob's pattern counts.
@@ -46,6 +48,18 @@ export const secretsGuard: ToolPolicy = (call) => {
 
   return secret ? denied(call.name, secret) : { allow: true };
 };
+
+// The same guard, except that Read and Grep may open the files the Claude CLI saved for this run's own oversized tool results
+// (the agent is told to read them). Without a scope (no config dir or no session id of the run) nothing under it is opened.
+export function secretsGuardFor(scope: Partial<OwnToolResultScope>): ToolPolicy {
+  const { configDir, sessionId } = scope;
+
+  if (!configDir || !sessionId) {
+    return secretsGuard;
+  }
+
+  return async (call) => ((await isOwnToolResult(call, { configDir, sessionId })) ? { allow: true } : secretsGuard(call));
+}
 
 function targets(call: ToolPolicyCall): string[] {
   const input = (call.input ?? {}) as Record<string, unknown>;
