@@ -21,7 +21,7 @@ const LIST_LIMIT = 500;
 
 type TaskListFilter = Pick<TaskFilter, "pbi" | "range" | "flowId" | "executionId" | "flowRunsOnly"> & Partial<Pick<TaskFilter, "kind" | "status" | "q">>;
 
-// Every task, question and finding of the vault in the period, across its PBIs plus those without one (e.g. a chat
+// Every task, question and finding of the vault with activity in the period (changed since it starts), across its PBIs plus those without one (e.g. a chat
 // draft's tech-writer task), latest change first. The Tasks page counts its kind and status pills over these and filters them
 // itself; a caller that wants one kind or status (task.list) passes it and the query filters. A flow scope (the Flow app's
 // lists) narrows them in the same query to the work of one flow, one execution or any execution. An execution lists all its
@@ -79,7 +79,7 @@ function searchConditions(search: string | undefined): SQL[] {
 }
 
 function baseConditions(pbiFilter: string, since: Date | null): SQL[] {
-  const conditions: SQL[] = [notInArray(localItem.kind, RESULT_KINDS), ne(localItem.status, "deleted"), ...(since ? [gte(localItem.createdAt, since)] : [])];
+  const conditions: SQL[] = [notInArray(localItem.kind, RESULT_KINDS), ne(localItem.status, "deleted"), ...(since ? [gte(localItem.updatedAt, since)] : [])];
   const pbi = pbiCondition(pbiFilter);
 
   return pbi ? [...conditions, pbi] : conditions;

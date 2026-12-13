@@ -77,8 +77,32 @@ describe("blockConditions", () => {
   it("lets the period decide, a running execution too", () => {
     const { sql: text } = render(and(...blockConditions(null, SINCE)) as SQL);
 
-    assert.match(text, /"flow_execution"\."started_at" >= \$\d+/);
+    assert.match(text, /"flow_execution"\."started_at" >= \$\d+::timestamptz/);
     assert.doesNotMatch(text, /status/);
+  });
+
+  it("keeps an execution that started before the period when it or a task of it changed in it", () => {
+    const { sql: text, params } = render(and(...blockConditions(null, SINCE)) as SQL);
+
+    assert.match(text, /or greatest\(.*max\(c\.updated_at\) from local_item c where c\.flow_execution_id = "flow_execution"\."id"\)\) >= \$\d+::timestamptz\)/);
+    assert.deepEqual(params, [SINCE.toISOString(), SINCE.toISOString()]);
+  });
+
+  it("checks the last change only after the start, so an execution that started in the period skips it", () => {
+    const { sql: text } = render(and(...blockConditions(null, SINCE)) as SQL);
+
+    assert.ok(text.indexOf("started_at") < text.indexOf("greatest("));
+  });
+
+  it("has no period without a start", () => {
+    assert.deepEqual(blockConditions(null, null), []);
+  });
+
+  it("ignores the period for one execution", () => {
+    const { sql: text, params } = render(and(...blockConditions({ kind: "execution", id: "FX-7", label: "FX-7" }, SINCE)) as SQL);
+
+    assert.doesNotMatch(text, /greatest|updated_at/);
+    assert.ok(!params.includes(SINCE.toISOString()));
   });
 
   it("narrows to one flow's executions beside the period", () => {

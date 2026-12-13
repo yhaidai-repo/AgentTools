@@ -42,11 +42,14 @@ describe("outsideConditions", () => {
     assert.ok(params.includes("research-result") && params.includes("deleted"));
   });
 
-  it("limits the period on the creation time", () => {
-    assert.match(render(SINCE).sql, /"created_at" >= \$\d+/);
+  it("limits the period on the last change: a task created long ago and changed in it is listed", () => {
+    const { sql } = render(SINCE);
+
+    assert.match(sql, /"updated_at" >= \$\d+/);
+    assert.doesNotMatch(sql, /created_at/);
   });
 
   it("has no period without a start", () => {
-    assert.doesNotMatch(render(null).sql, /created_at/);
+    assert.doesNotMatch(render(null).sql, /updated_at|created_at/);
   });
 });
