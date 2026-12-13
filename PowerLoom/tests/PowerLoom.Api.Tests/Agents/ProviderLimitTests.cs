@@ -1,4 +1,5 @@
 using Alba;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
@@ -19,6 +20,11 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
 {
     private const string OnCodex = "limit-codex";
     private const string OnClaude = "limit-claude";
+    private const string ExtraClaudeTask = "limit-claude-extra-task";
+    private const string Anthropic = "anthropic";
+    private const string OpenAiCodex = "openai-codex";
+    private const string CodexModel = """{"runModel":{"model":"gpt-6.1-sol","effort":"medium"}}""";
+    private const string ClaudeReason = "Claude subscription limit reached, resets at 2099-01-01 00:00 UTC";
     private const string Reason = "ChatGPT subscription limit reached, resets at 2099-01-01 00:00 UTC";
     private const string LaterReason = "ChatGPT subscription limit reached, resets at 2099-01-02 00:00 UTC";
     private const string OtherHold = "Waiting for you: Q-1-001";
@@ -120,6 +126,68 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task Dispatch_starts_a_codex_model_task_of_a_claude_agent_while_claude_is_limited()
+    {
+        await using var limit = await LimitAsync("2099-01-01T00:00:00Z", provider: Anthropic);
+
+        await SetDataAsync($"{OnClaude}-task", CodexModel);
+        await AddClaudeTaskAsync(ExtraClaudeTask);
+        await DispatchAsync(OnClaude);
+
+        var codexTask = await LoadTaskAsync($"{OnClaude}-task");
+        var claudeTask = await LoadTaskAsync(ExtraClaudeTask);
+
+        Assert.Equal((ItemStatus.InProgress, "[]"), (codexTask.Status, codexTask.HeldBy));
+        Assert.Equal((ItemStatus.Open, $"[\"{ClaudeReason}\"]"), (claudeTask.Status, claudeTask.HeldBy));
+    }
+
+    [Fact]
+    public async Task Run_now_on_a_codex_model_task_is_accepted_while_its_agents_provider_is_limited()
+    {
+        await using var limit = await LimitAsync("2099-01-01T00:00:00Z", provider: Anthropic);
+
+        await SetDataAsync($"{OnClaude}-task", CodexModel);
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { }).ToUrl($"/api/agents/{OnClaude}/run");
+            scenario.ConfigureHttpContext(context => context.Request.QueryString = new QueryString($"?taskId={OnClaude}-task"));
+            scenario.StatusCodeShouldBe(202);
+        });
+    }
+
+    [Fact]
+    public async Task Run_now_on_a_claude_task_is_refused_while_claude_is_limited()
+    {
+        await using var limit = await LimitAsync("2099-01-01T00:00:00Z", provider: Anthropic);
+
+        var refused = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { }).ToUrl($"/api/agents/{OnClaude}/run");
+            scenario.ConfigureHttpContext(context => context.Request.QueryString = new QueryString($"?taskId={OnClaude}-task"));
+            scenario.StatusCodeShouldBe(409);
+        });
+
+        Assert.Contains(ClaudeReason, await refused.ReadAsTextAsync());
+    }
+
+    [Fact]
+    public async Task Run_now_without_a_task_starts_what_can_start_and_names_the_limit()
+    {
+        await using var limit = await LimitAsync("2099-01-01T00:00:00Z", provider: Anthropic);
+
+        await SetDataAsync($"{OnClaude}-task", CodexModel);
+        await AddClaudeTaskAsync(ExtraClaudeTask);
+
+        var accepted = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { }).ToUrl($"/api/agents/{OnClaude}/run");
+            scenario.StatusCodeShouldBe(202);
+        });
+
+        Assert.Contains("1 task(s) wait for " + ClaudeReason, await accepted.ReadAsTextAsync());
+    }
+
+    [Fact]
     public async Task The_scope_puts_back_the_global_settings_it_found()
     {
         const string found = """{"paused":false,"pausedUntil":null,"dailyBudgetUsd":42}""";
@@ -139,15 +207,25 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
 
     private Task DispatchAsync(string agentId) => host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(agentId));
 
-    private async Task<LimitScope> LimitAsync(string until, string heldBy = "[]")
+    private async Task AddClaudeTaskAsync(string id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Research, Vault = PowerLoomHost.Vault, Title = "Research", Status = ItemStatus.Open, Assignee = $"agent:{OnClaude}", HeldBy = "[]" });
+
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<LimitScope> LimitAsync(string until, string heldBy = "[]", string provider = OpenAiCodex)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var found = await ReadGlobalAsync();
 
-        foreach (var (agent, provider) in new[] { (OnCodex, "openai-codex"), (OnClaude, "anthropic") })
+        foreach (var (agent, agentProvider) in new[] { (OnCodex, OpenAiCodex), (OnClaude, Anthropic) })
         {
-            var definition = $$$"""{"id":"{{{agent}}}","label":"{{{agent}}}","enabled":true,"waitFor":[],"model":{"provider":"{{{provider}}}","model":"m"}}""";
+            var definition = $$$"""{"id":"{{{agent}}}","label":"{{{agent}}}","enabled":true,"waitFor":[],"model":{"provider":"{{{agentProvider}}}","model":"m"}}""";
 
             await db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({agent}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
             await db.Database.ExecuteSqlAsync($"DELETE FROM powerloom.agentrunsaga_saga WHERE id = {agent + "-task"}");
@@ -157,7 +235,7 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
 
         await db.SaveChangesAsync();
 
-        var limit = new LimitScope(host, found, this);
+        var limit = new LimitScope(host, found, this, provider);
 
         await limit.SetAsync(until);
 
@@ -204,15 +282,15 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
 
     // The ChatGPT limit in the global settings, on top of the settings the test host had; the scope puts the host's own
     // settings back (or removes the row it had none), so no other test sees the limit.
-    private sealed class LimitScope(PowerLoomHost host, string? found, ProviderLimitTests tests) : IAsyncDisposable
+    private sealed class LimitScope(PowerLoomHost host, string? found, ProviderLimitTests tests, string provider) : IAsyncDisposable
     {
         public Task EndAsync() => SetAsync("2000-01-01T00:00:00Z");
 
-        public Task SetAsync(string until) => SetAsync(until, Reason);
+        public Task SetAsync(string until) => SetAsync(until, provider == Anthropic ? ClaudeReason : Reason);
 
         public async Task SetAsync(string until, string reason)
         {
-            var value = $$$$"""{"paused":false,"pausedUntil":null,"dailyBudgetUsd":10,"providerLimits":{"openai-codex":{"until":"{{{{until}}}}","reason":"{{{{reason}}}}"}}}""";
+            var value = $$$$"""{"paused":false,"pausedUntil":null,"dailyBudgetUsd":10,"providerLimits":{"{{{{provider}}}}":{"until":"{{{{until}}}}","reason":"{{{{reason}}}}"}}}""";
 
             await tests.SetGlobalAsync(value);
         }
@@ -223,8 +301,8 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
             var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
             await tests.SetGlobalAsync(found);
-            await db.Database.ExecuteSqlAsync($"DELETE FROM powerloom.agentrunsaga_saga WHERE id IN ({OnCodex + "-task"}, {OnClaude + "-task"})");
-            await db.LocalItems.Where(item => item.Id == $"{OnCodex}-task" || item.Id == $"{OnClaude}-task").ExecuteDeleteAsync();
+            await db.Database.ExecuteSqlAsync($"DELETE FROM powerloom.agentrunsaga_saga WHERE id IN ({OnCodex + "-task"}, {OnClaude + "-task"}, {ExtraClaudeTask})");
+            await db.LocalItems.Where(item => item.Id == $"{OnCodex}-task" || item.Id == $"{OnClaude}-task" || item.Id == ExtraClaudeTask).ExecuteDeleteAsync();
             await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({OnCodex}, {OnClaude})");
         }
     }

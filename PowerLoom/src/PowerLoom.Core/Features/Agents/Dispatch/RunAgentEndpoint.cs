@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.Dispatch.Models;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.AgentConfig.Models;
@@ -25,18 +26,19 @@ public static class RunAgentEndpoint
         if (agent is null)
             return Problem.NotFound($"Agent \"{agentId}\" is not configured.").ToProblemResult();
 
-        var refusal = await RefusalAsync(agents, agent, cancellation);
+        var global = await agents.GlobalAsync(cancellation);
+        var sagaLiveSince = StaleAgentRunSagas.LiveSince(agent, runner.Value);
+        var open = await OpenCountAsync(db, agent, taskId, sagaLiveSince, cancellation);
+        var waits = taskId is null ? await WaitsAsync(db, global, agent, sagaLiveSince, cancellation) : [];
+        var refusal = AgentRefusal(global, agent) ?? (taskId is null ? LimitRefusal(waits, open) : await TaskLimitRefusalAsync(db, global, agent, taskId, sagaLiveSince, cancellation));
 
         if (refusal is not null)
             return Problem.Conflict(refusal).ToProblemResult();
 
-        var sagaLiveSince = StaleAgentRunSagas.LiveSince(agent, runner.Value);
-        var open = await OpenCountAsync(db, agent, taskId, sagaLiveSince, cancellation);
-
         if (open > 0)
             await bus.PublishAsync(new DispatchAgent(agentId, Explicit: true, TaskId: taskId));
 
-        var message = taskId is null ? MessageOf(agent, open) : await MessageOfTaskAsync(db, agent, taskId, open, sagaLiveSince, cancellation);
+        var message = taskId is null ? MessageOf(agent, open, waits) : await MessageOfTaskAsync(db, agent, taskId, open, sagaLiveSince, cancellation);
 
         return TypedResults.Accepted((string?)null, new DispatchedAgent(agentId, open, message));
     }
@@ -50,15 +52,44 @@ public static class RunAgentEndpoint
         return await OpenAgentTasks.FindAsync(db, agent.Id, agent.Handles, sagaLiveSince, taskId, cancellation) is null ? 0 : 1;
     }
 
-    private static async Task<string?> RefusalAsync(AgentConfigReader agents, AgentSummary agent, CancellationToken cancellation)
+    // How many of the agent's open tasks wait for each limited provider (a task waits for the provider it runs on).
+    private static async Task<List<(ProviderLimit Limit, int Waiting)>> WaitsAsync(PowerLoomDbContext db, AgentsGlobal global, AgentSummary agent, DateTime sagaLiveSince, CancellationToken cancellation)
+    {
+        var waits = new List<(ProviderLimit Limit, int Waiting)>();
+
+        foreach (var (provider, limit) in global.LimitedProviders(DateTimeOffset.UtcNow))
+            waits.Add((limit, await OpenAgentTasks.CountOnProviderAsync(db, agent.Id, agent.Handles, sagaLiveSince, explicitRun: true, provider, agent.Provider, cancellation)));
+
+        return waits;
+    }
+
+    // Run now is refused for a limit only when every open task it would check waits for one.
+    private static string? LimitRefusal(List<(ProviderLimit Limit, int Waiting)> waits, int open)
+    {
+        if (open == 0 || waits.Sum(wait => wait.Waiting) < open)
+            return null;
+
+        return LimitMessage(string.Join("; ", waits.Where(wait => wait.Waiting > 0).Select(wait => wait.Limit.Reason)));
+    }
+
+    private static async Task<string?> TaskLimitRefusalAsync(PowerLoomDbContext db, AgentsGlobal global, AgentSummary agent, string taskId, DateTime sagaLiveSince, CancellationToken cancellation)
+    {
+        var task = await OpenAgentTasks.FindAsync(db, agent.Id, agent.Handles, sagaLiveSince, taskId, cancellation);
+
+        if (task is null)
+            return null;
+
+        var limit = global.LimitOf(ModelProviders.OfTask(task.Data, agent.Provider), DateTimeOffset.UtcNow);
+
+        return limit is null ? null : LimitMessage(limit.Reason);
+    }
+
+    private static string LimitMessage(string reason) => $"{reason}. Run now works again then, or resume agents on the Agents page; the tasks that run on that provider wait, and tasks on other providers are not held.";
+
+    private static string? AgentRefusal(AgentsGlobal global, AgentSummary agent)
     {
         if (!agent.Enabled)
             return $"{agent.Label} is disabled: switch on Enabled on its Config page, then Run now.";
-
-        var global = await agents.GlobalAsync(cancellation);
-
-        if (global.LimitOf(agent.Provider, DateTimeOffset.UtcNow) is { } limit)
-            return $"{limit.Reason}. Run now works again then, or resume agents on the Agents page; the agent's open tasks wait, and agents on other providers are not held.";
 
         if (!global.IsPaused(DateTimeOffset.UtcNow))
             return null;
@@ -80,11 +111,13 @@ public static class RunAgentEndpoint
         return $"Nothing to run: {taskId} is not an open task {agent.Label} takes.";
     }
 
-    private static string MessageOf(AgentSummary agent, int openTasks)
+    private static string MessageOf(AgentSummary agent, int openTasks, List<(ProviderLimit Limit, int Waiting)> waits)
     {
         if (openTasks == 0)
             return $"Nothing to run: {agent.Label} has no open task of the types it takes ({string.Join(", ", agent.Handles)}).";
 
-        return $"{agent.Label}: checking {openTasks} open task(s); valid ones start now, the others keep their reasons on their pages.";
+        var waiting = string.Concat(waits.Where(wait => wait.Waiting > 0).Select(wait => $" {wait.Waiting} task(s) wait for {wait.Limit.Reason}."));
+
+        return $"{agent.Label}: checking {openTasks} open task(s); valid ones start now, the others keep their reasons on their pages.{waiting}";
     }
 }

@@ -8,4 +8,7 @@ public sealed record AgentsGlobal(bool Paused, DateTimeOffset? PausedUntil, deci
 
     public ProviderLimit? LimitOf(string provider, DateTimeOffset now) =>
         ProviderLimits is not null && ProviderLimits.TryGetValue(provider, out var limit) && limit.Until > now ? limit : null;
+
+    public IReadOnlyDictionary<string, ProviderLimit> LimitedProviders(DateTimeOffset now) =>
+        ProviderLimits is null ? new Dictionary<string, ProviderLimit>() : ProviderLimits.Where(entry => entry.Value.Until > now).ToDictionary(entry => entry.Key, entry => entry.Value);
 }

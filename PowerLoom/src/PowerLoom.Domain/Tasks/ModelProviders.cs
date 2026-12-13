@@ -20,6 +20,10 @@ public static class ModelProviders
 
     public static IReadOnlyDictionary<string, string> Catalog => ByModel;
 
+    public static string[] KnownModels => [.. ByModel.Keys];
+
+    public static string[] ModelsOf(string provider) => [.. ByModel.Where(entry => entry.Value == provider).Select(entry => entry.Key)];
+
     // The provider a task runs on: its own model's (data.runModel) when the catalog lists it, else its agent's.
     public static string OfTask(string? taskData, string agentProvider)
     {
