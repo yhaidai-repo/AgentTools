@@ -11,19 +11,25 @@ namespace PowerLoom.Domain.Tasks;
 public static class ItemDeletion
 {
     private const string Actor = "human";
+    private const string PullRequestKey = "prId";
 
     // Every question and task may be deleted, a test, meeting or vault-review task and a task type of its own too; results
-    // are agent output, not work items, and a review has its own delete.
-    private static readonly string[] NotDeletable = [ItemKinds.ResearchResult, ItemKinds.TestReport, ItemKinds.DemonstrationResult, ItemKinds.Review];
+    // are agent output, not work items. A review task is deleted with its review (review_delete) once it has one.
+    private static readonly string[] NotDeletable = [ItemKinds.ResearchResult, ItemKinds.TestReport, ItemKinds.DemonstrationResult];
 
-    public static bool IsDeletable(LocalItem item) => IsDeletableKind(item.Kind) && item.Status is not (ItemStatus.InProgress or ItemStatus.Deleted);
+    public static bool IsDeletable(LocalItem item) => KindProblem(item) is null && item.Status is not (ItemStatus.InProgress or ItemStatus.Deleted);
 
     public static async Task<Outcome<string>> DeleteAsync(PowerLoomDbContext db, int? adoId, string itemId, CancellationToken cancellation)
     {
         var item = await ItemScope.FindAsync(db, adoId, itemId, cancellation);
 
-        if (item is null || !IsDeletableKind(item.Kind))
+        if (item is null)
             return Outcome<string>.Failure(Problem.NotFound($"{itemId} is not a question or task of {ItemScope.PbiLabel(adoId)}."));
+
+        var kindProblem = KindProblem(item);
+
+        if (kindProblem is not null)
+            return Outcome<string>.Failure(kindProblem);
 
         if (item.Status == ItemStatus.Deleted)
             return Outcome<string>.Failure(Problem.Conflict($"{itemId} is already deleted."));
@@ -52,6 +58,13 @@ public static class ItemDeletion
             await ownTransaction.CommitAsync(cancellation);
     }
 
-    // A task of a type an agent created in the UI handles is deleted like research (user decision 2026-10-24).
-    private static bool IsDeletableKind(string kind) => !NotDeletable.Contains(kind);
+    private static Problem? KindProblem(LocalItem item)
+    {
+        if (NotDeletable.Contains(item.Kind))
+            return Problem.NotFound($"{item.Id} is a {item.Kind}, not a question or task: it can't be deleted.");
+
+        var prId = item.Kind == ItemKinds.Review ? ItemData.IntOf(item.Data, PullRequestKey) : null;
+
+        return prId is null ? null : Problem.Conflict($"{item.Id} is the task of review {prId}: delete the review with review_delete, or cancel the task.");
+    }
 }

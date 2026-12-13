@@ -1,4 +1,4 @@
-import { withServiceToken } from "@powerloom/client";
+import { problemDetail, withServiceToken } from "@powerloom/client";
 import type { PowerLoomAnswer } from "./models/PowerLoomAnswer";
 
 // The one way an agent run posts to PowerLoom's API (`/api/vaults/{vault}/<route>`): the vault review's fact changes, the
@@ -23,9 +23,7 @@ async function problemText(response: Response): Promise<string> {
   const text = await response.text();
 
   try {
-    const problem = JSON.parse(text) as { detail?: string; title?: string };
-
-    return problem.detail ?? problem.title ?? `PowerLoom answered ${response.status}.`;
+    return problemDetail(JSON.parse(text), response);
   } catch {
     return `PowerLoom answered ${response.status}: ${text.slice(0, 300)}`;
   }
