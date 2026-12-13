@@ -2,7 +2,7 @@ import type { CustomizationLook, ShellHost, ShellHostCall, ShellRouted } from "@
 import { WORKSPACE, type BackgroundStarted, type CommandResult } from "@powerloom/sandbox";
 import { exitCodeOf } from "./buildRunLog";
 import { withUntrustedNote } from "./untrustedNote";
-import { customizationLookCommand, parseCustomizationLook } from "./customizationLook";
+import { customizationLookCommand, parseCustomizationLook, startCommitOf } from "./customizationLook";
 import { folderInMount } from "./mountedFolder";
 import type { RunSandboxHandle } from "./RunSandboxHandle";
 
@@ -37,7 +37,7 @@ export class SandboxShell implements ShellHost {
     }
 
     const wasBusy = this.handle.calls.isBusy();
-    const answer = await this.handle.run({ command: customizationLookCommand(mounted.path, mounted.runRepo ?? null), cwd: mounted.path, timeoutMs: NESTED_LOOK_TIMEOUT_MS, plain: true });
+    const answer = await this.handle.run({ command: customizationLookCommand(mounted.path, mounted.runRepo ?? null, startCommitOf(mounted)), cwd: mounted.path, timeoutMs: NESTED_LOOK_TIMEOUT_MS, plain: true });
 
     if (!answer.ok || answer.value.exitCode !== 0) {
       throw new Error(answer.ok ? `the look for skill and agent folders and left-over processes failed (exit ${answer.value.exitCode ?? "timeout"})` : answer.message);
