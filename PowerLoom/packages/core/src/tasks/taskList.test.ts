@@ -38,8 +38,15 @@ describe("taskListConditions", () => {
   });
 
   it("keeps the period for a flow and for every flow task", () => {
-    assert.match(queryOf({ ...EVERY_TASK, flowId: "FL-3" }).sql, /"local_item"\."created_at" >= \$\d+/);
-    assert.match(queryOf({ ...EVERY_TASK, flowRunsOnly: true }).sql, /"local_item"\."created_at" >= \$\d+/);
+    assert.match(queryOf({ ...EVERY_TASK, flowId: "FL-3" }).sql, /"local_item"\."updated_at" >= \$\d+/);
+    assert.match(queryOf({ ...EVERY_TASK, flowRunsOnly: true }).sql, /"local_item"\."updated_at" >= \$\d+/);
+  });
+
+  it("filters the period on the last change, not the creation: a task created long ago and changed in it passes", () => {
+    const { sql } = queryOf(EVERY_TASK);
+
+    assert.match(sql, /"local_item"\."updated_at" >= \$\d+/);
+    assert.doesNotMatch(sql, /"created_at"/);
   });
 
   it("narrows to one flow through its executions, in the same query", () => {

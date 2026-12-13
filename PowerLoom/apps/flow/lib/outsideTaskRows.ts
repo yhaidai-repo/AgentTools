@@ -22,11 +22,11 @@ export function loadTaskOutsideFlowRows(taskIds: readonly string[], vault: strin
     .orderBy(desc(outsideWaitsOnYou()), desc(localItem.updatedAt), desc(localItem.id));
 }
 
-// The tasks of the vault (an action, not a question, finding, human task or result; no deleted one; created in the period)
+// The tasks of the vault (an action, not a question, finding, human task or result; no deleted one; changed in the period)
 // that the user created (plan AB: what agents create outside a flow shows in Management only) and that no execution created
 // (flow_execution_id) or runs for as its target.
 export function outsideConditions(since: Date | null, vault: string): SQL[] {
-  const period = since ? [gte(localItem.createdAt, since)] : [];
+  const period = since ? [gte(localItem.updatedAt, since)] : [];
 
   return [eq(localItem.vault, vault), notInArray(localItem.kind, [...NON_TASK_KINDS]), ne(localItem.status, "deleted"), ...period, createdByUser(), noExecutionCreated(), noExecutionTargets(vault)];
 }

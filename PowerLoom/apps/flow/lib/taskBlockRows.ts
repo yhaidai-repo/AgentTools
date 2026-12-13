@@ -2,7 +2,7 @@ import { factProposalSql } from "@powerloom/core/src/facts/factProposalSql";
 import { executionStartedOverAs, executionTargetTask } from "@powerloom/core/src/flowExecutionTarget";
 import { personItemIdsNamedBy } from "@powerloom/core/src/flows";
 import { flow, flowExecution, workItem } from "@powerloom/db";
-import { and, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { RunScope } from "@/models/RunScope";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
@@ -54,14 +54,15 @@ export function loadTaskBlockRows(executionIds: readonly string[], vault: string
     .orderBy(...blockOrder());
 }
 
-// An execution scope shows that one execution, whenever it started. Otherwise the period decides (user decision 2026-11-18: the time
-// filter always does): the executions that started in it. What waits on you from before it is counted in the page's hint.
+// An execution scope shows that one execution, whenever it started. Otherwise the period decides (user decision 2026-12-08: the
+// period is the last activity): the executions with a start or a change of theirs or of their tasks in it. What waits on you without
+// activity in it is counted in the page's hint.
 export function blockConditions(scope: RunScope | null, since: Date | null): SQL[] {
   if (scope?.kind === "execution") {
     return [eq(flowExecution.id, scope.id)];
   }
 
-  const period = since ? [gte(flowExecution.startedAt, since)] : [];
+  const period = since ? [sql`(${flowExecution.startedAt} >= ${since.toISOString()}::timestamptz or ${lastChange()} >= ${since.toISOString()}::timestamptz)`] : [];
 
   return scope?.kind === "flow" ? [eq(flowExecution.flowId, scope.id), ...period] : period;
 }

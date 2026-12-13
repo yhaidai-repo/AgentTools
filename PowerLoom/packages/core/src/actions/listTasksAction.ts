@@ -22,7 +22,7 @@ type ListTasksInput = z.infer<typeof input>;
 export const listTasksAction: Action<ListTasksInput, TaskListRow[]> = {
   name: "task.list",
   effect: "read",
-  description: "List a vault's tasks, questions and findings created in the period, as the Tasks page does: what waits on you first, then the latest change. Filter by PBI, kind or status; pass an id (RT-…, Q-…, HT-…, F-…) to task_get for the body. For the work of a flow, pass flowId (flow_list) to list the tasks its executions created or claimed, or executionId (flow_executions, flow_run) for one execution: all its tasks, whenever they were created, with no period cut. A flow or execution the vault doesn't have lists nothing.",
+  description: "List a vault's tasks, questions and findings with activity in the period (changed since it starts), as the Tasks page does: what waits on you first, then the latest change. Filter by PBI, kind or status; pass an id (RT-…, Q-…, HT-…, F-…) to task_get for the body. For the work of a flow, pass flowId (flow_list) to list the tasks its executions created or claimed, or executionId (flow_executions, flow_run) for one execution: all its tasks, whenever they were created, with no period cut. A flow or execution the vault doesn't have lists nothing.",
   input,
   async run(context, input) {
     const rows = await loadTaskList(context.db, { pbi: input.pbi ?? "", range: input.period, flowId: input.flowId, executionId: input.executionId, kind: input.kind, status: input.status }, input.vault);
