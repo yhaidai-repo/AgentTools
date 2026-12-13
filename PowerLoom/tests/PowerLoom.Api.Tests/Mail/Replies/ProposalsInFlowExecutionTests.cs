@@ -35,7 +35,7 @@ public sealed class ProposalsInFlowExecutionTests(PowerLoomHost host) : IAsyncLi
     }
 
     [Fact]
-    public async Task A_run_s_fact_proposal_is_in_its_task_s_execution_and_holds_it_open()
+    public async Task A_run_s_fact_proposal_is_in_its_task_s_execution_and_does_not_hold_it_open()
     {
         var (taskId, executionId) = await ReceiveAsync();
         var runId = await _setup.StartRunAsync(taskId, "ask");
@@ -43,7 +43,10 @@ public sealed class ProposalsInFlowExecutionTests(PowerLoomHost host) : IAsyncLi
         var itemId = await _setup.ProposeFactAsync($"Reported: totals are wrong {Guid.NewGuid():N}", runId);
 
         await AssertInExecutionAsync(itemId, taskId, executionId);
-        await AssertHeldUntilClosedAsync(taskId, executionId, () => _setup.CloseAsync(itemId, FactProposalItem.Reject, HttpStatusCode.OK, decision: CloseDecision.Answer));
+        await _setup.EndTaskAsync(taskId);
+        await _setup.AdvanceAsync(executionId);
+
+        Assert.Equal(FlowStatuses.Done, await _setup.ExecutionStatusAsync(executionId));
     }
 
     [Fact]
