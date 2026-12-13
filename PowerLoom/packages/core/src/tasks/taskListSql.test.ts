@@ -20,23 +20,23 @@ async function createTables(pool: Pool): Promise<void> {
 
 async function seed(pool: Pool): Promise<void> {
   await pool.query(`insert into local_item(id, kind, status, assignee, vault, title, held_by, body, resolution, data, updated_at) values
-    ('Y-1', 'question', 'open', 'human', 'v', 'You', '[]', 'long body', 'answer', '{"guide":"big","flowNodeId":"plan","flowRound":2,"forFlow":"FL-1"}', '2026-03-01T00:00:00Z'),
-    ('Y-2', 'human', 'in-progress', 'human', 'v', 'You too', '["x"]', null, null, null, '2026-03-02T00:00:00Z'),
-    ('H-1', 'planning', 'open', 'agent:planning', 'v', 'Held', '["rate limit"]', null, null, null, '2026-03-03T00:00:00Z'),
-    ('H-2', 'planning', 'in-progress', 'agent:planning', 'v', 'Running with a reason', '["x"]', null, null, null, '2026-03-04T00:00:00Z'),
-    ('O-1', 'planning', 'open', 'agent:planning', 'v', 'Open', '[]', null, null, null, '2026-03-05T00:00:00Z'),
-    ('O-2', 'design', 'blocked', 'agent:design', 'v', 'Blocked', '[]', null, null, null, '2026-03-06T00:00:00Z'),
-    ('D-1', 'planning', 'done', 'agent:planning', 'v', 'Done', '[]', null, null, null, '2026-03-07T00:00:00Z'),
-    ('D-2', 'question', 'answered', 'human', 'v', 'Answered', '[]', null, null, null, '2026-03-08T00:00:00Z'),
-    ('C-1', 'planning', 'cancelled', 'agent:planning', 'v', 'Cancelled', '[]', null, null, null, '2026-03-09T00:00:00Z'),
-    ('C-2', 'question', 'dismissed', 'human', 'v', 'Dismissed', '[]', null, null, null, '2026-03-10T00:00:00Z'),
-    ('C-3', 'planning', 'superseded', 'agent:planning', 'v', 'Superseded', '[]', null, null, null, '2026-03-11T00:00:00Z'),
-    ('X-1', 'planning', 'deleted', 'agent:planning', 'v', 'Deleted', '[]', null, null, null, '2026-03-12T00:00:00Z'),
-    ('X-2', 'research-result', 'final', 'agent:research', 'v', 'Result', '[]', null, null, null, '2026-03-13T00:00:00Z'),
-    ('X-3', 'planning', 'open', 'agent:planning', 'other', 'Other vault', '[]', null, null, null, '2026-03-14T00:00:00Z'),
-    ('F-1', 'question', 'open', 'human', 'v', 'A fact to confirm', '[]', null, null, '{"fact":{"claim":"x"},"guide":"big"}', '2026-03-15T00:00:00Z'),
-    ('Q-H', 'question', 'open', 'human', 'v', 'Start planning for Delivery', '[]', null, null, '{"workerHandOff":{"toNodeId":"plan"},"guide":"big"}', '2026-03-16T00:00:00Z'),
-    ('Q-A', 'question', 'open', 'human', 'v', 'Start planning in an ask flow', '[]', null, null, '{"workerHandOff":{"toNodeId":"plan"}}', '2026-03-17T00:00:00Z')`);
+    ('Y-1', 'question', 'open', 'human', 'v', 'You', '[]', 'long body', 'answer', '{"guide":"big","flowNodeId":"plan","flowRound":2,"forFlow":"FL-1"}', now() - interval '17 hours'),
+    ('Y-2', 'human', 'in-progress', 'human', 'v', 'You too', '["x"]', null, null, null, now() - interval '16 hours'),
+    ('H-1', 'planning', 'open', 'agent:planning', 'v', 'Held', '["rate limit"]', null, null, null, now() - interval '15 hours'),
+    ('H-2', 'planning', 'in-progress', 'agent:planning', 'v', 'Running with a reason', '["x"]', null, null, null, now() - interval '14 hours'),
+    ('O-1', 'planning', 'open', 'agent:planning', 'v', 'Open', '[]', null, null, null, now() - interval '13 hours'),
+    ('O-2', 'design', 'blocked', 'agent:design', 'v', 'Blocked', '[]', null, null, null, now() - interval '12 hours'),
+    ('D-1', 'planning', 'done', 'agent:planning', 'v', 'Done', '[]', null, null, null, now() - interval '11 hours'),
+    ('D-2', 'question', 'answered', 'human', 'v', 'Answered', '[]', null, null, null, now() - interval '10 hours'),
+    ('C-1', 'planning', 'cancelled', 'agent:planning', 'v', 'Cancelled', '[]', null, null, null, now() - interval '9 hours'),
+    ('C-2', 'question', 'dismissed', 'human', 'v', 'Dismissed', '[]', null, null, null, now() - interval '8 hours'),
+    ('C-3', 'planning', 'superseded', 'agent:planning', 'v', 'Superseded', '[]', null, null, null, now() - interval '7 hours'),
+    ('X-1', 'planning', 'deleted', 'agent:planning', 'v', 'Deleted', '[]', null, null, null, now() - interval '6 hours'),
+    ('X-2', 'research-result', 'final', 'agent:research', 'v', 'Result', '[]', null, null, null, now() - interval '5 hours'),
+    ('X-3', 'planning', 'open', 'agent:planning', 'other', 'Other vault', '[]', null, null, null, now() - interval '4 hours'),
+    ('F-1', 'question', 'open', 'human', 'v', 'A fact to confirm', '[]', null, null, '{"fact":{"claim":"x"},"guide":"big"}', now() - interval '3 hours'),
+    ('Q-H', 'question', 'open', 'human', 'v', 'Start planning for Delivery', '[]', null, null, '{"workerHandOff":{"toNodeId":"plan"},"guide":"big"}', now() - interval '2 hours'),
+    ('Q-A', 'question', 'open', 'human', 'v', 'Start planning in an ask flow', '[]', null, null, '{"workerHandOff":{"toNodeId":"plan"}}', now() - interval '1 hours')`);
   await pool.query("update local_item set flow_execution_id = 'FX-9' where id = 'Q-H'");
   await pool.query("update local_item set flow_execution_id = 'FX-8' where id = 'Q-A'");
   await pool.query(`insert into flow_execution(id, status, definition) values ('FX-9', 'running', '{"kind":"orchestrated","approval":"auto","nodes":[],"edges":[]}'), ('FX-8', 'running', '{"kind":"orchestrated","approval":"ask","nodes":[],"edges":[]}')`);
