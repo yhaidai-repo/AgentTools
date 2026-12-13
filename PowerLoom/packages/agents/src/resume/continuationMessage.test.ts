@@ -39,4 +39,12 @@ describe("the continuation note", () => {
     assert.match(message, /starts with an empty draft: call your result tool again with the complete result/);
     assert.doesNotMatch(message, /restored by making your earlier calls again/);
   });
+
+  it("lists the outputs of a run that started after the journal and resumes uncommitted", () => {
+    const journaled = { id: 2001, outcome: "max-turns", error: null, conversationId: "c-3", outputs: ["RT-200-004"] } as never;
+    const message = continuationMessage(journaled, before, limits, 1, nothingReplayed);
+
+    assert.match(message, /Already persisted outputs: RT-200-004\. /);
+    assert.doesNotMatch(message, /Your output so far was saved/);
+  });
 });

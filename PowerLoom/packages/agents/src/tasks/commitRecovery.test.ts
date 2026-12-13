@@ -51,7 +51,7 @@ it("restores drafts after commit starts, rolls back failed outputs and reuses on
     const facts = await loadPreviousRunFacts(store, { id: 1, startedAt: started, outputs: row.outputs, commitStartedAt: row.commit_started_at, commitCompletedAt: row.commit_completed_at } as any);
     assert.equal(facts.committed, false); // The real trace contains phase=commit, but that is not persistence evidence.
     assert.equal(Reflect.construct(AgentRunSession, [deps, 2, { labels: {}, model: { provider: "test" } }, { continues: { id: 1, commitRootRunId: 1, commitCompletedAt: null } }]).commitRootRunId, 1);
-    await assert.rejects(loadPreviousRunFacts(store, { id: 99, outputs: ["legacy-output"] } as any), PreviousCommitStateError);
+    await assert.rejects(loadPreviousRunFacts(store, { id: 99, startedAt: new Date("2026-10-26T00:00:00Z"), outputs: ["legacy-output"] } as any), PreviousCommitStateError);
     let restored = 0;
     await replayDraft({ toolCalls: async () => [{ name: "write_result", input: {}, output: "Noted", isError: false }] } as any, "synthetic", [{ name: "write_result", replayOnResume: true, handler: async () => { restored++; return { text: "Noted" }; } }] as any, { withDrafts: !facts.committed });
     assert.equal(restored, 1);
@@ -89,6 +89,19 @@ it("restores drafts after commit starts, rolls back failed outputs and reuses on
   } finally {
     await pool.end();
     await admin.query(`drop schema if exists ${namespace} cascade`).finally(() => admin.end());
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+it("resumes an uncommitted run that started after the commit journal, its outputs being plain notes", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "powerloom-journal-"));
+
+  try {
+    const previous = { id: 98, startedAt: new Date("2026-11-01T00:00:00Z"), outputs: ["browser-recording.webm"], commitStartedAt: null, commitCompletedAt: null };
+    const facts = await loadPreviousRunFacts(new JsonlUsageStore(folder), previous as any);
+
+    assert.equal(facts.committed, false);
+  } finally {
     await rm(folder, { recursive: true, force: true });
   }
 });
