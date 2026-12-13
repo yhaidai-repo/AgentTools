@@ -19,10 +19,10 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
     private const string DoneReview = "HT-63004-901";
     private const string AnsweredQuestion = "Q-63004-902";
     private const string AfterDone = "DT-63004-903";
-    private const string FactProposal = "Q-63005-001";
-    private const string PlainQuestion = "Q-63005-002";
-    private const string AfterFact = "DT-63005-001";
-    private const string AfterBoth = "DT-63005-002";
+    private const string FactProposal = "Q-63007-001";
+    private const string PlainQuestion = "Q-63007-002";
+    private const string AfterFact = "DT-63007-001";
+    private const string AfterBoth = "DT-63007-002";
     private const string First = "DT-63006-001";
     private const string Second = "DT-63006-002";
     private const string Third = "DT-63006-003";
