@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Reviews;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
@@ -26,6 +27,8 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
     private const int ResumedBugId = 71212;
     private const int ThrownBugId = 71213;
     private const int FirstPr = 71301;
+    private const int WaitPr = 71303;
+    private const int OtherWaitPr = 71304;
     private const int CrowdPbiId = 71215;
     private const string CrowdPrefix = "crowd-";
 
@@ -41,8 +44,12 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
 
         // The host's own sweep would run these again in later tests: the hand-made ones, and those waiting for this class's executions.
         await db.FlowTriggerEvents.Where(row => row.SubjectKey.StartsWith(CrowdPrefix) || row.SubjectKey.StartsWith("sweep-")).ExecuteDeleteAsync();
+        await db.FlowTriggerEvents.Where(row => row.Trigger == FlowTriggers.PrNewComment && (row.SubjectKey.StartsWith("71303:") || row.SubjectKey.StartsWith("71304:"))).ExecuteDeleteAsync();
         await db.FlowTriggerEvents.Where(row => row.Outcome == FlowTriggerOutcomes.Waiting && db.FlowExecutions.Any(execution => execution.Id == row.WaitingFor && _flows.Contains(execution.FlowId))).ExecuteDeleteAsync();
         await db.FlowExecutions.Where(execution => _flows.Contains(execution.FlowId)).ExecuteDeleteAsync();
+        await db.LocalItems.Where(item => item.Kind == "review" && (item.Id.StartsWith("CR-71303-") || item.Id.StartsWith("CR-71304-"))).ExecuteDeleteAsync();
+        await db.CodeReviews.Where(review => review.PrId == WaitPr || review.PrId == OtherWaitPr).ExecuteDeleteAsync();
+        await db.PullRequests.Where(pr => pr.Id == WaitPr || pr.Id == OtherWaitPr).ExecuteDeleteAsync();
         await db.Flows.Where(flow => _flows.Contains(flow.Id)).ExecuteDeleteAsync();
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Reviewer})");
         await _ado.RestoreAsync(db);
@@ -166,6 +173,71 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.False(data.RootElement.TryGetProperty("threads", out _));
         Assert.Equal("Review PR 71302: PR 71302", task.Title);
+    }
+
+    [Fact]
+    public async Task A_second_pull_request_event_waits_while_the_same_flow_reviews_the_pull_request_and_starts_when_it_ends()
+    {
+        var flow = await SaveFlowAsync("PR one-by-one flow", FlowTriggers.PrNewComment, Reviewer, "review");
+        var first = CommentsOn(WaitPr, "4:a", [4]);
+        var second = CommentsOn(WaitPr, "9:b", [9]);
+
+        await HandleAsync(first);
+        await HandleAsync(second);
+
+        var started = Assert.Single(await ExecutionsOfAsync(Assert.Single(await EventsAsync(first.Trigger, first.SubjectKey)).Id));
+        var waiting = Assert.Single(await EventsAsync(second.Trigger, second.SubjectKey));
+
+        Assert.Equal((flow, FlowTriggerOutcomes.Waiting, started.Id), (started.FlowId, waiting.Outcome, waiting.WaitingFor));
+        Assert.Contains($"{flow}: {started.Id} (flow \"PR one-by-one flow\") is still reviewing PR {WaitPr}: this flow's PR events run one after another.", waiting.Detail);
+        Assert.Empty(await ExecutionsOfAsync(waiting.Id));
+        Assert.Single(await ReviewTasksOfPullRequestAsync(WaitPr));
+
+        await CancelAsync(started.Id);
+        await HandleAsync(second);
+
+        var finished = Assert.Single(await EventsAsync(second.Trigger, second.SubjectKey));
+        var resumed = Assert.Single(await ExecutionsOfAsync(finished.Id));
+
+        Assert.Equal((FlowTriggerOutcomes.Started, (string?)null, flow), (finished.Outcome, finished.WaitingFor, resumed.FlowId));
+        Assert.Equal(2, (await ReviewTasksOfPullRequestAsync(WaitPr)).Count);
+    }
+
+    [Fact]
+    public async Task A_pull_request_event_of_another_pull_request_starts_at_once()
+    {
+        await SaveFlowAsync("PR other pull request flow", FlowTriggers.PrNewComment, Reviewer, "review");
+        var first = CommentsOn(WaitPr, "4:c", [4]);
+        var other = CommentsOn(OtherWaitPr, "4:d", [4]);
+
+        await HandleAsync(first);
+        await HandleAsync(other);
+
+        var started = Assert.Single(await EventsAsync(other.Trigger, other.SubjectKey));
+
+        Assert.Equal(FlowTriggerOutcomes.Started, started.Outcome);
+        Assert.Single(await ExecutionsOfAsync(started.Id));
+        Assert.Single(await ReviewTasksOfPullRequestAsync(OtherWaitPr));
+    }
+
+    [Fact]
+    public async Task A_flow_reviewing_the_pull_request_does_not_hold_back_another_flow_of_the_same_trigger()
+    {
+        var busy = await SaveFlowAsync("PR busy flow", FlowTriggers.PrNewComment, Reviewer, "review");
+
+        await HandleAsync(CommentsOn(WaitPr, "4:e", [4]));
+
+        var free = await SaveFlowAsync("PR free flow", FlowTriggers.PrNewComment, Reviewer, "review");
+        var second = CommentsOn(WaitPr, "9:f", [9]);
+
+        await HandleAsync(second);
+
+        var recorded = Assert.Single(await EventsAsync(second.Trigger, second.SubjectKey));
+
+        Assert.Equal(FlowTriggerOutcomes.Waiting, recorded.Outcome);
+        Assert.Equal([free], (await ExecutionsOfAsync(recorded.Id)).Select(execution => execution.FlowId));
+        Assert.Contains($"{busy}: ", recorded.Detail);
+        Assert.Equal(2, (await ReviewTasksOfPullRequestAsync(WaitPr)).Count);
     }
 
     [Fact]
@@ -529,6 +601,15 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
 
     private static SyncTriggerRaised Bug(int pbiId, string key) => new(PowerLoomHost.Vault, FlowTriggers.NewBug, key, new SyncTriggerPayload($"Bug {pbiId}", "", PbiId: pbiId));
 
+    private static SyncTriggerRaised CommentsOn(int prId, string key, List<int> threads) => new(PowerLoomHost.Vault, FlowTriggers.PrNewComment, $"{prId}:{key}", new SyncTriggerPayload($"New comments on PR {prId}", "", PrId: prId, Threads: threads));
+
+    private async Task<List<LocalItem>> ReviewTasksOfPullRequestAsync(int prId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await ReviewTasks.Of(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), prId).AsNoTracking().OrderBy(item => item.Id).ToListAsync();
+    }
+
     private Task CancelAsync(string executionId)
     {
         return host.Host.PostJson(new { vault = PowerLoomHost.Vault }, $"/api/flow-executions/{executionId}/cancel").Receive<FlowExecutionView>();
@@ -599,7 +680,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         foreach (var id in new[] { BugId, ParentId, UnlistenedBugId, ResumedBugId, ThrownBugId })
             await SeedPbiAsync(db, id);
 
-        foreach (var prId in new[] { FirstPr, FirstPr + 1 })
+        foreach (var prId in new[] { FirstPr, FirstPr + 1, WaitPr, OtherWaitPr })
             await SeedPullRequestAsync(db, prId);
     }
 

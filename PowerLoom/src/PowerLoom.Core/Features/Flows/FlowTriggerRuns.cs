@@ -16,7 +16,8 @@ namespace PowerLoom.Features.Flows;
 // failure runs only the flows that have none, so a paid run never starts twice, and the event shows `failed` with the error until
 // then. Approval: the flow's own setting (FlowRunTargets.ApprovalOf), ask by default. A flow refused because its PBI has an active
 // execution (FlowTargetGuard) waits instead of being dropped: a New-bug event has already handed its bugs over, so dropping it would
-// lose them. The flows of one trigger on one PBI therefore run one after another.
+// lose them. The flows of one trigger on one PBI therefore run one after another. A pull request has no PBI and every event makes its
+// own review task, so the guard never holds it: a flow still reviewing a PR (PullRequestExecutions) makes its next event for that PR wait too.
 public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions executions, IOptions<FlowTriggerOptions> options, ILogger<FlowTriggerRuns> logger)
 {
     public async Task HandleAsync(SyncTriggerRaised raised, CancellationToken cancellation)
@@ -130,7 +131,7 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     {
         try
         {
-            return await SkippedAsync(raised, flowId, cancellation) ?? await StartAsync(raised, triggered, flowId, cancellation);
+            return await SkippedAsync(raised, flowId, cancellation) ?? await BusyOnPullRequestAsync(raised, flowId, cancellation) ?? await StartAsync(raised, triggered, flowId, cancellation);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -196,6 +197,27 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
             .OrderByDescending(execution => execution.StartedAt)
             .Select(execution => execution.Id)
             .FirstOrDefaultAsync(cancellation);
+    }
+
+    private async Task<FlowTriggerRunResult?> BusyOnPullRequestAsync(SyncTriggerRaised raised, string flowId, CancellationToken cancellation)
+    {
+        if (!FlowTriggers.IsPullRequest(raised.Trigger) || raised.Payload.PrId is not { } prId)
+        {
+            return null;
+        }
+
+        var holder = await PullRequestExecutions.ActiveOfFlowAsync(db, flowId, prId, cancellation);
+
+        if (holder is null)
+        {
+            return null;
+        }
+
+        var problem = $"{holder.Id} (flow \"{holder.FlowName}\") is still reviewing PR {prId}: this flow's PR events run one after another.";
+
+        logger.LogInformation("flow trigger {Trigger} {Subject} in {Vault}: flow {Flow} not started, waits for {Holder} to finish reviewing PR {Pr}", raised.Trigger, raised.SubjectKey, raised.Vault, flowId, holder.Id, prId);
+
+        return new FlowTriggerRunResult(flowId, problem, null, new FlowTargetRefusal(Problem.Conflict(problem), true, holder.Id));
     }
 
     // Only the guard's busy refusal waits; any other refusal is dropped.
