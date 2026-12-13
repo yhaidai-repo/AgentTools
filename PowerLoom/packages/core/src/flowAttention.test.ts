@@ -234,6 +234,34 @@ describe("fact proposals", () => {
   });
 });
 
+describe("a worker's hand-off question", () => {
+  const handOff = (flagged: boolean): PersonItem => ({ ...question("Q-39391-007"), title: "Start planning for Delivery: Plan the new NJ Medicaid delta", flowExecutionId: "FX-304", parentId: "RT-39391-004", ...(flagged ? { isCoordinatorHandOff: true } : {}) });
+  const senderBehind = (item: PersonItem) => task("RT-39391-004", "open", { kind: "refinement", heldBy: ["Waiting for Q-39391-007"], openDependencies: ["Q-39391-007"], waitsOnPeople: [item] });
+
+  // FX-304 (2026-12-09): the Coordinator approved it 75 s later, yet the execution said "waits for you".
+  it("is not what an Auto flow waits for the person for while the Coordinator decides it, though its sender still waits for it", () => {
+    const attention = attentionOf([senderBehind(handOff(true)), personTask(handOff(true))], true);
+
+    assert.deepEqual(attention.waitingFor, []);
+    assert.equal(attention.waitingForItemId, null);
+    assert.deepEqual(attention.heldReasons, ["Waiting for Q-39391-007"]);
+    assert.equal(attention.isStalled, false);
+  });
+
+  it("is what the execution waits for once it is the person's: in an Ask flow, or named by the Coordinator's own hold", () => {
+    const attention = attentionOf([senderBehind(handOff(false)), personTask(handOff(false))]);
+
+    assert.deepEqual(attention.waitingFor?.map((item) => item.id), ["Q-39391-007"]);
+    assert.equal(attention.waitingForItemId, "Q-39391-007");
+  });
+
+  it("is left out of the open items too once every agent task is done, and the person's question beside it stays", () => {
+    const tasks = [task("RT-39391-004", "done"), personTask(handOff(true)), personTask(question("Q-39391-008"))];
+
+    assert.deepEqual(attentionOf(tasks).waitingFor?.map((item) => item.id), ["Q-39391-008"]);
+  });
+});
+
 describe("taskHeldReasons", () => {
   it("names the budget reason of a blocked task and the open items an open task depends on", () => {
     assert.deepEqual(taskHeldReasons({ status: "blocked", heldBy: ["Budget exceeded: $5.95 of $5.00"] }), ["Budget exceeded: $5.95 of $5.00"]);

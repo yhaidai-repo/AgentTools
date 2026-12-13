@@ -1,4 +1,5 @@
 import { isFactProposal } from "./facts/factProposals";
+import { isCoordinatorHandOff } from "./flowHandOffs";
 import type { FlowTaskRow } from "./flowSteps";
 import { flowApprovalOf, type FlowDefinition } from "./models/FlowDefinition";
 import { flowKindOf } from "./models/FlowKind";
@@ -58,9 +59,9 @@ function isHeld(task: FlowTaskRow): boolean {
 }
 
 // Only what an agent task waits for counts: an open question of the execution that holds no task (one marked not blocking, a
-// time question) is no reason to wait.
+// time question) is no reason to wait. A hand-off the Coordinator decides is the Coordinator's to answer, so the person isn't waited for.
 function personItemsWaitedOn(agentTasks: readonly FlowTaskRow[]): PersonItem[] {
-  const items = agentTasks.flatMap((task) => task.waitsOnPeople ?? []);
+  const items = agentTasks.flatMap((task) => task.waitsOnPeople ?? []).filter((item) => !isCoordinatorHandOff(item));
 
   return items.filter((item, index) => items.findIndex((other) => other.id === item.id) === index);
 }
@@ -81,9 +82,9 @@ function isOpenTask(task: FlowTaskRow): boolean {
 
 const OPEN: readonly string[] = ["open", "in-progress", "blocked", "draft"];
 
-// A fact proposal is vault upkeep: it needs the person's answer (factsToConfirm) but is never what the execution waits for.
+// A fact proposal is vault upkeep: it needs the person's answer (factsToConfirm) but is never what the execution waits for; nor is a hand-off the Coordinator decides.
 function openPersonItemsOf(tasks: readonly FlowTaskRow[]): PersonItem[] {
-  return openPersonRowsOf(tasks).filter((person) => !isFactProposal(person));
+  return openPersonRowsOf(tasks).filter((person) => !isFactProposal(person) && !isCoordinatorHandOff(person));
 }
 
 /** The open fact proposals of the execution, oldest id first: they show beside what it waits for and hold nothing. */

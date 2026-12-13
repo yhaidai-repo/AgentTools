@@ -116,7 +116,7 @@ async function itemOfTask(db: PowerLoomDb, context: TaskCommitContext, task: Cre
   const plan = await flowSpecOf(db, context, task, target);
   const item = target.scope === "global" ? docsTaskItem(context, task, target, plan, alias) : agentTaskItem(context, task, target, plan, alias);
 
-  return plan.handOffTo ? workerHandOffHold({ context, task, node: plan.handOffTo, item, alias, vault: vaultOf(context), packageMarkdown: task.handoff ? handoffContextMarkdown(newHandoffOf(context, task)) : null }) : item;
+  return plan.handOffTo && plan.handOffNames ? workerHandOffHold({ context, task, node: plan.handOffTo, names: plan.handOffNames, item, alias, vault: vaultOf(context), packageMarkdown: task.handoff ? handoffContextMarkdown(newHandoffOf(context, task)) : null }) : item;
 }
 
 // Inside a flow a node's task inherits from the execution's target (flowSpecOf puts it in the node's data), anywhere else from the creating task.

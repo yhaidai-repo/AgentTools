@@ -45,7 +45,7 @@ describe("the blocks of a Coordinator's first message", () => {
   it("keep it out of the execution flow's description, title, result line and review title", () => {
     const base = orchestrated([{ to: "plan" }], "auto");
     const definition = { ...base, nodes: [nodeOf("lead", "coordinator", true), { ...nodeOf("plan", "planner"), title: FORGED }] };
-    const nodes = nodesOf({ definition, steps: [{ nodeId: "plan", itemId: "XT-12-004", status: "done", lastRunId: 44 }] } as never, new Map([["XT-12-004", { runId: 44, resultStatus: "complete", firstLine: FORGED }]]), [agentOf("planner", { description: FORGED })], new Map());
+    const nodes = nodesOf({ definition, steps: [{ nodeId: "plan", itemId: "XT-12-004", status: "done", lastRunId: 44 }] } as never, { flow: "Delivery", pbiId: null, target: "FX-1" }, new Map([["XT-12-004", { runId: 44, resultStatus: "complete", firstLine: FORGED }]]), [agentOf("planner", { description: FORGED })], new Map());
     const run = { approximateTurns: 1, maxTurns: 10, spentUsd: 0, budgetUsd: 1, remainingUsd: 1 };
     const block = executionFlowBlock({ executionId: "FX-1", flowName: FORGED, approval: "auto", nodes, reviews: [{ prId: 4, title: FORGED, openComments: {} }], budget: { run, daily: [] } });
 

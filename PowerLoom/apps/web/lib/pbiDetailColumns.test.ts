@@ -23,6 +23,7 @@ it("reads a PBI's runs and items with every column but a run's input and an item
     await pool.query(`create table local_item(id text primary key, kind text not null, pbi_id integer, parent_id text, flow_execution_id text, title text not null, status text not null, assignee text not null, body text,
       data jsonb, resolution text, held_by jsonb not null default '[]', handed_on_at timestamptz, attempts integer not null default 0, start_over boolean not null default false, priority smallint, created_by_run bigint,
       vault_path text, vault text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), closed_at timestamptz)`);
+    await pool.query("create table flow_execution(id text primary key, definition jsonb not null)");
     await pool.query(`create table agent_run(id bigserial primary key, stage text not null, pbi_id integer, item_id text, prompt_version text, model text, started_at timestamptz not null default now(), ended_at timestamptz,
       outcome text not null default 'running', error text, input text, outputs jsonb, conversation_id uuid, continues_run_id bigint, parent_run_id bigint, commit_root_run_id bigint, commit_started_at timestamptz,
       commit_completed_at timestamptz)`);

@@ -164,6 +164,23 @@ describe("the items an execution waits for (FX-236)", () => {
   });
 });
 
+describe("a worker's hand-off question the Coordinator decides", () => {
+  // FX-304 / Q-39391-007
+  it("is a person's row of its own kind that is still open to you, not a question", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });
+    const handOff = task("Q-7", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1", title: "Start planning for Delivery: Plan the delta", data: { key: null, dependsOn: null, coordinatorHandOff: true } });
+
+    assert.deepEqual(stepsOf([plan, handOff]).flatMap((step) => (step.type === "human" ? [[step.kind, step.bucket, step.title]] : [])), [["handoff", "you", "Start planning for Delivery: Plan the delta"]]);
+  });
+
+  it("is a question once it is the person's turn: in an Ask flow or when the Coordinator's caps name it", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });
+    const handOff = task("Q-7", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1", data: { key: null, dependsOn: null } });
+
+    assert.deepEqual(stepsOf([plan, handOff]).flatMap((step) => (step.type === "human" ? [step.kind] : [])), ["question"]);
+  });
+});
+
 describe("a fact proposal", () => {
   it("is a person's row of its own kind, not a question", () => {
     const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });

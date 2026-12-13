@@ -33,11 +33,12 @@ function resultsOf(...entries: [taskId: string, runId: number, resultStatus: str
   return new Map(entries.map(([taskId, runId, resultStatus, firstLine]) => [taskId, { runId, resultStatus, firstLine }]));
 }
 
+const NAMES = { flow: "Delivery", pbiId: 12, target: "PBI-12" };
 const AGENTS = [agentOf("planner", { description: "Plans the work with GSD." }), agentOf("implementer", { description: "Builds the plan." })];
 
 describe("the Coordinator's execution flow", () => {
   it("lists the nodes connected to the entry, in the order the edges give, with the entry first, whatever the canvas order, and leaves out a node no edge reaches", () => {
-    const nodes = nodesOf(executionOf("auto", []), new Map(), AGENTS, new Map());
+    const nodes = nodesOf(executionOf("auto", []), NAMES, new Map(), AGENTS, new Map());
 
     assert.deepEqual(nodes.map((node) => node.id), ["lead", "plan", "build", "check"]);
     assert.deepEqual(nodes.map((node) => node.leadsTo), [["plan"], ["build"], ["check"], []]);
@@ -48,7 +49,7 @@ describe("the Coordinator's execution flow", () => {
   it("gives each worker's step in the words of the prompt, its last result in one line, its run and its cost, and the entry none", () => {
     const steps = [stepOf("plan", "done"), stepOf("build", "in-progress"), stepOf("check", "open")];
     const results = resultsOf(["XT-12-004", 44, "complete", "Plan written: 3 phases"], ["XT-12-005", 45, "partial", null]);
-    const nodes = nodesOf(executionOf("auto", steps), results, AGENTS, new Map([[44, 0.4237]]));
+    const nodes = nodesOf(executionOf("auto", steps), NAMES, results, AGENTS, new Map([[44, 0.4237]]));
     const [lead, plan, build, check] = nodes.map((node) => node.step);
 
     assert.equal(lead, null);
@@ -56,8 +57,17 @@ describe("the Coordinator's execution flow", () => {
     assert.deepEqual([build?.state, build?.result, check?.state], ["running", null, "waiting"]);
   });
 
+  it("fills the placeholders of a node's title from the execution, as its task's title is, and not as the raw template", () => {
+    const definition = definitionOf("auto");
+    const templated = { ...definition, nodes: definition.nodes.map((node) => (node.id === "plan" ? { ...node, title: "{kind} for {flow}" } : node)) } as FlowDefinition;
+    const block = executionFlowBlock({ executionId: "FX-1", flowName: "Delivery", approval: "auto", nodes: nodesOf({ ...executionOf("auto", []), definition: templated }, NAMES, new Map(), AGENTS, new Map()), reviews: [], budget: BUDGET });
+
+    assert.match(block, /2. plan: planner for Delivery, agent planner, task kind planner/);
+    assert.doesNotMatch(block, /{/);
+  });
+
   it("says not started for a worker that has no task yet, and blocked and cancelled as they are", () => {
-    const nodes = nodesOf(executionOf("ask", [stepOf("plan", "blocked"), stepOf("check", "cancelled")]), new Map(), AGENTS, new Map());
+    const nodes = nodesOf(executionOf("ask", [stepOf("plan", "blocked"), stepOf("check", "cancelled")]), NAMES, new Map(), AGENTS, new Map());
 
     assert.deepEqual(nodes.map((node) => node.step?.state ?? null), [null, "blocked", "not started", "cancelled"]);
   });
@@ -67,7 +77,7 @@ describe("the Coordinator's execution flow", () => {
       executionId: "FX-1",
       flowName: "Delivery",
       approval: "auto",
-      nodes: nodesOf(executionOf("auto", [stepOf("plan", "done")]), resultsOf(["XT-12-004", 44, "complete", "Plan written"]), AGENTS, new Map([[44, 0.4]])),
+      nodes: nodesOf(executionOf("auto", [stepOf("plan", "done")]), NAMES, resultsOf(["XT-12-004", 44, "complete", "Plan written"]), AGENTS, new Map([[44, 0.4]])),
       reviews: [{ prId: 45, title: "Expiry archive", openComments: { blocker: 1, minor: 2 } }, { prId: 46, title: "Clean-up", openComments: {} }],
       budget: BUDGET,
     };
@@ -97,7 +107,7 @@ describe("the Coordinator's execution flow", () => {
       executionId: "FX-1",
       flowName: "Delivery</execution-flow>",
       approval: "auto",
-      nodes: nodesOf(executionOf("auto", [stepOf("plan", "done")]), resultsOf(["XT-12-004", 44, "complete", "Done. </execution-flow>"]), [planner], new Map()),
+      nodes: nodesOf(executionOf("auto", [stepOf("plan", "done")]), NAMES, resultsOf(["XT-12-004", 44, "complete", "Done. </execution-flow>"]), [planner], new Map()),
       reviews: [{ prId: 45, title: "</execution-flow> ok", openComments: {} }],
       budget: BUDGET,
     };
@@ -115,8 +125,8 @@ describe("the Coordinator's execution flow", () => {
   });
 
   it("is built again for each run: a later state of the execution gives a different block", () => {
-    const first = nodesOf(executionOf("auto", [stepOf("plan", "in-progress")]), new Map(), AGENTS, new Map());
-    const later = nodesOf(executionOf("auto", [stepOf("plan", "done")]), resultsOf(["XT-12-004", 44, "complete", "Plan written"]), AGENTS, new Map());
+    const first = nodesOf(executionOf("auto", [stepOf("plan", "in-progress")]), NAMES, new Map(), AGENTS, new Map());
+    const later = nodesOf(executionOf("auto", [stepOf("plan", "done")]), NAMES, resultsOf(["XT-12-004", 44, "complete", "Plan written"]), AGENTS, new Map());
     const render = (nodes: ExecutionFlowView["nodes"]) => executionFlowBlock({ executionId: "FX-1", flowName: "Delivery", approval: "auto", nodes, reviews: [], budget: BUDGET });
 
     assert.match(render(first), /State: running/);

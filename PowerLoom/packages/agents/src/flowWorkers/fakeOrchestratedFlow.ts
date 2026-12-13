@@ -21,7 +21,7 @@ export function orchestrated(edges: Row[], approval = "auto") {
  *  task a node already has, as a node key's query finds it (`nodeTasks`: one node's per test), and the entry's worker tasks not
  *  settled yet (`openCalls`). */
 export function orchestratedDb(definition: unknown, approvals: Row[] = [], nodeTasks: Row[] = [], openCalls: string[] = []): PowerLoomDb {
-  const rows = definition ? [{ flowId: "FL-1", flowVersion: 1, definition }] : [];
+  const rows = definition ? [{ flowId: "FL-1", flowVersion: 1, definition, flowName: "Delivery", itemId: null, pbiId: null }] : [];
   const rowsOf = (fields?: Row) => {
     if (isOpenCallsRead(fields)) {
       return openCalls.map((id) => ({ id }));

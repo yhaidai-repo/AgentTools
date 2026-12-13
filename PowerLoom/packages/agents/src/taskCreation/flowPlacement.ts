@@ -1,4 +1,4 @@
-import { approvalOf, assigneeOfAgent, callNodeFor, callRound, entryNodeOf, flowKindOf, flowRunConfigOf, loopOfNode, readExecutionSnapshot, readExecutionTargetModel, type FlowAgentNode, type ExecutionSnapshot, type RunModel } from "@powerloom/core";
+import { approvalOf, assigneeOfAgent, callNodeFor, callRound, entryNodeOf, flowKindOf, flowRunConfigOf, loopOfNode, nodeTitleNamesOf, readExecutionSnapshot, readExecutionTargetModel, type FlowAgentNode, type ExecutionSnapshot, type NodeTitleNames, type RunModel } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { inheritedRound } from "./taskFlowData";
 import { nodeKeyOf } from "./flowCalls";
@@ -15,6 +15,8 @@ export interface FlowPlacementPlan {
   isWorkerCall: boolean;
   /** A worker's hand-off to the node its own edges lead to: it is held for the Coordinator's yes (workerHandOffHold) instead of starting the node. Null for any other call. */
   handOffTo: FlowAgentNode | null;
+  /** What the hand-off's node title is filled from (core's nodeTitleOf); null when `handOffTo` is. */
+  handOffNames: NodeTitleNames | null;
 }
 
 export function placementKindOf(plan: FlowPlacementPlan): "free" | "placed" {
@@ -32,7 +34,7 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
   const node = flow && snapshot ? callNodeFor(snapshot.definition, flow.flowNodeId, target.kind) : null;
 
   if (!flow || !snapshot || !node) {
-    return { spec: null, isWorkerCall: false, handOffTo: null };
+    return { spec: null, isWorkerCall: false, handOffTo: null, handOffNames: null };
   }
 
   const model = await inheritedModelData(db, context, task, flow.flowExecutionId);
@@ -42,9 +44,10 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
   const isFromEntry = entry !== null && context.flowKey === nodeKeyOf(flow.flowExecutionId, entry.id);
   const isWorkerCall = isOrchestrated && isFromEntry;
   const handOffTo = isOrchestrated && !isFromEntry ? node : null;
+  const handOffNames = handOffTo ? nodeTitleNamesOf({ id: flow.flowExecutionId, itemId: snapshot.itemId, pbiId: snapshot.pbiId ?? context.pbiId }, snapshot.flowName) : null;
 
   if (target.scope === "global") {
-    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: model.node, notNodeData }, isWorkerCall, handOffTo };
+    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: model.node, notNodeData }, isWorkerCall, handOffTo, handOffNames };
   }
 
   const { round, refusal } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
@@ -68,6 +71,7 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
     },
     isWorkerCall,
     handOffTo,
+    handOffNames,
   };
 }
 

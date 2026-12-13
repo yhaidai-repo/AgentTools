@@ -32,6 +32,19 @@ describe("a task row", () => {
   });
 });
 
+describe("a hand-off question the Coordinator decides", () => {
+  it("reads as the Coordinator's and not needing you, in the row, its tag and its state", () => {
+    const html = drawn(row({ data: { coordinatorHandOff: true } }));
+
+    assert.match(html, /Coordinator decides/);
+    assert.match(html, />doesn&#x27;t need you</);
+    assert.match(html, /With the Coordinator/);
+    assert.doesNotMatch(html, />for you</);
+    assert.doesNotMatch(html, /Waits for you/);
+    assert.doesNotMatch(html, /class="human waiting"/);
+  });
+});
+
 describe("the kind tag", () => {
   it("names a fact proposal Fact to confirm in the colour of human work", () => {
     assert.match(renderToStaticMarkup(createElement(TaskKindTag, { kind: "question", isFactProposal: true })), /<span class="kind-tag kind-human">Fact to confirm<\/span>/);

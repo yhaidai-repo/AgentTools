@@ -11,4 +11,6 @@ export interface PersonItem {
   updatedAt?: string;
   /** A fact proposal (core's isFactProposal): vault upkeep that needs the person's answer but holds nothing. Left out when not. */
   isFactProposal?: boolean;
+  /** A worker's hand-off question the flow's Coordinator decides (core's isCoordinatorHandOff): its task waits for it, the person doesn't. Left out when not. */
+  isCoordinatorHandOff?: boolean;
 }

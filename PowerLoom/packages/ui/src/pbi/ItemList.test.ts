@@ -31,6 +31,19 @@ describe("the item list's state text", () => {
     assert.match(drawn(row({ status: "answered", isFactProposal: true })), />answered</);
   });
 
+  // FX-304 / Q-39391-007
+  it("reads an open hand-off question the Coordinator decides as not needing you, by its flag only", () => {
+    const html = drawn(row({ isCoordinatorHandOff: true, data: { workerHandOff: {} } }));
+
+    assert.match(html, /Coordinator decides · doesn&#x27;t need you/);
+    assert.doesNotMatch(html, /waits for you/);
+    assert.doesNotMatch(html, /dot warn/);
+  });
+
+  it("reads a hand-off question as waiting for you when nothing says the Coordinator decides it (an Ask flow)", () => {
+    assert.match(drawn(row({ data: { workerHandOff: {} } })), /waits for you/);
+  });
+
   it("does not take a human task with a fact key for a fact proposal", () => {
     assert.match(drawn(row({ kind: "human", data: { fact: {} } })), /waits for you/);
   });

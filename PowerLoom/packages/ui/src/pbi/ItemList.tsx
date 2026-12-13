@@ -1,4 +1,5 @@
 import { isFactProposal } from "@powerloom/core/src/facts/factProposals";
+import { isCoordinatorHandOff } from "@powerloom/core/src/flowHandOffs";
 import { isOpen } from "@powerloom/core/src/tasks/items";
 import { itemStatusLabel } from "@powerloom/core/src/tasks/itemStatusLabel";
 import { LocalText } from "../components/LocalText";
@@ -47,7 +48,7 @@ function dotClass(item: ItemRow): string {
     return "dot";
   }
 
-  if (item.assignee === "human") {
+  if (item.assignee === "human" && !isCoordinatorHandOff(item)) {
     return "dot warn";
   }
 
@@ -56,12 +57,21 @@ function dotClass(item: ItemRow): string {
 
 function stateText(item: ItemRow): string {
   if (isOpen(item) && item.assignee === "human") {
-    return isFactProposal(item) ? "fact to confirm · doesn't block" : "waits for you";
+    return waitText(item);
   }
 
   const status = itemStatusLabel(item);
 
   return (item.data as { needsWeb?: boolean } | null)?.needsWeb ? `${status} · needs web` : status;
+}
+
+// What an open item of a person says about itself: a fact to confirm and a hand-off the Coordinator decides need nothing from them.
+function waitText(item: ItemRow): string {
+  if (isFactProposal(item)) {
+    return "fact to confirm · doesn't block";
+  }
+
+  return isCoordinatorHandOff(item) ? "Coordinator decides · doesn't need you" : "waits for you";
 }
 
 // The task's current result: the final one, else the newest.

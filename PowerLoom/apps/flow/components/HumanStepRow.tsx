@@ -17,6 +17,7 @@ const KINDS: Record<HumanItemKind, { mark: string; label: string }> = {
   question: { mark: "?", label: "Question" },
   finding: { mark: "!", label: "Finding" },
   fact: { mark: "✓", label: "Fact to confirm" },
+  handoff: { mark: "→", label: "Coordinator decides" },
 };
 
 // A person's task, question or finding between agent steps: its id and what it asks, whose it is, its status and its last
@@ -27,10 +28,11 @@ export function HumanStepRow({ step, panel }: { step: HumanBlockStep; panel: Rea
   const [open, setOpen] = useState(false);
   const waitsForYou = step.bucket === "you";
   const { mark, label } = KINDS[step.kind];
+  const isHighlighted = waitsForYou && step.kind !== "handoff";
 
   return (
     <>
-      <div className={`task-step human ${step.kind}${waitsForYou ? " waits" : ""}`}>
+      <div className={`task-step human ${step.kind}${isHighlighted ? " waits" : ""}`}>
         <span className="step-mark" aria-hidden="true">{mark}</span>
         {waitsForYou ? <StepToggle open={open} onToggle={() => setOpen(!open)}>{label}</StepToggle> : <StepTaskLink taskId={step.taskId} className="step-human">{label}</StepTaskLink>}
         <span className="step-facts">
@@ -45,7 +47,7 @@ export function HumanStepRow({ step, panel }: { step: HumanBlockStep; panel: Rea
   );
 }
 
-// A fact to confirm needs your answer but holds nothing; an item an agent task waits for blocks the flow.
+// A fact to confirm needs your answer but holds nothing; a hand-off the Coordinator decides needs nothing of you; an item an agent task waits for blocks the flow.
 function forWhoOf(step: HumanBlockStep, waitsForYou: boolean): string {
   if (!waitsForYou) {
     return "yours";
@@ -55,12 +57,20 @@ function forWhoOf(step: HumanBlockStep, waitsForYou: boolean): string {
     return "doesn't block";
   }
 
+  if (step.kind === "handoff") {
+    return "doesn't need you";
+  }
+
   return step.blocking ? "blocks this flow" : "for you";
 }
 
 function RowBadge({ step, waitsForYou }: { step: HumanBlockStep; waitsForYou: boolean }) {
   if (!waitsForYou) {
     return <StatusBadge tone={stepTone(step.status)} label={itemStatusLabel(step)} />;
+  }
+
+  if (step.kind === "handoff") {
+    return <StatusBadge tone="open" label="with the Coordinator" />;
   }
 
   return step.kind === "fact" ? <StatusBadge tone="open" label="to confirm" /> : <StatusBadge tone="waits" label="waits for you" />;

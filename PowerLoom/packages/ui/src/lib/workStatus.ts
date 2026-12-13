@@ -62,8 +62,8 @@ export function pbiWorkStatus(status: PipelineStatus): WorkStatus {
   return { tone: STAGE_TONES[stageClass(status)], label: stageLabel(status) };
 }
 
-export function taskWorkStatus(task: TaskLike): WorkStatus {
-  const state = taskState(task);
+export function taskWorkStatus(task: TaskLike, isCoordinatorHandOff = false): WorkStatus {
+  const state = taskState(task, isCoordinatorHandOff);
 
   return { tone: TASK_TONES[state.tone], label: state.label };
 }
