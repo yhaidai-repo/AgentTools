@@ -16,6 +16,10 @@ function read(path: string): ToolPolicyCall {
   return { callId: "c3", name: "Read", input: { file_path: path }, taskId: "t1", agentType: "planning" };
 }
 
+function shell(command: string): ToolPolicyCall {
+  return { callId: "c4", name: "Bash", input: { command }, taskId: "t1", agentType: "planning" };
+}
+
 function refusalIn(level: PlanMode["level"] | null) {
   const mode: PlanMode | undefined = level ? { level, reason: "Because." } : undefined;
 
@@ -53,6 +57,30 @@ describe("planModeRefusal in every mode", () => {
         assert.match(refuse(call)?.reason ?? "", /builds code, and planning only plans/, `${level}: ${call.name}`);
       }
     }
+  });
+});
+
+describe("planModeRefusal for a shell command that lists or reads skills (FR-202)", () => {
+  it("lets a listing and a grep -l over the skills pass", () => {
+    const refuse = refusalIn("large");
+
+    assert.equal(refuse(shell("ls ~/.agents/skills/*; grep -l plan ~/.agents/skills/*/SKILL.md")), null);
+    assert.equal(refuse(shell("find ~/.agents/skills -name SKILL.md | head")), null);
+  });
+
+  it("refuses a content reader over a glob or a file that names a build step, and names the file", () => {
+    const refuse = refusalIn("large");
+
+    for (const command of ["cat ~/.agents/skills/gsd-*/SKILL.md", "cat ~/.agents/skills/gsd-execute-phase/SKILL.md", "sed -n 1,20p ~/.agents/gsd-core/workflows/quick.md", "ls x && head -5 skills/gsd-q*/SKILL.md"]) {
+      assert.match(refuse(shell(command))?.reason ?? "", /builds code.*\(matched .*\).*List skills freely; read a non-build skill by name/, command);
+    }
+  });
+
+  it("still refuses the Skill call and keeps the phase steps readable in a large plan", () => {
+    const refuse = refusalIn("large");
+
+    assert.match(refuse(skill("gsd-quick"))?.reason ?? "", /builds code/);
+    assert.equal(refuse(shell("cat ~/.agents/skills/gsd-plan-phase/SKILL.md")), null);
   });
 });
 

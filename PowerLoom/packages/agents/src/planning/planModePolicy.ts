@@ -1,6 +1,6 @@
 import type { ToolPolicyCall, ToolPolicyDecision } from "@agenttools/runtime";
 import type { PlanMode } from "@powerloom/db";
-import { isGsdStep } from "../work/gsdStep";
+import { gsdStepMatch, isGsdStep } from "../work/gsdStep";
 
 type Refusal = Extract<ToolPolicyDecision, { allow: false }>;
 type ModeRefusal = (call: ToolPolicyCall) => Refusal | null;
@@ -41,7 +41,7 @@ function levelRefusal(call: ToolPolicyCall, mode: PlanMode | undefined, started:
 function buildStepRefusal(call: ToolPolicyCall): Refusal | null {
   const step = BUILD_STEPS.find((name) => isGsdStep(call, name));
 
-  return step ? refusal(call, `GSD's ${step} builds code, and planning only plans: implementation builds it. Plan with plan_mode trivial (a quick-format PLAN.md of your own) or medium (the gsd-planner sub-agent), then write_plan.`) : null;
+  return step ? refusal(call, `GSD's ${step} builds code, and planning only plans: implementation builds it (matched ${gsdStepMatch(call, step)}). List skills freely; read a non-build skill by name. Plan with plan_mode trivial (a quick-format PLAN.md of your own) or medium (the gsd-planner sub-agent), then write_plan.`) : null;
 }
 
 function beforeModeRefusal(call: ToolPolicyCall): Refusal | null {
