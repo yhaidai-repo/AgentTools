@@ -17,7 +17,7 @@ export interface HandoffRequest {
   blocking: boolean;
   steps: unknown[];
   form?: unknown | null;
-  package: { results: string[]; items: string[] };
+  package: { body: string; results: string[]; items: string[] };
   /** new:<n> of what the run made earlier, that must close first. */
   depends_on: string[];
   /** Items that existed before the run that the receiver can't start until they close. */

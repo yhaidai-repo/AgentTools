@@ -156,7 +156,15 @@ public static class ItemClosing
         if (request.Decision == CloseDecision.Answer && FormAnswerChecker.IsEmpty(answers, request.Resolution) && !request.HasAttachment)
             return Outcome<FormAnswer>.Failure(Problem.Invalid("Answer a field, write a comment or attach a file."));
 
-        return FormAnswerChecker.Check(form.Value, answers, request.Resolution, actor, DateTime.UtcNow);
+        return FormAnswerChecker.Check(AnsweredFormOf(item, form.Value), answers, request.Resolution, actor, DateTime.UtcNow);
+    }
+
+    // A choice only the user makes has no preset (KI-064): a field they leave out stays unanswered instead of taking a stored default.
+    private static AnswerForm AnsweredFormOf(LocalItem item, AnswerForm form)
+    {
+        var isUserDecides = ItemData.BoolOf(item.Data, ItemData.UserDecidesKey) == true;
+
+        return isUserDecides ? new AnswerForm(form.Fields.Select(field => field with { Default = null }).ToList()) : form;
     }
 
     // Stores the checked answer next to the form and writes the resolution the other readers know from it.

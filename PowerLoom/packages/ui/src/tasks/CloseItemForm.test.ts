@@ -78,3 +78,19 @@ describe("CloseItemForm of a fact proposal", () => {
     assert.doesNotMatch(html, /fact-actions|<details/);
   });
 });
+
+describe("CloseItemForm for a question only the user answers (KI-064)", () => {
+  const PRESET: AnswerForm = { fields: [{ id: "which", label: "Which", kind: "select", options: ["A", "B"], required: true, default: "B" }] };
+  const renderQuestion = (userDecides: boolean) => renderToStaticMarkup(createElement(CloseItemForm, { action: noAction, adoId: null, itemId: "Q-1", kind: "question", accept: "*", form: PRESET, recommended: "A", userDecides }));
+
+  it("ignores stored defaults and marks the recommended option", () => {
+    const html = renderQuestion(true);
+
+    assert.doesNotMatch(html, /<option value="[AB]" selected/);
+    assert.match(html, /A \(recommended\)/);
+  });
+
+  it("keeps the default of any other question", () => {
+    assert.match(renderQuestion(false), /<option value="B" selected/);
+  });
+});

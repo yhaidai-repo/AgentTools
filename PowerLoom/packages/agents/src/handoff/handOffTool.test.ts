@@ -438,3 +438,28 @@ describe("hand_off with an answer form", () => {
     assert.equal(tasks.length, 0);
   });
 });
+
+describe("hand_off user_decides with form defaults (KI-064)", () => {
+  const choice = (id: string, defaultValue?: string) => ({ id, label: id, kind: "select", options: ["Never created again", "Created again"], ...(defaultValue ? { default: defaultValue } : {}) });
+  const question = { item: "question", intent: "ask", gate: "answer", blocking: true, user_decides: true, goal: "Which rules apply?", options: ["a", "b"] };
+
+  it("refuses a user_decides question whose selects carry defaults", async () => {
+    const { tasks, tool } = setup();
+
+    const preset = await tool.handler(handOff({ ...question, form: { fields: [choice("offender", "Never created again"), choice("hospice", "Created again"), choice("reemit", "Never created again")] } }));
+
+    assert.equal(preset.isError, true);
+    assert.match(preset.text, /no preset: remove the form defaults/);
+    assert.equal(tasks.length, 0);
+  });
+
+  it("accepts the same form without defaults, and keeps defaults on a question that is not user_decides", async () => {
+    const { tasks, tool } = setup();
+
+    const plain = await tool.handler(handOff({ ...question, form: { fields: [choice("offender"), choice("hospice"), choice("reemit")] } }));
+    const ordinary = await tool.handler(handOff({ ...question, user_decides: false, title: "Another question", form: { fields: [choice("offender", "Never created again")] } }));
+
+    assert.deepEqual([plain.isError, ordinary.isError], [undefined, undefined]);
+    assert.equal(tasks[1].form?.fields[0].default, "Never created again");
+  });
+});

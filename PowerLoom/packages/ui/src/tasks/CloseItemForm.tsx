@@ -17,6 +17,7 @@ import type { FormAction } from "../models/FormAction";
 import { isImplicitSubmit } from "../lib/isImplicitSubmit";
 import { hasOwnReject } from "../lib/hasOwnReject";
 import { missingAnswers } from "../lib/missingAnswers";
+import { withoutDefaults } from "../lib/withoutDefaults";
 
 const NO_SAVED_ANSWERS: Record<number, string> = {};
 
@@ -59,9 +60,12 @@ export interface CloseItemFormProps {
   savedAnswers?: Record<number, string>;
   /** Press Done once every step has a saved answer. */
   submitWhenComplete?: boolean;
+  /** A question only the user answers: its form's stored defaults are ignored. */
+  userDecides?: boolean;
 }
 
-export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null, factProposal = null, savedAnswers = NO_SAVED_ANSWERS, submitWhenComplete = false }: CloseItemFormProps) {
+export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form: storedForm = null, recommended = null, factProposal = null, savedAnswers = NO_SAVED_ANSWERS, submitWhenComplete = false, userDecides = false }: CloseItemFormProps) {
+  const form = storedForm && userDecides ? withoutDefaults(storedForm) : storedForm;
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeItem, null);
   const buttonsField = form?.fields.find((field) => field.kind === "buttons");
   const [problems, setProblems] = useState<Record<string, string>>({});

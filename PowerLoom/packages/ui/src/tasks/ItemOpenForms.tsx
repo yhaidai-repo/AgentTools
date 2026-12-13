@@ -39,7 +39,7 @@ export function ItemOpenForms({ item, hrefs, close, submitFinding, accept, stepT
   const steps = isHumanTaskData(item.data) ? item.data.steps : [];
   const heading = item.kind === "question" ? "Your answer" : "Close the task";
   const cards = stepTargetActions && stepTargets.some((view) => view !== null) ? stepTargetCards(steps, stepTargets, hrefs) : null;
-  const closeForm = { action: close, adoId: item.pbiId, itemId: item.id, kind: item.kind, accept, steps, stepViews: steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} showChanges={cards === null} />), form, recommended: recommendedOf(item.data), factProposal: factProposalOf(item.data) };
+  const closeForm = { action: close, adoId: item.pbiId, itemId: item.id, kind: item.kind, accept, steps, stepViews: steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} showChanges={cards === null} />), form, recommended: recommendedOf(item.data), factProposal: factProposalOf(item.data), userDecides: (item.data as { userDecides?: boolean }).userDecides === true };
 
   if (cards && stepTargetActions) {
     return <HumanTaskForms heading={heading} cards={cards} actions={stepTargetActions} closeForm={closeForm} />;

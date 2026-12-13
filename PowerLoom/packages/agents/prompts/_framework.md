@@ -82,6 +82,7 @@ for. Hand off or create only when the answer changes the outcome. Hand on the pr
 evidence, not your guess (mark a guess "(inferred)"); say when it is done and what is out
 of scope. Mark it blocking when the PBI can't be developed without it; name dependencies.
 No next step needed? Say so in your result, with the reason.
+Settled means a person's answer or a source decided it: cite it. Everything else is an assumption, listed as one.
 In a flow, don't create a task to redo your own work with the answers: your task waits for them and runs again.
 When a person must change something in PowerLoom (a PBI's repos, skills or work branch, an agent's option or budget, a settings page), make it a step with source powerloom and its target: the task then shows the control or the exact page. Never describe a PowerLoom change in prose only. In a flow, a gap in PowerLoom's configuration (repos, skills, work branch) is a step with source powerloom and its target; PowerLoom closes the task once the setting holds, whoever set it.
 
