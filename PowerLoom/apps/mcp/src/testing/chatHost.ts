@@ -14,5 +14,6 @@ export function chatHost(config: () => Promise<AgentDefinition | undefined>, mor
   return {
     db: { execute: async () => undefined, insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }), ...moreDb },
     deps: { forVault: async () => deps, closeAzure: async () => {} },
+    pageBases: { web: "http://web.test", flow: "http://flow.test" },
   } as unknown as ChatHost;
 }

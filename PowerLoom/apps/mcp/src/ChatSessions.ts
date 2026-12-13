@@ -75,7 +75,7 @@ export class ChatSessions {
       const context = { ...commands, approver: elicitationApprover(server.server, asksInPowerLoom) };
       const tools = chatSessionTools(deps, agent, { vault, client, sessionId: id }, context, userActions.loaded);
 
-      registerTools(server, tools.tools);
+      registerTools(server, tools.tools, { vault, bases: this.host.pageBases });
       await recordToolOffer(this.host.db, vault, CHAT_AGENT_ID, tools.offered);
       if (!this.allocated.has(id)) throw new Error("MCP session is closed");
       transport.onclose = () => void this.close(session);
@@ -104,7 +104,7 @@ export class ChatSessions {
         return;
       }
 
-      registerTools(session.server, added.tools);
+      registerTools(session.server, added.tools, { vault: session.vault, bases: this.host.pageBases });
       await recordToolOffer(this.host.db, session.vault, CHAT_AGENT_ID, [...opened.offered, ...added.offered]);
     } catch (error) {
       console.error(`session ${session.id}: adding the user actions built after it opened failed:`, error);
