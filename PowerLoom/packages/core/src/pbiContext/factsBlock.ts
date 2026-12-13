@@ -1,23 +1,21 @@
+import type { PowerLoomDb } from "@powerloom/db";
 import { vaultRootOf } from "../vaultPage/vaultRoot";
 import { projectFolders, readRegister } from "../vaultPage/vaultRegisters";
+import { loadWaitingProposals, waitingProposalLines } from "./waitingFactProposals";
 
 const FACTS_SUFFIX = "facts";
 
 type ProjectFacts = { project: string; current: number; stale: number };
 
 // Where the PBI's vault keeps its projects' facts, not the facts: a short pointer by project (agents read the register with
-// read_doc or one fact with ref_read; chats use vault_registers and ref_read). Left out when the vault isn't mounted or no
-// project has a fact yet, so a PBI without facts costs nothing.
-export async function factsBlock(vault: string): Promise<string> {
-  const root = vaultRootOf(vault);
+// read_doc or one fact with ref_read; chats use vault_registers and ref_read), then the proposals still waiting for the user (a
+// run that proposes one of them again is refused). Left out when the vault isn't mounted or has no fact and no waiting proposal,
+// so a PBI without them costs nothing.
+export async function factsBlock(db: PowerLoomDb, vault: string): Promise<string> {
+  const projects = await projectsOfVault(vault);
+  const waiting = await loadWaitingProposals(db, vault);
 
-  if (!root) {
-    return "";
-  }
-
-  const projects = await projectsWithFacts(root);
-
-  if (projects.length === 0) {
+  if (projects.length === 0 && waiting.length === 0) {
     return "";
   }
 
@@ -25,8 +23,15 @@ export async function factsBlock(vault: string): Promise<string> {
     "<project-facts>",
     "Facts are short claims proven right, kept per project. Use a Current fact as trusted knowledge; a Stale one is in doubt. They are not listed here: read a project's register (agents: read_doc; chats: vault_registers with kind facts) or one fact by its ref (ref_read, e.g. shop/FACT-12). Propose a new one with fact_propose; only the user confirms it.",
     ...projects.map(projectLine),
+    ...waitingProposalLines(waiting),
     "</project-facts>",
   ].join("\n");
+}
+
+async function projectsOfVault(vault: string): Promise<ProjectFacts[]> {
+  const root = vaultRootOf(vault);
+
+  return root ? projectsWithFacts(root) : [];
 }
 
 async function projectsWithFacts(root: string): Promise<ProjectFacts[]> {

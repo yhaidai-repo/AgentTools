@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using Alba;
@@ -16,16 +17,37 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Api.Tests.Docs;
 
 // An agent or a chat only proposes a fact: the user gets a question with a button per register and Reject, and the record is written
-// (with the next FACT-, KI- or OQ-nnn) only after a register button. An older question's Accept still means a fact.
+// (with the next FACT-, KI- or OQ-nnn) only after a register button. An older question's Accept still means a fact. A claim that says the
+// same as a proposal still waiting (the real pair Q-042 and Q-045) is refused with that proposal's id, and answering one closes the
+// duplicates already open.
 [Collection(PowerLoomCollection.Name)]
-public sealed class FactProposalTests(PowerLoomHost host)
+public sealed class FactProposalTests(PowerLoomHost host) : IAsyncLifetime
 {
     private const string VaultApi = $"/api/vaults/{PowerLoomHost.Vault}";
     private const string Project = "factp";
+    private const string OtherVault = "fact-proposals-other-vault";
+    private const string Q042 = "PVS Verification deltas don't read HmoInfo.IsExpired; its readers are the Facade (MedicareResponseClientServiceBase captions and ActiveInsurancePlanMessages) and the AutoMapper map to the public API";
+    private const string Q045 = "PVS Medicare HMO deltas don't read HmoInfo.IsExpired: no code in PVS.BLL.MainLogic references IsExpired on insurance rows";
+    private const string SameSymbolOtherClaim = "HmoInfo.IsExpired is set by the importer from the HMO feed when the plan end date passes";
     private static readonly string FactButton = ProposalKinds.ButtonOf(ProposalKinds.Fact);
     private static readonly string IssueButton = ProposalKinds.ButtonOf(ProposalKinds.KnownIssue);
 
+    private readonly ConcurrentBag<string> created = [];
+
     private FakeVaultCapture Capture => host.Host.Services.GetRequiredService<FakeVaultCapture>();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var ids = created.Distinct().ToList();
+
+        await db.StatusHistories.Where(history => history.EntityKind == EntityKind.Item && ids.Contains(history.EntityId)).ExecuteDeleteAsync();
+        await db.LocalItems.Where(item => ids.Contains(item.Id)).ExecuteDeleteAsync();
+        await db.Vaults.Where(vault => vault.Name == OtherVault).ExecuteDeleteAsync();
+    }
 
     [Fact]
     public async Task A_proposal_is_a_question_with_a_button_per_register_and_reject_and_writes_nothing_yet()
@@ -42,6 +64,9 @@ public sealed class FactProposalTests(PowerLoomHost host)
         Assert.Equal(["Add as fact", "Add as known issue", "Add as open question", "Reject"], FormOptionsOf(item));
         Assert.Equal("Add as fact", RecommendedOf(item));
         Assert.Equal(claim, FactProposalItem.ProposalOf(item.Data)!.Claim);
+        Assert.DoesNotContain("adds it to", item.Body);
+        Assert.DoesNotContain("Reject writes nothing", item.Body);
+        Assert.False(JsonDocument.Parse(item.Data!).RootElement.TryGetProperty("why", out _));
         Assert.Equal(before, Capture.Added.Count);
     }
 
@@ -62,7 +87,7 @@ public sealed class FactProposalTests(PowerLoomHost host)
     {
         var requests = Enumerable.Range(0, 8).Select(_ => new ProposeFactRequest(Project, ClaimOf())).ToList();
 
-        var proposed = await Task.WhenAll(requests.Select(ProposeAsync));
+        var proposed = await Task.WhenAll(requests.Select(request => ProposeAsync(request)));
 
         Assert.Equal(8, proposed.Select(entry => entry.ItemId).Distinct().Count());
         Assert.All(proposed, entry => Assert.False(entry.Existing));
@@ -446,6 +471,158 @@ public sealed class FactProposalTests(PowerLoomHost host)
         Assert.Contains($"in {Project}/{Project}-known-issues.md.", (await LoadAsync(proposed.ItemId)).Resolution);
     }
 
+    [Fact]
+    public async Task A_reworded_claim_of_a_waiting_proposal_is_refused_with_the_waiting_one_s_id()
+    {
+        var project = ProjectOf();
+        var first = await ProposeAsync(new ProposeFactRequest(project, Q042));
+        var before = await CountQuestionsAsync();
+
+        var again = await ProposeAsync(new ProposeFactRequest(project, Q045));
+
+        Assert.Equal((first.ItemId, true), (again.ItemId, again.Existing));
+        Assert.Equal(before, await CountQuestionsAsync());
+    }
+
+    [Fact]
+    public async Task A_different_claim_about_the_same_symbol_is_asked_as_its_own_proposal()
+    {
+        var project = ProjectOf();
+        var first = await ProposeAsync(new ProposeFactRequest(project, Q042));
+
+        var other = await ProposeAsync(new ProposeFactRequest(project, SameSymbolOtherClaim));
+
+        Assert.False(other.Existing);
+        Assert.NotEqual(first.ItemId, other.ItemId);
+    }
+
+    [Fact]
+    public async Task The_same_claim_in_another_project_or_another_vault_is_asked_again()
+    {
+        var project = ProjectOf();
+        var first = await ProposeAsync(new ProposeFactRequest(project, Q042));
+        await EnsureOtherVaultAsync();
+
+        var otherProject = await ProposeAsync(new ProposeFactRequest(ProjectOf(), Q045));
+        var otherVault = await ProposeAsync(new ProposeFactRequest(project, Q045), OtherVault);
+
+        Assert.Equal(3, new[] { first.ItemId, otherProject.ItemId, otherVault.ItemId }.Distinct().Count());
+        Assert.False(otherProject.Existing || otherVault.Existing);
+    }
+
+    [Fact]
+    public async Task An_answered_proposal_does_not_match_a_new_claim()
+    {
+        var project = ProjectOf();
+        var first = await ProposeAsync(new ProposeFactRequest(project, Q042));
+
+        await AnswerAsync(first.ItemId, FactProposalItem.Reject);
+        var again = await ProposeAsync(new ProposeFactRequest(project, Q045));
+
+        Assert.False(again.Existing);
+        Assert.NotEqual(first.ItemId, again.ItemId);
+    }
+
+    [Fact]
+    public async Task Reworded_claims_proposed_at_once_are_one_question()
+    {
+        var project = ProjectOf();
+
+        var proposed = await Task.WhenAll(Enumerable.Range(0, 8).Select(index => ProposeAsync(new ProposeFactRequest(project, index % 2 == 0 ? Q042 : Q045))));
+
+        Assert.Single(proposed.Select(entry => entry.ItemId).Distinct());
+        Assert.Equal(1, proposed.Count(entry => !entry.Existing));
+    }
+
+    [Fact]
+    public async Task Answering_a_proposal_closes_the_open_duplicates_with_the_same_choice_and_writes_one_record()
+    {
+        var project = ProjectOf();
+        var answered = await ProposeAsync(new ProposeFactRequest(project, Q042));
+        var duplicate = await SeedDuplicateAsync(project, Q045);
+        var other = await ProposeAsync(new ProposeFactRequest(project, SameSymbolOtherClaim));
+
+        await AnswerAsync(answered.ItemId, IssueButton);
+        var closed = await LoadAsync(duplicate);
+
+        Assert.Equal(ItemStatus.Answered, closed.Status);
+        Assert.Equal($"Same as {answered.ItemId}: {IssueButton}.", closed.Resolution);
+        Assert.Equal(answered.ItemId, FactProposalItem.ProposalOf(closed.Data)!.DuplicateOf);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(other.ItemId)).Status);
+        Assert.Equal(1, Capture.Added.Count(entry => entry.Record.Title == Q042));
+        Assert.DoesNotContain(Capture.Added, entry => entry.Record.Title == Q045);
+    }
+
+    [Fact]
+    public async Task Reject_closes_the_open_duplicates_as_rejected_and_writes_nothing()
+    {
+        var project = ProjectOf();
+        var answered = await ProposeAsync(new ProposeFactRequest(project, Q042));
+        var duplicate = await SeedDuplicateAsync(project, Q045);
+        var before = Capture.Added.Count;
+
+        await AnswerAsync(answered.ItemId, FactProposalItem.Reject);
+        var closed = await LoadAsync(duplicate);
+
+        Assert.Equal((ItemStatus.Answered, $"Same as {answered.ItemId}: Reject."), (closed.Status, closed.Resolution));
+        Assert.Equal(before, Capture.Added.Count);
+    }
+
+    [Fact]
+    public async Task A_dismissal_closes_the_open_duplicates_as_dismissed()
+    {
+        var project = ProjectOf();
+        var dismissed = await ProposeAsync(new ProposeFactRequest(project, Q042));
+        var duplicate = await SeedDuplicateAsync(project, Q045);
+
+        await DismissAsync(dismissed.ItemId);
+        var closed = await LoadAsync(duplicate);
+
+        Assert.Equal((ItemStatus.Dismissed, $"Same as {dismissed.ItemId}: dismissed."), (closed.Status, closed.Resolution));
+    }
+
+    [Fact]
+    public async Task An_open_duplicate_in_another_project_stays_open_when_a_proposal_is_answered()
+    {
+        var answered = await ProposeAsync(new ProposeFactRequest(ProjectOf(), Q042));
+        var elsewhere = await SeedDuplicateAsync(ProjectOf(), Q045);
+
+        await AnswerAsync(answered.ItemId, FactProposalItem.Reject);
+
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(elsewhere)).Status);
+    }
+
+    private async Task<string> SeedDuplicateAsync(string project, string claim)
+    {
+        var seeded = await ProposeAsync(new ProposeFactRequest(project, ClaimOf()));
+        var request = new ProposeFactRequest(project, claim);
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var item = await db.LocalItems.SingleAsync(row => row.Id == seeded.ItemId);
+
+        item.Title = FactProposalItem.TitleOf(request);
+        item.Body = FactProposalItem.BodyOf(request);
+        item.Data = FactProposalItem.DataOf(request);
+
+        await db.SaveChangesAsync();
+
+        return seeded.ItemId;
+    }
+
+    private async Task EnsureOtherVaultAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        if (!await db.Vaults.AnyAsync(vault => vault.Name == OtherVault))
+            db.Vaults.Add(new Vault { Name = OtherVault, Features = "{}" });
+
+        await db.SaveChangesAsync();
+    }
+
+    private static string ProjectOf() => $"p53-{Guid.NewGuid():N}"[..16];
+
     private async Task MakeLegacyAsync(string itemId)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -490,11 +667,15 @@ public sealed class FactProposalTests(PowerLoomHost host)
         return (HttpStatusCode)result.Context.Response.StatusCode;
     }
 
-    private async Task<ProposedFact> ProposeAsync(ProposeFactRequest request)
+    private async Task<ProposedFact> ProposeAsync(ProposeFactRequest request, string vault = PowerLoomHost.Vault)
     {
-        Directory.CreateDirectory(Path.Combine(host.VaultRoot, Project));
+        Directory.CreateDirectory(Path.Combine(host.VaultsRoot, vault, request.Project));
 
-        return (await host.Host.PostJson(request, $"{VaultApi}/fact-proposals").Receive<ProposedFact>())!;
+        var proposed = (await host.Host.PostJson(request, $"/api/vaults/{vault}/fact-proposals").Receive<ProposedFact>())!;
+
+        created.Add(proposed.ItemId);
+
+        return proposed;
     }
 
     private Task<ClosedItem> AnswerAsync(string itemId, string decision) => CloseAsync(itemId, CloseDecision.Answer, new() { [FactProposalItem.DecisionField] = JsonSerializer.SerializeToElement(decision) });

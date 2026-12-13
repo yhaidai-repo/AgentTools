@@ -346,6 +346,61 @@ form.close-item > .actions > .answer-buttons + button {
   margin-left: auto;
 }
 
+/* A fact proposal's answer (FactProposalActions): the registers, then Reject quiet and apart; one line from 640px up. */
+.fact-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .fact-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+.fact-actions > button {
+  white-space: nowrap;
+}
+
+.fact-actions > button.quiet {
+  margin-left: auto;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.fact-actions > button.quiet:hover {
+  color: var(--text);
+  border-color: var(--border-hi);
+}
+
+.fact-actions .suggested {
+  margin-left: 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.fact-comment {
+  margin-top: 8px;
+}
+
+.fact-comment > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.fact-comment > textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
 /* The New PBI form's parent picker (ParentPanel): the matches open under the search field. */
 .parent-search {
   position: relative;

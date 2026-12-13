@@ -1,12 +1,15 @@
 "use client";
 
 import type { AnswerForm } from "@powerloom/core/src/models/AnswerForm";
+import type { FactProposalView } from "@powerloom/core/src/facts/factProposalView";
 import type { HumanTaskStep } from "@powerloom/core/src/models/HumanTaskStep";
 import { stepFieldId } from "@powerloom/core/src/answerForms/formOf";
 import { isEveryStepSaved, withSavedLines } from "@powerloom/core/src/stepTargets/savedStepAnswers";
 import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AnswerButtons } from "../answerForm/AnswerButtons";
 import { AnswerFormFields } from "../answerForm/AnswerFormFields";
+import { FactProposalActions } from "../answerForm/FactProposalActions";
+import { FactProposalComment } from "../answerForm/FactProposalComment";
 import { FileInput } from "../components/FileInput";
 import { KeptForm } from "../components/KeptForm";
 import type { ActionResult } from "../models/ActionResult";
@@ -50,13 +53,15 @@ export interface CloseItemFormProps {
   form?: AnswerForm | null;
   /** The question's recommended option, marked on its controls. */
   recommended?: string | null;
+  /** The question is a fact proposal: its answer is a row of register buttons and Reject, with the comment collapsed below. */
+  factProposal?: FactProposalView | null;
   /** What a saved control wrote for a step, by the step's index: it fills the step's answer, or a line of the comment. */
   savedAnswers?: Record<number, string>;
   /** Press Done once every step has a saved answer. */
   submitWhenComplete?: boolean;
 }
 
-export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null, savedAnswers = NO_SAVED_ANSWERS, submitWhenComplete = false }: CloseItemFormProps) {
+export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null, factProposal = null, savedAnswers = NO_SAVED_ANSWERS, submitWhenComplete = false }: CloseItemFormProps) {
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeItem, null);
   const buttonsField = form?.fields.find((field) => field.kind === "buttons");
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -109,10 +114,11 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
       <input type="hidden" name="adoId" value={adoId ?? ""} />
       <input type="hidden" name="itemId" value={itemId} />
       {form && stepViews.length > 0 && <ol className="human-steps">{stepViews.map((view, index) => <li key={index}>{view}</li>)}</ol>}
-      {form ? <AnswerFormFields form={form} problems={problems} recommended={recommended} /> : <StepAnswers steps={steps} stepViews={stepViews} kind={kind} saved={savedAnswers} />}
+      {form ? <AnswerFormFields form={form} problems={problems} recommended={recommended} showComment={!factProposal} /> : <StepAnswers steps={steps} stepViews={stepViews} kind={kind} saved={savedAnswers} />}
       <FileInput name="file" accept={accept} />
       <div className="actions">
-        {buttonsField && <AnswerButtons field={buttonsField} disabled={isPending} hasComment={hasComment} recommended={recommended} />}
+        {factProposal && <FactProposalActions proposal={factProposal} disabled={isPending} />}
+        {buttonsField && !factProposal && <AnswerButtons field={buttonsField} disabled={isPending} hasComment={hasComment} recommended={recommended} />}
         {decisionButtons(kind, form).map((button) => (
           <button key={button.decision} ref={button.decision === "done" ? doneRef : undefined} type="submit" name="decision" value={button.decision} disabled={isPending} formNoValidate={button.secondary} className={button.secondary ? "secondary" : undefined}>
             {button.label}
@@ -121,6 +127,7 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
         {isPending && <span className="muted">Saving…</span>}
         {result && <span role="alert" className={result.ok ? "result-ok" : "result-error"}>{result.message}</span>}
       </div>
+      {factProposal && <FactProposalComment />}
     </KeptForm>
   );
 }

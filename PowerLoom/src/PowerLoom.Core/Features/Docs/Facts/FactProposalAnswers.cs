@@ -22,7 +22,10 @@ namespace PowerLoom.Features.Docs.Facts;
 // A choice is idempotent: it holds the question's row lock from the check to the close, so a double click, a retry or a second tab
 // takes turns and the second finds the question answered. The written record's id is kept in the question (`data.fact.writtenId`) and
 // stays even when the close fails after the write, so the retry closes the question without writing the record again.
-public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture capture, FactRecheckDates dates)
+//
+// Any close of a proposal (a register, Reject or a dismissal) also closes the open proposals of its project that say the same, in the same
+// transaction (FactProposalDuplicates).
+public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture capture, FactRecheckDates dates, FactProposalDuplicates duplicates)
 {
     private const string Savepoint = "close";
 
@@ -32,7 +35,7 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
         var kind = ChosenKindOf(item, request);
 
         if (kind is null)
-            return await close();
+            return await CloseWithoutRecordAsync(item, request, close, cancellation);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
@@ -46,7 +49,7 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
         if (!written.Ok)
             return Outcome<ItemStatus>.Failure(written.Problem);
 
-        var closed = await CloseKeepingFactAsync(transaction, close, cancellation);
+        var closed = await CloseKeepingFactAsync(transaction, () => CloseWithDuplicatesAsync(item, request, close, cancellation), cancellation);
 
         if (closed.Ok)
             await NoteWrittenAsync(item, written.Value, cancellation);
@@ -56,9 +59,38 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
         return closed;
     }
 
+    // A reject, a dismissal or an answer that names no register writes nothing, but still closes the proposals that say the same.
+    private async Task<Outcome<ItemStatus>> CloseWithoutRecordAsync(LocalItem item, CloseItemRequest request, Func<Task<Outcome<ItemStatus>>> close, CancellationToken cancellation)
+    {
+        if (!IsProposal(item))
+            return await close();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        var closed = await CloseWithDuplicatesAsync(item, request, close, cancellation);
+
+        await transaction.CommitAsync(cancellation);
+
+        return closed;
+    }
+
+    private async Task<Outcome<ItemStatus>> CloseWithDuplicatesAsync(LocalItem item, CloseItemRequest request, Func<Task<Outcome<ItemStatus>>> close, CancellationToken cancellation)
+    {
+        var closed = await close();
+
+        if (closed.Ok)
+            await duplicates.CloseSameAsAsync(item, closed.Value, ChoiceTextOf(request), cancellation);
+
+        return closed;
+    }
+
+    private static string ChoiceTextOf(CloseItemRequest request) => request.Decision == CloseDecision.Dismiss ? "dismissed" : FactProposalItem.ButtonChosenIn(request.Answers) ?? "answered";
+
+    private static bool IsProposal(LocalItem item) => item.Kind == ItemKinds.Question && FactProposalItem.ProposalOf(item.Data) is not null;
+
     private static string? ChosenKindOf(LocalItem item, CloseItemRequest request)
     {
-        var isAnswer = item.Kind == ItemKinds.Question && request.Decision == CloseDecision.Answer && FactProposalItem.ProposalOf(item.Data) is not null;
+        var isAnswer = IsProposal(item) && request.Decision == CloseDecision.Answer;
 
         return isAnswer ? FactProposalItem.ChoiceOf(request.Answers) : null;
     }
