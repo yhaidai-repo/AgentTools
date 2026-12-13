@@ -5,28 +5,29 @@ using Microsoft.Extensions.Logging;
 
 namespace DevHub.AppHost.Hooks;
 
-// Runs one hook as a process. Its output goes to the resource's log; a failure or a timeout stops the start.
+// Runs one hook as a process. Its output goes to the resource's log; a failure or a timeout stops the start. An after-start
+// hook gets the file that mirrors the resource's console (consoleFile) as DEVHUB_RESOURCE_LOG.
 internal static class HookRunner
 {
-    public static Task RunAsync(ResourceContext context, HookReference reference, ILogger log, CancellationToken cancellationToken)
+    public static Task RunAsync(ResourceContext context, HookReference reference, ILogger log, CancellationToken cancellationToken, string? consoleFile = null)
     {
         var definition = context.Host.Project.Hooks[reference.Name];
 
         if (!definition.OncePerRepo)
         {
-            return ExecuteAsync(context, reference, definition, log, cancellationToken);
+            return ExecuteAsync(context, reference, definition, log, consoleFile, cancellationToken);
         }
 
         var key = $"{reference.Name}|{Path.GetFullPath(context.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar).ToLowerInvariant()}";
 
-        return context.Host.HookGate.RunOnceAsync(key, () => ExecuteAsync(context, reference, definition, log, cancellationToken));
+        return context.Host.HookGate.RunOnceAsync(key, () => ExecuteAsync(context, reference, definition, log, consoleFile, cancellationToken));
     }
 
-    private static async Task ExecuteAsync(ResourceContext context, HookReference reference, HookDefinition definition, ILogger log, CancellationToken cancellationToken)
+    private static async Task ExecuteAsync(ResourceContext context, HookReference reference, HookDefinition definition, ILogger log, string? consoleFile, CancellationToken cancellationToken)
     {
         var tokens = HookTokens.For(context, reference);
 
-        using var process = Start(context, definition, tokens);
+        using var process = Start(context, definition, tokens, consoleFile);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
@@ -43,7 +44,7 @@ internal static class HookRunner
         }
     }
 
-    private static Process Start(ResourceContext context, HookDefinition definition, IReadOnlyDictionary<string, string> tokens)
+    private static Process Start(ResourceContext context, HookDefinition definition, IReadOnlyDictionary<string, string> tokens, string? consoleFile)
     {
         var info = new ProcessStartInfo(HookTokens.Expand(definition.Command, tokens))
         {
@@ -58,18 +59,23 @@ internal static class HookRunner
             info.ArgumentList.Add(HookTokens.Expand(argument, tokens));
         }
 
-        AddEnvironment(info, context);
+        AddEnvironment(info, context, consoleFile);
 
         return Process.Start(info) ?? throw new InvalidOperationException($"Hook command '{definition.Command}' did not start.");
     }
 
-    private static void AddEnvironment(ProcessStartInfo info, ResourceContext context)
+    private static void AddEnvironment(ProcessStartInfo info, ResourceContext context, string? consoleFile)
     {
         info.Environment["DEVHUB_RESOURCE"] = context.Name;
         info.Environment["DEVHUB_REPO_DIR"] = context.BaseDirectory;
         info.Environment["DEVHUB_ENVIRONMENT"] = context.Host.Loaded.Environment;
         info.Environment["DEVHUB_VALUES_DIR"] = context.Host.ValuesDirectory;
         info.Environment["DEVHUB_RESOURCE_CONFIG"] = context.Host.Configs.Json(context.Name);
+
+        if (consoleFile is not null)
+        {
+            info.Environment["DEVHUB_RESOURCE_LOG"] = consoleFile;
+        }
     }
 
     private static async Task WaitAsync(Process process, string hook, HookDefinition definition, CancellationToken cancellationToken)

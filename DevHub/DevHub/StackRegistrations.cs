@@ -22,6 +22,7 @@ public static class StackRegistrations
         services.AddSingleton<IAppHostProcesses, AppHostProcesses>();
         services.AddSingleton<ResourceWaiter>();
         services.AddSingleton<LogRedactor>();
+        services.AddSingleton<WorkerChecks>();
         services.AddSingleton<ResourceStarter>();
         services.AddSingleton<StackLogs>();
         services.AddSingleton<WorkerConfigRestore>();

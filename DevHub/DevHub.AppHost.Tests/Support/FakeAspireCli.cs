@@ -38,6 +38,9 @@ internal sealed class FakeAspireCli : IAspireCli
 
     public List<IReadOnlyDictionary<string, string>> StartEnvironments { get; } = [];
 
+    // Runs as a resource is started: what its hooks would have left behind.
+    public Action<string>? OnResourceStarted { get; set; }
+
     public IReadOnlyList<string> Calls
     {
         get
@@ -219,6 +222,9 @@ internal sealed class FakeAspireCli : IAspireCli
             return Switch(name, command["switch-".Length..], ValueAfter(arguments, "--value")!);
 
         resources[name] = command == "stop" ? "Finished" : Failing.Contains(name) ? "FailedToStart" : "Running";
+
+        if (command == "start")
+            OnResourceStarted?.Invoke(name);
 
         return Ok();
     }

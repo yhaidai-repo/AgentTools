@@ -9,6 +9,7 @@
     "source-identity-check": { "command": "pwsh", "args": ["-NoProfile", "-File", "{toolDir}/hooks/Write-SourceIdentity.ps1", "-Repo", "{repoDir}", "-Resource", "{resource}", "-Phase", "Check"], "reads": [] },
     "use-local-patches": { "command": "pwsh", "args": ["-NoProfile", "-File", "{toolDir}/Use-LocalPatches.ps1", "-Repo", "{repoDir}"], "reads": [], "oncePerRepo": true },
     "worker-config": { "command": "pwsh", "args": ["-NoProfile", "-File", "{toolDir}/hooks/Set-WorkerConfig.ps1", "-Project", "{path}", "-LaunchProfile", "{launchProfile}", "-Resource", "{resource}"], "reads": [] },
+    "worker-config-check": { "command": "pwsh", "args": ["-NoProfile", "-File", "{toolDir}/hooks/Assert-WorkerConfig.ps1", "-Resource", "{resource}"], "timeoutSeconds": 240, "reads": [] },
     "worker-config-restore": { "command": "pwsh", "args": ["-NoProfile", "-File", "{toolDir}/hooks/Restore-WorkerConfig.ps1", "-Resource", "{resource}"], "reads": [] }
   },
   "resources": {
@@ -54,6 +55,7 @@
       "hooks": {
         "beforeBuild": ["use-local-patches", "source-identity"],
         "beforeStart": ["source-identity-check", "worker-config"],
+        "afterStart": ["worker-config-check"],
         "afterStop": ["worker-config-restore"]
       }
     },

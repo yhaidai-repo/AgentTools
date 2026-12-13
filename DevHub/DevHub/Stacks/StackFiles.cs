@@ -28,11 +28,12 @@ public static class StackFiles
         await File.WriteAllTextAsync(ConfigPath(stack), config.ToJsonString(), cancellationToken);
     }
 
-    // Logs and identity records of the run before must not be read as this one's.
+    // Logs, identity records and worker check records of the run before must not be read as this one's.
     public static void ClearRun(ProjectStack stack)
     {
         ClearIdentities(stack);
         DeleteMatching(stack, "*.log");
+        DeleteMatching(stack, "worker-check-*.json");
     }
 
     public static void ClearIdentities(ProjectStack stack) => DeleteMatching(stack, "identity-*.json");

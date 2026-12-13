@@ -452,7 +452,13 @@ function workersOf(service: StackServiceState): string {
     return "-";
   }
 
-  return service.workers.length > 0 ? service.workers.join(", ") : "none";
+  const requested = service.workers.length > 0 ? service.workers.join(", ") : "none";
+
+  return service.workerCheck ? `requested: ${requested}; seen running: ${seenWorkersOf(service)}; check: ${service.workerCheck}` : requested;
+}
+
+function seenWorkersOf(service: StackServiceState): string {
+  return service.workersSeen && service.workersSeen.length > 0 ? service.workersSeen.join(", ") : "none";
 }
 
 function failure(answer: { message: string; denied: boolean }): OutsideToolResult {

@@ -71,6 +71,17 @@ describe("createDevHubTools", () => {
     assert.match(entries[0].request ?? "", /start pos-background with workers ApiBatchProcessQueueWorker/);
   });
 
+  it("shows the workers asked for apart from the ones the host's check saw running", async () => {
+    const service = { name: "pos-background", running: false, url: null, log: null, errorLog: null, workers: ["ProcessFileHistoryWorker"], workersSeen: ["PatientSyncJob", "ProcessFileHistoryWorker"], workerCheck: "failed: The host runs a worker that was not asked for: PatientSyncJob." };
+    const stopped = { phase: "ready", running: true, requestedServices: ["pos-background"], branch: null, startedAt: null, expiresAt: null, exitCode: null, owner: stackOwner(7), services: [service], output: [] };
+    const status = async () => ({ ok: true as const, value: stopped as never });
+    const { deps } = depsWith({ status });
+
+    const result = await toolNamed(deps, "stack_status").handler({});
+
+    assert.match(result.text, /requested: ProcessFileHistoryWorker; seen running: PatientSyncJob, ProcessFileHistoryWorker; check: failed: The host runs a worker that was not asked for: PatientSyncJob./);
+  });
+
   describe("start_stack's profile", () => {
     const ready = { phase: "ready", running: true, requestedServices: ["pvs-web"], branch: null, startedAt: null, expiresAt: null, exitCode: null, owner: stackOwner(7), services: [{ name: "pvs-web", running: true, url: "http://localhost:5001", log: null, errorLog: null }], output: [] };
     const status = async () => ({ ok: true as const, value: ready as never });

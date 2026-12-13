@@ -4,7 +4,7 @@ using DevSecrets.DevHub.Models;
 namespace DevSecrets.DevHub.Stacks;
 
 // Resource steps on a running AppHost. Each answers why it failed, or null.
-public sealed class ResourceStarter(AppHostDriver driver, ResourceWaiter waiter, LogRedactor redactor)
+public sealed class ResourceStarter(AppHostDriver driver, ResourceWaiter waiter, LogRedactor redactor, WorkerChecks workerChecks)
 {
     private const int FailureLogLines = 30;
 
@@ -91,7 +91,7 @@ public sealed class ResourceStarter(AppHostDriver driver, ResourceWaiter waiter,
         var notReady = resources.Where(name => !IsReady(manifest, name, states)).ToArray();
 
         if (notReady.Length == 0)
-            return null;
+            return await workerChecks.VerdictAsync(stack, manifest, resources, cancellationToken, alreadySpent);
 
         foreach (var name in notReady)
             await AppendLogAsync(stack, name, cancellationToken);
