@@ -38,7 +38,7 @@ interface AgentListEntry {
 
 const NO_COUNTS: RunCounts = { runs: 0, running: 0, failures: 0, lastStartedAt: null, lastOutcome: null };
 
-const NO_TOTALS: AgentTotals = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
+const NO_TOTALS: AgentTotals = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0, workingMs: 0 };
 
 // The Agents overview as a list: every agent definition, what it spent today, and the vault's runs and costs in the period.
 export const listAgentsAction: Action<AgentListInput, AgentListEntry[]> = {

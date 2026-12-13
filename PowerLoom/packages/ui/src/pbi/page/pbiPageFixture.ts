@@ -54,7 +54,7 @@ export function pageDataOf({ ado = ADO, parentId = null, workBranch = null, work
     descriptionMd: "Describe it.", acceptanceCriteriaMd: null, extraFieldsMd: "Area path: proj", confluencePages: [], flowExecutions: [], skills: [], skillsEditedAt: null,
     iterationPath: null, priority: null, assignedTo: null, vaultPath: null, parentId, workBranch, workBaseBranch,
   };
-  const detail = { pbi, items: [], attachments: [], runs: [], usage: { durationMs: 0, costUsd: 0, accountingComplete: true }, drafts: [], repos: [{ name: "Api", source: "user-confirmed", questionId: null }], refinement: null, plan: null, design: null, estimate: null, planned: null, createdBy: null, parent: null, bug: null, children: [] };
+  const detail = { pbi, items: [], attachments: [], runs: [], usage: { runs: 0, tokens: 0, durationMs: 0, workingMs: 0, costUsd: 0, accountingComplete: true }, drafts: [], repos: [{ name: "Api", source: "user-confirmed", questionId: null }], refinement: null, plan: null, design: null, estimate: null, planned: null, createdBy: null, parent: null, bug: null, children: [] };
 
   return { detail, ado, stations: [], changedAt: new Date("2026-12-01T10:00:00Z"), waiting: 0, repoCatalog: ["Api", "Web"], resultSets: [], userNotes: { text: "My own notes", problem: null } } as unknown as PbiPageData;
 }

@@ -1,3 +1,4 @@
+import { agentTimeHint } from "../../lib/agentTimeHint";
 import { formatDuration, formatTokens, formatUsdCell } from "../../lib/format";
 import { runCountsNote } from "../../lib/runCountsNote";
 import type { WorkTotals } from "../../models/WorkTotals";
@@ -27,7 +28,7 @@ export function WorkEffortStats({ totals, failed = 0, cancelled = 0, period, sho
   return (
     <>
       {showRuns && <WorkStat label={`Runs${suffix}`} value={String(totals.runs)} note={runCountsNote(failed, cancelled)} />}
-      <WorkStat label={`Agent time${suffix}`} value={formatDuration(totals.durationMs)} />
+      <WorkStat label={`Agent time${suffix}`} value={formatDuration(totals.durationMs)} hint={agentTimeHint(totals)} />
       <WorkStat label={`Cost${suffix}`} value={formatUsdCell(totals.costUsd, totals.accountingComplete)} note={`${formatTokens(totals.tokens)} tokens`} hint={costHint ?? defaultCostHint} />
     </>
   );

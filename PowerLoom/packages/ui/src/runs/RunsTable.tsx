@@ -1,5 +1,6 @@
 import type { RunSubscriptionShare } from "@agenttools/usage";
 import type { RunsListRow } from "@powerloom/core";
+import { runWallMs } from "@powerloom/core/src/agentStats/runWallTime";
 import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import { USAGE_LIMIT_OUTCOME, isFailedOutcome } from "@powerloom/core/src/outcomeRules";
 import Link from "next/link";
@@ -25,6 +26,8 @@ interface RunsTableProps {
 // (PBI, model, prompt, its share of the subscription limits) under it, the cost with its tokens, the time it took and
 // how it ended; a failed run says why in rose.
 export function RunsTable({ rows, shares, palette, hrefs }: RunsTableProps) {
+  const now = new Date();
+
   return (
     <div className="panel">
       <table className="data-table vault-table runs-table">
@@ -39,14 +42,14 @@ export function RunsTable({ rows, shares, palette, hrefs }: RunsTableProps) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => <RunRowView key={row.run.id} row={row} shares={shares.get(String(row.run.id)) ?? []} palette={palette} hrefs={hrefs} />)}
+          {rows.map((row) => <RunRowView key={row.run.id} row={row} shares={shares.get(String(row.run.id)) ?? []} palette={palette} hrefs={hrefs} now={now} />)}
         </tbody>
       </table>
     </div>
   );
 }
 
-function RunRowView({ row, shares, palette, hrefs }: { row: RunsListRow; shares: RunSubscriptionShare[]; palette: AgentColorSource[]; hrefs: RunHrefs }) {
+function RunRowView({ row, shares, palette, hrefs, now }: { row: RunsListRow; shares: RunSubscriptionShare[]; palette: AgentColorSource[]; hrefs: RunHrefs; now: Date }) {
   const { run, task, usage } = row;
   const tokens = usage ? usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0;
 
@@ -66,7 +69,7 @@ function RunRowView({ row, shares, palette, hrefs }: { row: RunsListRow; shares:
         </div>
       </td>
       <td className="col-cost num" title={usage && !usage.accountingComplete ? ESTIMATED_COST_NOTE : undefined}>{usage ? formatUsdCell(usage.costUsd, usage.accountingComplete) : "–"}{usage && <small className="cost-per-run">{formatTokens(tokens)} tokens</small>}</td>
-      <td className="col-took num">{usage ? formatDuration(usage.durationMs) : "–"}</td>
+      <td className="col-took num">{formatDuration(runWallMs(run, now))}</td>
       <td className="col-outcome"><span className="run-outcome"><span className={`dot ${outcomeDot(run.outcome)}`} />{run.outcome}</span><small className="cost-per-run"><TimeAgo date={run.startedAt} /></small></td>
     </tr>
   );

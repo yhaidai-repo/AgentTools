@@ -1,6 +1,7 @@
 import type { UsageRecord } from "@agenttools/usage";
 import type { AgentRunRow, ConversationFacts, RunListRow } from "@powerloom/core";
 import type { RunTurnLimits } from "@powerloom/core/src/models/RunTurnLimits";
+import { runWallMs } from "@powerloom/core/src/agentStats/runWallTime";
 import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -58,8 +59,8 @@ export function RunHeader({ run, task, usage, turns, palette, crumbs, hrefs, con
         own: <RunOwnFacts run={run} conversation={conversation} hrefs={hrefs} />,
         time: <WorkFact label="Started"><span className="mono"><TimeAgo date={run.startedAt} /></span></WorkFact>,
       }}
-      stats={(usage || turns.subAgents > 0) && <RunStats usage={usage} turns={turns} />}
-      track={<StationLine stations={runStations(status, usage)} running={isRunning} />}
+      stats={(usage || turns.subAgents > 0) && <RunStats run={run} usage={usage} turns={turns} />}
+      track={<StationLine stations={runStations(status, run)} running={isRunning} />}
     />
   );
 }
@@ -86,12 +87,12 @@ function RunOwnFacts({ run, conversation, hrefs }: Pick<RunHeaderProps, "run" | 
 
 // Turns, tokens and cost of the main agent exist once the run ended (its usage record is written then); sub-agents' turns
 // show while it runs.
-function RunStats({ usage, turns }: { usage?: UsageRecord; turns: RunTurnLimits }) {
+function RunStats({ run, usage, turns }: { run: AgentRunRow; usage?: UsageRecord; turns: RunTurnLimits }) {
   return (
     <>
       {usage && <WorkStat label="Turns" value={String(usage.turns)} note={turns.maxTurns === null ? undefined : `of ${turns.maxTurns}`} hint="The main agent's turns against the run's limit; sub-agents' turns don't count" />}
       {turns.subAgents > 0 && <SubAgentTurnsStat turns={turns} />}
-      {usage && <WorkEffortStats totals={runTotals(usage)} showRuns={false} costHint={runCostHint(usage)} />}
+      {usage && <WorkEffortStats totals={runTotals(run, usage)} showRuns={false} costHint={runCostHint(usage)} />}
     </>
   );
 }
@@ -102,10 +103,10 @@ function SubAgentTurnsStat({ turns }: { turns: RunTurnLimits }) {
   return <WorkStat label="Sub-agent turns" value={String(turns.subAgentTurns)} note={`in ${turns.subAgents}`} hint={`All sub-agents' turns together${cap}`} />;
 }
 
-function runTotals(usage: UsageRecord): WorkTotals {
+function runTotals(run: AgentRunRow, usage: UsageRecord): WorkTotals {
   const tokens = usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
 
-  return { runs: 1, tokens, costUsd: usage.costUsd, accountingComplete: usage.accountingComplete, durationMs: usage.durationMs };
+  return { runs: 1, tokens, costUsd: usage.costUsd, accountingComplete: usage.accountingComplete, durationMs: runWallMs(run, new Date()), workingMs: usage.durationMs };
 }
 
 // The token split, then why the cost is an estimate or what the provider reported.
@@ -115,9 +116,9 @@ function runCostHint(usage: UsageRecord): string {
   return [split, runCostNote(usage)].filter(Boolean).join("\n");
 }
 
-function runStations(status: WorkStatus, usage: UsageRecord | undefined): Station[] {
+function runStations(status: WorkStatus, run: AgentRunRow): Station[] {
   const isRunning = status.tone === "running";
-  const took = usage ? formatDuration(usage.durationMs) : "";
+  const took = formatDuration(runWallMs(run, new Date()));
 
   return [
     { key: "queued", name: "Queued", state: "passed", detail: "", note: null },

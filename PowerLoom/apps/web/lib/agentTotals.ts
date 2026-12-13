@@ -1,4 +1,4 @@
-import { loadAgentTotals as loadAgentTotalsOf, loadRunTotals as loadRunTotalsOf, type AgentTotals } from "@powerloom/core";
+import { loadAgentTotals as loadAgentTotalsOf, loadRunTotals as loadRunTotalsOf, type AgentTotals, type RunSpan } from "@powerloom/core";
 import { getDb } from "./db";
 import { getUsageStore } from "./usage";
 
@@ -8,6 +8,6 @@ export function loadAgentTotals(from: Date, vault: string): Promise<Map<string, 
 }
 
 // What a PBI's runs spent in all (core's loadRunTotals with the web's usage store).
-export function loadRunTotals(runs: { id: number; startedAt: Date }[]): Promise<AgentTotals> {
+export function loadRunTotals(runs: (RunSpan & { id: number })[]): Promise<AgentTotals> {
   return loadRunTotalsOf(getUsageStore(), runs);
 }

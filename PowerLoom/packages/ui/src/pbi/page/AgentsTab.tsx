@@ -10,6 +10,7 @@ import { HrefLink } from "../../components/HrefLink";
 import { LocalTime } from "../../components/LocalTime";
 import { Panel } from "../../components/Panel";
 import { agentLabelOf } from "../../lib/agentLabel";
+import { agentTimeHint } from "../../lib/agentTimeHint";
 import { formatDuration, formatUsd } from "../../lib/format";
 import type { AgentColorSource } from "../../models/AgentColorSource";
 import type { PbiPageActions } from "../../models/PbiPageActions";
@@ -154,12 +155,12 @@ function draftState(draft: DraftRow): string {
   return DRAFT_STATES[draft.status] ?? `rejected: ${draft.errors.join("; ")} (handed to you as a human task)`;
 }
 
-// Totals count finished runs only: a run gets its usage record when it ends. A running run pulses.
+// Cost counts finished runs only: a run gets its usage record when it ends. The time counts every run, a running one to now. A running run pulses.
 function Runs({ detail, agents, hrefs }: { detail: PbiDetail; agents: AgentColorSource[]; hrefs: PbiPageHrefs }) {
   const { usage } = detail;
 
   return (
-    <Panel title="Runs" aside={<small>{formatDuration(usage.durationMs)} · {formatUsd(usage.costUsd, usage.accountingComplete)}</small>}>
+    <Panel title="Runs" aside={<small title={agentTimeHint(usage)}>{formatDuration(usage.durationMs)} · {formatUsd(usage.costUsd, usage.accountingComplete)}</small>}>
       {detail.runs.length === 0 && <p className="empty">None yet.</p>}
       <div className="item-rows">
         {detail.runs.map((run) => (

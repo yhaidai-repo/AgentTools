@@ -10,7 +10,7 @@ import { ExecutionHeader, ExecutionMenuItems } from "./ExecutionHeader";
 
 Object.assign(globalThis, { React });
 
-const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
+const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0, workingMs: 0 };
 const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "/pbis/7" }, title: "PBI-7 · Check the invoice", definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, usage: NO_USAGE, startedBy: "Re-run of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
 const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined, cancel: async () => undefined };
 const run = { runId: 7, agent: "plan", taskId: "XT-1", taskTitle: "Plan", outcome: "running", startedAt: "2026-11-11T08:00:00Z", taskUrl: "/tasks/XT-1", runUrl: "/runs/7" } as ExecutionView["runs"][number];
@@ -182,7 +182,7 @@ describe("the execution page's numbers", () => {
 
   it("shows the steps done, and every run with how many failed", () => {
     const runs = [{ ...run, outcome: "failed" }, { ...run, runId: 8, outcome: "success" }, { ...run, runId: 9 }] as ExecutionView["runs"];
-    const usage = { runs: 2, tokens: 1500, costUsd: 3.8, durationMs: 60_000 };
+    const usage = { runs: 2, tokens: 1500, costUsd: 3.8, durationMs: 60_000, workingMs: 0 };
     const html = header(execution("running", { runs, usage, progress: { done: 3, total: 5 } }));
 
     assert.match(html, /hero-stat-label">Steps<\/div><div class="hero-stat-value">3 of 5</);

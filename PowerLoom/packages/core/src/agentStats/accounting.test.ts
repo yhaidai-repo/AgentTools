@@ -23,7 +23,7 @@ it("counts a run with no token data at $0 as an estimate: display totals say so,
   assert.equal((await spentTodayByAgent(store, ["synthetic", "other"])).get("synthetic"), 0);
   assert.equal((await spentTodayByAgent(store, ["synthetic", "other"])).get("other"), 0);
 
-  const totals = await loadRunTotals(store, [{ id: 1, startedAt: record.startedAt }]);
+  const totals = await loadRunTotals(store, [{ id: 1, startedAt: record.startedAt, endedAt: record.endedAt }]);
   const guard = new BudgetGuard({ perRunUsd: null, daily: [{ match: { agent: "synthetic" }, limitUsd: 1 }] }, store);
 
   assert.equal(totals.accountingComplete, false);
@@ -51,7 +51,7 @@ it("counts a run stopped before its final usage came back at its token cost, so 
   assert.equal(await spentToday(store, { agent: "synthetic" }), record.costUsd);
   assert.equal((await spentTodayByAgent(store, ["synthetic"])).get("synthetic"), record.costUsd);
 
-  const totals = await loadRunTotals(store, [{ id: 2, startedAt: record.startedAt }]);
+  const totals = await loadRunTotals(store, [{ id: 2, startedAt: record.startedAt, endedAt: record.endedAt }]);
   const guard = new BudgetGuard({ perRunUsd: null, daily: [{ match: { agent: "synthetic" }, limitUsd: record.costUsd + 1 }] }, store);
 
   assert.equal(totals.accountingComplete, false);

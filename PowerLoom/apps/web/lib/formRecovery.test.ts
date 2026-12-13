@@ -240,10 +240,10 @@ for (const ownedCount of [1, 5001]) it(`web and shared read totals keep ${ownedC
   const records = [...ids.map((id, i) => record(id, from, i !== ownedCount - 1)), ...Array.from({ length: 5001 }, (_, i) => record(`other-${i}`, now))];
   await writeFile(join(folder, "usage.jsonl"), records.map((row) => JSON.stringify(row)).join("\n"));
   const usage = new JsonlUsageStore(folder);
-  const builder: any = { from() { return this; }, leftJoin() { return this; }, where() { return this; }, groupBy: async () => [], then(resolve: (value: unknown) => unknown) { return Promise.resolve(ids.map((id) => ({ id: Number(id) }))).then(resolve); } };
+  const builder: any = { from() { return this; }, leftJoin() { return this; }, where() { return this; }, groupBy: async () => [], then(resolve: (value: unknown) => unknown) { return Promise.resolve(ids.map((id) => ({ id: Number(id), stage: "worker", startedAt: from, endedAt: new Date(from.getTime() + 2000) }))).then(resolve); } };
   const db = { select: () => builder, execute: async () => ({ rows: [] }) } as unknown as core.ActionContext["db"];
-  const expected = { runs: ownedCount, tokens: ownedCount * 100, costUsd: ownedCount * 5, durationMs: ownedCount * 1000, accountingComplete: false };
-  assert.deepEqual(await core.loadRunTotals(usage, ids.map((id) => ({ id: Number(id), startedAt: from }))), expected);
+  const expected = { runs: ownedCount, tokens: ownedCount * 100, costUsd: ownedCount * 5, durationMs: ownedCount * 2000, workingMs: ownedCount * 1000, accountingComplete: false };
+  assert.deepEqual(await core.loadRunTotals(usage, ids.map((id) => ({ id: Number(id), startedAt: from, endedAt: new Date(from.getTime() + 2000) }))), expected);
   assert.deepEqual((await core.loadAgentTotals(db, usage, from, "synthetic")).get("worker"), expected);
   const summary = await core.runAction(getUsageSummaryAction, { db, usage } as unknown as core.ActionContext, { vault: "synthetic", period: "1h" });
   assert.ok(summary.ok);
@@ -255,15 +255,15 @@ for (const ownedCount of [1, 5001]) it(`web and shared read totals keep ${ownedC
   const daily = await activity.loadDailyActivity(from, now, "synthetic");
   assert.equal(daily.reduce((sum: number, day: any) => sum + (day.costByAgent.worker ?? 0), 0), expected.costUsd);
   assert.equal(daily.reduce((sum: number, day: any) => sum + (day.tokensByAgent.worker ?? 0), 0), expected.tokens);
-  assert.equal(daily.reduce((sum: number, day: any) => sum + (day.durationMsByAgent.worker ?? 0), 0), expected.durationMs);
+  assert.equal(daily.reduce((sum: number, day: any) => sum + (day.durationMsByAgent.worker ?? 0), 0), expected.workingMs);
   assert.ok(daily.some((day: any) => day.accountingComplete === false));
   const agent = (await activity.loadAgentActivity(from, "synthetic")).get("worker");
   assert.equal(agent.finishedRuns, expected.runs);
   assert.equal(agent.costUsd, expected.costUsd);
   assert.equal(agent.tokens, expected.tokens);
-  assert.equal(agent.durationMs, expected.durationMs);
+  assert.equal(agent.durationMs, expected.workingMs);
   assert.equal(agent.accountingComplete, false);
-  assert.deepEqual(await core.loadRunTotals(usage, []), { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 });
+  assert.deepEqual(await core.loadRunTotals(usage, []), { runs: 0, tokens: 0, costUsd: 0, durationMs: 0, workingMs: 0 });
 });
 
 const COORDINATOR_TOOLS = { key: "coordinatorTools", label: "Coordinator tools", description: "Reads the budget its run works within" };

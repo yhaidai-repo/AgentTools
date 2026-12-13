@@ -1,3 +1,4 @@
+import { runWallMs } from "@powerloom/core/src/agentStats/runWallTime";
 import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
 import type { FlowExecution } from "@powerloom/core/src/models/FlowExecution";
 import type { FlowExecutionBug } from "@powerloom/core/src/models/FlowExecutionBug";
@@ -142,7 +143,7 @@ function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
     askedByRunId: run.parentRunId,
     startedAt: startedAt.toISOString(),
     endedAt: endedAt?.toISOString() ?? null,
-    seconds: ((endedAt ?? new Date()).getTime() - startedAt.getTime()) / 1000,
+    seconds: runWallMs({ startedAt, endedAt }, new Date()) / 1000,
     taskUrl: taskUrl(run.taskId),
     runUrl: runUrl(run.runId),
   };

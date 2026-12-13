@@ -1,3 +1,4 @@
+import { sumWallMs } from "@powerloom/core";
 import { StationLine, WorkEffortStats, WorkFact, WorkHeader, WorkStat, reviewWorkStatus, type StationState, type WorkTotals } from "@powerloom/ui";
 import Link from "next/link";
 import { ContinueChat } from "@/components/ContinueChat";
@@ -125,7 +126,8 @@ function reviewTotals(runs: ReviewDetail["runs"]): WorkTotals {
     tokens: records.reduce((sum, record) => sum + record.inputTokens + record.outputTokens + record.cacheReadTokens + record.cacheWriteTokens, 0),
     costUsd: records.reduce((sum, record) => sum + record.costUsd, 0),
     accountingComplete: records.every((record) => record.accountingComplete !== false),
-    durationMs: records.reduce((sum, record) => sum + record.durationMs, 0),
+    durationMs: sumWallMs(runs.map((row) => row.run), new Date()),
+    workingMs: records.reduce((sum, record) => sum + record.durationMs, 0),
   };
 }
 

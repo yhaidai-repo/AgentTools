@@ -1,4 +1,4 @@
-import { isFailedOutcome, type ReviewTaskData } from "@powerloom/core";
+import { isFailedOutcome, runWallMs, type ReviewTaskData } from "@powerloom/core";
 import { LocalNote, agentLabelOf, type AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
@@ -35,7 +35,7 @@ function RunLine({ row, task, agents }: { row: RunRow; task: TaskRow | null; age
       <span><Link href={`/agents/runs/${run.id}`}>RUN-{run.id}</Link> {agentLabelOf(agents, run.stage)}</span>
       <span className="mono">{usage ? formatUsd(usage.costUsd, usage.accountingComplete) : "–"}</span>
       <span className="review-run-facts">
-        {task ? <Link href={itemPath(task)}>{task.id}</Link> : run.itemId ?? "–"} · {task ? trigger(task.data as ReviewTaskData | null) : "–"}{usage && <> · {formatDuration(usage.durationMs)}</>} · <TimeAgo date={run.startedAt} />
+        {task ? <Link href={itemPath(task)}>{task.id}</Link> : run.itemId ?? "–"} · {task ? trigger(task.data as ReviewTaskData | null) : "–"} · {formatDuration(runWallMs(run, new Date()))} · <TimeAgo date={run.startedAt} />
       </span>
       {run.error && <LocalNote className="review-run-error" text={clip(run.error)} stored={run.error} />}
     </div>

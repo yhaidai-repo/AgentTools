@@ -1,5 +1,5 @@
 // The agentRuns domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
-export { inVaultRuns, isRunInVault, latestVaultRunsOfAgent, runInVault, runRef, runVaultOf, vaultRunIds } from "./vaultRuns";
+export { inVaultRuns, isRunInVault, latestVaultRunsOfAgent, runInVault, runRef, runVaultOf, vaultRunIds, vaultRunSpans } from "./vaultRuns";
 export { RUN_OUTCOME_GROUPS, RUN_OUTCOME_GROUP_KEYS, outcomeGroupOf } from "./runOutcomes";
 export { loadRunList, loadRunOutcomeCounts, loadRunRows } from "./runList";
 export { groupCountsOf, outcomesOfGroup } from "./runOutcomeCounts";
