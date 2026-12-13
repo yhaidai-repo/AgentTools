@@ -28,4 +28,10 @@ describe("the framework's Facts section", () => {
     assert.match(section, /Evidence only in part is no reason to skip it/);
     assert.match(section, /already reported it as a finding or a bug, do not propose it/);
   });
+
+  it("tells the agent to skip a claim that waits for the user in the project-facts block", async () => {
+    const section = await factsSection();
+
+    assert.match(section, /any waiting for the user in `<project-facts>`/);
+  });
 });

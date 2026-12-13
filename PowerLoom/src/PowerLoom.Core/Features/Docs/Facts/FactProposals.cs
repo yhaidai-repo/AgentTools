@@ -40,13 +40,13 @@ public sealed partial class FactProposals(PowerLoomDbContext db, VaultRoots root
 
     private Task<string?> ContextProblemAsync(string vault, ProposeFactRequest request, CancellationToken cancellation) => RecordContextValidation.ProblemAsync(request.Context, vault, db, cancellation);
 
-    // The check for a proposal still waiting and the new question are one step per claim: two calls at once (a double call, a
-    // chat and an agent) take turns on the claim's lock, so the second finds the first's question.
+    // The check for a proposal still waiting and the new question are one step per project: two calls at once (a double call, a
+    // chat and an agent) take turns on the project's lock, so the second finds the first's question.
     private async Task<ProposedFact> ProposeOnceAsync(string vault, ProposeFactRequest request, CancellationToken cancellation)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
-        await LockClaimAsync(vault, request, cancellation);
+        await LockProjectAsync(vault, request, cancellation);
 
         var waiting = await WaitingProposalAsync(vault, request, cancellation);
         var proposed = waiting is null ? new ProposedFact(await CreateQuestionAsync(vault, request, cancellation), false) : new ProposedFact(waiting, true);
@@ -56,26 +56,23 @@ public sealed partial class FactProposals(PowerLoomDbContext db, VaultRoots root
         return proposed;
     }
 
-    private Task LockClaimAsync(string vault, ProposeFactRequest request, CancellationToken cancellation)
+    private Task LockProjectAsync(string vault, ProposeFactRequest request, CancellationToken cancellation)
     {
-        var key = $"fact-proposal:{vault}:{request.Project}:{request.Claim}";
+        var key = $"fact-proposal:{vault}:{request.Project}";
 
         return db.Database.ExecuteSqlInterpolatedAsync($"select pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellation);
     }
 
-    // A proposal still waiting for the user is the same question: a replayed call, or a second chat noticing the same thing, adds nothing.
+    // A proposal still waiting for the user that says the same (FactClaimMatch) is the same question: a replayed call, a second chat or
+    // another run noticing the same thing adds nothing.
     private async Task<string?> WaitingProposalAsync(string vault, ProposeFactRequest request, CancellationToken cancellation)
     {
-        var titles = FactProposalItem.TitlesOf(request);
-        var candidates = await db.LocalItems.AsNoTracking()
-            .Where(item => item.Vault == vault && item.Kind == ItemKinds.Question && item.Status == ItemStatus.Open && titles.Contains(item.Title))
-            .Select(item => new { item.Id, item.Data })
-            .ToListAsync(cancellation);
+        var candidates = await OpenFactProposals.Of(db, vault, request.Project).AsNoTracking().Select(item => new { item.Id, item.Data }).ToListAsync(cancellation);
 
-        return candidates.FirstOrDefault(item => IsSameProposal(FactProposalItem.ProposalOf(item.Data), request))?.Id;
+        return candidates.FirstOrDefault(item => IsSameProposal(item.Data, request))?.Id;
     }
 
-    private static bool IsSameProposal(FactProposalData? waiting, ProposeFactRequest request) => waiting?.Project == request.Project && waiting.Claim == request.Claim;
+    private static bool IsSameProposal(string? waitingData, ProposeFactRequest request) => FactProposalItem.ProposalOf(waitingData) is { } waiting && FactClaimMatch.IsSame(waiting.Claim, request.Claim);
 
     private async Task<string> CreateQuestionAsync(string vault, ProposeFactRequest request, CancellationToken cancellation)
     {

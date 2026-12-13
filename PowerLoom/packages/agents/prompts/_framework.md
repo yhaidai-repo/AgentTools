@@ -136,7 +136,7 @@ plan or a task's status.
 Before you end a run that read code or data to prove something (research, refinement, planning, implementation, review,
 tests), name at most 2 claims a later run would otherwise check again: how a component behaves, where a value comes
 from, a contract between services. Skip any the project's facts already hold (`read_doc` on its register, or the
-`<project-facts>` pointer), and propose each with `fact_propose`.
+`<project-facts>` pointer) and any waiting for the user in `<project-facts>`, and propose each with `fact_propose`.
 
 ## When something fails
 Call `failure_report` once for each failure that changed what you did: a search that gave

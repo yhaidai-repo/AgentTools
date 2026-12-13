@@ -37,7 +37,7 @@ export async function pbiContextBlocks(db: PowerLoomDb, backlogMount: string, ro
     { name: "Confluence pages", text: confluencePagesBlock(row.confluencePages) },
     { name: "questions and tasks", text: itemsBlock(inputs.items) },
     { name: "related references", text: relatedBlock(await loadRelated(db, row), await repoLine(db, row.adoId)) },
-    { name: "project facts", text: await factsBlock(row.vault) },
+    { name: "project facts", text: await factsBlock(db, row.vault) },
   ];
 
   return blocks.filter((block) => block.text.length > 0);

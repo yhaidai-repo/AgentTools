@@ -20,9 +20,6 @@ public static class FactProposalItem
 
     public static string TitleOf(ProposeFactRequest request) => TitleOf(request.Project, request.Claim, ProposalKinds.Normalized(request.Kind));
 
-    // The titles a proposal of this claim may already wait under, whatever kind it was proposed as.
-    public static string[] TitlesOf(ProposeFactRequest request) => ProposalKinds.All.Select(kind => TitleOf(request.Project, request.Claim, kind)).ToArray();
-
     public static string BodyOf(ProposeFactRequest request)
     {
         var lines = new List<string> { $"Proposed for the project **{request.Project}**:", "", $"> {request.Claim}", "" };
@@ -59,6 +56,15 @@ public static class FactProposalItem
         return root.ToJsonString();
     }
 
+    public static string WithDuplicateOf(string data, string answeredId)
+    {
+        var root = JsonNode.Parse(data)!.AsObject();
+
+        root[FactKey]!.AsObject()["duplicateOf"] = answeredId;
+
+        return root.ToJsonString();
+    }
+
     public static FactProposalData? ProposalOf(string? data)
     {
         if (string.IsNullOrEmpty(data))
@@ -70,12 +76,17 @@ public static class FactProposalItem
     // The register the user chose, or null for a reject or an answer that is no choice.
     public static string? ChoiceOf(IReadOnlyDictionary<string, JsonElement>? answers)
     {
+        var button = ButtonChosenIn(answers);
+
+        return button == Accept ? ProposalKinds.Fact : ProposalKinds.KindOfButton(button);
+    }
+
+    public static string? ButtonChosenIn(IReadOnlyDictionary<string, JsonElement>? answers)
+    {
         if (answers is null || !answers.TryGetValue(DecisionField, out var value) || value.ValueKind != JsonValueKind.String)
             return null;
 
-        var button = value.GetString();
-
-        return button == Accept ? ProposalKinds.Fact : ProposalKinds.KindOfButton(button);
+        return value.GetString();
     }
 
     private static string TitleOf(string project, string claim, string kind)

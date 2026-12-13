@@ -42,6 +42,11 @@ function vaultsDb(): PowerLoomDb {
   return { select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([names[1]]), { orderBy: async () => names }) }) }) } as unknown as PowerLoomDb;
 }
 
+// factsBlock reads the proposals waiting for the user with db.execute; none here.
+function noWaitingDb(): PowerLoomDb {
+  return { execute: async () => ({ rows: [] }) } as unknown as PowerLoomDb;
+}
+
 describe("the FACT reference", () => {
   it("is classified before a bare item id, with its project and number", () => {
     assert.deepEqual(parseRef("FACT-12"), { family: "FACT", id: "12" });
@@ -124,7 +129,7 @@ describe("the FACT reference", () => {
 describe("the project facts pointer of a PBI's context", () => {
   it("names each project's register with its counts and none of the facts", async () => {
     await withVaults(async () => {
-      const block = await factsBlock("work");
+      const block = await factsBlock(noWaitingDb(), "work");
 
       assert.match(block, /^<project-facts>\nFacts are short claims proven right/);
       assert.match(block, /fact_propose; only the user confirms it\.\n- pos: pos\/pos-facts\.md \(1 current, 1 stale\)\n- shop: shop\/shop-facts\.md \(1 current\)\n<\/project-facts>$/);
@@ -138,8 +143,8 @@ describe("the project facts pointer of a PBI's context", () => {
 
       await mkdir(join(root, "empty", "pos"), { recursive: true });
 
-      assert.equal(await factsBlock("missing"), "");
-      assert.equal(await factsBlock("empty"), "");
+      assert.equal(await factsBlock(noWaitingDb(), "missing"), "");
+      assert.equal(await factsBlock(noWaitingDb(), "empty"), "");
     });
   });
 });

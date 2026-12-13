@@ -80,7 +80,7 @@ describe("fact_propose in a run", () => {
 
     const result = await toolOn().handler(input);
 
-    assert.equal(result.text, "Already proposed, waiting for the user: Q-7-001.");
+    assert.equal(result.text, "A matching proposal is already waiting for the user: Q-7-001. Cite it; propose again only for a claim it doesn't cover.");
   });
 
   it("gives the agent PowerLoom's reason when it refuses", async (test) => {
