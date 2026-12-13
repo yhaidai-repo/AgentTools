@@ -57,6 +57,7 @@ public static class TaskEnding
     public static async Task<List<string>> FinishAsync(PowerLoomDbContext db, LocalItem task, string actor, long? runId, CancellationToken cancellation)
     {
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Done, actor, runId, cancellation);
+        await ClosedItemHolds.ForgetAsync(db, task.Id, cancellation);
 
         return await TaskDependents.ReleaseAsync(db, task.Id, actor, runId, cancellation);
     }

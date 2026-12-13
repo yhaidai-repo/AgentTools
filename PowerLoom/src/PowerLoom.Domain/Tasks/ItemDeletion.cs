@@ -43,6 +43,7 @@ public static class ItemDeletion
         var wasOpen = item.Status == ItemStatus.Open;
 
         await ItemStatusChange.SetAsync(db, item, ItemStatus.Deleted, Actor, null, cancellation);
+        await ClosedItemHolds.ForgetAsync(db, item.Id, cancellation);
 
         if (wasOpen)
             await PartialResultAnswers.ApplyAsync(db, item, Actor, cancellation);

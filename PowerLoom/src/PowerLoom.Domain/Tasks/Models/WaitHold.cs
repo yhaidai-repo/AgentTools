@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace PowerLoom.Features.Tasks.RemoveDependency.Models;
+namespace PowerLoom.Domain.Tasks.Models;
 
 // A hold that lists the items a task waits for: "Waiting for X, Y", "Waiting for you: X" (the Coordinator's goes on after a full
 // stop), "Waiting for <agent>: X" and "<reason>: waiting for X". Any other hold (a failure, a limit, a gate's refusal) isn't one,

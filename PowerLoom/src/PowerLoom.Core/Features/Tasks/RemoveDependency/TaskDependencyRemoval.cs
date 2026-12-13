@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Tasks.RemoveDependency.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
