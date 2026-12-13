@@ -60,7 +60,7 @@ export async function getExecution(id: string, vault: string, { bodies = false }
 
   const [flow, runs, bugs, coordinationSignature] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id, { bodies }), readExecutionBugs(db, id), readCoordinationSignature(db, id)]);
 
-  const usage = await loadRunTotals(getUsageStore(), runs.map(({ runId, startedAt }) => ({ id: runId, startedAt })));
+  const usage = await loadRunTotals(getUsageStore(), runs.map(({ runId, startedAt, endedAt }) => ({ id: runId, startedAt, endedAt })));
   const waitingTitle = await titleOfItem(db, execution.attention.waitingForItemId);
 
   return { ...executionViewOf(execution, flow?.name ?? execution.flowId, usage, runs, bugs), waitingTitle, coordinationSignature };

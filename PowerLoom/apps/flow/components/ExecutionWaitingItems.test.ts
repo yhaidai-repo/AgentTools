@@ -8,7 +8,7 @@ import { ExecutionWaitingItems } from "./ExecutionWaitingItems";
 
 Object.assign(globalThis, { React });
 
-const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
+const NO_USAGE = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0, workingMs: 0 };
 const question = (id: string): PersonItem => ({ id, kind: "question", status: "open", title: `Answer ${id}`, pbiId: 7, flowExecutionId: null, parentId: "RT-7-001" });
 const asked = [question("Q-7-002"), question("Q-7-003"), question("Q-7-004"), question("Q-7-005")];
 const fact = (id: string): PersonItem => ({ ...question(id), isFactProposal: true });

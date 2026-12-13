@@ -22,6 +22,16 @@ describe("RunsTable", () => {
     assert.match(render("gpt-6.1-sol"), /GPT-6\.1 Sol \(Codex\) · v1/);
   });
 
+  it("shows how long the run took on its own clock, not the provider's working time", () => {
+    const startedAt = new Date();
+    const run = { id: 7, stage: "research", model: null, promptVersion: null, outcome: "success", startedAt, endedAt: new Date(startedAt.getTime() + 133 * 60_000), pbiId: null, continuesRunId: null, error: null };
+    const usage = { costUsd: 1, accountingComplete: true, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, durationMs: 45 * 60_000 };
+    const row = { run, task: null, usage } as unknown as RunsListRow;
+    const html = renderToStaticMarkup(createElement(RunsTable, { rows: [row], shares: new Map(), palette: [], hrefs: HREFS as never }));
+
+    assert.match(html, /<td class="col-took num">2h 13m<\/td>/);
+  });
+
   it("shows the recorded id of a model the catalog doesn't list, and no model for a run without one", () => {
     assert.match(render("claude-old-1"), /claude-old-1 · v1/);
     assert.doesNotMatch(render(null), /· v1/);

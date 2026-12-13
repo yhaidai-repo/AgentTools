@@ -26,7 +26,7 @@ function step(nodeId: string, status: StepView["status"], extra: Partial<StepVie
 }
 
 function view(status: ExecutionView["status"], steps: StepView[], extra: Partial<ExecutionView> = {}): ExecutionView {
-  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, title: "PBI-7", definition, steps, runs: [], loops: [], progress: { done: 0, total: 0 }, usage: { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra };
+  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, title: "PBI-7", definition, steps, runs: [], loops: [], progress: { done: 0, total: 0 }, usage: { runs: 0, tokens: 0, costUsd: 0, durationMs: 0, workingMs: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra };
 }
 
 const NO_STEPS = { steps: [] as StepView[], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] as string[] } };

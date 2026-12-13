@@ -1,6 +1,7 @@
 // The agentStats domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
 export { loadRunCounts } from "./runCounts";
 export { loadAgentTotals, loadRunTotals } from "./agentTotals";
+export { runWallMs, sumWallMs } from "./runWallTime";
 export { spendToday, spentToday, spentTodayByAgent } from "./budgetUsage";
 export { BUDGET_WARN_AT, budgetLevel, isNearBudget } from "./budget";
 export { loadCostliestPbis } from "./pbiCosts";
@@ -18,6 +19,7 @@ export { actionOf, ownedActions } from "./ownedActions";
 export { CUSTOM_ACTIONS_SOURCE, POWERLOOM_ACTIONS_SOURCE, toolSourceLabel } from "./toolSourceNames";
 export type { RunCounts } from "../models/RunCounts";
 export type { AgentTotals } from "../models/AgentTotals";
+export type { RunSpan } from "../models/RunSpan";
 export type { BudgetLevel } from "../models/BudgetLevel";
 export type { PbiCost } from "../models/PbiCost";
 export type { ResourceUsage } from "../models/ResourceUsage";

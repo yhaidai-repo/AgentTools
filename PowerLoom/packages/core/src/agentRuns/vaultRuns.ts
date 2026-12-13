@@ -1,6 +1,7 @@
 import type { UsageRecord } from "@agenttools/usage";
 import { agentRun, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, gte, notInArray, type SQL, sql } from "drizzle-orm";
+import type { VaultRunSpan } from "../models/VaultRunSpan";
 import { JOB_STAGES } from "../runs";
 
 // A run belongs to the vault of its task, or of its PBI when it has no task; an agent session's run (no task, no PBI) to the vault
@@ -11,16 +12,21 @@ export function runInVault(vault: string): SQL {
 
 const askerVault = sql`(select coalesce(asker_item.vault, asker_pbi.vault) from agent_run asker left join local_item asker_item on asker_item.id = asker.item_id left join work_item asker_pbi on asker_pbi.ado_id = asker.pbi_id where asker.id = ${agentRun.parentRunId})`;
 
-// The ids of the vault's agent runs since `from`, as usage records key them (text).
-export async function vaultRunIds(db: PowerLoomDb, from: Date, vault: string): Promise<Set<string>> {
-  const rows = await db
-    .select({ id: agentRun.id })
+// The vault's agent runs since `from` with the span each ran, from one query: the ids pick the usage records, the spans give the wall-clock time.
+export async function vaultRunSpans(db: PowerLoomDb, from: Date, vault: string): Promise<VaultRunSpan[]> {
+  return db
+    .select({ id: agentRun.id, stage: agentRun.stage, startedAt: agentRun.startedAt, endedAt: agentRun.endedAt })
     .from(agentRun)
     .leftJoin(localItem, sql`${localItem.id} = ${agentRun.itemId}`)
     .leftJoin(workItem, sql`${workItem.adoId} = ${agentRun.pbiId}`)
     .where(and(runInVault(vault), gte(agentRun.startedAt, from), notInArray(agentRun.stage, JOB_STAGES)));
+}
 
-  return new Set(rows.map((row) => String(row.id)));
+// The ids of the vault's agent runs since `from`, as usage records key them (text).
+export async function vaultRunIds(db: PowerLoomDb, from: Date, vault: string): Promise<Set<string>> {
+  const spans = await vaultRunSpans(db, from, vault);
+
+  return new Set(spans.map((span) => String(span.id)));
 }
 
 // Whether the run is the vault's: a page or a file of a run of another vault is not found.

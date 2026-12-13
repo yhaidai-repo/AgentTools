@@ -17,7 +17,7 @@ import { AgentColorPicker } from "./AgentColorPicker";
 
 const ESTIMATED_RUNS_COST_HINT = "Includes estimated runs: an interrupted run counted at its token cost, or a run stopped at its budget with the sub-agents still running.";
 
-const NO_TOTALS: AgentTotals = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 };
+const NO_TOTALS: AgentTotals = { runs: 0, tokens: 0, costUsd: 0, durationMs: 0, workingMs: 0 };
 
 interface AgentHeaderProps {
   agent: AgentDefinition;
