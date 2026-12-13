@@ -672,6 +672,59 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         });
     }
 
+    // KI-063: a refinement rerun a worker made got no model, so it ran on the agent's own while the flow was set to another.
+    [Fact]
+    public async Task An_agent_task_a_run_writes_takes_the_model_of_the_runs_task_unless_it_has_its_own()
+    {
+        var (runId, task) = await SeedModelRunAsync(780130, "{\"runModel\":{\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"}}");
+        var own = Agent(null, 780130, task, "research", "AT", []) with { Assignee = "agent:research", Data = Element(new { dependsOn = Array.Empty<string>(), runModel = new { model = "claude-haiku-5-5" } }) };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "model", Items(Agent(null, 780130, task, "refinement", "RT", []) with { Assignee = "agent:refinement" }, own))));
+
+        Assert.Equal("gpt-6.1-sol", RunModelOf(await LoadAsync(ids[0])).GetProperty("model").GetString());
+        Assert.Equal("high", RunModelOf(await LoadAsync(ids[0])).GetProperty("effort").GetString());
+        Assert.Equal("claude-haiku-5-5", RunModelOf(await LoadAsync(ids[1])).GetProperty("model").GetString());
+
+        await ForgetAsync(780130);
+    }
+
+    [Fact]
+    public async Task A_question_gets_no_model_and_a_flow_nodes_own_task_keeps_what_the_placement_gave_it()
+    {
+        var (runId, task) = await SeedModelRunAsync(780131, "{\"runModel\":{\"model\":\"gpt-6.1-sol\"}}");
+        var question = Agent(null, 780131, task, "question", "Q", []) with { Assignee = "human" };
+        var node = Agent(null, 780131, task, "planning", "DT", []) with { Flow = FlowOf("model-node-key", [], null) };
+        var pinned = Agent(null, 780131, task, "planning", "DT", []) with { Flow = FlowOf("model-pinned-key", [], null) with { Joins = false } };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "placed", Items(question, node, pinned))));
+
+        Assert.DoesNotContain("runModel", (await LoadAsync(ids[0])).Data);
+        Assert.DoesNotContain("runModel", (await LoadAsync(ids[1])).Data);
+        Assert.Equal("gpt-6.1-sol", RunModelOf(await LoadAsync(ids[2])).GetProperty("model").GetString());
+
+        await ForgetAsync(780131);
+    }
+
+    [Fact]
+    public async Task A_run_whose_task_has_no_model_leaves_the_agent_task_without_one()
+    {
+        var (runId, task) = await SeedModelRunAsync(780132, "{}");
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "none", Items(Agent(null, 780132, task, "refinement", "RT", []) with { Assignee = "agent:refinement" }))));
+
+        Assert.DoesNotContain("runModel", (await LoadAsync(ids[0])).Data);
+
+        await ForgetAsync(780132);
+    }
+
+    private async Task<(long RunId, string TaskId)> SeedModelRunAsync(int adoId, string taskData)
+    {
+        var (_, task) = await SeedAsync(adoId);
+
+        await DbAsync(async db => await db.LocalItems.Where(row => row.Id == task).ExecuteUpdateAsync(set => set.SetProperty(row => row.Data, taskData)));
+
+        return (await SeedRunOfAsync(adoId, task), task);
+    }
+
+    private static JsonElement RunModelOf(LocalItem item) => JsonDocument.Parse(item.Data!).RootElement.GetProperty("runModel");
+
     private static ItemSpec Agent(string? alias, int pbiId, string? parent, string kind, string prefix, List<string> dependsOn)
     {
         return new ItemSpec(alias, prefix, pbiId, kind, null, parent, "A task", "open", "any", "Body", Element(new { dependsOn }), true, true, false, null, null, null, null, null);

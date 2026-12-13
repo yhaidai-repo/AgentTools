@@ -18,7 +18,7 @@ public static class ItemRunLink
         if (context.RunId <= 0 || !IsForPerson(spec) || (spec.ParentId is not null && spec.FlowExecutionId is not null))
             return spec;
 
-        var link = await LinkOfAsync(context, cancellation);
+        var link = await TaskLinkAsync(context, cancellation);
         var execution = spec.FlowExecutionId ?? await ActiveExecutionAsync(context.Db, link.FlowExecutionId, cancellation);
 
         return spec with { ParentId = spec.ParentId ?? link.TaskId, FlowExecutionId = execution };
@@ -67,7 +67,7 @@ public static class ItemRunLink
 
     private static bool IsForPerson(ItemSpec spec) => spec.Assignee == HumanTasks.Assignee && spec.Kind != ItemKinds.Finding;
 
-    private static async Task<RunTaskLink> LinkOfAsync(OutputContext context, CancellationToken cancellation)
+    public static async Task<RunTaskLink> TaskLinkAsync(OutputContext context, CancellationToken cancellation)
     {
         context.TaskLink ??= await ReadLinkAsync(context, cancellation);
 
@@ -79,10 +79,10 @@ public static class ItemRunLink
         var db = context.Db;
         var link = await db.AgentRuns.AsNoTracking()
             .Where(run => run.Id == context.RunId && run.ItemId != null)
-            .Select(run => new RunTaskLink(run.ItemId, db.LocalItems.Where(item => item.Id == run.ItemId).Select(item => item.FlowExecutionId).FirstOrDefault()))
+            .Select(run => new { TaskId = run.ItemId, Task = db.LocalItems.Where(item => item.Id == run.ItemId).Select(item => new { item.FlowExecutionId, item.Data }).FirstOrDefault() })
             .FirstOrDefaultAsync(cancellation);
 
-        return link ?? RunTaskLink.None;
+        return link is null ? RunTaskLink.None : new RunTaskLink(link.TaskId, link.Task?.FlowExecutionId, RunModels.StoredIn(link.Task?.Data));
     }
 
     // Read with a shared row lock held to the end of the step, like the items output does, so a cancel waits for this commit.
