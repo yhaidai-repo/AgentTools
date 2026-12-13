@@ -11,6 +11,7 @@ const COMMIT_ID = /^[0-9a-f]{7,40}$/i;
 const FETCHED_PREFIX = "refs/powerloom/heads/";
 const REFETCH_MS = 5 * 60_000;
 const NOT_PUSHED = "local, not pushed";
+const PC_ONLY = "PC checkout, not pushed";
 const DIVERGED = "local, diverged from origin";
 const UNREACHABLE = "local, remote unreachable";
 
@@ -44,7 +45,7 @@ export class GitRefReader implements RepoRefReader {
     }
 
     const pendingImport = (await this.hooks.pendingImport?.(repo, ref)) ?? undefined;
-    const resolved = (await this.isLocalBranch(repo, ref)) ? await this.resolveLocalBranch(repo, ref) : await this.resolveRemoteBranch(repo, ref, pendingImport);
+    const resolved = await this.resolveBranch(repo, ref, pendingImport);
 
     return pendingImport ? { ...resolved, pendingImport } : resolved;
   }
@@ -74,14 +75,26 @@ export class GitRefReader implements RepoRefReader {
     return this.git(["diff", "--no-color", "--no-ext-diff", "--find-renames", "--unified=3", base, head, "--", ...(path ? [path] : [])], this.path(repo));
   }
 
-  // A branch the repo has no local copy of: today's behaviour. A pending import is named in the error, since its commits may be the ones asked for.
+  private async resolveBranch(repo: string, ref: string, pendingImport?: string): Promise<ResolvedRef> {
+    if (await this.isLocalBranch(repo, ref)) {
+      return this.resolveLocalBranch(repo, ref);
+    }
+
+    const pcCommit = await this.hooks.pcBranch?.(repo, ref);
+
+    return pcCommit ? { ref, commit: pcCommit, note: PC_ONLY } : this.resolveRemoteBranch(repo, ref, pendingImport);
+  }
+
+  // A branch the repo has no local copy of and the run's PC checkout lacks. A pending import is named in the error, since its commits may be the ones asked for.
   private async resolveRemoteBranch(repo: string, ref: string, pendingImport?: string): Promise<ResolvedRef> {
     try {
       await this.fetchBranch(repo, ref);
 
       return { ref, commit: await this.commitOf(repo, `${FETCHED_PREFIX}${ref}`) };
     } catch (error) {
-      throw pendingImport ? new Error(`${(error as Error).message}\nNote on ${ref}: ${pendingImport}`) : error;
+      const pending = pendingImport ? `\nNote on ${ref}: ${pendingImport}` : "";
+
+      throw new Error(`${(error as Error).message}\n${ref} is not on the remote, in the clone or in the run's PC checkout.${pending}`);
     }
   }
 

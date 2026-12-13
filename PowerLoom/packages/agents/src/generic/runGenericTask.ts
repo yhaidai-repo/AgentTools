@@ -15,6 +15,7 @@ import { coordinationBlock } from "../coordinator/coordinationBlock";
 import { projectRepoName } from "../docsRepos";
 import { environmentPromptSection } from "../environment/vaultEnvironment";
 import { isEarlyStop, keepsOnlyResult, stoppedResult } from "../limits/earlyStops";
+import { taskPcCheckout } from "../pcCheckouts/taskPcCheckout";
 import { pbiRepoSources } from "../repos/agentRepos";
 import { closeRepos, noRepos, openRepos } from "../repos/openRepos";
 import { reposBlock } from "../repos/reposBlock";
@@ -138,7 +139,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
 
   run.writers = writers;
   await session.phase("context", { task: task.id, vault: task.vault });
-  run.repos = await openRepos(context, session, await repoSources(context, task, writers), { vault: task.vault, ...repoOptions(task, session.runId, writers) });
+  run.repos = await openRepos(context, session, await repoSources(context, task, writers), { vault: task.vault, pcCheckout: taskPcCheckout(task), ...repoOptions(task, session.runId, writers) });
 
   const toolset = await AgentToolset.open(context, session, task, { repos: run.repos, docsRoot: taskVaultRoot(deps, task), writers, depth: chainDepth(task), isAgentSession: agentSession !== null, runLimits: agentSession ? { maxTurns: agentSession.limits.maxTurns, budgetUsd: agentSession.budgetUsd } : undefined });
   const firstMessage = agentSession?.firstMessage ?? await buildFirstMessage(deps.db, task, run, [...(await toolset.contextBlocks()), toolset.executionFlowBlock(), toolset.openItemsBlock()], toolset.webDocumentsBlock());

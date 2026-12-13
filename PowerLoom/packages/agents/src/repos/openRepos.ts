@@ -9,6 +9,7 @@ import type { TaskContext } from "../models/TaskContext";
 import { numberOption } from "../stage";
 import { agentRepos } from "./agentRepos";
 import { createOpenRepoTool } from "./openRepoTool";
+import { runRefReader } from "./runRefReader";
 
 export const READ_REPOS_INTEGRATION = "readRepos";
 
@@ -36,7 +37,7 @@ export async function openRepos(context: TaskContext, session: AgentRunSession, 
   const openRepo = await openRepoTool(context, session, access, names, sources[0]?.vault ?? options.vault, options.toolsRoot);
 
   if (names.length > 0 || openRepo) {
-    access.tools = [...createRepoTools({ root: options.toolsRoot ?? deps.repoCache.root, repos: names, refs: deps.repoCache.refs }), ...(openRepo ? [openRepo] : [])];
+    access.tools = [...createRepoTools({ root: options.toolsRoot ?? deps.repoCache.root, repos: names, refs: runRefReader(context, access, options.pcCheckout) }), ...(openRepo ? [openRepo] : [])];
   }
 
   return access;
