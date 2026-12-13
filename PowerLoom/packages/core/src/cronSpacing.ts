@@ -1,11 +1,9 @@
 import type { CronSchedule } from "./models/CronSchedule";
 
 const FIELD_COUNT = 5;
-const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 const MINUTES_PER_DAY = 1440;
-const LEAST_POSSIBLE_GAP = 1;
-// The server walks the occurrences of the year after now (366 days) in UTC and takes the closest pair; so does this.
+// The server looks at the runs of the year after now (366 days), in UTC; this looks at the whole days of that year.
 const HORIZON_DAYS = 366;
 const NAMES_OF_MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const NAMES_OF_WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -49,31 +47,30 @@ export function parseCronSchedule(cron: string): CronSchedule | null {
   return { minutes, hours, daysOfMonth: new Set(daysOfMonth), months: new Set(months), daysOfWeek: new Set(daysOfWeek.map((day) => day % 7)) };
 }
 
+// Every run day has the same times, so the closest pair is two runs of one day, or the last run of a day and the first of the next run
+// day. Walking every run of the year would cost milliseconds per schedule, on every render that puts one in words.
 function leastGap(schedule: CronSchedule, from: Date): number {
-  const start = Math.ceil(from.getTime() / MS_PER_MINUTE);
-  const end = start + HORIZON_DAYS * MINUTES_PER_DAY;
-  let least = Infinity;
-  let previous: number | null = null;
+  const days = runDaysOfYearAfter(schedule, from);
+  const times = minutesOfRunDay(schedule);
 
-  for (let day = Math.floor(start / MINUTES_PER_DAY); day * MINUTES_PER_DAY < end && least > LEAST_POSSIBLE_GAP; day += 1) {
-    const times = timesOfDay(schedule, day).map((minute) => day * MINUTES_PER_DAY + minute).filter((at) => at >= start && at < end);
-
-    least = Math.min(least, gapWithin(previous === null ? times : [previous, ...times]));
-    previous = times.length > 0 ? times[times.length - 1] : previous;
-  }
-
-  return least;
+  return days.length === 0 ? Infinity : Math.min(gapWithin(times), overnightGap(times, gapWithin(days)));
 }
 
-function gapWithin(times: number[]): number {
-  return times.reduce((least, at, index) => (index === 0 ? least : Math.min(least, at - times[index - 1])), Infinity);
+// The days (since 1970) the cron runs on, from the day of `from` to the end of the horizon.
+function runDaysOfYearAfter(schedule: CronSchedule, from: Date): number[] {
+  const first = Math.floor(from.getTime() / MS_PER_DAY);
+  const days = Array.from({ length: HORIZON_DAYS + 1 }, (_, offset) => first + offset);
+
+  return days.filter((day) => isScheduledDay(schedule, new Date(day * MS_PER_DAY)));
 }
 
-// The minutes of one day (days since 1970) the cron runs at, in order; none when the day isn't one of its days.
-function timesOfDay(schedule: CronSchedule, day: number): number[] {
-  const date = new Date(day * MS_PER_DAY);
+function overnightGap(times: number[], daysApart: number): number {
+  return daysApart * MINUTES_PER_DAY + times[0] - times[times.length - 1];
+}
 
-  return isScheduledDay(schedule, date) ? minutesOfRunDay(schedule) : [];
+// The least difference between neighbours of a sorted list; Infinity when it has fewer than two.
+function gapWithin(sorted: number[]): number {
+  return sorted.reduce((least, at, index) => (index === 0 ? least : Math.min(least, at - sorted[index - 1])), Infinity);
 }
 
 /** Whether a calendar day is one the cron runs on: its day of month, month and day of week all match. The date is read in UTC, so a caller passes the day as a UTC date. */

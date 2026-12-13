@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { minimumGapMinutes } from "./cronSpacing";
 
-// Mon 2026-11-30 00:00 UTC: the walk starts here, as the server's starts at its now.
+// Mon 2026-11-30 00:00 UTC: the year starts here, as the server's starts at its now.
 const FROM = new Date("2026-11-30T00:00:00Z");
 const DAY = 1440;
 
@@ -28,6 +28,17 @@ describe("minimumGapMinutes", () => {
     assert.equal(minimumGapMinutes("0,5 9 * * 1", FROM), 5);
     assert.equal(minimumGapMinutes("0 9 * * 1-5", FROM), DAY);
     assert.equal(minimumGapMinutes("55 23,0 * * SUN", FROM), 1380);
+  });
+
+  it("takes the closer of the two: runs of one day, or the night to the next day it runs on", () => {
+    assert.equal(minimumGapMinutes("*/2 * * * *", FROM), 2);
+    assert.equal(minimumGapMinutes("0 */6 * * 1,4", FROM), 360);
+    assert.equal(minimumGapMinutes("0 9 * * 1,4", FROM), 3 * DAY);
+    assert.equal(minimumGapMinutes("50 0,23 * * 1,2", FROM), 60);
+  });
+
+  it("counts the whole first day, so the answer does not change with the time of day", () => {
+    assert.equal(minimumGapMinutes("0,5 9 30 11 *", new Date("2026-11-30T12:00:00Z")), 5);
   });
 
   it("reads the day of month, the month and the day of week together, as the server does", () => {
