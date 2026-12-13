@@ -1,6 +1,6 @@
 import { defineTool } from "@agenttools/runtime";
 import { z } from "zod";
-import { evidenceInput, type TestReport } from "@powerloom/core";
+import { citedTestCaseIds, evidenceInput, type AdoTestCase, type TestReport } from "@powerloom/core";
 import { resultStatusInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
@@ -9,6 +9,7 @@ import type { SuiteRunState } from "../testSuite/models/SuiteRunState";
 import { regressionReportProblems } from "../testSuite/regressionReportProblems";
 import { suiteReportProblems } from "../testSuite/suiteReportProblems";
 import type { AutotestDraft } from "./models/AutotestDraft";
+import { uncitedProblem } from "./testCaseCoverage";
 
 type Input = z.infer<z.ZodObject<typeof INPUT>>;
 
@@ -56,21 +57,22 @@ const INPUT = {
   next_reason: z.string().min(1).describe("Why the tasks you created with task_create are needed, or why no next step is"),
 };
 
-// The Autotest agent's report. Each call replaces the previous one, so the agent writes early and refines it.
-export function createReportTool(draft: AutotestDraft, readLog: ReadLog, suite: SuiteRunState = emptySuiteState()) {
+// The Autotest agent's report. Each call replaces the previous one, so the agent writes early and refines it. The PBI's saved test cases are read at each call, so a read_test_cases earlier in the run counts.
+export function createReportTool(draft: AutotestDraft, readLog: ReadLog, suite: SuiteRunState = emptySuiteState(), loadTestCases: () => Promise<AdoTestCase[]> = async () => []) {
   return defineTool({
     name: REPORT_TOOL,
     description: "Save your test report: the analysis of the acceptance criteria against the test cases, and the plan. Write it as soon as the analysis stands (status partial is fine) and call again to replace it. Every finding cites its sources; a blocked case names the task that unblocks it.",
     input: INPUT,
     annotations: { readOnly: false },
     handler: async (input: Input) => {
-      const problems = reportProblems(input, readLog, suite);
+      const report = toReport(input, await loadTestCases());
+      const problems = reportProblems(input, report, readLog, suite);
 
       if (problems.length > 0) {
         return { text: `Not saved, fix and retry: ${problems.join("; ")}.`, isError: true };
       }
 
-      draft.report = toReport(input);
+      draft.report = report;
 
       return { text: `Test report saved (${input.status}; ${input.cases.length} cases, ${input.analysis.length} findings, ${input.results.length} results).` };
     },
@@ -78,10 +80,16 @@ export function createReportTool(draft: AutotestDraft, readLog: ReadLog, suite: 
   });
 }
 
-function reportProblems(input: Input, readLog: ReadLog, suite: SuiteRunState): string[] {
+function reportProblems(input: Input, report: TestReport, readLog: ReadLog, suite: SuiteRunState): string[] {
   const suiteProblems = suite.scope.mode === "regression" ? regressionReportProblems(input, suite) : suiteReportProblems(input, suite);
 
-  return [...evidenceProblems(input.analysis.flatMap((finding) => finding.evidence), readLog), ...blockedCaseProblems(input), ...failedCaseProblems(input), ...suiteProblems];
+  return [...evidenceProblems(input.analysis.flatMap((finding) => finding.evidence), readLog), ...blockedCaseProblems(input), ...failedCaseProblems(input), ...suiteProblems, ...testCaseProblems(report)];
+}
+
+function testCaseProblems(report: TestReport): string[] {
+  const problem = report.status === "complete" ? uncitedProblem(report.adoTestCases ?? [], citedTestCaseIds(report)) : null;
+
+  return problem ? [problem] : [];
 }
 
 function blockedCaseProblems(input: Input): string[] {
@@ -93,7 +101,7 @@ function failedCaseProblems(input: Input): string[] {
   return input.results.filter((result) => result.verdict === "fail" && !result.bug && !/no bug/i.test(result.observed)).map((result) => `failed case "${result.case}" needs bug (bug_report) or "no bug: why" in observed`);
 }
 
-function toReport(input: Input): TestReport {
+function toReport(input: Input, savedTestCases: AdoTestCase[]): TestReport {
   return {
     goal: input.goal,
     status: input.status,
@@ -104,5 +112,6 @@ function toReport(input: Input): TestReport {
     results: input.results.map((result) => ({ case: result.case, criterion: result.criterion, verdict: result.verdict, observed: result.observed, artifacts: result.artifacts, bug: result.bug ?? null })),
     adoEdits: input.ado_edits,
     nextReason: input.next_reason,
+    ...(savedTestCases.length > 0 ? { adoTestCases: savedTestCases } : {}),
   };
 }

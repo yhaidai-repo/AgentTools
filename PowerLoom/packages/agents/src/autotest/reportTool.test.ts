@@ -85,6 +85,18 @@ describe("write_test_report", () => {
   });
 });
 
+describe("write_test_report for a PBI without saved test cases", () => {
+  it("behaves as before: a complete report is saved and carries no test case list", async () => {
+    const draft: AutotestDraft = { report: null, tasks: [], captures: [] };
+    const tool = createReportTool(draft, readLogWith("AC 2 expects a warning"), undefined, async () => []);
+
+    const result = await tool.handler(reportInput({ status: "complete" }));
+
+    assert.notEqual(result.isError, true);
+    assert.equal(draft.report?.adoTestCases, undefined);
+  });
+});
+
 describe("renderTestReport", () => {
   it("resolves new:<n> to the created task ids and lays out findings and cases", async () => {
     const draft: AutotestDraft = { report: null, tasks: [], captures: [] };

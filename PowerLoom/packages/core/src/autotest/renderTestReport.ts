@@ -5,6 +5,7 @@ import type { RenderTestReportOptions } from "../models/autotest/RenderTestRepor
 import type { TestFinding } from "../models/autotest/TestFinding";
 import type { TestReport } from "../models/autotest/TestReport";
 import { regressionSection, suiteChangesSection } from "./renderSuiteSections";
+import { testCaseCoverageSection, testCasesRunCount } from "./renderTestCaseCoverage";
 
 // The report as the item page and the next run read it: findings and cases with their ids resolved. The agent names
 // tasks it created as new:<n> anywhere (a blocked_by list, a step's data), so the whole text is resolved at the end.
@@ -18,7 +19,7 @@ function renderUnresolved(report: TestReport, options: RenderTestReportOptions):
 
   return [
     `**Goal:** ${report.goal}`,
-    `**Status:** ${report.status}`,
+    statusLine(report),
     report.summary,
     "## Analysis",
     report.analysis.length === 0 ? "No gaps: the criteria, test cases and test data match." : report.analysis.map((finding) => findingLine(finding, resolve)).join("\n"),
@@ -26,6 +27,7 @@ function renderUnresolved(report: TestReport, options: RenderTestReportOptions):
     report.cases.length === 0 ? "No case planned." : report.cases.map((planned, index) => caseBlock(planned, index + 1, resolve)).join("\n\n"),
     ...(report.services.length > 0 ? ["## Services", report.services.map((service) => `- ${service.name}: ${service.why}`).join("\n")] : []),
     ...(report.results.length > 0 ? ["## Results", resultsTable(report.results, options)] : []),
+    ...testCaseCoverageSection(report),
     ...bugsRetestedSection(report),
     ...regressionSection(report),
     ...suiteChangesSection(report),
@@ -38,6 +40,12 @@ function renderUnresolved(report: TestReport, options: RenderTestReportOptions):
 // the id bug_report answered with.
 export function resolveNewIds(text: string, taskIds: string[]): string {
   return text.replace(/\bnew:(\d+)\b/g, (whole, number: string) => taskIds[Number(number) - 1] ?? whole);
+}
+
+function statusLine(report: TestReport): string {
+  const run = testCasesRunCount(report);
+
+  return run ? `**Status:** ${report.status} · ${run}` : `**Status:** ${report.status}`;
 }
 
 function resultsTable(results: CaseResult[], options: RenderTestReportOptions): string {
