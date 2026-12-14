@@ -1,4 +1,4 @@
-import { deleteSession, query, type Options } from "@anthropic-ai/claude-agent-sdk";
+import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import { EventSequence } from "../../EventSequence";
 import type { AgentEvent } from "../../models/AgentEvent";
 import type { AgentRequest } from "../../models/AgentRequest";
@@ -11,6 +11,7 @@ import { RunAbort } from "../../RunAbort";
 import { ClaudeConversations } from "./ClaudeConversations";
 import { probeWindows, readUsageCall, report } from "./claudeSubscription";
 import { AFTER_COMPACTION_STOP_MESSAGE, canResume, resumeEvents, temporaryConversation, turnsLeft } from "./compactionRecovery";
+import { loadClaudeSdk } from "./loadClaudeSdk";
 import { MessageMapper } from "./MessageMapper";
 import type { ClaudeRun } from "./models/ClaudeRun";
 import type { ClaudeRuntimeOptions } from "./models/ClaudeRuntimeOptions";
@@ -30,11 +31,9 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
   readonly conversations: ClaudeConversations | null;
   private lastSeen: SubscriptionReport | null = null;
   private readonly projectDir = process.cwd();
-  private readonly sdk: ClaudeSdk;
 
   constructor(keepConversations = false, private readonly options: ClaudeRuntimeOptions = {}) {
     this.conversations = keepConversations ? new ClaudeConversations() : null;
-    this.sdk = options.sdk ?? { query, deleteSession };
   }
 
   async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
@@ -102,21 +101,25 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
     }
   }
 
-  private firstQuery(run: ClaudeRun, conversation: Conversation | undefined): AsyncIterable<AgentEvent> {
-    const options = this.buildOptions(run, run.request, { conversation });
+  private async *firstQuery(run: ClaudeRun, conversation: Conversation | undefined): AsyncIterable<AgentEvent> {
+    const options = await this.buildOptions(run, run.request, { conversation });
 
-    return streamEvents(this.sdk, options, run.request.firstMessage, run);
+    yield* streamEvents(await this.sdk(), options, run.request.firstMessage, run);
   }
 
   private async *resumedQuery(run: ClaudeRun, conversation: Conversation): AsyncIterable<AgentEvent> {
     const request = { ...run.request, limits: { ...run.request.limits, maxTurns: turnsLeft(run) } };
-    const options = this.buildOptions(run, request, { conversation, resumesAfterCompactionStop: true });
+    const options = await this.buildOptions(run, request, { conversation, resumesAfterCompactionStop: true });
 
     yield* resumeEvents(run).map((body) => run.events.next(body));
-    yield* streamEvents(this.sdk, options, AFTER_COMPACTION_STOP_MESSAGE, run);
+    yield* streamEvents(await this.sdk(), options, AFTER_COMPACTION_STOP_MESSAGE, run);
   }
 
-  private buildOptions(run: ClaudeRun, request: AgentRequest, host: Pick<SdkOptionsHost, "conversation" | "resumesAfterCompactionStop">): Options {
+  private async sdk(): Promise<ClaudeSdk> {
+    return this.options.sdk ?? loadClaudeSdk();
+  }
+
+  private buildOptions(run: ClaudeRun, request: AgentRequest, host: Pick<SdkOptionsHost, "conversation" | "resumesAfterCompactionStop">): Promise<Options> {
     return buildSdkOptions(request, run.abort, { ...host, projectDir: this.projectDir, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports, subAgentPolicy: run.subAgents.policy });
   }
 
@@ -126,7 +129,7 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
     }
 
     // Logged, not thrown: a transcript that can't be removed must not change how the run ended.
-    await this.sdk.deleteSession(temporary.id, { dir }).catch((error) => console.warn(`The temporary transcript ${temporary.id} of ${dir} was not removed:`, error));
+    await this.sdk().then((sdk) => sdk.deleteSession(temporary.id, { dir })).catch((error) => console.warn(`The temporary transcript ${temporary.id} of ${dir} was not removed:`, error));
   }
 
   private remember(event: AgentEvent): void {

@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
-import sql from "mssql";
+import type sql from "mssql";
 import { isIP } from "node:net";
+import { loadMssql } from "./loadMssql";
 import type { LocalServerTarget } from "./models/LocalServerTarget";
 import type { ProvisionedHost } from "./models/ProvisionedHost";
 
@@ -14,8 +15,8 @@ export const NOT_A_CONNECTION_STRING = "Not a SQL Server connection string: it n
 // localhost), and the config that comes back is the one to connect with: what is checked is what is used, so no
 // spelling of the string can point the driver somewhere else (the host is passed on without brackets, as checked). It runs
 // on every call, not only when a connection is saved.
-export function localTargetOf(connectionString: string, provisioned: readonly ProvisionedHost[] = []): LocalServerTarget {
-  const parsed = parse(connectionString);
+export async function localTargetOf(connectionString: string, provisioned: readonly ProvisionedHost[] = []): Promise<LocalServerTarget> {
+  const parsed = await parse(connectionString);
 
   if (!parsed) {
     return { ok: false, message: NOT_A_CONNECTION_STRING };
@@ -56,9 +57,11 @@ async function defaultResolver(host: string): Promise<string[]> {
   return (await lookup(host, { all: true })).map((entry) => entry.address);
 }
 
-function parse(connectionString: string): sql.config | null {
+async function parse(connectionString: string): Promise<sql.config | null> {
+  const driver = await loadMssql();
+
   try {
-    const parsed = sql.ConnectionPool.parseConnectionString(connectionString);
+    const parsed = driver.ConnectionPool.parseConnectionString(connectionString);
 
     return parsed.server ? parsed : null;
   } catch {

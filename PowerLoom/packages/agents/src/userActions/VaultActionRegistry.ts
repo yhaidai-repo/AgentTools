@@ -1,4 +1,5 @@
-import { ActionProcess, within, type ActionLoader, type VaultActions } from "@powerloom/actions";
+import { ActionProcess, within, type VaultActions } from "@powerloom/actions";
+import type { ActionLoader } from "@powerloom/actions/loader";
 import { ACTIONS, mountedVaultRoot, type Action, type Outcome, type UserActionCatalog, type VaultUserActions } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { ActionListingRecorder } from "./models/ActionListingRecorder";

@@ -1,4 +1,4 @@
-import { MongoServerError } from "mongodb";
+import { serverErrorCode } from "../serverErrorCode";
 import type { MongoWriteAnswer } from "./models/MongoWriteAnswer";
 
 // The server answers these for a wrong or rotated login, or a user without the right: Unauthorized, AuthenticationFailed.
@@ -9,7 +9,7 @@ const STANDALONE_TEXT = "mongo_write needs a server that is a replica set, becau
 
 /** The answer for an error thrown before the commit. */
 export function failureOf(error: unknown): MongoWriteAnswer {
-  const code = error instanceof MongoServerError ? Number(error.code) : NaN;
+  const code = serverErrorCode(error);
 
   return { ok: false, message: failureText(error as Error, code), denied: DENIED_CODES.includes(code) };
 }

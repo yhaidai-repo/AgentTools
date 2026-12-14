@@ -1,5 +1,7 @@
-import { BSON, MongoClient, MongoServerError, type Document } from "mongodb";
+import type { Document, MongoClient } from "mongodb";
+import { loadMongo } from "../loadMongo";
 import type { LocalMongoHostGate } from "../localMongo/LocalMongoHostGate";
+import { serverErrorCode } from "../serverErrorCode";
 import type { MongoSeedAnswer } from "./models/MongoSeedAnswer";
 import type { MongoSeedCollection } from "./models/MongoSeedCollection";
 import type { MongoSeedCollectionResult } from "./models/MongoSeedCollectionResult";
@@ -38,17 +40,19 @@ export class MongoSeeder {
       return { ok: false, message: problem, refused: true };
     }
 
-    return this.copy(sourceConnectionString, target.connectionString, this.deserialized(request));
+    return this.copy(sourceConnectionString, target.connectionString, await this.deserialized(request));
   }
 
   // Filters may use Extended JSON ({ "$oid": … }, { "$date": … }); the guards ran on the plain text of the request first.
-  private deserialized(request: MongoSeedRequest): MongoSeedRequest {
+  private async deserialized(request: MongoSeedRequest): Promise<MongoSeedRequest> {
+    const { BSON } = await loadMongo();
+
     return BSON.EJSON.deserialize(request as unknown as Document, { relaxed: true }) as unknown as MongoSeedRequest;
   }
 
   private async copy(sourceString: string, targetString: string, request: MongoSeedRequest): Promise<MongoSeedAnswer> {
-    const source = this.client(sourceString);
-    const target = this.client(targetString);
+    const source = await this.client(sourceString);
+    const target = await this.client(targetString);
 
     try {
       await Promise.all([source.connect(), target.connect()]);
@@ -80,14 +84,15 @@ export class MongoSeeder {
     return results;
   }
 
-  private client(connectionString: string): MongoClient {
+  private async client(connectionString: string): Promise<MongoClient> {
+    const { MongoClient } = await loadMongo();
+
     return new MongoClient(connectionString, { serverSelectionTimeoutMS: CONNECT_TIMEOUT_MS, connectTimeoutMS: CONNECT_TIMEOUT_MS, socketTimeoutMS: SOCKET_TIMEOUT_MS, maxPoolSize: 2 });
   }
 }
 
 function failureOf(error: unknown): MongoSeedAnswer {
-  const code = error instanceof MongoServerError ? Number(error.code) : NaN;
   const text = (error as Error).message.trim();
 
-  return { ok: false, message: `${/[.!?]$/.test(text) ? text : `${text}.`} Nothing was copied.`, denied: DENIED_CODES.includes(code) };
+  return { ok: false, message: `${/[.!?]$/.test(text) ? text : `${text}.`} Nothing was copied.`, denied: DENIED_CODES.includes(serverErrorCode(error)) };
 }

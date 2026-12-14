@@ -73,7 +73,7 @@ function browser(files: Map<string, Buffer>, calls: string[], answers: Partial<P
       return { text: `### Result\n{ "boxes": ${JSON.stringify(pageAnswers.masks)}, "scrollX": 0, "scrollY": 0, "page": "https://app.example.test/form" }` };
     }),
     tool("browser_take_screenshot", async (input) => {
-      files.set(input.filename, encodePng(page()));
+      files.set(input.filename, await encodePng(page()));
       return { text: "Saved " + input.filename, images: [{ data: "RAW-SCREENSHOT", mimeType: "image/png" }] };
     }),
     tool("browser_click", async (input) => { calls.push("click " + input.target); return { text: "clicked" }; }),
@@ -99,11 +99,11 @@ async function openCapture(files = new Map<string, Buffer>(), calls: string[] = 
 }
 
 describe("solid and blur regions", () => {
-  it("solid removes the source pixels from the exported raster and crop follows redaction", () => {
+  it("solid removes the source pixels from the exported raster and crop follows redaction", async () => {
     const derived = deriveImage(page(), [{ x: 20, y: 20, width: 40, height: 10, style: "solid" }, { x: 30, y: 22, width: 5, height: 5, style: "solid" }], { x: 10, y: 10, width: 60, height: 40 });
 
     assert.ok("raster" in derived);
-    const exported = decodePng(encodePng(derived.raster));
+    const exported = await decodePng(await encodePng(derived.raster));
     assert.equal(exported.width, 60);
     assert.equal(countColor(exported, SECRET), 0);
     assert.ok(countColor(exported, PAGE) > 0, "unrelated pixels stay");
@@ -195,7 +195,7 @@ describe("capture boundary", () => {
     assert.equal(result.isError, undefined);
     assert.equal(result.images!.length, 1);
     assert.notEqual(result.images![0].data, "RAW-SCREENSHOT");
-    assert.equal(countColor(decodePng(Buffer.from(result.images![0].data, "base64")), SECRET), 0);
+    assert.equal(countColor(await decodePng(Buffer.from(result.images![0].data, "base64")), SECRET), 0);
     assert.match(result.text, /01-form\.png/);
     assert.equal(capture.record("demo.case", "01-form.png")!.masks.length, 1);
   });
@@ -207,7 +207,7 @@ describe("capture boundary", () => {
   it("hides a sensitive value in the screenshot the agent sees and says how many", async () => {
     const { run, capture } = await openCapture(new Map(), [], { sensitive: sensitiveAnswer(SENSITIVE_BOX) });
     const result = await run("browser_take_screenshot", { filename: "01-form.png" });
-    const seen = decodePng(Buffer.from(result.images![0].data, "base64"));
+    const seen = await decodePng(Buffer.from(result.images![0].data, "base64"));
 
     assert.equal(countColor(seen, SENSITIVE), 0);
     assert.match(result.text, /1 sensitive value\(s\) hidden/);
@@ -219,7 +219,7 @@ describe("capture boundary", () => {
     const { run } = await openCapture();
     const result = await run("browser_take_screenshot", { filename: "01-form.png" });
 
-    assert.ok(countColor(decodePng(Buffer.from(result.images![0].data, "base64")), SENSITIVE) > 0);
+    assert.ok(countColor(await decodePng(Buffer.from(result.images![0].data, "base64")), SENSITIVE) > 0);
   });
 
   it("hides the sensitive value again when the capture is read for an import", async () => {
@@ -283,7 +283,7 @@ describe("capture boundary", () => {
     const read = await capture.readMasked("demo.case", "01-form.png");
     assert.ok("raster" in read && countColor(read.raster, SECRET) === 0);
 
-    files.set("01-form.png", encodePng({ ...page(), data: Buffer.alloc(120 * 80 * 4, 7) }));
+    files.set("01-form.png", await encodePng({ ...page(), data: Buffer.alloc(120 * 80 * 4, 7) }));
     assert.ok("problem" in await capture.readMasked("demo.case", "01-form.png"));
     assert.ok("problem" in await capture.readMasked("demo.case", "never-taken.png"));
   });

@@ -55,7 +55,7 @@ describe("createToolServer", () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "1" });
 
-    await createToolServer(tools).instance.connect(serverTransport);
+    await (await createToolServer(tools)).instance.connect(serverTransport);
     await client.connect(clientTransport);
 
     return client;

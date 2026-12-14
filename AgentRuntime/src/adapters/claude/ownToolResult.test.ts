@@ -118,7 +118,7 @@ describe("secretsGuardFor: the run's own tool-result files", () => {
   it("is wired into a run's options from its config dir and conversation", async () => {
     const abort = new RunAbort(2000);
     const request: AgentRequest = { runId: "run-1", model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "s", firstMessage: "h", tools: [], limits: { maxTurns: 10, timeoutMs: 2000 }, capabilities: { readCode: true }, env: { CLAUDE_CONFIG_DIR: configDir } };
-    const options = buildSdkOptions(request, abort, { projectDir: "D:/host", conversation: { id: SESSION, continues: null }, apiProxied: false });
+    const options = await buildSdkOptions(request, abort, { projectDir: "D:/host", conversation: { id: SESSION, continues: null }, apiProxied: false });
     const [hook] = options.hooks?.PreToolUse?.[0].hooks ?? [];
     const input = (file: string) => ({ hook_event_name: "PreToolUse" as const, tool_name: "Read", tool_input: { file_path: file }, tool_use_id: "t", session_id: "s", transcript_path: "", cwd: "" });
     const decision = async (file: string) => ((await hook(input(file), "t", { signal: abort.controller.signal })) as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput?.permissionDecision;

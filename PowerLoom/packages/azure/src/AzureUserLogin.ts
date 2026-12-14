@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { PublicClientApplication, type AccountInfo, type AuthenticationResult, type ICachePlugin, type TokenCache } from "@azure/msal-node";
+import type { AccountInfo, AuthenticationResult, ICachePlugin, PublicClientApplication, TokenCache } from "@azure/msal-node";
+import { loadMsal } from "./loadMsal";
 import type { AzureLoginStart } from "./models/AzureLoginStart";
 import type { AzureLoginStatus } from "./models/AzureLoginStatus";
 import type { AzureToken } from "./models/AzureToken";
@@ -29,7 +30,7 @@ interface LoginFlow {
 // Device-code sign-in with the user's own account, one MSAL client per vault; the token cache (the refresh token)
 // lives in the store, so a sign-in survives a runner restart.
 export class AzureUserLogin {
-  private readonly apps = new Map<string, PublicClientApplication>();
+  private readonly apps = new Map<string, Promise<PublicClientApplication>>();
   private readonly flows = new Map<string, LoginFlow>();
 
   constructor(
@@ -46,10 +47,12 @@ export class AzureUserLogin {
 
     return new Promise<AzureLoginStart>((resolve, reject) => {
       this.appOf(vault)
-        .acquireTokenByDeviceCode({
-          scopes: [SIGN_IN_SCOPE],
-          deviceCodeCallback: (code) => resolve({ flowId, userCode: code.userCode, verificationUri: code.verificationUri, message: code.message, expiresInSeconds: code.expiresIn }),
-        })
+        .then((app) =>
+          app.acquireTokenByDeviceCode({
+            scopes: [SIGN_IN_SCOPE],
+            deviceCodeCallback: (code) => resolve({ flowId, userCode: code.userCode, verificationUri: code.verificationUri, message: code.message, expiresInSeconds: code.expiresIn }),
+          }),
+        )
         .then((result) => this.finish(flowId, flow, result))
         .catch((error: Error) => {
           this.fail(flowId, flow, error);
@@ -75,7 +78,7 @@ export class AzureUserLogin {
   }
 
   async signOut(vault: string): Promise<void> {
-    const cache = this.appOf(vault).getTokenCache();
+    const cache = (await this.appOf(vault)).getTokenCache();
 
     for (const account of await cache.getAllAccounts()) {
       await cache.removeAccount(account);
@@ -96,7 +99,8 @@ export class AzureUserLogin {
 
     const authority = tenant ? `https://login.microsoftonline.com/${tenant}` : undefined;
     const scope = `${resource.replace(/\/+$/, "")}/.default`;
-    const result = await this.appOf(vault).acquireTokenSilent({ account, scopes: [scope], authority });
+    const app = await this.appOf(vault);
+    const result = await app.acquireTokenSilent({ account, scopes: [scope], authority });
 
     return tokenOf(result);
   }
@@ -123,23 +127,30 @@ export class AzureUserLogin {
   }
 
   private async accountOf(vault: string): Promise<AccountInfo | null> {
-    const accounts = await this.appOf(vault).getTokenCache().getAllAccounts();
+    const app = await this.appOf(vault);
+    const accounts = await app.getTokenCache().getAllAccounts();
 
     return accounts[0] ?? null;
   }
 
-  private appOf(vault: string): PublicClientApplication {
+  private appOf(vault: string): Promise<PublicClientApplication> {
     const existing = this.apps.get(vault);
 
     if (existing) {
       return existing;
     }
 
-    const app = new PublicClientApplication({ auth: { clientId: this.clientId, authority: AUTHORITY }, cache: { cachePlugin: cachePluginOf(this.store, vault) } });
+    const app = this.createApp(vault);
 
     this.apps.set(vault, app);
 
     return app;
+  }
+
+  private async createApp(vault: string): Promise<PublicClientApplication> {
+    const { PublicClientApplication } = await loadMsal();
+
+    return new PublicClientApplication({ auth: { clientId: this.clientId, authority: AUTHORITY }, cache: { cachePlugin: cachePluginOf(this.store, vault) } });
   }
 }
 

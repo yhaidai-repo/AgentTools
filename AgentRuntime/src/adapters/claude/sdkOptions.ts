@@ -32,7 +32,7 @@ export const AUTO_COMPACT_WINDOW_TOKENS = 300_000;
 // Every Claude Code built-in tool and setting source is off unless the request asks for it: the agent sees only the
 // request's tools, so it behaves the same as on any other adapter.
 // Auto-memory stays off: in a linked worktree it pointed at the main checkout's memory, the user's own (spike 2026-10-28).
-export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: SdkOptionsHost): Options {
+export async function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: SdkOptionsHost): Promise<Options> {
   const cwd = request.cwd ?? host.projectDir;
 
   return {
@@ -42,7 +42,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     maxTurns: request.limits.maxTurns,
     abortController: abort.controller,
     tools: [...builtInTools(request.capabilities), ...projectSkillTools(request.settingSources, request.extensions)],
-    mcpServers: { [TOOL_SERVER_NAME]: createToolServer(request.tools, host.toolReports) },
+    mcpServers: { [TOOL_SERVER_NAME]: await createToolServer(request.tools, host.toolReports) },
     allowedTools: [...sdkToolNames(request.tools), ...autoAllowedBuiltInTools(request.capabilities), ...projectSkillTools(request.settingSources, request.extensions)],
     permissionMode: permissionMode(request.capabilities),
     cwd,

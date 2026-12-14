@@ -1,4 +1,5 @@
-import { ServiceBusClient, isServiceBusError, type ServiceBusReceiver } from "@azure/service-bus";
+import type { ServiceBusClient, ServiceBusReceiver } from "@azure/service-bus";
+import { loadServiceBus, type ServiceBus } from "./loadServiceBus";
 import type { ServiceBusAnswer } from "./models/ServiceBusAnswer";
 import type { ServiceBusPeek } from "./models/ServiceBusPeek";
 import { messageSummary } from "./serviceBusMessages";
@@ -15,6 +16,7 @@ const DENIED_CODE = "UnauthorizedAccess";
 // sub-queue on request. One client per call.
 export class ServiceBusPeeker {
   async peek(request: ServiceBusPeek): Promise<ServiceBusAnswer> {
+    const { ServiceBusClient, isServiceBusError } = await loadServiceBus();
     // No retries: the SDK retries a refused claim until the timeout, which would hide the refusal.
     const client = new ServiceBusClient(request.connectionString, { retryOptions: { maxRetries: 0 } });
     const receiver = receiverOf(client, request);
@@ -24,7 +26,7 @@ export class ServiceBusPeeker {
 
       return { ok: true, messages: messages.map(messageSummary) };
     } catch (error) {
-      return failure(error);
+      return failure(error, isServiceBusError);
     } finally {
       await receiver.close().catch(() => undefined);
       await client.close().catch(() => undefined);
@@ -38,7 +40,7 @@ function receiverOf(client: ServiceBusClient, request: ServiceBusPeek): ServiceB
   return request.subscription ? client.createReceiver(request.entity, request.subscription, options) : client.createReceiver(request.entity, options);
 }
 
-function failure(error: unknown): ServiceBusAnswer {
+function failure(error: unknown, isServiceBusError: ServiceBus["isServiceBusError"]): ServiceBusAnswer {
   const denied = isServiceBusError(error) && error.code === DENIED_CODE;
 
   return { ok: false, message: (error as Error).message, denied };

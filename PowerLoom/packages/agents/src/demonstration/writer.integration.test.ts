@@ -14,7 +14,7 @@ import { decideSettlement } from "../generic/settleTask";
 it("persists inspected image bytes/checkpoints/packages and prevents a resumed ready checkpoint from finishing without fresh observations", { skip: !process.env.GUIDE_TEST_DATABASE_URL }, async () => {
   const { db, pool } = createDb(process.env.GUIDE_TEST_DATABASE_URL);
   const suffix = randomUUID(), vaultName = "guide-test-" + suffix, taskId = "XT-guide-" + suffix;
-  const png = encodePng({ width: 4, height: 3, data: Buffer.alloc(4 * 3 * 4, 255) });
+  const png = await encodePng({ width: 4, height: 3, data: Buffer.alloc(4 * 3 * 4, 255) });
   const request = guideRequestSchema.parse({ mode: "remote-url", url: "https://demo.example.test", allowedOrigins: ["https://demo.example.test"], audience: "Support", environment: "isolated test", permittedActions: "view", data: "synthetic", owner: "Support" });
   let runIds: number[] = [];
   try {

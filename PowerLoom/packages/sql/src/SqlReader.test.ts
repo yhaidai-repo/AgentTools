@@ -5,27 +5,27 @@ import { configOf, failureOf } from "./SqlReader";
 const CONNECTION_STRING = "Server=host.docker.internal,1433;Database=Pos_Development;User ID=reader;Password=secret";
 
 describe("configOf", () => {
-  it("keeps the connection string's database when the call names none", () => {
-    const config = configOf(CONNECTION_STRING);
+  it("keeps the connection string's database when the call names none", async () => {
+    const config = await configOf(CONNECTION_STRING);
 
     assert.equal(config.database, "Pos_Development");
   });
 
-  it("opens the database the call names instead of the connection string's", () => {
-    const config = configOf(CONNECTION_STRING, "Pos_Stage");
+  it("opens the database the call names instead of the connection string's", async () => {
+    const config = await configOf(CONNECTION_STRING, "Pos_Stage");
 
     assert.equal(config.database, "Pos_Stage");
     assert.equal(config.server, "host.docker.internal");
   });
 
-  it("treats a blank database as none", () => {
-    const config = configOf(CONNECTION_STRING, "   ");
+  it("treats a blank database as none", async () => {
+    const config = await configOf(CONNECTION_STRING, "   ");
 
     assert.equal(config.database, "Pos_Development");
   });
 
-  it("keeps the reader's caps whatever the database", () => {
-    const config = configOf(CONNECTION_STRING, "Pos_Stage");
+  it("keeps the reader's caps whatever the database", async () => {
+    const config = await configOf(CONNECTION_STRING, "Pos_Stage");
 
     assert.equal(config.options?.readOnlyIntent, true);
     assert.deepEqual(config.pool, { min: 0, max: 1 });

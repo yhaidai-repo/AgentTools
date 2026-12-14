@@ -130,20 +130,20 @@ describe("a run with the shell grant and no host", () => {
     const request: AgentRequest = { runId: "run-1", model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "system", firstMessage: "hello", tools: [], limits: { maxTurns: 10, timeoutMs: 2000 }, capabilities: { shell: true } };
     const abort = new RunAbort(2000);
     const host = { projectDir: WORKTREE, conversation: undefined, apiProxied: false };
-    const hookOf = (fields: Partial<AgentRequest>) => buildSdkOptions({ ...request, ...fields }, abort, host).hooks?.PreToolUse?.[0].hooks[0] as HookCallback;
+    const hookOf = async (fields: Partial<AgentRequest>) => (await buildSdkOptions({ ...request, ...fields }, abort, host)).hooks?.PreToolUse?.[0].hooks[0] as HookCallback;
     const before = process.env.AGENT_SHELL_LOCAL;
 
     process.env.AGENT_SHELL_LOCAL = "1";
 
     try {
-      const closed = await decide(hookOf({}), preToolUse());
-      const hosted = await decide(hookOf({ shellHost: new RecordingHost() }), preToolUse());
+      const closed = await decide(await hookOf({}), preToolUse());
+      const hosted = await decide(await hookOf({ shellHost: new RecordingHost() }), preToolUse());
 
       assert.equal(closed.permissionDecisionReason, NO_HOST_REASON);
       assert.equal(closed.updatedInput, undefined);
       assert.match(String(hosted.updatedInput?.command), /^cat -- /);
-      assert.ok((buildSdkOptions({ ...request, shellHost: new RecordingHost() }, abort, host).hooks?.PreToolUse?.[0].timeout ?? 0) >= 30 * 60);
-      assert.equal(buildSdkOptions(request, abort, host).strictMcpConfig, true);
+      assert.ok(((await buildSdkOptions({ ...request, shellHost: new RecordingHost() }, abort, host)).hooks?.PreToolUse?.[0].timeout ?? 0) >= 30 * 60);
+      assert.equal((await buildSdkOptions(request, abort, host)).strictMcpConfig, true);
     } finally {
       abort.dispose();
       restore(before);

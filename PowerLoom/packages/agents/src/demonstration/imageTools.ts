@@ -43,7 +43,7 @@ export function imageTools(host: GuideMediaHost, log: ReadLog) {
           return error(derived.problem);
         }
 
-        const content = encodePng(derived.raster);
+        const content = await encodePng(derived.raster);
         const approved = regions.length === 0 && !input.crop;
         const saved = await host.saveMedia({
           name: input.name, mediaType: "image/png", width: derived.raster.width, height: derived.raster.height, caption: input.caption, alt: input.alt,

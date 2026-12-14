@@ -1,6 +1,7 @@
-import { createSdkMcpServer, tool, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
+import type { McpSdkServerConfigWithInstance, tool as sdkTool } from "@anthropic-ai/claude-agent-sdk";
 import type { ToolDefinition } from "../../models/ToolDefinition";
 import type { ToolImage } from "../../models/ToolImage";
+import { loadClaudeSdk } from "./loadClaudeSdk";
 import { ToolReports } from "./ToolReports";
 
 export const TOOL_SERVER_NAME = "agent";
@@ -14,8 +15,10 @@ const LEGACY_SUBAGENT_TOOL = "Task";
 // Our tools run in-process as one MCP server; the model sees them as `mcp__agent__<name>`. Their results reach the model
 // as the tools returned them: a result is data (a stored result, a file, a mail), so a literal tool name inside it stays
 // literal (problem report PR-01a236c5); only the prompts name tools the way the model can call them (sdkToolNamer).
-export function createToolServer(tools: ToolDefinition<any>[], reports: ToolReports = new ToolReports()): McpSdkServerConfigWithInstance {
-  return createSdkMcpServer({ name: TOOL_SERVER_NAME, version: "1.0.0", tools: tools.map((definition) => toSdkTool(definition, reports)) });
+export async function createToolServer(tools: ToolDefinition<any>[], reports: ToolReports = new ToolReports()): Promise<McpSdkServerConfigWithInstance> {
+  const { createSdkMcpServer, tool } = await loadClaudeSdk();
+
+  return createSdkMcpServer({ name: TOOL_SERVER_NAME, version: "1.0.0", tools: tools.map((definition) => toSdkTool(tool, definition, reports)) });
 }
 
 // Prompts, task messages and tool results name tools neutrally (`read_pbi`), but this adapter can only call them with
@@ -68,7 +71,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function toSdkTool(definition: ToolDefinition<any>, reports: ToolReports) {
+function toSdkTool(tool: typeof sdkTool, definition: ToolDefinition<any>, reports: ToolReports) {
   return tool(definition.name, definition.description, definition.input, async (input, extra) => {
     try {
       const result = await definition.handler(input, reports.contextFor(definition.name, extra));

@@ -1,6 +1,7 @@
-import { deleteSession, getSessionInfo, getSessionMessages, type SessionMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { SessionMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ConversationStore } from "../../models/ConversationStore";
 import type { PastToolCall } from "../../models/PastToolCall";
+import { loadClaudeSdk } from "./loadClaudeSdk";
 import type { SdkToolResult } from "./models/SdkToolResult";
 import type { SdkToolUse } from "./models/SdkToolUse";
 import { toolResultText } from "./MessageMapper";
@@ -11,10 +12,13 @@ import { toNeutralToolName } from "./toSdkTools";
 // folder, and the ids are random UUIDs: the lookups name no folder, so they search every project folder.
 export class ClaudeConversations implements ConversationStore {
   async exists(id: string): Promise<boolean> {
+    const { getSessionInfo } = await loadClaudeSdk();
+
     return (await getSessionInfo(id)) !== undefined;
   }
 
   async toolCalls(id: string): Promise<PastToolCall[]> {
+    const { getSessionMessages } = await loadClaudeSdk();
     const messages = await getSessionMessages(id);
     const mainMessages = messages.filter((message) => message.parent_tool_use_id === null);
     const results = toolResults(mainMessages);
@@ -27,6 +31,8 @@ export class ClaudeConversations implements ConversationStore {
   }
 
   async remove(id: string): Promise<void> {
+    const { deleteSession } = await loadClaudeSdk();
+
     await deleteSession(id);
   }
 }

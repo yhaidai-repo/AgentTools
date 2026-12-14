@@ -1,8 +1,8 @@
 import { htmlToMarkdown } from "@powerloom/vault";
-import mammoth from "mammoth";
 import { extname } from "node:path";
 import { extractText, getDocumentProxy } from "unpdf";
 import { IMAGE_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "./limits";
+import { loadMammoth } from "./loadMammoth";
 import type { ExtractedText } from "./models/ExtractedText";
 import type { UploadedFile } from "./models/UploadedFile";
 import { readXlsx } from "./spreadsheetText";
@@ -71,6 +71,7 @@ async function readPdf(bytes: Buffer): Promise<string> {
 }
 
 async function readDocx(bytes: Buffer): Promise<string> {
+  const mammoth = await loadMammoth();
   const { value } = await mammoth.convertToHtml({ buffer: bytes });
 
   return htmlToMarkdown(value);

@@ -104,12 +104,12 @@ describe("a process an earlier shell call left running", () => {
 });
 
 describe("a run's skills", () => {
-  it("run no shell line of their own: disableSkillShellExecution is on", () => {
+  it("run no shell line of their own: disableSkillShellExecution is on", async () => {
     const request: AgentRequest = { runId: "run-1", model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "s", firstMessage: "m", tools: [], limits: { maxTurns: 10, timeoutMs: 2000 } };
     const abort = new RunAbort(2000);
 
     try {
-      const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
+      const options = await buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
 
       assert.equal((options.settings as { disableSkillShellExecution?: boolean }).disableSkillShellExecution, true);
     } finally {

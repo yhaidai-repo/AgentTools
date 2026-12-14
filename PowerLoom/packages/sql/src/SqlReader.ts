@@ -1,4 +1,5 @@
-import sql from "mssql";
+import type sql from "mssql";
+import { loadMssql } from "./loadMssql";
 import { readOnlyProblem } from "./readOnlyStatement";
 import { COLUMN_FACT_JOINS, KEY_SQL, REFERENCES_SQL } from "./columnFactsSql";
 import { DESCRIBE_HINT } from "./wrongNameHint";
@@ -127,8 +128,11 @@ export class SqlReader {
   }
 }
 
-function connect(connectionString: string, database?: string): Promise<sql.ConnectionPool> {
-  return new sql.ConnectionPool(configOf(connectionString, database)).connect();
+async function connect(connectionString: string, database?: string): Promise<sql.ConnectionPool> {
+  const driver = await loadMssql();
+  const config = await configOf(connectionString, database);
+
+  return new driver.ConnectionPool(config).connect();
 }
 
 // A batch with several wrong names fails with one error per name; the driver throws the last and keeps the rest in
@@ -168,8 +172,9 @@ function serverErrorNumber(error: unknown): number | undefined {
 // The user's string with the reader's caps on top: read-only intent (a replica where the server has one), timeouts,
 // one connection. A chosen database goes into the driver's config, never into the SQL text, so its name can't change
 // the query.
-export function configOf(connectionString: string, database?: string): sql.config {
-  const parsed = sql.ConnectionPool.parseConnectionString(connectionString);
+export async function configOf(connectionString: string, database?: string): Promise<sql.config> {
+  const driver = await loadMssql();
+  const parsed = driver.ConnectionPool.parseConnectionString(connectionString);
   const chosen = database?.trim();
 
   return {
@@ -186,12 +191,13 @@ export function configOf(connectionString: string, database?: string): sql.confi
 // READ UNCOMMITTED: an agent's read never blocks the app's writers (assumption in the design note). ROWCOUNT stops the
 // server after one row more than shown, so the agent learns there were more.
 async function inRolledBackTransaction(pool: sql.ConnectionPool, text: string, params: Record<string, string>, maxRows: number): Promise<{ ok: true; rows: SqlRows }> {
-  const transaction = new sql.Transaction(pool);
+  const driver = await loadMssql();
+  const transaction = new driver.Transaction(pool);
 
-  await transaction.begin(sql.ISOLATION_LEVEL.READ_UNCOMMITTED);
+  await transaction.begin(driver.ISOLATION_LEVEL.READ_UNCOMMITTED);
 
   try {
-    const request = withParams(new sql.Request(transaction), params);
+    const request = withParams(driver, new driver.Request(transaction), params);
     const result = await request.query(`SET LOCK_TIMEOUT ${LOCK_TIMEOUT_MS}; SET ROWCOUNT ${maxRows + 1};\n${text}`);
 
     return { ok: true, rows: rowsOf(result, maxRows) };
@@ -201,8 +207,8 @@ async function inRolledBackTransaction(pool: sql.ConnectionPool, text: string, p
   }
 }
 
-function withParams(request: sql.Request, params: Record<string, string>): sql.Request {
-  Object.entries(params).forEach(([name, value]) => request.input(name, sql.NVarChar, value));
+function withParams(driver: typeof sql, request: sql.Request, params: Record<string, string>): sql.Request {
+  Object.entries(params).forEach(([name, value]) => request.input(name, driver.NVarChar, value));
   request.arrayRowMode = true;
 
   return request;

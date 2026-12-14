@@ -1,4 +1,5 @@
-import sql from "mssql";
+import type sql from "mssql";
+import { loadMssql } from "./loadMssql";
 import { configOf } from "./SqlReader";
 import { readOnlyProblem } from "./readOnlyStatement";
 import type { SqlRunner } from "./snapshot/models/SqlRunner";
@@ -15,9 +16,10 @@ export class SnapshotSource {
   private constructor(private readonly pool: sql.ConnectionPool) {}
 
   static async open(connectionString: string, database?: string): Promise<SnapshotSource> {
-    const config = { ...configOf(connectionString, database), requestTimeout: QUERY_TIMEOUT_MS };
+    const driver = await loadMssql();
+    const config = { ...(await configOf(connectionString, database)), requestTimeout: QUERY_TIMEOUT_MS };
 
-    return new SnapshotSource(await new sql.ConnectionPool(config).connect());
+    return new SnapshotSource(await new driver.ConnectionPool(config).connect());
   }
 
   readonly run: SqlRunner = async (text) => {
@@ -35,12 +37,13 @@ export class SnapshotSource {
   }
 
   private async readRows(text: string): Promise<unknown[][]> {
-    const transaction = new sql.Transaction(this.pool);
+    const driver = await loadMssql();
+    const transaction = new driver.Transaction(this.pool);
 
-    await transaction.begin(sql.ISOLATION_LEVEL.READ_UNCOMMITTED);
+    await transaction.begin(driver.ISOLATION_LEVEL.READ_UNCOMMITTED);
 
     try {
-      const request = new sql.Request(transaction);
+      const request = new driver.Request(transaction);
 
       request.arrayRowMode = true;
       const result = await request.query(`SET LOCK_TIMEOUT ${LOCK_TIMEOUT_MS};\n${text}`);

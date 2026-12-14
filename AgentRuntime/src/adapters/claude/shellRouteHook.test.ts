@@ -76,12 +76,12 @@ describe("a shell route in the tool policy hook", () => {
     assert.match(specific.permissionDecisionReason ?? "", /sandbox service doesn't answer/);
   });
 
-  it("gets the hook, with room for a long build, even on a run with no policy", () => {
+  it("gets the hook, with room for a long build, even on a run with no policy", async () => {
     const abort = new RunAbort(2000);
     const request: AgentRequest = { runId: "run-1", model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "system", firstMessage: "hello", tools: [], limits: { maxTurns: 10, timeoutMs: 2000 }, shellRoute: routeBuilds };
 
     try {
-      const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
+      const options = await buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
 
       assert.equal(options.hooks?.PreToolUse?.length, 1);
       assert.ok((options.hooks?.PreToolUse?.[0].timeout ?? 0) >= 30 * 60);

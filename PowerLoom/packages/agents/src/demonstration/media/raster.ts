@@ -1,4 +1,4 @@
-import { PNG } from "pngjs";
+import { loadPng } from "./loadPng";
 import type { Raster } from "./models/Raster";
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -7,27 +7,29 @@ export function isPng(bytes: Buffer): boolean {
   return bytes.length >= 24 && bytes.subarray(0, 8).equals(PNG_SIGNATURE) && bytes.toString("latin1", 12, 16) === "IHDR";
 }
 
-export function decodePng(bytes: Buffer): Raster {
+export async function decodePng(bytes: Buffer): Promise<Raster> {
+  const PNG = await loadPng();
   const png = PNG.sync.read(bytes);
 
   return { width: png.width, height: png.height, data: Buffer.from(png.data) };
 }
 
 /** The decoded PNG, or null for a damaged or non-PNG file (the tools report it instead of failing the run). */
-export function tryDecodePng(bytes: Buffer): Raster | null {
+export async function tryDecodePng(bytes: Buffer): Promise<Raster | null> {
   if (!isPng(bytes)) {
     return null;
   }
 
   try {
-    return decodePng(bytes);
+    return await decodePng(bytes);
   } catch {
     return null;
   }
 }
 
 // Writes only IHDR/IDAT/IEND: no text chunks, thumbnails or other metadata from the source survive.
-export function encodePng(raster: Raster): Buffer {
+export async function encodePng(raster: Raster): Promise<Buffer> {
+  const PNG = await loadPng();
   const png = new PNG({ width: raster.width, height: raster.height });
 
   raster.data.copy(png.data);

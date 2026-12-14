@@ -46,7 +46,7 @@ export function renderTool(host: ScenarioHost) {
 
 async function saveRender(host: ScenarioHost, scenario: Scenario, rendered: RenderedScenario, gif: Buffer, input: MediaText) {
   const animation = await host.saveMedia(gifMedia(scenario, rendered, input), gif);
-  const still = "problem" in animation ? animation : await host.saveMedia(finalFrameMedia(scenario, rendered, input), encodePng(rendered.lastShot!));
+  const still = "problem" in animation ? animation : await host.saveMedia(finalFrameMedia(scenario, rendered, input), await encodePng(rendered.lastShot!));
 
   if ("problem" in still) {
     return error(still.problem);
@@ -56,7 +56,7 @@ async function saveRender(host: ScenarioHost, scenario: Scenario, rendered: Rend
 
   return {
     text: `Quality gate passed. images/${scenario.name}.gif (${report.width}×${report.height}, ${report.frames} frames, ${(report.durationMs / 1000).toFixed(1)} s, ${report.bytes} bytes) and images/${still.name} are saved and approved; the final frame is attached. Next call write_demonstration: list ${scenario.name}.gif and ${still.name} in the workflow's images (file names, no images/ path), use images/ paths in the Markdown, and cite a browser_snapshot of each page as the source. Take those snapshots first if this run has none.`,
-    images: [png(rendered.lastShot!)],
+    images: [await png(rendered.lastShot!)],
   };
 }
 
@@ -81,10 +81,10 @@ function renderedFrom(scenario: Scenario, rendered: RenderedScenario, input: Med
   return { alt: input.alt, source: "render:" + scenario.name, sourceCase: "render-" + scenario.name, buildIdentity: input.buildIdentity, approved: true, gate: rendered.report };
 }
 
-function failed(rendered: RenderedScenario) {
+async function failed(rendered: RenderedScenario) {
   return {
     text: `Quality gate failed; nothing was saved and the task stays blocked until a render of ${rendered.report.scenario} passes:\n${problemList(rendered.report)}\nThe last screenshot taken is attached. Fix the scenario (targets, waits, end state) and render again.`,
-    images: rendered.lastShot ? [png(rendered.lastShot)] : [],
+    images: rendered.lastShot ? [await png(rendered.lastShot)] : [],
     isError: true,
   };
 }
@@ -93,8 +93,8 @@ function problemList(report: GuideGateReport): string {
   return report.problems.map((problem) => "- " + problem).join("\n");
 }
 
-function png(raster: Raster) {
-  return { data: encodePng(raster).toString("base64"), mimeType: "image/png" };
+async function png(raster: Raster) {
+  return { data: (await encodePng(raster)).toString("base64"), mimeType: "image/png" };
 }
 
 const error = (text: string) => ({ text, isError: true });

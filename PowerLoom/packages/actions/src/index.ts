@@ -9,7 +9,6 @@ export type { ActionRun } from "./models/ActionRun";
 export type { ActionScript } from "./models/ActionScript";
 export type { CalledActionEffect } from "./models/CalledActionEffect";
 export type { ActionCallContext, Outcome } from "@powerloom/action-sdk/protocol";
-export { ActionLoader } from "./loader/ActionLoader";
 export type { ActionBuildError } from "./loader/models/ActionBuildError";
 export type { ActionLoaderOptions } from "./loader/models/ActionLoaderOptions";
 export type { ActionLookup } from "./loader/models/ActionLookup";

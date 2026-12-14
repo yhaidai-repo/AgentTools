@@ -104,8 +104,8 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
     return ran.stdout;
   }
 
-  function hookOfRequest(request: AgentRequest, abort: RunAbort): HookCallback {
-    const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
+  async function hookOfRequest(request: AgentRequest, abort: RunAbort): Promise<HookCallback> {
+    const options = await buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
 
     return options.hooks?.PreToolUse?.[0].hooks[0] as HookCallback;
   }
@@ -146,7 +146,7 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
     if (isLinux) {
       const request: AgentRequest = { runId: RUN_ID, model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "s", firstMessage: "m", tools: [], limits: { maxTurns: 10, timeoutMs: 600_000 }, capabilities: { readCode: true, editCode: true, shell: true }, cwd: WORKTREE, shellHost };
 
-      guarded = hookOfRequest(request, new RunAbort(600_000));
+      guarded = await hookOfRequest(request, new RunAbort(600_000));
     }
 
     const opened = await handle.ensureOpen();

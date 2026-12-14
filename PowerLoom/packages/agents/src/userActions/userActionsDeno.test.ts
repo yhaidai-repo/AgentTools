@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { actionGrantKey } from "@agenttools/config";
-import { ActionLoader } from "@powerloom/actions";
+import { ActionLoader } from "@powerloom/actions/loader";
 import { declarationOf, listedUserAction, listUserActionsAction, runAction, type ActionContext } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { VaultFixture } from "../../../actions/src/loader/testing/models/VaultFixture";
