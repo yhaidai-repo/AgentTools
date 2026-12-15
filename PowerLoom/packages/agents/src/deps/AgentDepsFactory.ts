@@ -1,5 +1,5 @@
 import { AdoClient } from "@powerloom/ado";
-import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
+import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureToolServer, type AzureUserLogin } from "@powerloom/azure";
 import { DEFAULT_SEARXNG_URL, RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, skillFoldersOf, trustedSite, usableLocalConnections, usableLocalMongoConnections, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
@@ -226,7 +226,7 @@ export class AgentDepsFactory {
 
   // One process per run (the runner), or the vault's shared one (the MCP server, whose sessions come and go). A start that
   // fails or is slow leaves the agent without Azure tools; its other tools are not held up.
-  private async azureServerOf(vault: string, options: AzureMcpStart): Promise<AzureMcpServer | null> {
+  private async azureServerOf(vault: string, options: AzureMcpStart): Promise<AzureToolServer | null> {
     try {
       const server = this.sharedAzure ? await withinTime(this.sharedAzure.of(vault, options), SHARED_AZURE_WAIT_MS) : await startOrClose(AzureMcpServer.start(options), RUN_AZURE_WAIT_MS);
 

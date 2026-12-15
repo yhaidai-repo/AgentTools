@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import type { AzureMcpAnswer, AzureMcpServer, AzureMcpTool } from "@powerloom/azure";
+import type { AzureMcpAnswer, AzureMcpTool, AzureToolServer } from "@powerloom/azure";
 import type { AzureResourceSettings, OutsideAccessContext } from "@powerloom/core";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
@@ -40,7 +40,7 @@ export function createAzureTools(deps: AgentDeps, agent: AgentDefinition, contex
   return [...serverTools(deps, agent, context, azure, azure.server), ...createServiceBusTools(deps, agent, context)];
 }
 
-function serverTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext, azure: AzureAccess, server: AzureMcpServer | null): ToolDefinition<any>[] {
+function serverTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext, azure: AzureAccess, server: AzureToolServer | null): ToolDefinition<any>[] {
   if (!server) {
     return [];
   }
@@ -65,7 +65,7 @@ function offered(tool: AzureMcpTool, accessOn: boolean, cosmosOn: boolean): bool
   return namespace === COSMOS_NAMESPACE ? cosmosOn : accessOn && AZURE_ACCESS_NAMESPACES.includes(namespace);
 }
 
-function accessTool(deps: AgentDeps, context: OutsideAccessContext, server: AzureMcpServer, tool: AzureMcpTool): ToolDefinition<any> {
+function accessTool(deps: AgentDeps, context: OutsideAccessContext, server: AzureToolServer, tool: AzureMcpTool): ToolDefinition<any> {
   return defineOutsideTool(deps.outside, context, {
     name: tool.name,
     annotations: { readOnly: true },
@@ -79,7 +79,7 @@ function accessTool(deps: AgentDeps, context: OutsideAccessContext, server: Azur
 
 // A Cosmos tool takes one of the vault's enabled accounts and reads it with the account's read-only key, which the
 // server fetches with the sign-in (the user has no Cosmos data-plane role, runtime-verified 2026-10-14).
-function cosmosTool(deps: AgentDeps, context: OutsideAccessContext, server: AzureMcpServer, tool: AzureMcpTool, accounts: AzureResourceSettings[]): ToolDefinition<any> {
+function cosmosTool(deps: AgentDeps, context: OutsideAccessContext, server: AzureToolServer, tool: AzureMcpTool, accounts: AzureResourceSettings[]): ToolDefinition<any> {
   const names = accounts.map((account) => account.target) as [string, ...string[]];
   const input = { ...jsonSchemaShape(tool.inputSchema, INJECTED), account: z.enum(names).describe(`The Cosmos DB account: ${names.join(", ")}`) };
 

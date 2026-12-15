@@ -6,6 +6,7 @@ import { answerOf } from "./azureMcpAnswer";
 import type { AzureMcpAnswer } from "./models/AzureMcpAnswer";
 import type { AzureMcpStart } from "./models/AzureMcpStart";
 import type { AzureMcpTool } from "./models/AzureMcpTool";
+import type { AzureToolServer } from "./models/AzureToolServer";
 
 // A call waits this long for the server (the services' own timeouts are shorter).
 const CALL_TIMEOUT_MS = 90_000;
@@ -15,7 +16,7 @@ const require = createRequire(import.meta.url);
 // Microsoft's Azure MCP Server (user decision 2026-10-14), one process per run over stdio: read-only, the chosen
 // namespaces, every tool by its own name (`--mode all`). It signs in through the `az` shim on PATH, which asks the
 // runner for the vault's token. The tools are listed once at start; a call's answer is the server's JSON as text.
-export class AzureMcpServer {
+export class AzureMcpServer implements AzureToolServer {
   private constructor(
     private readonly client: Client,
     private readonly list: AzureMcpTool[],
