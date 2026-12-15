@@ -45,7 +45,8 @@ services:
     build:  # builds the app image once; the web reuses it
       context: ..
       dockerfile: PowerLoom/Dockerfile.apps
-    command: ["npm", "run", "start", "-w", "@powerloom/agent-runner"]
+    command: ["node", "dist/main.js"]
+    working_dir: /app/PowerLoom/apps/agent-runner
     environment:
       DATABASE_URL: *db-url
       # The fallback while Settings → AI providers has no Claude token; the runner sets the saved one before each run.
@@ -298,7 +299,7 @@ services:
   mcp:
     <<: *app
     profiles: ["mcp"]
-    command: ["node", "--import", "tsx", "src/main.ts"]
+    command: ["node", "dist/main.js"]
     working_dir: /app/PowerLoom/apps/mcp
     mem_limit: 640m
     environment:
@@ -383,7 +384,8 @@ services:
   sandbox:
     <<: *app
     profiles: ["sandbox"]
-    command: ["npm", "run", "start", "-w", "@powerloom/sandbox-service"]
+    command: ["node", "dist/main.js"]
+    working_dir: /app/PowerLoom/apps/sandbox
     environment:
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}  # required: the service refuses to start without it
       SANDBOX_PORT: "3300"
@@ -449,7 +451,8 @@ services:
   sandbox-egress:
     <<: *app
     profiles: ["sandbox"]
-    command: ["npm", "run", "proxy", "-w", "@powerloom/sandbox-service"]
+    command: ["node", "dist/proxy/proxyMain.js"]
+    working_dir: /app/PowerLoom/apps/sandbox
     environment:
       SANDBOX_PROXY_SECRET: ${SANDBOX_PROXY_SECRET:-}
       SANDBOX_PACKAGE_HOSTS: ${SANDBOX_PACKAGE_HOSTS:-api.nuget.org,registry.npmjs.org,deno.land,*.deno.land,jsr.io,*.jsr.io}
@@ -469,6 +472,8 @@ services:
       context: ..
       dockerfile: PowerLoom/Dockerfile.browser
     profiles: ["browser"]
+    command: ["node", "dist/main.js"]
+    working_dir: /app/PowerLoom/apps/browser
     environment:
       BROWSER_TOKEN: ${BROWSER_TOKEN:-}  # required: the service refuses to start without it
       BROWSER_PROXY_SECRET: ${BROWSER_PROXY_SECRET:-}  # signs each case's pass; the same value as browser-egress's
@@ -497,7 +502,8 @@ services:
   browser-egress:
     <<: *app
     profiles: ["browser"]
-    command: ["npm", "run", "proxy:browser", "-w", "@powerloom/sandbox-service"]
+    command: ["node", "dist/proxy/browserProxyMain.js"]
+    working_dir: /app/PowerLoom/apps/sandbox
     environment:
       BROWSER_PROXY_SECRET: ${BROWSER_PROXY_SECRET:-}
       BROWSER_PROXY_PORT: "3129"

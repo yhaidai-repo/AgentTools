@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/main.ts",
-    "proxy": "tsx src/proxy/proxyMain.ts",
-    "proxy:browser": "tsx src/proxy/browserProxyMain.ts",
+    "build": "node ../../scripts/bundleService.mjs src/main.ts src/proxy/proxyMain.ts src/proxy/browserProxyMain.ts",
+    "start": "node dist/main.js",
+    "proxy": "node dist/proxy/proxyMain.js",
+    "proxy:browser": "node dist/proxy/browserProxyMain.js",
     "typecheck": "tsc -p .",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "dev": "tsx src/main.ts",
+    "dev:proxy": "tsx src/proxy/proxyMain.ts",
+    "dev:proxy:browser": "tsx src/proxy/browserProxyMain.ts"
   },
   "dependencies": {
     "@powerloom/metrics": "*",

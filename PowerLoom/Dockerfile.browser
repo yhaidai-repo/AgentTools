@@ -9,7 +9,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends zip ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-# Every workspace's package.json, so the lock file matches; only the service's own dependencies are installed.
+# Every workspace's package.json, so the lock file matches; only the service's own dependencies are installed, and the
+# root's (esbuild, which builds the service's bundle).
 COPY package.json package-lock.json ./
 COPY AgentConfig/package.json AgentConfig/
 COPY AgentRuntime/package.json AgentRuntime/
@@ -35,13 +36,16 @@ COPY PowerLoom/apps/web/package.json PowerLoom/apps/web/
 COPY PowerLoom/apps/mcp/package.json PowerLoom/apps/mcp/
 COPY PowerLoom/apps/sandbox/package.json PowerLoom/apps/sandbox/
 COPY PowerLoom/apps/browser/package.json PowerLoom/apps/browser/
-RUN npm ci --no-fund --no-audit -w @powerloom/browser-service
+RUN npm ci --no-fund --no-audit -w @powerloom/browser-service --include-workspace-root
 # The Chromium the MCP's Playwright expects, with the system libraries it needs.
 RUN node node_modules/playwright/cli.js install --with-deps chromium
 COPY PowerLoom/tsconfig.base.json PowerLoom/
+COPY PowerLoom/scripts/bundleService.mjs PowerLoom/scripts/
 COPY PowerLoom/packages/sandbox PowerLoom/packages/sandbox
 COPY PowerLoom/apps/browser PowerLoom/apps/browser
+RUN npm run build -w @powerloom/browser-service
 # The recordings volume takes this folder's owner when it is first created.
 RUN mkdir /recordings && chown node:node /recordings
 USER node
-CMD ["npm", "run", "start", "-w", "@powerloom/browser-service"]
+WORKDIR /app/PowerLoom/apps/browser
+CMD ["node", "dist/main.js"]

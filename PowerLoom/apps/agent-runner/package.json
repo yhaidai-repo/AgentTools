@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/main.ts",
+    "build": "node ../../scripts/bundleService.mjs src/main.ts",
+    "start": "node dist/main.js",
     "backfill:doc-usage": "tsx src/backfillDocUsage.ts",
     "typecheck": "tsc -p .",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "dev": "tsx src/main.ts"
   },
   "dependencies": {
     "@agenttools/config": "*",
