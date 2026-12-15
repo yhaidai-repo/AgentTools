@@ -1,4 +1,4 @@
-import type { AzureMcpServer } from "@powerloom/azure";
+import type { AzureToolServer } from "@powerloom/azure";
 import type { ReadAzureSettings } from "@powerloom/core";
 import type { MongoAccess } from "./MongoAccess";
 import type { ServiceBusAccess } from "./ServiceBusAccess";
@@ -8,7 +8,7 @@ import type { ServiceBusAccess } from "./ServiceBusAccess";
 // run ends), the Service Bus peeks (null while Service Bus is off) and the Mongo reads (null while Mongo is off).
 export interface AzureAccess {
   settings: ReadAzureSettings;
-  server: AzureMcpServer | null;
+  server: AzureToolServer | null;
   serviceBus: ServiceBusAccess | null;
   mongo: MongoAccess | null;
 }

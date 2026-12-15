@@ -9,6 +9,7 @@ export type { AzureLoginStart } from "./models/AzureLoginStart";
 export type { AzureLoginStatus } from "./models/AzureLoginStatus";
 export type { AzureMcpAnswer } from "./models/AzureMcpAnswer";
 export type { AzureMcpStart } from "./models/AzureMcpStart";
+export type { AzureToolServer } from "./models/AzureToolServer";
 export type { AzureMcpInputSchema, AzureMcpProperty, AzureMcpTool } from "./models/AzureMcpTool";
 export type { AzureToken } from "./models/AzureToken";
 export type { ArmConnectionString } from "./models/ArmConnectionString";
