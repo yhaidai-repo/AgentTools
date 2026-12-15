@@ -100,6 +100,16 @@ public static class PowerLoomSetup
         return app;
     }
 
-    // JasperFx commands too: `describe` (endpoints, queues) and `codegen write` (static code for the Docker image).
-    public static Task<int> RunPowerLoomAsync(this WebApplication app, string[] args) => app.RunJasperFxCommands(args);
+    // A plain start runs the host itself: JasperFx's command line first loads every DLL in the app folder to look for
+    // commands. With arguments, the JasperFx commands: `describe` (endpoints, queues) and `codegen write` (static code for
+    // the Docker image).
+    public static async Task<int> RunPowerLoomAsync(this WebApplication app, string[] args)
+    {
+        if (args.Length > 0)
+            return await app.RunJasperFxCommands(args);
+
+        await app.RunAsync();
+
+        return 0;
+    }
 }

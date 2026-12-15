@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <ServerGarbageCollection>false</ServerGarbageCollection>
+    <!-- No instrumented tier: fewer JIT compilations and less JIT code, at the same request latency. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>
