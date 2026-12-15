@@ -93,7 +93,7 @@ export class GuideCapture implements FrameCamera {
 
     const bytes = Buffer.from(answer.value.base64, "base64");
 
-    const raster = sha256(bytes) === record.rawSha256 ? tryDecodePng(bytes) : null;
+    const raster = sha256(bytes) === record.rawSha256 ? await tryDecodePng(bytes) : null;
 
     if (!raster) {
       return { problem: `${file} changed since it was captured; take the screenshot again.` };
@@ -150,7 +150,7 @@ export class GuideCapture implements FrameCamera {
 
     return {
       text: `Screenshot saved as ${file} in case ${captured.record.caseName} (${captured.raster.width}×${captured.raster.height} CSS px); ${masked} region(s) masked solid and ${hidden} sensitive value(s) hidden before you saw it. Import it with add_guide_image.`,
-      images: [{ data: encodePng(captured.raster).toString("base64"), mimeType: "image/png" }],
+      images: [{ data: (await encodePng(captured.raster)).toString("base64"), mimeType: "image/png" }],
     };
   }
 
@@ -244,7 +244,7 @@ export class GuideCapture implements FrameCamera {
 
     const bytes = Buffer.from(answer.value.base64, "base64");
 
-    const raster = tryDecodePng(bytes);
+    const raster = await tryDecodePng(bytes);
 
     if (!raster) {
       return { problem: "The screenshot is not a readable PNG." };

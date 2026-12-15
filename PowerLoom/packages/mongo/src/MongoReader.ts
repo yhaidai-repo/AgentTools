@@ -1,6 +1,8 @@
-import { MongoClient, MongoServerError, type Document } from "mongodb";
+import type { Document, MongoClient } from "mongodb";
+import { loadMongo } from "./loadMongo";
 import type { MongoAnswer } from "./models/MongoAnswer";
 import { filterProblem, pipelineProblem } from "./mongoGuard";
+import { serverErrorCode } from "./serverErrorCode";
 
 // What one read may cost (as Read SQL): documents returned and server time.
 const MAX_DOCUMENTS = 200;
@@ -59,6 +61,7 @@ export class MongoReader {
   }
 
   private async withClient(connectionString: string, read: (client: MongoClient) => Promise<MongoAnswer>): Promise<MongoAnswer> {
+    const { MongoClient } = await loadMongo();
     const client = new MongoClient(connectionString, { serverSelectionTimeoutMS: CONNECT_TIMEOUT_MS, connectTimeoutMS: CONNECT_TIMEOUT_MS, socketTimeoutMS: SOCKET_TIMEOUT_MS, maxPoolSize: 1 });
 
     try {
@@ -95,7 +98,5 @@ async function collectionsOf(client: MongoClient, database: string): Promise<Mon
 }
 
 function failure(error: unknown): MongoAnswer {
-  const code = error instanceof MongoServerError ? Number(error.code) : NaN;
-
-  return { ok: false, message: (error as Error).message, denied: DENIED_CODES.includes(code) };
+  return { ok: false, message: (error as Error).message, denied: DENIED_CODES.includes(serverErrorCode(error)) };
 }

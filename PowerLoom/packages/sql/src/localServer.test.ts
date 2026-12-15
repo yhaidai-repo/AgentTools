@@ -5,14 +5,14 @@ import { localTargetOf, resolvesToLoopback } from "./localServer";
 const ADDRESS = "172.18.0.9";
 const record = (...names: string[]) => names.map((name) => ({ name, address: ADDRESS }));
 
-const hostOf = (connectionString: string, provisioned: string[] = []) => {
-  const target = localTargetOf(connectionString, record(...provisioned));
+const hostOf = async (connectionString: string, provisioned: string[] = []) => {
+  const target = await localTargetOf(connectionString, record(...provisioned));
 
   return target.ok ? target.host : null;
 };
 
 describe("localTargetOf", () => {
-  it("accepts the loopback hosts in every spelling the driver reads", () => {
+  it("accepts the loopback hosts in every spelling the driver reads", async () => {
     const strings = [
       "Server=localhost;Database=Pos",
       "Server=LOCALHOST,1433;Database=Pos",
@@ -31,10 +31,10 @@ describe("localTargetOf", () => {
       "Data Source=.\\SQLEXPRESS",
     ];
 
-    assert.deepEqual(strings.map((text) => hostOf(text)), ["localhost", "localhost", "127.0.0.1", "127.0.0.1", "localhost", "localhost", "127.0.0.1", "localhost", "localhost", "::1", "::1", "::1", "localhost", "localhost", "localhost"]);
+    assert.deepEqual(await Promise.all(strings.map((text) => hostOf(text))), ["localhost", "localhost", "127.0.0.1", "127.0.0.1", "localhost", "localhost", "127.0.0.1", "localhost", "localhost", "::1", "::1", "::1", "localhost", "localhost", "localhost"]);
   });
 
-  it("refuses the shared servers and every other host", () => {
+  it("refuses the shared servers and every other host", async () => {
     const strings = [
       "Server=10.0.0.5;Database=Pos",
       "Server=tcp:10.0.0.9,1433;Database=Pos",
@@ -48,10 +48,10 @@ describe("localTargetOf", () => {
       "Server=[::ffff:10.0.0.1]",
     ];
 
-    assert.deepEqual(strings.map((text) => hostOf(text)), strings.map(() => null));
+    assert.deepEqual(await Promise.all(strings.map((text) => hostOf(text))), strings.map(() => null));
   });
 
-  it("checks the host the driver picks when the string names a server twice or by two keys, whatever the order", () => {
+  it("checks the host the driver picks when the string names a server twice or by two keys, whatever the order", async () => {
     const strings = [
       "Server=localhost;Data Source=10.0.0.1",
       "Data Source=10.0.0.1;Server=localhost;Database=Pos",
@@ -59,11 +59,11 @@ describe("localTargetOf", () => {
       "Server=tcp:10.0.0.1,1433;Data Source=localhost;Address=10.0.0.5",
     ];
 
-    assert.deepEqual(strings.map((text) => hostOf(text)), [null, null, null, "localhost"]);
+    assert.deepEqual(await Promise.all(strings.map((text) => hostOf(text))), [null, null, null, "localhost"]);
   });
 
-  it("returns the very config it checked, for the writer to connect with", () => {
-    const target = localTargetOf("Server=tcp:localhost,1444;Database=Pos;User ID=sa;Password=secret");
+  it("returns the very config it checked, for the writer to connect with", async () => {
+    const target = await localTargetOf("Server=tcp:localhost,1444;Database=Pos;User ID=sa;Password=secret");
 
     assert.ok(target.ok);
     assert.equal(target.config.server, "localhost");
@@ -71,31 +71,31 @@ describe("localTargetOf", () => {
     assert.equal(target.config.database, "Pos");
   });
 
-  it("refuses a string that is not a SQL Server connection string, or uses named pipes", () => {
+  it("refuses a string that is not a SQL Server connection string, or uses named pipes", async () => {
     const strings = ["", "just words", "Database=Pos", "Server=np:\\\\.\\pipe\\sql\\query", "Server= ;Database=Pos"];
 
-    assert.deepEqual(strings.map((text) => hostOf(text)), strings.map(() => null));
+    assert.deepEqual(await Promise.all(strings.map((text) => hostOf(text))), strings.map(() => null));
   });
 
-  it("accepts a host a provisioning feature registered, in any case, and no other host", () => {
+  it("accepts a host a provisioning feature registered, in any case, and no other host", async () => {
     const provisioned = ["powerloom-sql-1"];
 
-    assert.equal(hostOf("Server=PowerLoom-Sql-1,1433", provisioned), "powerloom-sql-1");
-    assert.equal(hostOf("Server=powerloom-sql-2,1433", provisioned), null);
-    assert.equal(hostOf("Server=powerloom-sql-1,1433"), null);
+    assert.equal(await hostOf("Server=PowerLoom-Sql-1,1433", provisioned), "powerloom-sql-1");
+    assert.equal(await hostOf("Server=powerloom-sql-2,1433", provisioned), null);
+    assert.equal(await hostOf("Server=powerloom-sql-1,1433"), null);
   });
 
-  it("ignores an address in the record: only a name is vouched for, an address needs no record", () => {
+  it("ignores an address in the record: only a name is vouched for, an address needs no record", async () => {
     const provisioned = ["10.0.0.5", "[10.0.0.6]", "fe80::1", "", "  "];
 
-    assert.equal(hostOf("Server=10.0.0.5,1433", provisioned), null);
-    assert.equal(hostOf("Server=10.0.0.6", provisioned), null);
-    assert.equal(hostOf("Server=[fe80::1]", provisioned), null);
-    assert.equal(hostOf("Server=127.0.0.1", provisioned), "127.0.0.1");
+    assert.equal(await hostOf("Server=10.0.0.5,1433", provisioned), null);
+    assert.equal(await hostOf("Server=10.0.0.6", provisioned), null);
+    assert.equal(await hostOf("Server=[fe80::1]", provisioned), null);
+    assert.equal(await hostOf("Server=127.0.0.1", provisioned), "127.0.0.1");
   });
 
-  it("does not echo the password when it refuses", () => {
-    const target = localTargetOf("Server=10.0.0.5;User ID=reader;Password=hunter2");
+  it("does not echo the password when it refuses", async () => {
+    const target = await localTargetOf("Server=10.0.0.5;User ID=reader;Password=hunter2");
 
     assert.ok(!target.ok);
     assert.doesNotMatch(target.message, /hunter2/);

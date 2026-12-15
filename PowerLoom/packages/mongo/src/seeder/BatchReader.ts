@@ -1,4 +1,5 @@
-import { BSON, type Document, type FindCursor } from "mongodb";
+import type { Document, FindCursor } from "mongodb";
+import { loadMongo } from "../loadMongo";
 import type { Batch } from "./models/Batch";
 import type { SeedBudget } from "./SeedBudget";
 
@@ -34,12 +35,10 @@ export class BatchReader {
   private async readInto(batch: Batch): Promise<boolean> {
     const document = await this.cursor.tryNext();
 
-    return document !== null && this.add(batch, document);
+    return document !== null && this.add(batch, document, await bsonSizeOf(document));
   }
 
-  private add(batch: Batch, document: Document): boolean {
-    const bytes = BSON.calculateObjectSize(document);
-
+  private add(batch: Batch, document: Document, bytes: number): boolean {
     if (this.budget.take(bytes)) {
       return false;
     }
@@ -49,4 +48,10 @@ export class BatchReader {
 
     return true;
   }
+}
+
+async function bsonSizeOf(document: Document): Promise<number> {
+  const { BSON } = await loadMongo();
+
+  return BSON.calculateObjectSize(document);
 }

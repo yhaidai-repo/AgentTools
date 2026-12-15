@@ -1,6 +1,7 @@
-import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
+import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import type { SubscriptionWindow } from "../../models/SubscriptionWindow";
+import { loadClaudeSdk } from "./loadClaudeSdk";
 import { CLAUDE_PROVIDER, windowsOfRateLimit, windowsOfUsageCall, type UsageCallLimits } from "./claudeWindows";
 
 // The cheapest model and the shortest answer: a probe only exists to receive the rate-limit event.
@@ -15,6 +16,7 @@ export async function readUsageCall(): Promise<SubscriptionReport> {
   const idle = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const { query } = await loadClaudeSdk();
   const session = query({ prompt: waitFor(idle), options: QUIET_OPTIONS });
 
   try {
@@ -44,6 +46,7 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 // One minimal model request (it uses a small part of the subscription itself); its rate-limit event has every window.
 export async function probeWindows(): Promise<SubscriptionWindow[]> {
+  const { query } = await loadClaudeSdk();
   let windows: SubscriptionWindow[] = [];
 
   for await (const message of query({ prompt: PROBE_PROMPT, options: { ...QUIET_OPTIONS, model: PROBE_MODEL, maxTurns: 1 } })) {

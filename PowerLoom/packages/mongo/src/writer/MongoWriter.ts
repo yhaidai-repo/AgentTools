@@ -1,4 +1,5 @@
-import { BSON, MongoClient, type ClientSession, type Document } from "mongodb";
+import type { ClientSession, Document, MongoClient } from "mongodb";
+import { loadMongo } from "../loadMongo";
 import type { LocalMongoHostGate } from "../localMongo/LocalMongoHostGate";
 import type { MongoOperation } from "./models/MongoOperation";
 import type { MongoOperationResult } from "./models/MongoOperationResult";
@@ -49,7 +50,9 @@ export class MongoWriter {
   }
 
   // Extended JSON becomes what the driver writes (ObjectId, Date, …); a malformed one is a refusal, nothing ran.
-  private deserialized(connectionString: string, operations: MongoOperation[]): MongoWritePlan {
+  private async deserialized(connectionString: string, operations: MongoOperation[]): Promise<MongoWritePlan> {
+    const { BSON } = await loadMongo();
+
     try {
       return { ok: true, connectionString, operations: BSON.EJSON.deserialize(operations as unknown as Document, { relaxed: true }) as unknown as MongoOperation[] };
     } catch (error) {
@@ -58,6 +61,7 @@ export class MongoWriter {
   }
 
   private async executePlan(plan: Extract<MongoWritePlan, { ok: true }>, options: MongoWriteOptions): Promise<MongoWriteAnswer> {
+    const { MongoClient } = await loadMongo();
     const client = new MongoClient(plan.connectionString, { serverSelectionTimeoutMS: CONNECT_TIMEOUT_MS, connectTimeoutMS: CONNECT_TIMEOUT_MS, socketTimeoutMS: SOCKET_TIMEOUT_MS, maxPoolSize: 1 });
     const session = client.startSession();
 

@@ -57,7 +57,7 @@ export class SqlWriter {
   // then the script.
   private async planOf(connectionString: string, script: string): Promise<WritePlan> {
     const provisioned = await answerOrNone(this.provisionedHosts);
-    const target = localTargetOf(connectionString, provisioned);
+    const target = await localTargetOf(connectionString, provisioned);
 
     if (!target.ok) {
       return target;

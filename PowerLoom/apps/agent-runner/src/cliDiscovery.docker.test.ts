@@ -106,7 +106,7 @@ async function play(script: ScriptedCall[], options: PlayOptions = {}): Promise<
   };
 
   try {
-    const options = buildSdkOptions(request, abort, { projectDir: worktree, conversation: undefined, apiProxied: false });
+    const options = await buildSdkOptions(request, abort, { projectDir: worktree, conversation: undefined, apiProxied: false });
 
     for await (const message of query({ prompt: "go", options })) {
       if (message.type === "result") {

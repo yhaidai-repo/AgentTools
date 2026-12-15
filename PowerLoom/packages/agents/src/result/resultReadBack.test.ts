@@ -78,7 +78,7 @@ async function readThroughClaude(tools: ToolDefinition<any>[]): Promise<string> 
   const client = new Client({ name: "test", version: "1" });
 
   try {
-    const options = buildSdkOptions(request, abort, { projectDir: "D:/host", conversation: undefined, apiProxied: false });
+    const options = await buildSdkOptions(request, abort, { projectDir: "D:/host", conversation: undefined, apiProxied: false });
 
     await (options.mcpServers?.agent as unknown as Connectable).instance.connect(serverTransport);
     await client.connect(clientTransport);
