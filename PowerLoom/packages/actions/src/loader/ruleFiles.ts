@@ -1,9 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, sep } from "node:path";
+import { packageFolder } from "@powerloom/core/src/packageFolder";
 import type { ActionFile } from "./models/ActionFile";
 
-const PACKAGE_SOURCES = dirname(dirname(fileURLToPath(import.meta.url)));
+const PACKAGE_SOURCES = join(packageFolder("@powerloom/actions"), "src");
 const TEST_FILE = /\.test\.ts$|(^|\/)testing\//;
 
 // The sources that decide what a build checks and how it runs Deno: this package's, without its tests.

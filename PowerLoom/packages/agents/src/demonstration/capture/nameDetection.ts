@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { packageFolder } from "@powerloom/core/src/packageFolder";
 import type { NameLists } from "./models/NameLists";
 
 // A word alone says little: Mark, Bill and Grace are everyday words too. A name is a first name followed by a surname, or
 // "Surname, First". The lists stay here, in the runner: the page sends its capitalised runs, and only what they confirm
 // goes back in the script that hides them. Two-letter words (In, An, Ok) are in the census lists but aren't first names
 // on a page.
-const NAMES_DIR = new URL("./names/", import.meta.url);
+const NAMES_DIR = join(packageFolder("@powerloom/agents"), "src", "demonstration", "capture", "names");
 const SHORTEST_FIRST_NAME = 3;
 const MOST_RUNS = 2000;
 const WORD = "[A-Z][A-Za-z'’-]+";
@@ -57,7 +58,7 @@ async function readLists(): Promise<NameLists> {
 }
 
 async function readList(file: string): Promise<Set<string>> {
-  const text = await readFile(fileURLToPath(new URL(file, NAMES_DIR)), "utf8");
+  const text = await readFile(join(NAMES_DIR, file), "utf8");
 
   return new Set(text.split(/\r?\n/).filter(Boolean));
 }

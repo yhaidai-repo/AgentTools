@@ -1,8 +1,9 @@
 import { access, readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { packageFolder } from "@powerloom/core/src/packageFolder";
 import type { LoadedPrompt } from "./models/LoadedPrompt";
 
-const PROMPTS_DIR = new URL("../prompts/", import.meta.url);
+const PROMPTS_DIR = join(packageFolder("@powerloom/agents"), "prompts");
 const HEADER = /^<!--\s*prompt:[^>]*version:\s*([^\s·>]+)[^>]*-->\s*/;
 const FRAMEWORK = "framework";
 const FRAMEWORK_PLACEHOLDER = /\{\{\s*framework\s*\}\}/;
@@ -48,7 +49,7 @@ function withStoredFramework(framework: StoredPrompt | undefined): ReadFragment 
 
 export async function hasPromptFile(name: string): Promise<boolean> {
   try {
-    await access(fileURLToPath(new URL(`${name}.md`, PROMPTS_DIR)));
+    await access(join(PROMPTS_DIR, `${name}.md`));
 
     return true;
   } catch {
@@ -88,5 +89,5 @@ function fillPlaceholders(text: string, values: Record<string, string>): string 
 }
 
 function readPromptFile(name: string): Promise<string> {
-  return readFile(fileURLToPath(new URL(`${name}.md`, PROMPTS_DIR)), "utf8");
+  return readFile(join(PROMPTS_DIR, `${name}.md`), "utf8");
 }

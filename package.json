@@ -15,6 +15,9 @@
     "powerloom:dev:flow": "npm run dev -w @powerloom/flow",
     "powerloom:dev:config": "npm run dev -w @powerloom/config"
   },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  },
   "engines": {
     "node": ">=22"
   }
