@@ -11,6 +11,17 @@ branch already has. Every release also keeps its own branch "releases/<version>"
 PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Version <version>).
 -->
 
+## 2026-12-16 - Faster, lighter, flows that don't get stuck
+
+- PowerLoom's own services use about half the memory they did, and the pages answer twice as many requests for a third of the CPU each. Agents, Tasks, PBIs and reviews count and filter in the database.
+- Azure DevOps, GitHub and Confluence syncs fetch only what changed.
+- Flows no longer stay stuck on tasks waiting on each other or on items you already answered or closed; the Tasks grid says why a step waits.
+- An execution waiting for a free agent shows "queued", and you can stop or resume one from the grids. Flow and Management share one PBI page.
+- A person's task with PowerLoom steps can be finished inside the task, and closes itself once an agent or you set what it asked for (repos, skills, a branch).
+- A refinement worker in a flow runs once with your answers instead of twice.
+- Page links from a chat open in the item's own vault. The telemetry viewer lists the API once instead of once per restart, and status checks no longer fill it.
+- The Azure tools' helper stops after 10 idle minutes and starts again on the next Azure call, which then waits about a minute. Job runs older than 30 days are removed by the daily cleanup.
+
 ## 2026-12-07 - Vault checks on your PC
 
 - The update itself sets up the checks on this PC: Claude Code is told right after it writes a note that breaks the vault rules, and a vault kept in git refuses a commit that adds rule errors. PowerLoom must be running; otherwise nothing is blocked.
