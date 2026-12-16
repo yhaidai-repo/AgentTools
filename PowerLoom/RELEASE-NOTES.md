@@ -13,13 +13,13 @@ PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Vers
 
 ## 2026.12.1 - 2026-12-16 - Faster, lighter, flows that don't get stuck
 
-- Faster and lighter: pages handle more than twice as many requests (+118%) with 65% less CPU each, lists open about 3 times faster (64% less waiting), and PowerLoom uses about 45% less memory.
-- Azure DevOps, GitHub and Confluence syncs fetch only what changed.
+- Faster and lighter: pages handle more than twice as many requests (+118%) with 65% less CPU each, lists open about 3 times faster (64% less waiting), and PowerLoom uses about 45% less memory. Azure DevOps, GitHub and Confluence syncs fetch only what changed.
 - Flows no longer get stuck on tasks waiting for each other or on items you already answered, and they show why a step waits.
 - A flow waiting for a free agent shows "queued", and you can stop or resume a flow from the list. Flow and Management show the same PBI page.
 - You can finish a task's steps right inside the task, and a task closes by itself once what it asked for is set.
 - Refinement with your answers runs once instead of twice, so it costs less.
 - Links from a chat open in the right vault.
+- The update window always fits on the screen: long notes scroll, and Update stays visible.
 - The Azure helper sleeps when unused; the first Azure call after a pause takes about a minute longer.
 
 ## 2026-12-07 - Vault checks on your PC
