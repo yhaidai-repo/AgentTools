@@ -105,9 +105,24 @@
   background: var(--surface-hi);
 }
 
+/* Never taller than the window (user report 2026-12-16: long notes pushed Update below the screen): the text scrolls, the head and
+   the buttons stay. */
+aside.update-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 104px);
+}
+
+aside.update-popup > .update-head,
+aside.update-popup > .update-foot {
+  flex: none;
+}
+
 .update-body {
   display: grid;
   gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
   padding: 0 16px 14px;
 }
 
