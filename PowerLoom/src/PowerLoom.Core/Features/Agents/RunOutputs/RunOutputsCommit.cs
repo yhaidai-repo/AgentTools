@@ -11,8 +11,8 @@ namespace PowerLoom.Features.Agents.RunOutputs;
 
 // A run's commit step: its outputs in order, in one transaction with their journal row (the runner's old commitStep). A
 // step the journal already holds answers from the journal and writes nothing; an output that is refused takes the whole
-// step back, so a step is never half written.
-public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutputHandler> handlers, ILogger<RunOutputsCommit> logger)
+// step back, so a step is never half written. Once the step is committed, the person's tasks its PBI settings meet close.
+public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutputHandler> handlers, SatisfiedTasksAfterCommit satisfiedTasks, ILogger<RunOutputsCommit> logger)
 {
     private const int DeadlockAttempts = 4;
     private static readonly string[] BatchSteps = ["tasks", "refinement"];
@@ -42,10 +42,14 @@ public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutp
     private async Task<Outcome<RunOutputsResult>> CommitOnceAsync(long runId, RunOutputsRequest request, CancellationToken cancellation)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-        var answer = await CommitInTransactionAsync(runId, request, cancellation);
+        var context = new OutputContext(runId, db);
+        var answer = await CommitInTransactionAsync(context, request, cancellation);
 
-        if (answer.Ok)
-            await transaction.CommitAsync(cancellation);
+        if (!answer.Ok)
+            return answer;
+
+        await transaction.CommitAsync(cancellation);
+        await satisfiedTasks.CloseMetAsync(context.SettingsPbis, cancellation);
 
         return answer;
     }
@@ -53,21 +57,21 @@ public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutp
     // Two steps that lock the same things in another order (a flow node's key, an item number's counter) can lose a deadlock: the loser starts again.
     private static bool IsDeadlock(Exception error) => (error as PostgresException ?? error.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.DeadlockDetected;
 
-    private async Task<Outcome<RunOutputsResult>> CommitInTransactionAsync(long runId, RunOutputsRequest request, CancellationToken cancellation)
+    private async Task<Outcome<RunOutputsResult>> CommitInTransactionAsync(OutputContext context, RunOutputsRequest request, CancellationToken cancellation)
     {
         if (!IsJournaled(request))
-            return await ApplyAsync(runId, request, cancellation);
+            return await ApplyAsync(context, request, cancellation);
 
         await RunOutputJournal.LockAsync(db, request.RootRunId!.Value, request.StepKey!, cancellation);
 
         var stored = await RunOutputJournal.FindAsync(db, request.RootRunId.Value, request.StepKey!, cancellation);
 
         if (stored is not null)
-            return await ReplayAsync(runId, request, stored, cancellation);
+            return await ReplayAsync(context.RunId, request, stored, cancellation);
 
         var refusal = await LegacyJournalProblemAsync(request, cancellation);
 
-        return refusal is null ? await ApplyAndRecordAsync(runId, request, cancellation) : Outcome<RunOutputsResult>.Failure(refusal);
+        return refusal is null ? await ApplyAndRecordAsync(context, request, cancellation) : Outcome<RunOutputsResult>.Failure(refusal);
     }
 
     // A commit that crashed under the old runner journal (one `task:<hash>` step per task) wrote some tasks already; the batch that replaces
@@ -83,9 +87,9 @@ public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutp
         return legacy.Count == 0 ? null : Problem.Conflict($"The commit of RUN-{rootRunId} began before tasks were committed in one step, so what it already wrote cannot be told from what is still to write. Re-run the task from scratch instead of continuing this commit.");
     }
 
-    private async Task<Outcome<RunOutputsResult>> ApplyAndRecordAsync(long runId, RunOutputsRequest request, CancellationToken cancellation)
+    private async Task<Outcome<RunOutputsResult>> ApplyAndRecordAsync(OutputContext context, RunOutputsRequest request, CancellationToken cancellation)
     {
-        var applied = await ApplyAsync(runId, request, cancellation);
+        var applied = await ApplyAsync(context, request, cancellation);
 
         if (applied.Ok)
             await RunOutputJournal.RecordAsync(db, request.RootRunId!.Value, request.StepKey!, new StoredStep(applied.Value.Results, applied.Value.Lines, ContentHashOf(request)), cancellation);
@@ -105,9 +109,8 @@ public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutp
         return Outcome<RunOutputsResult>.Success(new RunOutputsResult(true, stored.Results, stored.Lines));
     }
 
-    private async Task<Outcome<RunOutputsResult>> ApplyAsync(long runId, RunOutputsRequest request, CancellationToken cancellation)
+    private async Task<Outcome<RunOutputsResult>> ApplyAsync(OutputContext context, RunOutputsRequest request, CancellationToken cancellation)
     {
-        var context = new OutputContext(runId, db);
         var results = new List<JsonElement>();
         var lines = new List<string>();
 
@@ -123,7 +126,7 @@ public sealed class RunOutputsCommit(PowerLoomDbContext db, IEnumerable<IRunOutp
             lines.AddRange(applied.Value.Lines);
         }
 
-        await RunOutputLines.AppendAsync(db, runId, lines, cancellation);
+        await RunOutputLines.AppendAsync(db, context.RunId, lines, cancellation);
 
         return Outcome<RunOutputsResult>.Success(new RunOutputsResult(false, results, lines));
     }

@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Forms;
+using PowerLoom.Domain.Tasks.HumanSteps;
+using PowerLoom.Domain.Tasks.HumanSteps.Models;
 using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -53,8 +55,18 @@ public static class ItemWriter
         await db.SaveChangesAsync(cancellation);
         await HandoffWriter.WriteAsync(db, spec.Handoff, context.RunId, id, cancellation);
         await AutoAnswerAsync(context, spec, item, cancellation);
+        RememberSettingsAsked(context, item);
 
         return id;
+    }
+
+    // A person's task may ask for PBI settings the PBI already has (repos the same commit wrote): it closes once the step is committed.
+    private static void RememberSettingsAsked(OutputContext context, LocalItem item)
+    {
+        if (item.Kind != ItemKinds.Human)
+            return;
+
+        context.SettingsPbis.UnionWith(PbiStepTargets.ReadAll(item.Data).OfType<PbiStepTarget>().Select(target => target.AdoId));
     }
 
     // A node's own task carries the node's markers and waits; any other placement keeps the creating task's round.

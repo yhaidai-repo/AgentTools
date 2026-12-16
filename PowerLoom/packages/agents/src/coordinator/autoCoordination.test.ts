@@ -166,6 +166,25 @@ describe("what a Coordinator's run waits for once it has committed", () => {
     assert.equal(toolset.openItemsBlock(), "");
   });
 
+  it("is the entry's alone: a worker's follow-up carries its work on, so the worker's task ends done instead of waiting to run again", async (test) => {
+    fakeOutputsApi(test);
+
+    const db = orchestratedDb(definitionOf("auto"), [], [], ["XT-12-002"]);
+    const worker = flowTaskOf("plan");
+    const flow = (await openFlowWorkers(coordinatorContext(db), worker, 7))!;
+    const writable = { ...db, update: () => ({ set: () => ({ where: async () => undefined }) }) } as unknown as PowerLoomDb;
+    const context = { ...coordinatorContext(writable), skills: { skills: [] } };
+    const toolset = Reflect.construct(AgentToolset, [context, { runId: 7, commitRootRunId: 7 }, worker, { repos: { repos: [] }, writers: [] }, null, NO_DUPLICATES, { depth: 0 }, null, flow, null]) as AgentToolset;
+
+    await toolset.commit(7);
+
+    const handoffs = [{ intent: "ask" as const, toItemId: "Q-12-003" }, { intent: "continue" as const, toItemId: "XT-12-002" }];
+    const settlement = decideSettlement({ outcome: "success", result: { status: "blocked", body: "# Questions", data: null, evidence: [], waitingFor: [] }, handoffs, openWaitingFor: [], writers: [], workerTasks: toolset.workerTasks(), closedWaitingFor: toolset.closedWorkerTasks() });
+
+    assert.deepEqual(toolset.workerTasks(), []);
+    assert.deepEqual(settlement, { kind: "done" });
+  });
+
   it("names the worker tasks that closed while it ran, so its task runs again to read them instead of ending blocked", async () => {
     const flow = new FlowWorkers("coordinator", { taskId: "XT-12-001", markers: MARKERS, key: ENTRY_KEY, definition: definitionOf("auto") }, [], new WorkerApprovalDesk([], async () => null), async () => null, async () => ["XT-12-003"], ["XT-12-002", "XT-12-003"]);
     const released = decideSettlement({ outcome: "success", result: { status: "partial", body: "# Waiting", data: null, evidence: [], waitingFor: [] }, handoffs: [], openWaitingFor: [], writers: [], closedWaitingFor: flow.closedSinceStart(await flow.openCalls()) });

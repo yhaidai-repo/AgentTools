@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Domain.Pbis.Models;
 using PowerLoom.Domain.Tasks.Models;
+using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Features.Pbis.Repos.Models;
 using PowerLoom.Features.Pbis.Skills.Models;
 using PowerLoom.Features.Pbis.WorkBranch.Models;
@@ -25,8 +26,10 @@ public sealed class SatisfiedHumanTasksTests(PowerLoomHost host) : IAsyncLifetim
     private const int MixedAdoId = 64803;
     private const int QuestionAdoId = 64804;
     private const int SettingsAdoId = 64805;
+    private const int SameStepAdoId = 64806;
+    private const int RunReposAdoId = 64807;
 
-    private static readonly int[] AdoIds = [FlowAdoId, PartialAdoId, MixedAdoId, QuestionAdoId, SettingsAdoId];
+    private static readonly int[] AdoIds = [FlowAdoId, PartialAdoId, MixedAdoId, QuestionAdoId, SettingsAdoId, SameStepAdoId, RunReposAdoId];
     private static readonly string[] RepoIds = ["r-p58-pvs", "r-p58-internal", "r-p58-aa"];
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -113,6 +116,59 @@ public sealed class SatisfiedHumanTasksTests(PowerLoomHost host) : IAsyncLifetim
         Assert.Contains($"PBI-{SettingsAdoId} work branch is feature/{SettingsAdoId}-satisfied", afterBranch.Resolution);
     }
 
+    [Fact]
+    public async Task A_run_step_that_writes_the_repos_and_then_hands_the_same_repos_to_a_person_closes_that_task()
+    {
+        var runId = await AddRunAsync(SameStepAdoId);
+        var handedOn = new ItemSpec(null, "HT", SameStepAdoId, ItemKinds.Human, null, null, "Add the repos", "open", "human", "Add them", JsonDocument.Parse($"{{\"steps\":[{ReposStep(SameStepAdoId, ["PVS"])}]}}").RootElement, true, true, false, null, null, null, null, null);
+        var request = new RunOutputsRequest(runId, "refinement", [DocumentedRepos(SameStepAdoId, "PVS"), new RunOutput("items", Element(new { executionId = (string?)null, items = new[] { handedOn } }))]);
+
+        await host.Host.Scenario(scenario => scenario.Post.Json(request).ToUrl($"/api/runs/{runId}/outputs"));
+
+        var task = await ItemAsync($"HT-{SameStepAdoId}-001");
+
+        Assert.Equal(ItemStatus.Done, task.Status);
+        Assert.Contains($"Done in PowerLoom: already set (PBI-{SameStepAdoId} repos include PVS)", task.Resolution);
+        Assert.Equal("powerloom", await ClosedByAsync(task.Id));
+    }
+
+    [Fact]
+    public async Task A_run_step_that_writes_the_repos_an_open_task_asks_for_closes_it()
+    {
+        await AddTaskAsync($"HT-{RunReposAdoId}-001", RunReposAdoId, ReposStep(RunReposAdoId, ["PVS", "PVS.Internal"]));
+
+        var runId = await AddRunAsync(RunReposAdoId);
+        var request = new RunOutputsRequest(runId, "repos", [DocumentedRepos(RunReposAdoId, "PVS", "PVS.Internal")]);
+
+        await host.Host.Scenario(scenario => scenario.Post.Json(request).ToUrl($"/api/runs/{runId}/outputs"));
+
+        var task = await ItemAsync($"HT-{RunReposAdoId}-001");
+
+        Assert.Equal(ItemStatus.Done, task.Status);
+        Assert.Equal("powerloom", await ClosedByAsync(task.Id));
+    }
+
+    private static RunOutput DocumentedRepos(int adoId, params string[] names)
+    {
+        var documented = names.ToDictionary(name => name.ToLowerInvariant(), _ => "pvs");
+
+        return new RunOutput("repo-confirmation", Element(new { pbiId = adoId, names, documented }));
+    }
+
+    private static JsonElement Element(object value) => JsonSerializer.SerializeToElement(value, Json);
+
+    private async Task<long> AddRunAsync(int adoId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var run = new AgentRun { PbiId = adoId, Stage = "better-refinement", Outcome = RunOutcome.Running };
+
+        db.AgentRuns.Add(run);
+        await db.SaveChangesAsync();
+
+        return run.Id;
+    }
+
     private static string ReposStep(int adoId, string[] add) =>
         $$$"""{"action":"Enable repository read access","source":"powerloom","resource":"PBI-{{{adoId}}} repos","target":{"setting":"pbi.repos","adoId":{{{adoId}}},"add":{{{JsonSerializer.Serialize(add)}}},"remove":[]}}""";
 
@@ -185,6 +241,8 @@ public sealed class SatisfiedHumanTasksTests(PowerLoomHost host) : IAsyncLifetim
         await db.StatusHistories.Where(row => itemIds.Contains(row.EntityId)).ExecuteDeleteAsync();
         await db.PbiRepos.Where(row => AdoIds.Contains(row.PbiId)).ExecuteDeleteAsync();
         await db.LocalItems.Where(item => item.PbiId != null && AdoIds.Contains(item.PbiId.Value)).ExecuteDeleteAsync();
+        await db.Database.ExecuteSqlAsync($"delete from agent_commit_step where root_run_id in (select id from agent_run where pbi_id = any({AdoIds}))");
+        await db.AgentRuns.Where(run => run.PbiId != null && AdoIds.Contains(run.PbiId.Value)).ExecuteDeleteAsync();
         await db.Repos.Where(repo => RepoIds.Contains(repo.Id)).ExecuteDeleteAsync();
         await db.WorkItems.Where(row => AdoIds.Contains(row.AdoId)).ExecuteDeleteAsync();
     }

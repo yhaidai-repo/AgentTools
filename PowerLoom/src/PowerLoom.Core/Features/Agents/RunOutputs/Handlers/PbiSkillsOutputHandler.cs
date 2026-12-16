@@ -27,6 +27,9 @@ public sealed class PbiSkillsOutputHandler : IRunOutputHandler
         var list = JsonSerializer.Serialize(skills.Skills.Select(skill => new { name = skill.Name, reason = skill.Reason, by = "agent" }), Json);
         var saved = await context.Db.Database.ExecuteSqlAsync($"update work_item set skills = {list}::jsonb where ado_id = {skills.AdoId} and skills_edited_at is null", cancellation);
 
+        if (saved > 0)
+            context.SettingsPbis.Add(skills.AdoId);
+
         return Outcome<AppliedOutput>.Success(AppliedOutput.Of(new { saved = saved > 0 }));
     }
 }
