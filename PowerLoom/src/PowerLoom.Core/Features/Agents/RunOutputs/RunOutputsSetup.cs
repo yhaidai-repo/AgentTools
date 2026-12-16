@@ -8,6 +8,7 @@ public static class RunOutputsSetup
     public static IServiceCollection AddRunOutputs(this IServiceCollection services)
     {
         services.AddScoped<RunOutputsCommit>();
+        services.AddScoped<SatisfiedTasksAfterCommit>();
         services.AddScoped<IRunOutputHandler, PlanOutputHandler>();
         services.AddScoped<IRunOutputHandler, ReviewReadersOutputHandler>();
         services.AddScoped<IRunOutputHandler, BuildOutputHandler>();

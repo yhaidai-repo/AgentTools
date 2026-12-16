@@ -16,4 +16,8 @@ public sealed record OutputContext(long RunId, PowerLoomDbContext Db)
 
     // The run's task and that task's flow execution, read once per request by the item writer.
     public RunTaskLink? TaskLink { get; set; }
+
+    // The PBIs whose repos or skills the step wrote, or that a person's task of the step asks settings of: once the step is committed, the
+    // tasks whose steps those settings now meet close (SatisfiedTasks, KI-061).
+    public HashSet<int> SettingsPbis { get; } = [];
 }

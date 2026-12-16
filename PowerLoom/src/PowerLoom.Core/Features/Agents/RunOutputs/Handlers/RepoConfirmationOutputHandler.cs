@@ -37,6 +37,7 @@ public sealed class RepoConfirmationOutputHandler : IRunOutputHandler
         var picked = await RepoCatalog.FindAsync(context.Db, vault, request.Names, cancellation);
 
         await RecordPicksAsync(context.Db, request, picked, cancellation);
+        context.SettingsPbis.Add(request.PbiId);
 
         var asked = await AskAsync(context, request, picked, cancellation);
 
