@@ -15,6 +15,9 @@ public partial class StatusHistoryConfiguration : IEntityTypeConfiguration<Statu
 
         entity.HasIndex(e => new { e.EntityKind, e.EntityId, e.At }, "status_history_entity_idx");
 
+        // Deleting an agent_run checks every row pointing at it: without this each deleted job run scans the whole table.
+        entity.HasIndex(e => e.RunId, "status_history_run_idx").HasFilter("run_id is not null");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Actor).HasColumnName("actor");
         entity.Property(e => e.At)
