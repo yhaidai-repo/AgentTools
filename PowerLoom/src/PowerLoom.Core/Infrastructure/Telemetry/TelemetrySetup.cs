@@ -9,6 +9,9 @@ public static class TelemetrySetup
 {
     private const string ServiceName = "PowerLoom";
 
+    // Fixed: a generated id makes the dashboard list every API start as one more instance and keep its data.
+    private const string ServiceInstanceId = "api";
+
     // The OTLP exporter's own setting; without a collector to send to, nothing is exported (tests, a bare local run).
     private const string EndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
@@ -17,8 +20,9 @@ public static class TelemetrySetup
         if (string.IsNullOrWhiteSpace(builder.Configuration[EndpointSetting]))
             return builder;
 
+        builder.Services.AddHttpContextAccessor();
         builder.Services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService(ServiceName))
+            .ConfigureResource(resource => resource.AddService(ServiceName, serviceInstanceId: ServiceInstanceId))
             .WithTracing(AddTracing)
             .WithMetrics(AddMetrics);
         builder.Logging.AddOpenTelemetry(logging =>
@@ -34,12 +38,16 @@ public static class TelemetrySetup
     private static void AddTracing(TracerProviderBuilder tracing)
     {
         tracing
+            .SetSampler(CreateSampler)
             .AddAspNetCoreInstrumentation()
             .AddHttpClientInstrumentation()
             .AddSource("Wolverine")
             .AddSource("Npgsql")
             .AddOtlpExporter();
     }
+
+    private static Sampler CreateSampler(IServiceProvider services) =>
+        new ParentBasedSampler(new HousekeepingRootSampler(services.GetRequiredService<IHttpContextAccessor>()));
 
     // "Wolverine*": the meter is named Wolverine:<service>, so the bare name matches nothing.
     private static void AddMetrics(MeterProviderBuilder metrics)
