@@ -34,7 +34,11 @@ export { limitInput, pbiIdInput, periodInput, vaultInput } from "./actions/input
 export * from "./pbiStatus";
 export * from "./runs";
 export * from "./adoLinks";
-export { MAX_PAGE_LINKS, pageLinksOf } from "./pageLinks/pageLinksOf";
+export { pageLinksOf } from "./pageLinks/pageLinksOf";
+export { MAX_PAGE_LINKS, pageRefsOf } from "./pageLinks/pageRefsOf";
+export { pageRefLabel } from "./pageLinks/pageRefLabel";
+export { vaultsOfPageRefs } from "./pageLinks/vaultsOfPageRefs";
+export type { PageRef } from "./models/PageRef";
 export { pageLinksBlock } from "./pageLinks/pageLinksBlock";
 export type { PageLink } from "./models/PageLink";
 export type { PageLinkBases } from "./models/PageLinkBases";

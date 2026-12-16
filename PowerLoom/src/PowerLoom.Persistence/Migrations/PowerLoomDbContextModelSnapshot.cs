@@ -255,6 +255,9 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("agent_run_pkey");
 
+                    b.HasIndex(new[] { "ContinuesRunId" }, "agent_run_continues_idx")
+                        .HasFilter("continues_run_id is not null");
+
                     b.HasIndex(new[] { "ItemId" }, "agent_run_item_idx");
 
                     b.HasIndex(new[] { "ParentRunId" }, "agent_run_parent_idx");
@@ -1252,6 +1255,9 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("local_item_pkey");
+
+                    b.HasIndex(new[] { "CreatedByRun" }, "local_item_created_by_run_idx")
+                        .HasFilter("created_by_run is not null");
 
                     b.HasIndex(new[] { "FlowExecutionId" }, "local_item_flow_execution_idx")
                         .HasFilter("flow_execution_id is not null");
@@ -2498,6 +2504,9 @@ namespace PowerLoom.Persistence.Migrations
                         .HasName("status_history_pkey");
 
                     b.HasIndex(new[] { "EntityKind", "EntityId", "At" }, "status_history_entity_idx");
+
+                    b.HasIndex(new[] { "RunId" }, "status_history_run_idx")
+                        .HasFilter("run_id is not null");
 
                     b.ToTable("status_history", (string)null);
                 });

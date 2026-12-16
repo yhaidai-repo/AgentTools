@@ -19,6 +19,8 @@ public partial class LocalItemConfiguration : IEntityTypeConfiguration<LocalItem
 
         entity.HasIndex(e => e.FlowExecutionId, "local_item_flow_execution_idx").HasFilter("flow_execution_id is not null");
 
+        entity.HasIndex(e => e.CreatedByRun, "local_item_created_by_run_idx").HasFilter("created_by_run is not null");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Assignee).HasColumnName("assignee");
         entity.Property(e => e.Attempts)

@@ -1,6 +1,7 @@
 import type { PageLink } from "../models/PageLink";
 import type { PageLinkBases } from "../models/PageLinkBases";
 import type { PageRef } from "../models/PageRef";
+import { pageRefLabel } from "./pageRefLabel";
 
 // Each page of the apps, checked against their routes: Flow /tasks/[itemId] and /executions/[id]; Management /agents/runs/[id], /pbis/[adoId] and /reviews/[prId].
 export function pageLinkOfRef(ref: PageRef, vault: string, bases: PageLinkBases): PageLink | null {
@@ -10,7 +11,7 @@ export function pageLinkOfRef(ref: PageRef, vault: string, bases: PageLinkBases)
     return null;
   }
 
-  return { id: labelOf(ref), url: `${base.base.replace(/\/+$/, "")}${base.path}?vault=${encodeURIComponent(vault)}` };
+  return { id: pageRefLabel(ref), url: `${base.base.replace(/\/+$/, "")}${base.path}?vault=${encodeURIComponent(vault)}` };
 }
 
 function baseAndPath(ref: PageRef, bases: PageLinkBases): { base: string; path: string } | null {
@@ -27,18 +28,5 @@ function baseAndPath(ref: PageRef, bases: PageLinkBases): { base: string; path: 
       return { base: bases.web, path: `/pbis/${key}` };
     case "review":
       return { base: bases.web, path: `/reviews/${key}` };
-  }
-}
-
-function labelOf(ref: PageRef): string {
-  switch (ref.kind) {
-    case "run":
-      return `RUN-${ref.key}`;
-    case "pbi":
-      return `PBI-${ref.key}`;
-    case "review":
-      return `Review of PR ${ref.key}`;
-    default:
-      return ref.key;
   }
 }

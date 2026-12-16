@@ -21,6 +21,8 @@ public partial class AgentRunConfiguration : IEntityTypeConfiguration<AgentRun>
 
         entity.HasIndex(e => e.ParentRunId, "agent_run_parent_idx");
 
+        entity.HasIndex(e => e.ContinuesRunId, "agent_run_continues_idx").HasFilter("continues_run_id is not null");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.ContinuesRunId).HasColumnName("continues_run_id");
         entity.Property(e => e.ConversationId).HasColumnName("conversation_id");

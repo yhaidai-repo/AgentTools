@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { RequestId } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolDefinition, ToolImage, ToolResult } from "@agenttools/runtime";
-import { pageLinksBlock, pageLinksOf } from "@powerloom/core";
+import { pageLinksBlock, pageLinksOf, pageRefLabel, pageRefsOf, type PageRef } from "@powerloom/core";
 import type { PageLinkContext } from "./models/PageLinkContext";
 import { toolCallRequest } from "./toolCallRequest";
 
@@ -24,7 +24,9 @@ function registerTool(server: McpServer, tool: ToolDefinition<any>, links: PageL
 
       const isError = result.isError ?? false;
 
-      return { content: [text(isError ? failureText(tool.name, result.text) : result.text), ...pageLinkBlocks(result, input, links), ...imageBlocks(result.images)], isError };
+      const pages = await pageLinkBlocks(result, input, links);
+
+      return { content: [text(isError ? failureText(tool.name, result.text) : result.text), ...pages, ...imageBlocks(result.images)], isError };
     } catch (error) {
       // A failing tool is reported to the chat, not thrown: the session goes on and the log shows it.
       return { content: [text(`Error: ${failureText(tool.name, error instanceof Error ? error.message : String(error))}`)], isError: true };
@@ -40,14 +42,28 @@ function text(value: string): Content {
   return { type: "text", text: value };
 }
 
-function pageLinkBlocks(result: ToolResult, input: unknown, links: PageLinkContext | undefined): Content[] {
+async function pageLinkBlocks(result: ToolResult, input: unknown, links: PageLinkContext | undefined): Promise<Content[]> {
   if (!links || result.isError) {
     return [];
   }
 
-  const pages = pageLinksOf(result.text, vaultOf(input) ?? links.vault, links.bases);
+  const refs = pageRefsOf(result.text);
+  const owners = await ownersOf(refs, links);
+  const callVault = vaultOf(input) ?? links.vault;
+  const pages = pageLinksOf(refs, (ref) => owners.get(pageRefLabel(ref)) ?? callVault, links.bases);
 
   return pages.length > 0 ? [text(pageLinksBlock(pages))] : [];
+}
+
+// The call has done its work by now, so a failed lookup must not report it as failed: the links then name the call's vault.
+async function ownersOf(refs: PageRef[], links: PageLinkContext): Promise<ReadonlyMap<string, string>> {
+  try {
+    return await links.vaultsOf(refs);
+  } catch (error) {
+    console.error("looking up the vaults of page links failed:", error);
+
+    return new Map();
+  }
 }
 
 function vaultOf(input: unknown): string | null {

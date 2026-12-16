@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CHAT_AGENT_ID, ChatActionApprover, chatOwner, chatSessionTools, closeOwnedBrowser, devHubActionSecrets, recordToolOffer, stopOwnedStack, userActionsOfChat, type AgentDeps, type ChatToolset } from "@powerloom/agents";
-import type { ActionContext, UserAction } from "@powerloom/core";
+import { vaultsOfPageRefs, type ActionContext, type UserAction } from "@powerloom/core";
 import { elicitationApprover } from "./elicitationApprover";
 import type { ChatHost } from "./models/ChatHost";
 import type { ChatSession } from "./models/ChatSession";
+import type { PageLinkContext } from "./models/PageLinkContext";
 import { registerTools } from "./registerTools";
 import { closeBrowserOwner, openBrowserOwner, renewBrowserOwners } from "./chatBrowserOwners";
 
@@ -75,7 +76,7 @@ export class ChatSessions {
       const context = { ...commands, approver: elicitationApprover(server.server, asksInPowerLoom) };
       const tools = chatSessionTools(deps, agent, { vault, client, sessionId: id }, context, userActions.loaded);
 
-      registerTools(server, tools.tools, { vault, bases: this.host.pageBases });
+      registerTools(server, tools.tools, this.pageLinksIn(vault));
       await recordToolOffer(this.host.db, vault, CHAT_AGENT_ID, tools.offered);
       if (!this.allocated.has(id)) throw new Error("MCP session is closed");
       transport.onclose = () => void this.close(session);
@@ -104,7 +105,7 @@ export class ChatSessions {
         return;
       }
 
-      registerTools(session.server, added.tools, { vault: session.vault, bases: this.host.pageBases });
+      registerTools(session.server, added.tools, this.pageLinksIn(session.vault));
       await recordToolOffer(this.host.db, session.vault, CHAT_AGENT_ID, [...opened.offered, ...added.offered]);
     } catch (error) {
       console.error(`session ${session.id}: adding the user actions built after it opened failed:`, error);
@@ -151,6 +152,10 @@ export class ChatSessions {
     this.closing.add(closing);
     void closing.then(() => this.closing.delete(closing));
     return closing;
+  }
+
+  private pageLinksIn(vault: string): PageLinkContext {
+    return { vault, bases: this.host.pageBases, vaultsOf: (refs) => vaultsOfPageRefs(this.host.db, refs) };
   }
 
   private async chatAgent(deps: AgentDeps) {

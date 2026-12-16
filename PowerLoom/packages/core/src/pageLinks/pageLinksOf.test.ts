@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MAX_PAGE_LINKS, pageLinksOf } from "./pageLinksOf";
+import type { PageLinkBases } from "../models/PageLinkBases";
 import { pageLinksBlock } from "./pageLinksBlock";
+import { pageLinksOf } from "./pageLinksOf";
+import { MAX_PAGE_LINKS, pageRefsOf } from "./pageRefsOf";
 
 const BASES = { web: "http://127.0.0.1:3100/", flow: "http://127.0.0.1:3120" };
 
+function linksOf(text: string, vault = "work", bases: PageLinkBases = BASES) {
+  return pageLinksOf(pageRefsOf(text), () => vault, bases);
+}
+
 function urlsOf(text: string, vault = "work projects") {
-  return pageLinksOf(text, vault, BASES).map((link) => link.url);
+  return linksOf(text, vault).map((link) => link.url);
 }
 
 describe("pageLinksOf", () => {
@@ -32,14 +38,14 @@ describe("pageLinksOf", () => {
   });
 
   it("finds RUN, FX and PBI ids written in a text that is not JSON", () => {
-    const links = pageLinksOf("RUN-8870 ended; FX-12 continues PBI-5. RUN-8870 again.", "work", BASES);
+    const links = linksOf("RUN-8870 ended; FX-12 continues PBI-5. RUN-8870 again.");
 
     assert.deepEqual(links.map((link) => link.id), ["RUN-8870", "FX-12", "PBI-5"]);
     assert.equal(links[1]!.url, "http://127.0.0.1:3120/executions/FX-12?vault=work");
   });
 
   it("names each page once when the JSON and the text both carry it", () => {
-    assert.equal(pageLinksOf(JSON.stringify({ runId: 5, note: "see RUN-5" }), "work", BASES).length, 1);
+    assert.equal(linksOf(JSON.stringify({ runId: 5, note: "see RUN-5" })).length, 1);
   });
 
   it("ignores ids that have no page and values of other keys", () => {
@@ -49,17 +55,23 @@ describe("pageLinksOf", () => {
   });
 
   it("leaves out the pages of an app that was not installed", () => {
-    assert.deepEqual(pageLinksOf(JSON.stringify({ taskId: "AT-1", runId: 2 }), "work", { web: "http://web", flow: "" }).map((link) => link.id), ["RUN-2"]);
+    assert.deepEqual(linksOf(JSON.stringify({ taskId: "AT-1", runId: 2 }), "work", { web: "http://web", flow: "" }).map((link) => link.id), ["RUN-2"]);
   });
 
   it("stops at the cap", () => {
     const runs = Array.from({ length: 50 }, (_, index) => ({ runId: index + 1 }));
 
-    assert.equal(pageLinksOf(JSON.stringify(runs), "work", BASES).length, MAX_PAGE_LINKS);
+    assert.equal(linksOf(JSON.stringify(runs)).length, MAX_PAGE_LINKS);
   });
 
   it("answers nothing for a text without ids", () => {
-    assert.deepEqual(pageLinksOf("Nothing to see", "work", BASES), []);
+    assert.deepEqual(linksOf("Nothing to see"), []);
+  });
+
+  it("names each page's own vault", () => {
+    const links = pageLinksOf(pageRefsOf("RUN-1 and PBI-2"), (ref) => (ref.kind === "run" ? "alpha" : "beta"), BASES);
+
+    assert.deepEqual(links.map((link) => link.url), ["http://127.0.0.1:3100/agents/runs/1?vault=alpha", "http://127.0.0.1:3100/pbis/2?vault=beta"]);
   });
 });
 
