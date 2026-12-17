@@ -165,12 +165,10 @@ Describe 'DevHub on an update' {
     }
 
     Context 'an install with DevHub already running' {
-        It 'is left alone, whether the installer or a vault chose it' -ForEach @(
-            @{ Env = "COMPOSE_PROFILES=management`nDEVHUB_INSTALLED=true`n"; Rows = @() }
-            @{ Env = "COMPOSE_PROFILES=management`n"; Rows = @('url=') }
-        ) {
-            Use-TestEnv $Env
-            $script:vaultRows = $Rows
+        It 'is left alone when a vault chose it and nobody installed it' {
+            $text = "COMPOSE_PROFILES=management`n"
+            Use-TestEnv $text
+            $script:vaultRows = @('url=')
             $script:processes = @('DevHub')
             $script:answering = $true
 
@@ -178,7 +176,63 @@ Describe 'DevHub on an update' {
 
             $steps.Count | Should -Be 0
             $warnings.Count | Should -Be 0
-            Get-Content -Raw $script:EnvFile | Should -Be $Env
+            Get-Content -Raw $script:EnvFile | Should -Be $text
+        }
+
+        It 'is left alone when it runs this checkout''s build from this checkout''s task' {
+            $store = New-TestStore
+            Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$store`n"
+            $script:vaultRows = @('url=')
+            Install-DevHub $script:EnvFile $store $false $false
+            $script:steps.Clear()
+            $installed = Get-Content -Raw $script:EnvFile
+
+            Invoke-TestUpdate
+
+            $steps.Count | Should -Be 0
+            $warnings.Count | Should -Be 0
+            Get-Content -Raw $script:EnvFile | Should -Be $installed
+        }
+
+        It 'is rebuilt and restarted when it was installed from another build' -ForEach @(
+            @{ Why = 'an older build'; Build = 'older'; TaskFolder = '' }
+            @{ Why = 'another checkout''s task'; Build = ''; TaskFolder = 'D:/elsewhere/DevHub' }
+        ) {
+            $store = New-TestStore
+            Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$store`n"
+            Install-DevHub $script:EnvFile $store $false $false
+            $script:steps.Clear()
+
+            if ($Build) {
+                Save-DevHubReference $script:EnvFile ([ordered]@{ DEVHUB_BUILD = $Build })
+            }
+
+            if ($TaskFolder) {
+                $script:task = [pscustomobject]@{ Actions = @([pscustomobject]@{ Execute = 'conhost.exe'; Arguments = "--headless pwsh.exe -File `"$TaskFolder/Start-DevHub.ps1`"" }) }
+            }
+
+            Invoke-TestUpdate
+
+            $steps | Should -Be @('stop stacks', 'stop task', 'stop processes', 'build', 'register', 'start', 'wait http://127.0.0.1:47811')
+            Read-TestValue 'DEVHUB_BUILD' | Should -Be (Get-DevHubBuildStamp (Split-Path -Parent (Get-DevHubStartScript)))
+            Should -Invoke Read-Host -Times 0 -Exactly
+        }
+
+        It 'is not restarted while it runs stacks, says so once, and keeps .env' {
+            $store = New-TestStore
+            Use-TestEnv "COMPOSE_PROFILES=management`nDEVHUB_STORE=$store`n"
+            Install-DevHub $script:EnvFile $store $false $false
+            Save-DevHubReference $script:EnvFile ([ordered]@{ DEVHUB_BUILD = 'older' })
+            $script:steps.Clear()
+            $before = Get-Content -Raw $script:EnvFile
+            Mock Get-DevHubRunningProjects { @('stack-a') }
+
+            Invoke-TestUpdate
+
+            $steps.Count | Should -Be 0
+            $warnings.Count | Should -Be 1
+            Get-Content -Raw $script:EnvFile | Should -Be $before
+            Should -Invoke Read-Host -Times 0 -Exactly
         }
 
         It 'is left alone while a DevHub from another folder answers on its port' {

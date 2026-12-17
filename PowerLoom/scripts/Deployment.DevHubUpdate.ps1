@@ -5,7 +5,8 @@
 # Deployment.AppContainers.ps1 (Invoke-DatabaseQuery), Deployment.Host.ps1 and Deployment.DevHub.ps1.
 #
 # "This install uses DevHub" is the first of:
-#  - the installer installed it: DEVHUB_INSTALLED=true in .env, or its logon task exists (a stopped one is started again);
+#  - the installer installed it: DEVHUB_INSTALLED=true in .env, or its logon task exists (a stopped one is started again, a
+#    running one is rebuilt and restarted when its build differs from this checkout's);
 #  - a vault switched DevHub on in Configuration and its address is this PC's DevHub (the way DevHub was used before it
 #    became an install option, started by hand). The vault's own token is never read.
 # A bare DEVHUB_URL and DEVHUB_TOKEN in .env, an agent's DevHub grant or the dev-secrets folder alone are not enough: they can
@@ -29,6 +30,8 @@ function Install-DevHubWhenUsed([string]$EnvFile, [string]$RepoRoot) {
     }
 
     if (Test-DevHubRunning) {
+        Update-RunningDevHub $EnvFile $RepoRoot
+
         return
     }
 
@@ -38,6 +41,19 @@ function Install-DevHubWhenUsed([string]$EnvFile, [string]$RepoRoot) {
     $store = Select-DevSecretsStore $EnvFile '' $RepoRoot (Test-DevHubInstalled $EnvFile) $false
 
     Install-DevHub $EnvFile $store $false
+}
+
+# An installed DevHub keeps running the build it was started with until something restarts it (user report 2026-12-17: the
+# DevHub redesign never showed after its release). Install-DevHub restarts it only when this checkout's DevHub or its logon
+# task differs, and never while stacks run, since an update has nobody to ask. One started by hand is left alone.
+function Update-RunningDevHub([string]$EnvFile, [string]$RepoRoot) {
+    if (-not (Test-DevHubInstalled $EnvFile)) {
+        return
+    }
+
+    $store = Select-DevSecretsStore $EnvFile '' $RepoRoot $true $false
+
+    Install-DevHub $EnvFile $store $false $false
 }
 
 # DevHub ticked in an update's popup (user decision 2026-12-01). An update has nobody to answer, so it never asks: it uses the

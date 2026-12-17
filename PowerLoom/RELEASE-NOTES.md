@@ -11,6 +11,10 @@ branch already has. Every release also keeps its own branch "releases/<version>"
 PCs follow, and it can be moved to an earlier release (Publish-Release.ps1 -Version <version>).
 -->
 
+## 2026-12-17 - DevHub updates with PowerLoom
+
+- An update now also restarts DevHub on the new version when no stack is running, so its new pages show up without restarting it by hand.
+
 ## 2026.12.1 - 2026-12-16 - Faster, lighter, flows that don't get stuck
 
 - Faster and lighter: pages handle more than twice as many requests (+118%) with 65% less CPU each, lists open about 3 times faster (64% less waiting), and PowerLoom uses about 45% less memory. Azure DevOps, GitHub and Confluence syncs fetch only what changed.
